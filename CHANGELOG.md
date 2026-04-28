@@ -2,6 +2,31 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.36] - 2026-04-28
+
+### Changed — Auth modal redesign
+
+Full redesign of the auth modal: new layout, expanded interaction logic, and a refined glass / CSS treatment that matches the Apple Liquid Glass direction in `DESIGN.md`. New methods on `AuthService` and `AuthModalService` back the redesigned flows.
+
+### Changed — Top-nav simplification
+
+Stripped the top nav of in-component clutter — template and TS shrunk substantially and CSS reduced by ~80%. Hierarchy now leans on the shell layout instead of duplicating navigation chrome inside the component.
+
+### Changed — Profile + Logo Quiz polish
+
+- **Profile:** new sections in the template/CSS and expanded component state.
+- **Logo Quiz:** reworked component logic and template for a cleaner round flow.
+
+### Changed — Duels + Analytics
+
+- Small flow and state fixes across `duel-play`, `duel-lobby`, and `duel.store`.
+- New event tracking added to the analytics feature.
+
+### Chore
+
+- Bumped Android `build.gradle` and iOS `project.pbxproj` for the native shells.
+- Added `.github/copilot-instructions.md` (Codacy + design context for GitHub Copilot).
+
 ## [0.10.0.35] - 2026-04-27
 
 ### Fixed — Queue: can't rejoin after browser refresh
