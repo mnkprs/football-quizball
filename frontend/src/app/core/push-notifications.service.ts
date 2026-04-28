@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
-import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
@@ -31,6 +30,15 @@ export class PushNotificationsService {
 
   private initialized = false;
 
+  // Lazy-loaded so the FirebaseMessaging shim only ships when push init
+  // actually runs (native + authenticated). Cache the promise so the
+  // tokenReceived/notificationActionPerformed listeners and unregister
+  // share the same import.
+  private moduleLoader?: Promise<typeof import('@capacitor-firebase/messaging')>;
+  private load(): Promise<typeof import('@capacitor-firebase/messaging')> {
+    return (this.moduleLoader ??= import('@capacitor-firebase/messaging'));
+  }
+
   async init(): Promise<void> {
     if (this.initialized) return;
     if (!Capacitor.isNativePlatform()) {
@@ -52,6 +60,7 @@ export class PushNotificationsService {
     // was the culprit.
     let perm: { receive: string } | null = null;
     try {
+      const { FirebaseMessaging } = await this.load();
       perm = await FirebaseMessaging.requestPermissions();
     } catch (err) {
       this.logCapacitorError('requestPermissions', err);
@@ -65,6 +74,7 @@ export class PushNotificationsService {
 
     let token: string | undefined;
     try {
+      const { FirebaseMessaging } = await this.load();
       const result = await FirebaseMessaging.getToken();
       token = result.token;
     } catch (err) {
@@ -77,6 +87,7 @@ export class PushNotificationsService {
     }
 
     try {
+      const { FirebaseMessaging } = await this.load();
       await FirebaseMessaging.addListener('tokenReceived', async (event) => {
         if (event.token) await this.registerToken(event.token);
       });
@@ -85,6 +96,7 @@ export class PushNotificationsService {
     }
 
     try {
+      const { FirebaseMessaging } = await this.load();
       await FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
         const route = (event.notification.data as { route?: string })?.route;
         if (route) {
@@ -115,6 +127,7 @@ export class PushNotificationsService {
   async unregister(): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
     try {
+      const { FirebaseMessaging } = await this.load();
       const { token } = await FirebaseMessaging.getToken();
       if (token) {
         await firstValueFrom(
