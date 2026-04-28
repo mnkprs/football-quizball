@@ -26,7 +26,7 @@
   <main
     #scrollContainer
     class="shell-main"
-    [class.shell-main--no-top-pad]="isHome()"
+    [class.shell-main--no-top-pad]="isHome() || shellUi.showTopNavBar()"
     [class.shell-main--no-bottom-pad]="shellUi.hideBottomNav()"
     soPullToRefresh
   >

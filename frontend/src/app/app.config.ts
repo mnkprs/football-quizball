@@ -1,7 +1,7 @@
 import { ApplicationConfig, EnvironmentProviders, ErrorHandler, provideBrowserGlobalErrorListeners, provideZoneChangeDetection, isDevMode } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { PreloadAllModules, provideRouter, withPreloading } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideAnimations } from '@angular/platform-browser/animations';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { Capacitor } from '@capacitor/core';
 import { routes } from './app.routes';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -19,9 +19,9 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes),
+    provideRouter(routes, withPreloading(PreloadAllModules)),
     provideHttpClient(withInterceptors([errorInterceptor])),
-    provideAnimations(),
+    provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     ...swProviders,
   ]

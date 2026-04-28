@@ -5,6 +5,9 @@ import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../../core/auth.service';
 import { DuelApiService, DuelPublicView, DuelAnswerResult, DuelQuestionResult, DuelGameType } from './duel-api.service';
 
+/** Safety-net polling cadence — Realtime handles fast updates, this fills any gap. */
+const REALTIME_FALLBACK_POLL_MS = 15_000;
+
 export type DuelPhase =
   | 'lobby'       // before joining / creating
   | 'waiting'     // created, waiting for opponent
@@ -55,7 +58,9 @@ function derivePhase(view: DuelPublicView): DuelPhase {
 }
 
 export const DuelStore = signalStore(
-  { providedIn: 'root' },
+  // Component-scoped: provided by DuelPlayComponent so each /duel/:id mount
+  // gets a fresh store. Do NOT add { providedIn: 'root' } — it would shadow
+  // the per-component instance and leak game state across navigations.
   withState(initialState),
   withComputed((store) => ({
     myScore: computed(() => {
@@ -144,8 +149,8 @@ export const DuelStore = signalStore(
             () => { this.refreshGame(); },
           )
           .subscribe();
-        // Fallback polling every 15s — Realtime handles fast updates, this is just a safety net
-        pollTimer = setInterval(() => { this.refreshGame(); }, 15_000);
+        // Fallback polling — Realtime handles fast updates, this is just a safety net
+        pollTimer = setInterval(() => { this.refreshGame(); }, REALTIME_FALLBACK_POLL_MS);
       },
 
       unsubscribeRealtime(): void {

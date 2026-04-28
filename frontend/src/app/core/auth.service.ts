@@ -57,6 +57,24 @@ export class AuthService {
     if (error) throw error;
   }
 
+  /**
+   * Passwordless email sign-in. Sends a magic link that works for both new
+   * and returning users (Supabase auto-creates the account on first click
+   * when shouldCreateUser is true). Eliminates the password-typing friction
+   * AND the separate signup-confirmation dead-end — the same email is the
+   * sign-in link.
+   */
+  async signInWithOtp(email: string): Promise<void> {
+    const { error } = await this.supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: `${window.location.origin}/`,
+      },
+    });
+    if (error) throw error;
+  }
+
   async fetchUsernameSet(userId: string): Promise<boolean> {
     const { data } = await this.supabase
       .from('profiles')

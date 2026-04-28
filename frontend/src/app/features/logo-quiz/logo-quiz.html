@@ -376,7 +376,8 @@
             type="text"
             placeholder="XXXXXX"
             maxlength="6"
-            [(ngModel)]="royaleInviteCode"
+            [ngModel]="royaleInviteCode()"
+            (ngModelChange)="royaleInviteCode.set($event)"
             (keyup.enter)="royaleJoinByCode()"
             aria-label="Room invite code"
           />
@@ -384,7 +385,7 @@
             type="button"
             class="lq-sheet__code-btn"
             (click)="royaleJoinByCode()"
-            [disabled]="royaleLoading() || !royaleInviteCode.trim()">
+            [disabled]="royaleLoading() || !royaleInviteCode().trim()">
             Join
           </button>
         </div>

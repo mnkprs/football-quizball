@@ -24,25 +24,11 @@
   background: var(--glass-bg-default);
   backdrop-filter: blur(var(--glass-blur-lg));
   -webkit-backdrop-filter: blur(var(--glass-blur-lg));
-  box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
-}
-
-/* Ambient light accent — static gradient, no animation (perf: avoids repaint on fixed element with backdrop-filter) */
-.top-nav::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.03) 45%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(255, 255, 255, 0.03) 55%,
-    transparent 60%
-  );
-  pointer-events: none;
-  z-index: 0;
+  /* Tonal hairline + tight ambient occlusion under the bar instead of a
+     wide flat drop shadow. Reads as glass resting on the page, not a
+     lifted card. */
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 
 /* Left: Avatar + username (identity cluster) */
@@ -206,7 +192,9 @@
   height: 2.75rem;
   border: none;
   background: transparent;
-  color: var(--color-fg-label);
+  /* Bumped from --color-fg-label (0.45 alpha — failed WCAG AA on the
+     translucent bar) to --color-fg-variant for resting contrast. */
+  color: var(--color-fg-variant);
   cursor: pointer;
   border-radius: var(--radius-md);
   transition: color 0.15s, background 0.15s;
@@ -214,10 +202,13 @@
 }
 
 .top-nav__bell-btn .material-icons {
-  font-size: 1.125rem;
+  /* Was 1.125rem — bumped to match the 1.25rem icon scale used elsewhere
+     (account-action, settings sheet) so the glyph is comfortably hittable. */
+  font-size: 1.25rem;
 }
 
-.top-nav__bell-btn:hover {
+.top-nav__bell-btn:hover,
+.top-nav__bell-btn:focus-visible {
   color: var(--color-fg);
   background: var(--glass-bg-ultra-subtle);
 }
@@ -257,81 +248,23 @@
   filter: invert(1);
 }
 
+/* Brand wordmark — shared `.brand-text` class (styles.scss) carries the
+   typography + treatment. This rule only adds the size used in the bar. */
 .top-nav__brand {
-  font-family: var(--font-display);
   font-size: 2em;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-style: italic;
   text-decoration: none;
   cursor: pointer;
-  /* Chrome effect via layered text-shadow */
-  color: #f0f0f0;
-  animation: brandChromeReflect 9s ease-in-out infinite;
-}
-
-@keyframes brandChromeReflect {
-  0%, 100% {
-    color: #f0f0f0;
-    text-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.7),
-      0 1px 0 rgba(110, 110, 110, 0.5),
-      0 2px 1px rgba(0, 0, 0, 0.35),
-      0 3px 6px rgba(0, 0, 0, 0.45);
-  }
-  25% {
-    color: #f8f8f8;
-    text-shadow:
-      -1px -1px 0 rgba(255, 255, 255, 0.85),
-      1px 1px 0 rgba(100, 100, 100, 0.4),
-      2px 2px 1px rgba(0, 0, 0, 0.3),
-      3px 3px 7px rgba(0, 0, 0, 0.4);
-  }
-  50% {
-    color: #ffffff;
-    text-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.9),
-      0 1px 0 rgba(90, 90, 90, 0.35),
-      0 2px 2px rgba(0, 0, 0, 0.25),
-      0 4px 10px rgba(255, 255, 255, 0.08),
-      0 3px 6px rgba(0, 0, 0, 0.4);
-  }
-  75% {
-    color: #f8f8f8;
-    text-shadow:
-      1px -1px 0 rgba(255, 255, 255, 0.85),
-      -1px 1px 0 rgba(100, 100, 100, 0.4),
-      -2px 2px 1px rgba(0, 0, 0, 0.3),
-      -3px 3px 7px rgba(0, 0, 0, 0.4);
-  }
-}
-
-.top-nav__brand:hover {
-  animation-play-state: paused;
-  color: #ffffff;
-  text-shadow:
-    0 -1px 0 rgba(255, 255, 255, 1),
-    0 1px 0 rgba(90, 90, 90, 0.35),
-    0 2px 2px rgba(0, 0, 0, 0.3),
-    0 0 18px rgba(255, 255, 255, 0.25),
-    0 4px 8px rgba(0, 0, 0, 0.5);
-  transition: color 0.2s ease, text-shadow 0.2s ease;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .top-nav__brand {
-    animation: none;
-  }
 }
 
 /* Sign in button (logged out) */
 .top-nav__sign-in {
   padding: 0.625rem 1rem;
   border-radius: var(--radius-full);
-  border: 2px solid rgba(255, 255, 255, 0.7);
+  /* Was a 2px opaque white border — replaced with a tonal glass border
+     per DESIGN.md ("No opaque borders — use tonal steps"). */
+  border: 1px solid var(--glass-border);
   min-height: 2.75rem;
-  background: transparent;
+  background: var(--glass-bg-ultra-subtle);
   color: var(--color-fg);
   font-family: var(--font-body);
   font-size: 0.8125rem;
@@ -339,11 +272,13 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.top-nav__sign-in:hover {
-  background: rgba(255, 255, 255, 0.1);
+.top-nav__sign-in:hover,
+.top-nav__sign-in:focus-visible {
+  background: var(--glass-bg-subtle);
+  border-color: var(--color-accent);
 }
 
 .top-nav__sign-in:active {
@@ -351,76 +286,19 @@
 }
 
 /* Settings button */
-.top-nav__settings-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.45);
-  cursor: pointer;
-  border-radius: var(--radius-md);
-  transition: color 0.15s, background 0.15s;
-  flex-shrink: 0;
-}
-
-.top-nav__settings-btn .material-icons {
-  font-size: var(--text-lg);
-}
-
-.top-nav__settings-btn:hover {
-  color: rgba(255, 255, 255, 0.8);
-  background: rgba(255, 255, 255, 0.08);
-}
+/* removed — cog menu folded into /profile Account section */
 
 /* ============================================
-   Settings panel (unchanged)
+   Settings panel — removed (folded into /profile Account section)
    ============================================ */
-.top-nav__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-sticky);
-  background: rgba(0, 0, 0, 0.5);
-  animation: tn-fade 0.2s ease;
-}
 
-.top-nav__settings-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(20rem, 100%);
-  z-index: var(--z-modal);
-  background: var(--glass-bg-strong);
-  backdrop-filter: blur(var(--glass-blur-lg));
-  -webkit-backdrop-filter: blur(var(--glass-blur-lg));
-  border-left: 1px solid var(--glass-border);
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.4);
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  animation: tn-slide 0.25s ease;
-  /* Respect device safe areas: status-bar/notch on top, home indicator on
-     bottom, and the right-edge inset in landscape. The header gets its own
-     extra top padding below so the title clears the notch as well. */
-  padding-right: env(safe-area-inset-right, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-@keyframes tn-fade {
-  from { opacity: 0; } to { opacity: 1; }
-}
-@keyframes tn-slide {
-  from { transform: translateX(100%); } to { transform: translateX(0); }
-}
-
+/* Edit-modal header — uses the shared .tsp__header rule directly; the
+   centered modal doesn't need safe-area inset padding. */
 .tsp__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: calc(1.25rem + env(safe-area-inset-top, 0px)) 1.5rem 1.25rem;
+  padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--glass-border);
 }
 
@@ -450,48 +328,13 @@
   background: rgba(255,255,255,0.08);
 }
 
-.tsp__profile {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
-  margin: 1rem 1.5rem 0;
-  border-radius: 1rem;
-  background: var(--glass-bg-subtle);
-  border: 1px solid var(--glass-border);
-}
-
-.tsp__profile-avatar {
-  flex-shrink: 0;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  overflow: hidden;
-}
-
-.tsp__avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.tsp__avatar-fallback {
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  font-size: var(--text-base);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-transform: uppercase;
+@keyframes tn-fade {
+  from { opacity: 0; } to { opacity: 1; }
 }
 
 /* ============================================
-   Edit Profile modal — centered dialog layered
-   above the settings sheet (.top-nav__settings-panel).
+   Edit Profile modal — centered dialog (the only overlay this component
+   still owns; other account actions live on /profile).
    ============================================ */
 .tsp-edit__backdrop {
   position: fixed;
@@ -518,235 +361,22 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  animation: tsp-edit-in 0.2s ease;
+  animation: tsp-edit-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tsp-edit__backdrop,
+  .tsp-edit { animation: none; }
 }
 
 @keyframes tsp-edit-in {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+  /* Spring-ish ease-out (overshoot-free). DESIGN.md: spring curves for
+     bottom sheets / dialog reveals. Avoids the linear "ease" feel. */
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
   to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
-/* Override the sheet header's notch padding — the modal is centered, not
-   anchored to the top edge, so it doesn't need the safe-area inset. */
-.tsp-edit__header {
-  padding-top: 1.25rem;
-}
-
-.tsp__profile-name {
-  font-weight: 700;
-  font-size: var(--text-md);
-  margin: 0 0 0.25rem 0;
-  color: var(--mat-sys-on-surface, #fff);
-}
-
-.tsp__profile-email {
-  font-size: 0.8125rem;
-  margin: 0;
-  color: rgba(255,255,255,0.55);
-}
-
-.tsp__cards {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  flex: 1;
-}
-
-.tsp__card {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.25rem;
-  border-radius: 1rem;
-  background: var(--glass-bg-subtle);
-  border: 1px solid var(--glass-border);
-  color: rgba(255,255,255,0.7);
-}
-
-.tsp__card-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-
-.tsp__card-label {
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--mat-sys-on-surface, #fff);
-  white-space: nowrap;
-}
-
-.tsp__card-desc {
-  font-size: 0.8125rem;
-  color: rgba(255,255,255,0.55);
-}
-
-.tsp__toggle {
-  width: 2.75rem;
-  height: 1.5rem;
-  border-radius: var(--radius-full);
-  border: none;
-  background: rgba(255,255,255,0.2);
-  cursor: pointer;
-  padding: 0.2rem;
-  transition: background 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-}
-
-.tsp__toggle--on {
-  background: var(--color-accent);
-  justify-content: flex-end;
-}
-
-.tsp__toggle-thumb {
-  display: block;
-  width: 1.1rem;
-  height: 1.1rem;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.tsp__card--pro {
-  border-color: rgba(255, 200, 50, 0.25);
-}
-
-.tsp__pro-icon {
-  stroke: #f5c842;
-}
-
-.tsp__pill-btn {
-  padding: 0.5rem 0.875rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  border-radius: var(--radius-full);
-  border: 1px solid rgba(255,255,255,0.2);
-  background: rgba(255,255,255,0.06);
-  color: #fff;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.tsp__pill-btn:hover {
-  border-color: var(--color-accent);
-  background: rgba(204,255,0,0.1);
-}
-
-.tsp__pill-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.tsp__spinner {
-  display: inline-block;
-  width: 0.875rem;
-  height: 0.875rem;
-  border: 2px solid currentColor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: tsp-spin 0.6s linear infinite;
-  vertical-align: middle;
-}
-
-@keyframes tsp-spin {
-  to { transform: rotate(360deg); }
-}
-
-.tsp__link-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0 1.5rem 0.5rem;
-  padding: 0.875rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid var(--glass-border);
-  background: transparent;
-  color: var(--color-fg);
-  font-size: var(--text-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.tsp__link-btn:hover {
-  background: rgba(255,255,255,0.04);
-  border-color: var(--color-accent);
-}
-
-.tsp__sign-out {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0 1.5rem 0.5rem;
-  padding: 0.875rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid var(--glass-border);
-  background: transparent;
-  color: var(--color-fg-muted);
-  font-size: var(--text-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.tsp__sign-out:hover {
-  background: rgba(255,255,255,0.04);
-  border-color: rgba(255,255,255,0.15);
-}
-
-.tsp__delete-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0 1.5rem 1.5rem;
-  padding: 0.875rem 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(239,68,68,0.12);
-  background: transparent;
-  color: var(--color-red);
-  font-size: var(--text-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.tsp__delete-btn:hover {
-  background: rgba(239,68,68,0.08);
-  border-color: rgba(239,68,68,0.3);
-}
-
-.tsp__coffee-link {
-  text-decoration: none;
-  background: rgba(251,191,36,0.1);
-  border-color: rgba(251,191,36,0.3);
-  color: #fbbf24;
-}
-.tsp__coffee-link:hover {
-  background: rgba(251,191,36,0.18);
-  border-color: rgba(251,191,36,0.5);
-}
-
 /* ── Edit Profile Panel ───────────────── */
-
-.tsp__back {
-  background: none;
-  border: none;
-  color: var(--color-fg-muted);
-  cursor: pointer;
-  padding: 0.25rem;
-  display: flex;
-  align-items: center;
-  transition: color 0.2s;
-}
-.tsp__back:hover { color: var(--color-fg); }
 
 .tsp__error {
   font-size: var(--text-sm);
@@ -810,10 +440,18 @@
   max-width: 5rem;
 }
 
+.tsp__field-input--upper {
+  text-transform: uppercase;
+}
+
 .tsp__field-hint {
   font-size: 0.625rem;
   color: var(--color-fg-dim);
   display: block;
+}
+
+.tsp__field-hint--center {
+  text-align: center;
 }
 
 .tsp__save-btn {
@@ -861,4 +499,8 @@
   color: var(--color-fg);
 }
 .tsp__reset-pw-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.tsp__reset-pw-icon {
+  font-size: 1rem;
+}
 

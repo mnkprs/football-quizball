@@ -1,7 +1,10 @@
-import { Component, inject, signal, OnInit, OnDestroy, computed, effect, ViewChild, ElementRef, Injector, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy, computed, viewChild, ElementRef, ChangeDetectionStrategy, DestroyRef, Injector } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs/operators';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/auth.service';
 import { ProService } from '../../core/pro.service';
 import { LanguageService } from '../../core/language.service';
@@ -10,9 +13,13 @@ import { AchievementsApiService, Achievement } from '../../core/achievements-api
 import { MatchHistoryApiService, MatchHistoryEntry } from '../../core/match-history-api.service';
 import { getEloTier, nextTierThreshold, xpForLevel } from '../../core/elo-tier';
 import { ProfileEditService } from '../../core/profile-edit.service';
+import { IapService } from '../../core/iap.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
+import { PlatformService } from '../../core/platform.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
+import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal';
+import { environment } from '../../../environments/environment';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -25,6 +32,16 @@ import {
   type SoHistoryRowData,
 } from '../../shared/ui';
 
+/**
+ * ELO floor → ceiling pairs for each tier (descending).
+ * Used to find the floor of the user's current tier for the progress card.
+ * Keep in sync with elo-tier.ts boundaries.
+ */
+const TIER_BOUNDARIES: ReadonlyArray<readonly [number, number | null]> = [
+  [2400, null], [2000, 2399], [1650, 1999], [1300, 1649],
+  [1000, 1299], [750, 999], [500, 749],
+];
+
 @Component({
   selector: 'app-profile',
   standalone: true,
@@ -33,6 +50,7 @@ import {
     DecimalPipe,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
     EmptyStateComponent,
+    ConfirmModalComponent,
     SoAvatarComponent, SoSectionHeaderComponent,
     SoHistoryRowComponent, SoProgressCardComponent,
     SoRatingCardComponent,
@@ -42,7 +60,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfileComponent implements OnInit, OnDestroy {
-  @ViewChild('avatarInput') avatarInput?: ElementRef<HTMLInputElement>;
+  avatarInput = viewChild<ElementRef<HTMLInputElement>>('avatarInput');
 
   auth = inject(AuthService);
   pro = inject(ProService);
@@ -53,9 +71,19 @@ export class ProfileComponent implements OnInit, OnDestroy {
   private achievementsApi = inject(AchievementsApiService);
   private matchHistoryApi = inject(MatchHistoryApiService);
   private profileEdit = inject(ProfileEditService);
+  private iap = inject(IapService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
+  private platform = inject(PlatformService);
+  private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
+  private http = inject(HttpClient);
+
+  // Account-action state (was in top-nav settings panel)
+  showDeleteConfirm = signal(false);
+  deleting = signal(false);
+  deleteError = signal<string | null>(null);
+  readonly buyMeACoffeeUrl = environment.buyMeACoffeeUrl;
 
   profile = signal<LeaderboardEntry | null>(null);
   duelStats     = signal<{ wins: number; losses: number; rank: number | null } | null>(null);
@@ -79,9 +107,10 @@ export class ProfileComponent implements OnInit, OnDestroy {
     const p = this.profile();
     if (p?.username) return p.username;
     if (this.isOwnProfile()) {
-      return this.auth.user()?.user_metadata?.['full_name'] ?? this.auth.user()?.email ?? 'User';
+      const u = this.auth.user();
+      return u?.user_metadata?.['full_name'] ?? u?.email ?? 'User';
     }
-    return this.profile()?.username ?? 'Player';
+    return 'Player';
   });
 
   initials = computed(() => {
@@ -230,10 +259,6 @@ export class ProfileComponent implements OnInit, OnDestroy {
   currentTierStart = computed(() => {
     // Floor of the user's current tier — needed by so-progress-card for fill math.
     const elo = this.profile()?.elo ?? 1000;
-    const TIER_BOUNDARIES: Array<[number, number | null]> = [
-      [2400, null], [2000, 2399], [1650, 1999], [1300, 1649],
-      [1000, 1299], [750, 999], [500, 749],
-    ];
     const currentKey = getEloTier(elo).tier;
     const row = TIER_BOUNDARIES.find(([min]) => getEloTier(min).tier === currentKey);
     return row?.[0] ?? 500;
@@ -255,15 +280,12 @@ export class ProfileComponent implements OnInit, OnDestroy {
     });
 
     // Refresh profile data when the user saves edits via top-nav's edit panel.
-    // Counter starts at 0; ignore the initial run.
-    let lastSaved = this.profileEdit.savedTrigger();
-    effect(() => {
-      const t = this.profileEdit.savedTrigger();
-      if (t !== lastSaved) {
-        lastSaved = t;
+    // skip(1) drops the initial value emit so we only react to subsequent saves.
+    toObservable(this.profileEdit.savedTrigger, { injector: this.injector })
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
         if (this.isOwnProfile()) this.loadProfile();
-      }
-    }, { injector: this.injector });
+      });
   }
 
   ngOnDestroy(): void {
@@ -298,7 +320,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
 
   triggerAvatarUpload(): void {
     if (!this.isOwnProfile()) return;
-    this.avatarInput?.nativeElement.click();
+    this.avatarInput()?.nativeElement.click();
   }
 
   async onAvatarFileChange(event: Event): Promise<void> {
@@ -324,23 +346,44 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   openSubscriptionManagement(): void {
-    const isIos = (window as any).Capacitor?.getPlatform?.() === 'ios';
-    const url = isIos
+    const url = this.platform.isIos
       ? 'itms-apps://apps.apple.com/account/subscriptions'
       : 'https://play.google.com/store/account/subscriptions';
     window.open(url, '_system');
   }
 
   async restorePurchases(): Promise<void> {
-    // Delegate to ProService which handles IAP restore
-    // ProService.restore() will be added by the IAP implementation
-    if ((this.pro as any).restore) {
-      await (this.pro as any).restore();
-    }
+    await this.iap.restore();
   }
 
   async signOut(): Promise<void> {
     await this.auth.signOut();
+    this.router.navigate(['/']);
+  }
+
+  managePro(): void {
+    this.pro.showUpgradeModal.set(true);
+  }
+
+  async confirmDeleteAccount(): Promise<void> {
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    try {
+      const token = this.auth.accessToken();
+      await firstValueFrom(
+        this.http.delete(`${environment.apiUrl}/api/profile/account`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      );
+      await this.auth.signOut();
+      this.router.navigate(['/']);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete account. Please try again.';
+      this.deleteError.set(msg);
+    } finally {
+      this.deleting.set(false);
+      this.showDeleteConfirm.set(false);
+    }
   }
 
   goToLogin(): void {

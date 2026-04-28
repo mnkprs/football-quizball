@@ -151,8 +151,12 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     this.refreshSvc.unregister();
   }
 
+  private static readonly VALID_TABS: ReadonlyArray<LeaderboardTab> = ['solo', 'logoQuiz', 'duel'];
+
   setActiveTab(tab: string): void {
-    this.activeTab.set(tab as LeaderboardTab);
+    if (LeaderboardComponent.VALID_TABS.includes(tab as LeaderboardTab)) {
+      this.activeTab.set(tab as LeaderboardTab);
+    }
   }
 
   async load(silent = false): Promise<void> {

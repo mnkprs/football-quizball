@@ -266,5 +266,57 @@
       }
     </section>
 
+    <!-- ─── ACCOUNT ─────────────────────────────────
+         Folded in from the old top-nav cog. One scoped surface for
+         account-level actions; cog is gone so this is the canonical home. -->
+    @if (isOwnProfile()) {
+      <section class="section account-section">
+        <so-section-header label="Account" />
+        <div class="account-actions">
+          @if (pro.isPro()) {
+            <button type="button" class="account-action account-action--pro" (click)="managePro()">
+              <span class="material-icons">workspace_premium</span>
+              <span class="account-action__label">Manage Pro</span>
+              <span class="account-action__chev material-icons">chevron_right</span>
+            </button>
+          }
+          <button type="button" class="account-action" (click)="openEdit()">
+            <span class="material-icons">edit</span>
+            <span class="account-action__label">Edit profile</span>
+            <span class="account-action__chev material-icons">chevron_right</span>
+          </button>
+          @if (buyMeACoffeeUrl) {
+            <a class="account-action account-action--coffee"
+               [href]="buyMeACoffeeUrl" target="_blank" rel="noopener noreferrer">
+              <span class="material-icons">local_cafe</span>
+              <span class="account-action__label">{{ lang.t().navBuyMeACoffee }}</span>
+              <span class="account-action__chev material-icons">open_in_new</span>
+            </a>
+          }
+          <button type="button" class="account-action" (click)="signOut()">
+            <span class="material-icons">logout</span>
+            <span class="account-action__label">{{ lang.t().signOut }}</span>
+          </button>
+          @if (deleteError()) {
+            <div class="account-error" role="alert">{{ deleteError() }}</div>
+          }
+          <button type="button" class="account-action account-action--danger"
+                  [disabled]="deleting()" (click)="showDeleteConfirm.set(true)">
+            <span class="material-icons">delete_forever</span>
+            <span class="account-action__label">{{ lang.t().settingsDeleteAccount }}</span>
+          </button>
+        </div>
+      </section>
+
+      @if (showDeleteConfirm()) {
+        <app-confirm-modal
+          [message]="lang.t().deleteConfirmMessage"
+          [confirmLabel]="lang.t().deleteConfirmLabel"
+          cancelLabel="Cancel"
+          (confirm)="confirmDeleteAccount()"
+          (cancel)="showDeleteConfirm.set(false)" />
+      }
+    }
+
   }
 </div>

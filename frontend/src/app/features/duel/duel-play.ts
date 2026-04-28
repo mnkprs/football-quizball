@@ -20,6 +20,18 @@ import { AnswerFlashComponent } from '../../shared/answer-flash/answer-flash';
 
 /** Seconds to wait before a bot is guaranteed to be matched. */
 const BOT_MATCH_THRESHOLD = 30;
+/** Local clock-tick cadence for re-evaluating the derived countdown. */
+const CLOCK_TICK_INTERVAL_MS = 250;
+/** How long the queue-elapsed seconds counter ticks. */
+const QUEUE_TICK_INTERVAL_MS = 1_000;
+/** Duration of the wrong-answer red shake feedback. */
+const WRONG_FEEDBACK_MS = 1_200;
+/** Duration of the "copied!" badge after invite-code copy. */
+const COPIED_FEEDBACK_MS = 2_000;
+/** Duration of the "you got it" / "opponent answered" full-screen flash. */
+const ANSWER_FLASH_MS = 2_000;
+/** Coalesce resume-refresh triggers (visibility/focus/online) within this window. */
+const RESUME_REFRESH_DEBOUNCE_MS = 500;
 
 @Component({
   selector: 'app-duel-play',
@@ -90,10 +102,13 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
 
   private opponentFlashTimer: ReturnType<typeof setTimeout> | null = null;
   private myFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  private wrongFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
   private queueTimer: ReturnType<typeof setInterval> | null = null;
   private lastQIndex: number | null = null;
   private timeoutFiredForQIndex: number | null = null;
-  private endGameAdTriggered = false;
+  private endGameAdTriggeredForGameId: string | null = null;
+  private lastResumeRefreshAt = 0;
   private readonly visibilityHandler = (): void => {
     if (document.visibilityState === 'visible') this.refreshOnResume();
   };
@@ -108,11 +123,12 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Show end-game ad when duel finishes (guard prevents re-fire)
+    // Show end-game ad when duel finishes (guard prevents re-fire per game)
     effect(() => {
       const phase = this.store.phase();
-      if (phase === 'finished' && !this.endGameAdTriggered) {
-        this.endGameAdTriggered = true;
+      const gameId = this.store.gameId();
+      if (phase === 'finished' && gameId && this.endGameAdTriggeredForGameId !== gameId) {
+        this.endGameAdTriggeredForGameId = gameId;
         const view = this.store.gameView();
         this.analytics.track('game_finished', {
           mode: view?.gameType === 'logo' ? 'logo_duel' : 'duel',
@@ -192,6 +208,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.store.unsubscribeRealtime();
     if (this.opponentFlashTimer) clearTimeout(this.opponentFlashTimer);
     if (this.myFlashTimer) clearTimeout(this.myFlashTimer);
+    if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
     this.stopTick();
     this.stopQueueTimer();
     document.removeEventListener('visibilitychange', this.visibilityHandler);
@@ -202,7 +220,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   private startTick(): void {
     if (this.tickInterval) return;
     this.nowTick.set(Date.now());
-    this.tickInterval = setInterval(() => this.nowTick.set(Date.now()), 250);
+    this.tickInterval = setInterval(() => this.nowTick.set(Date.now()), CLOCK_TICK_INTERVAL_MS);
   }
 
   private stopTick(): void {
@@ -213,8 +231,13 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   }
 
   private refreshOnResume(): void {
+    // Coalesce — visibility/focus/online events can fire in quick succession on
+    // tab-restore; without this we'd issue 3 back-to-back loadGame requests.
+    const now = Date.now();
+    if (now - this.lastResumeRefreshAt < RESUME_REFRESH_DEBOUNCE_MS) return;
+    this.lastResumeRefreshAt = now;
     // Force a tick + re-fetch to immediately reconcile any missed updates.
-    this.nowTick.set(Date.now());
+    this.nowTick.set(now);
     const gameId = this.store.gameId();
     if (gameId && this.store.phase() === 'active') {
       void this.store.loadGame(gameId);
@@ -225,7 +248,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.queueSeconds.set(0);
     this.queueTimer = setInterval(() => {
       this.queueSeconds.update((s) => s + 1);
-    }, 1_000);
+    }, QUEUE_TICK_INTERVAL_MS);
   }
 
   private stopQueueTimer(): void {
@@ -258,7 +281,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     } else {
       // Wrong answer
       this.wrongFeedback.set(true);
-      setTimeout(() => this.wrongFeedback.set(false), 1200);
+      if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
+      this.wrongFeedbackTimer = setTimeout(() => this.wrongFeedback.set(false), WRONG_FEEDBACK_MS);
     }
   }
 
@@ -321,7 +345,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     if (!code) return;
     await this.shareService.copyCode(code);
     this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 2000);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_FEEDBACK_MS);
   }
 
   async shareLink(): Promise<void> {
@@ -353,7 +378,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.opponentFlashTimer = setTimeout(() => {
       this.opponentFlash.set(false);
       this.store.clearAnsweredPhase();
-    }, 2000);
+    }, ANSWER_FLASH_MS);
   }
 
   private showMyFlash(): void {
@@ -362,6 +387,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.myFlashTimer = setTimeout(() => {
       this.myFlash.set(false);
       this.store.clearAnsweredPhase();
-    }, 2000);
+    }, ANSWER_FLASH_MS);
   }
 }
