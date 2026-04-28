@@ -25,6 +25,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { PlatformService } from './core/platform.service';
 import { CrashlyticsService } from './core/crashlytics.service';
+import { ParticleBurstService } from './core/particle-burst.service';
 
 @Component({
   selector: 'app-root',
@@ -52,6 +53,7 @@ export class App implements OnInit, OnDestroy {
   private updateService = inject(UpdateService);
   private platform = inject(PlatformService);
   private crashlytics = inject(CrashlyticsService);
+  private particles = inject(ParticleBurstService);
   isAdminRoute = signal(false);
   private lastUsernameCheckUserId: string | null = null;
 
@@ -126,6 +128,111 @@ export class App implements OnInit, OnDestroy {
       this.swUpdate.checkForUpdate();
     }
     this.initSplash();
+    this.scheduleIdlePrewarm();
+    this.configureNativeKeyboard();
+  }
+
+  /**
+   * iOS-only: hide the keyboard's input accessory bar (the toolbar with
+   * Done / arrow buttons). Two reasons:
+   *
+   * 1. It overlaps the auth modal's submit area on smaller devices.
+   * 2. It's been correlated with first-focus jank — UIKit instantiates the
+   *    accessory view lazily on the first text input focus, which extends
+   *    the freeze window when our heavy-glass auth sheet animates in.
+   *
+   * Best-effort: silently no-ops on Android (the plugin throws), web, or
+   * older Capacitor versions where the API isn't exposed.
+   */
+  private async configureNativeKeyboard(): Promise<void> {
+    if (!this.platform.isIos) return;
+    try {
+      const { Keyboard } = await import('@capacitor/keyboard');
+      await Keyboard.setAccessoryBarVisible({ isVisible: false });
+    } catch {
+      /* plugin unavailable or unsupported on this platform — no-op */
+    }
+  }
+
+  /** Pre-create the fullscreen particle canvas at idle so the first correct-answer
+   *  reveal doesn't pay the cold-start GPU layer alloc. */
+  private idlePrewarmDone = false;
+  private firstGestureCleanup?: () => void;
+  private scheduleIdlePrewarm(): void {
+    if (this.idlePrewarmDone) return;
+    this.idlePrewarmDone = true;
+    // Run particle-canvas prewarm on a hard 200ms tail off first paint rather
+    // than via requestIdleCallback. Onboarding's first answer reveal can land
+    // before idle ever fires (heavy image decode keeps the main thread busy),
+    // and a missed prewarm shows up as the visible 100-300ms hitch on the
+    // first correct/wrong reveal.
+    setTimeout(() => {
+      try { this.particles.prewarm(); } catch { /* prewarm is best-effort */ }
+    }, 200);
+    // Pre-warm WKWebView's text-input infrastructure on first user gesture.
+    // First focus on any <input> inside a WKWebView lazily instantiates the
+    // UITextInput proxy, autocorrect bar, dictation handler, etc. — a 200-600ms
+    // cold cost that lands on whatever modal opens first (typically the auth
+    // sheet). Forcing focus + blur on a hidden offscreen input here amortises
+    // that cost during the first innocuous tap. inputmode="none" + readonly
+    // suppress the soft keyboard so nothing is visible to the user. iOS only —
+    // Android WebView has no equivalent UITextInput cold-start, and Mobile
+    // Safari handles input init differently.
+    if (!this.platform.isIos) return;
+    const onGesture = () => {
+      this.firstGestureCleanup?.();
+      this.firstGestureCleanup = undefined;
+      this.warmNativeTextInput();
+    };
+    document.addEventListener('pointerdown', onGesture, { once: true, passive: true });
+    document.addEventListener('keydown', onGesture, { once: true });
+    this.firstGestureCleanup = () => {
+      document.removeEventListener('pointerdown', onGesture);
+      document.removeEventListener('keydown', onGesture);
+    };
+  }
+
+  /**
+   * Inserts a hidden offscreen <input>, focuses it, then immediately blurs
+   * and removes it. Warms WKWebView's UITextInput stack so the first real
+   * input focus (usually the auth modal email field) doesn't pay the
+   * cold-start cost. inputmode="none" + readonly prevents the soft keyboard
+   * from inflating, and the synchronous-on-microtask blur cancels any UIKit
+   * work that would have shown a keyboard frame.
+   */
+  private warmNativeTextInput(): void {
+    try {
+      const probe = document.createElement('input');
+      probe.type = 'text';
+      probe.readOnly = true;
+      probe.inputMode = 'none';
+      probe.setAttribute('aria-hidden', 'true');
+      probe.tabIndex = -1;
+      probe.style.cssText =
+        'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+      document.body.appendChild(probe);
+      probe.focus({ preventScroll: true });
+      queueMicrotask(() => {
+        probe.blur();
+        probe.remove();
+      });
+    } catch {
+      /* defensive — offscreen probe is best-effort */
+    }
+  }
+
+  private splashHidden = false;
+  private splashBackstopTimer?: ReturnType<typeof setTimeout>;
+  private hideNativeSplashOnce(): void {
+    if (this.splashHidden) return;
+    this.splashHidden = true;
+    if (this.splashBackstopTimer !== undefined) {
+      clearTimeout(this.splashBackstopTimer);
+      this.splashBackstopTimer = undefined;
+    }
+    SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
+      // Plugin not registered (e.g. early dev build) — no-op.
+    });
   }
 
   /**
@@ -134,6 +241,10 @@ export class App implements OnInit, OnDestroy {
    *   through first paint. We hide the web CSS splash immediately (would only
    *   duplicate the native splash) and hide the Capacitor splash on the next
    *   tick, once Angular has rendered the root view.
+   *   `launchAutoHide` is `false` in capacitor.config.ts so the native splash
+   *   stays up until we explicitly hide it — avoiding a white flash on cold
+   *   starts that exceed launchShowDuration. A 4s backstop hides it anyway
+   *   if first render somehow never fires.
    * - Web, deep-linked URL: skip splash — the user wants the destination page.
    * - Web, root URL: show the CSS splash for 2s, fade 600ms, then proceed.
    */
@@ -142,11 +253,12 @@ export class App implements OnInit, OnDestroy {
       this.showSplash.set(false);
       // Defer to the next tick so the first Angular render happens before
       // the native splash fades out — avoids a white flash.
-      queueMicrotask(() => {
-        SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
-          // Plugin not registered (e.g. early dev build) — no-op.
-        });
-      });
+      queueMicrotask(() => this.hideNativeSplashOnce());
+      // Backstop: force-hide after 4s in case first render never completes
+      // (matches launchShowDuration in capacitor.config.ts). Cleared by
+      // hideNativeSplashOnce on the success path and by ngOnDestroy if the
+      // root component is torn down before either fires.
+      this.splashBackstopTimer = setTimeout(() => this.hideNativeSplashOnce(), 4000);
       this.checkOnboarding();
       return;
     }
@@ -168,6 +280,12 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    if (this.splashBackstopTimer !== undefined) {
+      clearTimeout(this.splashBackstopTimer);
+      this.splashBackstopTimer = undefined;
+    }
+    this.firstGestureCleanup?.();
+    this.firstGestureCleanup = undefined;
   }
 
   private checkOnboarding(): void {

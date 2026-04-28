@@ -2,13 +2,11 @@ import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError, retry, timer } from 'rxjs';
 import { ToastService } from './toast.service';
-import { AuthModalService } from './auth-modal.service';
 import { ProService } from './pro.service';
 import { CrashlyticsService } from './crashlytics.service';
 
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const toast = inject(ToastService);
-  const authModal = inject(AuthModalService);
   const pro = inject(ProService);
   const crashlytics = inject(CrashlyticsService);
 
@@ -31,9 +29,13 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         err.error?.error ??
         err.message;
 
-      if (err.status === 401) {
-        authModal.open('session-expired');
-      } else if (err.status === 402) {
+      // 401s used to auto-open the auth sheet (`session-expired`). Removed so
+      // the sheet only opens from explicit user actions — background API calls
+      // (profile reloads, polling, etc.) on home and other surfaces no longer
+      // surface a sign-in modal the user didn't ask for. Callers that need to
+      // gate UI on auth should check AuthService.isLoggedIn() and call
+      // AuthModalService.open() themselves.
+      if (err.status === 402) {
         pro.showUpgradeModal.set(true);
       } else if (err.status === 0) {
         toast.show('Connection lost. Check your network.', 'error');

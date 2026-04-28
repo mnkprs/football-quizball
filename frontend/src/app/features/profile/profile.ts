@@ -13,6 +13,7 @@ import { AchievementsApiService, Achievement } from '../../core/achievements-api
 import { MatchHistoryApiService, MatchHistoryEntry } from '../../core/match-history-api.service';
 import { getEloTier, nextTierThreshold, xpForLevel } from '../../core/elo-tier';
 import { ProfileEditService } from '../../core/profile-edit.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 import { IapService } from '../../core/iap.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
@@ -66,6 +67,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
   pro = inject(ProService);
   lang = inject(LanguageService);
   private router = inject(Router);
+  private authModal = inject(AuthModalService);
   private route = inject(ActivatedRoute);
   private soloApi = inject(SoloApiService);
   private achievementsApi = inject(AchievementsApiService);
@@ -387,7 +389,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
   }
 
   goToLogin(): void {
-    this.router.navigate(['/login']);
+    this.authModal.open();
   }
 
   /** Hero pencil entry point. Top-nav owns the actual edit panel UI. */

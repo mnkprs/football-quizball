@@ -1,21 +1,21 @@
 <div class="app-container" [class.app-container--full]="isAdminRoute()">
   <router-outlet />
-  @defer (when achievementUnlock.showModal()) {
+  @defer (when achievementUnlock.showModal(); prefetch on idle) {
     @if (achievementUnlock.showModal()) {
       <app-achievement-unlock-modal />
     }
   }
-  @defer (when donateService.showModal()) {
+  @defer (when donateService.showModal(); prefetch on idle) {
     @if (donateService.showModal()) {
       <app-donate-modal />
     }
   }
-  @defer (when authModal.isOpen()) {
+  @defer (when authModal.isOpen(); prefetch on idle) {
     @if (authModal.isOpen()) {
       <app-auth-modal />
     }
   }
-  @defer (when usernameModal.isOpen()) {
+  @defer (when usernameModal.isOpen(); prefetch on idle) {
     @if (usernameModal.isOpen()) {
       <app-username-modal />
     }

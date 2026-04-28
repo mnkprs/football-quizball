@@ -58,6 +58,13 @@ export class OnlineGameController {
     return this.service.previewInvite(code);
   }
 
+  /** GET /api/online-games/online-count — Public live count of players currently in a ranked online game.
+   *  Used as social-proof on the home screen. Cached server-side for 15s. */
+  @Get('online-count')
+  getOnlineCount() {
+    return this.service.getOnlineCount();
+  }
+
   /** POST /api/online-games/join — Join a game by invite code */
   @UseGuards(AuthGuard)
   @Post('join')

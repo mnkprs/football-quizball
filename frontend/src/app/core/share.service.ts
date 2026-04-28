@@ -1,6 +1,4 @@
 import { Injectable } from '@angular/core';
-import { Share } from '@capacitor/share';
-import { Clipboard } from '@capacitor/clipboard';
 
 export type ShareMode = 'duel' | 'game' | 'battle-royale' | 'invite';
 
@@ -14,9 +12,22 @@ const DEEP_LINK_SCHEME = 'stepovr://';
 
 @Injectable({ providedIn: 'root' })
 export class ShareService {
+  // Share + Clipboard are user-action-only — keep them out of the initial
+  // bundle until a share/copy actually fires. Promise cached so concurrent
+  // taps share a single dynamic import.
+  private shareModule?: Promise<typeof import('@capacitor/share')>;
+  private clipboardModule?: Promise<typeof import('@capacitor/clipboard')>;
+  private loadShare() {
+    return (this.shareModule ??= import('@capacitor/share'));
+  }
+  private loadClipboard() {
+    return (this.clipboardModule ??= import('@capacitor/clipboard'));
+  }
+
   async shareCode(mode: ShareMode, code: string): Promise<void> {
     const payload = this.buildPayload(mode, code);
     try {
+      const { Share } = await this.loadShare();
       // Note: only `text` is passed (not `url`) — the deep link is already
       // embedded in `text`. Passing both causes WhatsApp/iMessage to show the
       // URL twice (once in body, once as appended URL preview).
@@ -41,6 +52,7 @@ export class ShareService {
 
   async copyCode(code: string): Promise<boolean> {
     try {
+      const { Clipboard } = await this.loadClipboard();
       await Clipboard.write({ string: code });
       return true;
     } catch {
@@ -50,6 +62,7 @@ export class ShareService {
 
   private async copyText(text: string): Promise<void> {
     try {
+      const { Clipboard } = await this.loadClipboard();
       await Clipboard.write({ string: text });
     } catch {
       // final fallback: swallow silently — share sheet already handled primary path

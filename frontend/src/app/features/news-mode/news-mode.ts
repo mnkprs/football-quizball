@@ -7,13 +7,14 @@ import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { LanguageService } from '../../core/language.service';
 import { NewsApiService, NewsQuestion, NewsAnswerResponse } from '../../core/news-api.service';
+import { SoKeyboardAwareDirective } from '../../shared/directives/so-keyboard-aware.directive';
 
 type NewsPhase = 'loading' | 'empty' | 'question' | 'result' | 'finished';
 
 @Component({
   selector: 'app-news-mode',
   standalone: true,
-  imports: [FormsModule, NgOptimizedImage],
+  imports: [FormsModule, NgOptimizedImage, SoKeyboardAwareDirective],
   host: { class: 'news-mode-host' },
   templateUrl: './news-mode.html',
   styleUrl: './news-mode.css',

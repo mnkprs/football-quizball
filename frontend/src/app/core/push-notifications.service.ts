@@ -1,8 +1,7 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, effect, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
-import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
@@ -27,9 +26,19 @@ export class PushNotificationsService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private injector = inject(Injector);
   private base = `${environment.apiUrl}/api/push`;
 
   private initialized = false;
+
+  // Lazy-loaded so the FirebaseMessaging shim only ships when push init
+  // actually runs (native + authenticated). Cache the promise so the
+  // tokenReceived/notificationActionPerformed listeners and unregister
+  // share the same import.
+  private moduleLoader?: Promise<typeof import('@capacitor-firebase/messaging')>;
+  private load(): Promise<typeof import('@capacitor-firebase/messaging')> {
+    return (this.moduleLoader ??= import('@capacitor-firebase/messaging'));
+  }
 
   async init(): Promise<void> {
     if (this.initialized) return;
@@ -39,8 +48,26 @@ export class PushNotificationsService {
     }
 
     await this.auth.sessionReady;
-    if (!this.auth.isLoggedIn()) return;
+    if (!this.auth.isLoggedIn()) {
+      // First app open before sign-up: defer the iOS permission prompt until
+      // the user authenticates instead of silently giving up. Without this,
+      // the prompt only appeared on the *second* app launch (when the
+      // restored session was already present at boot). The effect runs at
+      // most once — it disposes itself the moment it triggers bootstrap().
+      const stop = effect(() => {
+        if (this.auth.isLoggedIn() && !this.initialized) {
+          stop.destroy();
+          void this.bootstrap();
+        }
+      }, { injector: this.injector, allowSignalWrites: true });
+      return;
+    }
 
+    await this.bootstrap();
+  }
+
+  private async bootstrap(): Promise<void> {
+    if (this.initialized) return;
     this.initialized = true;
 
     // Each Capacitor call is wrapped individually so a UNIMPLEMENTED on one
@@ -52,6 +79,7 @@ export class PushNotificationsService {
     // was the culprit.
     let perm: { receive: string } | null = null;
     try {
+      const { FirebaseMessaging } = await this.load();
       perm = await FirebaseMessaging.requestPermissions();
     } catch (err) {
       this.logCapacitorError('requestPermissions', err);
@@ -65,6 +93,7 @@ export class PushNotificationsService {
 
     let token: string | undefined;
     try {
+      const { FirebaseMessaging } = await this.load();
       const result = await FirebaseMessaging.getToken();
       token = result.token;
     } catch (err) {
@@ -77,6 +106,7 @@ export class PushNotificationsService {
     }
 
     try {
+      const { FirebaseMessaging } = await this.load();
       await FirebaseMessaging.addListener('tokenReceived', async (event) => {
         if (event.token) await this.registerToken(event.token);
       });
@@ -85,6 +115,7 @@ export class PushNotificationsService {
     }
 
     try {
+      const { FirebaseMessaging } = await this.load();
       await FirebaseMessaging.addListener('notificationActionPerformed', (event) => {
         const route = (event.notification.data as { route?: string })?.route;
         if (route) {
@@ -115,6 +146,7 @@ export class PushNotificationsService {
   async unregister(): Promise<void> {
     if (!Capacitor.isNativePlatform()) return;
     try {
+      const { FirebaseMessaging } = await this.load();
       const { token } = await FirebaseMessaging.getToken();
       if (token) {
         await firstValueFrom(

@@ -34,8 +34,12 @@ const config: CapacitorConfig = {
       appIdAndroid: 'ca-app-pub-7781323448253047~6079077395',
     },
     SplashScreen: {
-      launchShowDuration: 2000,
-      launchAutoHide: true,
+      // Manual hide from app.ts#initSplash so the native splash stays up
+      // until the first Angular render — avoids a white flash on slower
+      // cold starts where launchAutoHide would fire before the root view
+      // has painted. A safety force-hide kicks in there as a backstop.
+      launchAutoHide: false,
+      launchShowDuration: 4000,
       backgroundColor: '#000000',
       showSpinner: false,
       launchFadeOutDuration: 600,

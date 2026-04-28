@@ -24,19 +24,11 @@
       } @else {
         <!-- PRICING STATE (idle / loading / purchasing / error) -->
         <div class="modal-header">
-          <svg class="modal-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" fill="url(#icon-gradient)" stroke="url(#icon-gradient)" stroke-width="1" stroke-linejoin="round"/>
-            <defs>
-              <linearGradient id="icon-gradient" x1="2" y1="2" x2="22" y2="21">
-                <stop offset="0%" stop-color="#fbbf24"/>
-                <stop offset="40%" stop-color="#f59e0b"/>
-                <stop offset="70%" stop-color="#60a5fa"/>
-                <stop offset="100%" stop-color="#a78bfa"/>
-              </linearGradient>
-            </defs>
-          </svg>
-          <h2 class="modal-title" id="upgrade-title">STEPOVR Pro</h2>
-          <p class="modal-hook">Unlock every mode. No limits.</p>
+          <h2 class="modal-title" id="upgrade-title">
+            <span class="modal-eyebrow type-label-md">STEPOVR PRO</span>
+            <span class="modal-title__benefit">{{ modalTitle }}</span>
+          </h2>
+          <p class="modal-hook">{{ modalHook }}</p>
         </div>
 
         <!-- Pricing cards -->
@@ -76,16 +68,14 @@
           </button>
         </div>
 
-        <!-- Feature list -->
+        <!-- Feature list — context-driven, capped at 4 -->
         <ul class="feature-list">
-          <li class="feature-item feature-item--gold"><span class="check-icon check-icon--gold">&#10003;</span> 1000+ Premium Logos</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Unlimited Duels</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Battle Royale</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Access to your last 100 games </li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Post-match question review</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Personal Performance Analytics</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> Ad-free experience</li>
-          <li class="feature-item"><span class="check-icon">&#10003;</span> All future modes</li>
+          @for (f of contextFeatures; track f.label) {
+            <li class="feature-item" [class.feature-item--gold]="f.gold">
+              <span class="check-icon" [class.check-icon--gold]="f.gold">&#10003;</span>
+              {{ f.label }}
+            </li>
+          }
         </ul>
 
         <!-- Error message -->

@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
-import { AdMob, AdOptions, RewardAdOptions } from '@capacitor-community/admob';
+import type { AdOptions, RewardAdOptions } from '@capacitor-community/admob';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
 import { environment } from '../../environments/environment';
@@ -41,6 +41,15 @@ export class AdService {
   private adLoaded = false;
   private rewardedAdLoaded = false;
 
+  // Lazy-loaded AdMob module — kept out of the web initial bundle so the
+  // Google Mobile Ads JS shim only ships when actually needed (native).
+  // Cache the *promise* (not the resolved module) so concurrent callers
+  // share a single dynamic import.
+  private adMobModule?: Promise<typeof import('@capacitor-community/admob')>;
+  private loadAdMob(): Promise<typeof import('@capacitor-community/admob')> {
+    return (this.adMobModule ??= import('@capacitor-community/admob'));
+  }
+
   private get isFirstSession(): boolean {
     return !localStorage.getItem(FIRST_SESSION_KEY);
   }
@@ -50,6 +59,7 @@ export class AdService {
     if (this.initialized) return;
     if (!Capacitor.isNativePlatform()) return;
 
+    const { AdMob } = await this.loadAdMob();
     await AdMob.initialize({ initializeForTesting: !environment.production });
     this.initialized = true;
     await this.preloadInterstitial();
@@ -104,6 +114,7 @@ export class AdService {
 
     try {
       await this.preloadRewardedAd();
+      const { AdMob } = await this.loadAdMob();
       const reward = await AdMob.showRewardVideoAd();
       this.analytics.track('ad_rewarded_shown', { trigger, reward_type: reward.type, reward_amount: reward.amount });
       // Fire-and-forget preload for next use
@@ -128,6 +139,7 @@ export class AdService {
       if (!this.adLoaded) {
         await this.preloadInterstitial();
       }
+      const { AdMob } = await this.loadAdMob();
       await AdMob.showInterstitial();
       this.lastAdShownAt = Date.now();
       this.questionsSinceLastAd = 0;
@@ -154,6 +166,7 @@ export class AdService {
         : TEST_REWARDED_ANDROID;
 
       const options: RewardAdOptions = { adId };
+      const { AdMob } = await this.loadAdMob();
       await AdMob.prepareRewardVideoAd(options);
       this.rewardedAdLoaded = true;
     } catch {
@@ -174,6 +187,7 @@ export class AdService {
         : TEST_INTERSTITIAL_ANDROID;
 
       const options: AdOptions = { adId };
+      const { AdMob } = await this.loadAdMob();
       await AdMob.prepareInterstitial(options);
       this.adLoaded = true;
     } catch {

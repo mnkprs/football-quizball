@@ -5,6 +5,7 @@ import { LanguageService } from '../../core/language.service';
 import { ParticleBurstService } from '../../core/particle-burst.service';
 import { FeedbackService } from '../../core/feedback.service';
 import { QuestionRevealComponent } from '../question-reveal/question-reveal';
+// FeedbackService is retained only for the no-op tap* haptic stubs called below.
 import { inject } from '@angular/core';
 
 export type GameMode = 'solo' | '2p-local' | '2p-online' | 'mayhem' | 'news' | 'blitz';
@@ -91,21 +92,25 @@ export class GameQuestionComponent {
   private feedback = inject(FeedbackService);
   private elRef = inject(ElementRef);
 
-  // Fire particles on correct reveal, vignette on wrong
+  // Fire particles on correct reveal, vignette on wrong.
+  // Side-effects are deferred via rAF so the option's --correct/--wrong-chosen
+  // class change paints on the next frame BEFORE we run heavy work (canvas
+  // alloc, large box-shadow vignette).
+  // First-reveal cold-start is the slowest path; on subsequent reveals the cost
+  // is negligible but the deferral is still correct.
   private revealEffect = effect(() => {
     const revealing = this.reveal();
     const result = this.revealResult();
     if (!revealing || !result) return;
-    if (result.correct) {
-      // Find the correct option button to use as particle origin
-      const el = this.elRef.nativeElement.querySelector('.gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct');
-      this.particles.burst(el ?? undefined);
-      this.feedback.correctAnswer();
-    } else {
-      // Flash red vignette
-      this.flashVignette();
-      this.feedback.wrongAnswer();
-    }
+    const correct = result.correct;
+    requestAnimationFrame(() => {
+      if (correct) {
+        const el = this.elRef.nativeElement.querySelector('.gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct');
+        this.particles.burst(el ?? undefined);
+      } else {
+        this.flashVignette();
+      }
+    });
   });
 
   private flashVignette(): void {

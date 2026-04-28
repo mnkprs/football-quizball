@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { OnlineGameApiService } from '../../core/online-game-api.service';
 import { AuthService } from '../../core/auth.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 
 @Component({
   selector: 'app-join-invite',
@@ -16,6 +17,7 @@ export class JoinInviteComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private api = inject(OnlineGameApiService);
+  private authModal = inject(AuthModalService);
   auth = inject(AuthService);
 
   loading = signal(true);
@@ -44,7 +46,7 @@ export class JoinInviteComponent implements OnInit {
 
   async join(): Promise<void> {
     if (!this.auth.isLoggedIn()) {
-      this.router.navigate(['/login'], { queryParams: { redirect: `/join/${this.inviteCode()}` } });
+      this.authModal.open('play-online');
       return;
     }
     this.joining.set(true);

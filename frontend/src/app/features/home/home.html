@@ -13,6 +13,20 @@
 <div class="home-page" #homePage>
   <div class="home-content page-stagger">
 
+    <!-- ─── TODAY STRIP (CRO: daily hook for D1 retention) ── -->
+    <button
+      type="button"
+      class="home-today-strip"
+      (click)="goToday()"
+      [attr.aria-label]="lang.t().btnDaily">
+      <span class="home-today-strip__icon material-icons" aria-hidden="true">calendar_today</span>
+      <span class="home-today-strip__body">
+        <span class="home-today-strip__label">{{ lang.t().dailyChallenge }}</span>
+        <span class="home-today-strip__sub">{{ lang.t().btnDaily }}</span>
+      </span>
+      <span class="home-today-strip__chev material-icons" aria-hidden="true">chevron_right</span>
+    </button>
+
     <!-- ─── FEATURED ─────────────────────────────── -->
     <so-mode-card
       title="Logo Quiz"
@@ -25,6 +39,8 @@
     />
 
     <!-- ─── MULTIPLAYER ──────────────────────────── -->
+    <!-- CRO: Online promoted to primary CTA (target audience = ranked-ELO chasers).
+         Live online-count surfaced in primary sub-text as social proof. -->
     <so-multiplayer-card
       [title]="hasActive2PlayerGame() ? lang.t().btn2PlayerResume : lang.t().btn2Player"
       [subtitle]="lang.t().btn2PlayerHint"
@@ -32,10 +48,10 @@
       badgeVariant="accent"
       image="/2-player-mode.png"
       accent="var(--color-accent)"
-      [primary]="{ label: 'Local',  sub: 'Same device', icon: 'smartphone' }"
-      [secondary]="{ label: 'Online', sub: 'Play ranked', icon: 'public' }"
-      (primaryPressed)="go2Player()"
-      (secondaryPressed)="goOnline()"
+      [primary]="{ label: 'Online', sub: onlineSub(), icon: 'public' }"
+      [secondary]="{ label: 'Local', sub: 'Same device', icon: 'smartphone' }"
+      (primaryPressed)="goOnline()"
+      (secondaryPressed)="go2Player()"
     />
 
     <!-- ─── PRO ARENA ────────────────────────────── -->
