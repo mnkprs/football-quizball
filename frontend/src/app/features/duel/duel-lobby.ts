@@ -1,4 +1,5 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, Location, NgOptimizedImage } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -33,6 +34,7 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
   protected pro = inject(ProService);
+  private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   lang = inject(LanguageService);
 
@@ -78,16 +80,19 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   }
 
   private async refreshAll(): Promise<void> {
-    await Promise.all([this.loadGames(), this.loadWinStats(), Promise.resolve(this.loadRank())]);
+    await Promise.all([this.loadGames(), this.loadWinStats(), this.loadRank()]);
   }
 
-  private loadRank(): void {
-    this.leaderboardApi.getMyLeaderboardEntries().subscribe({
-      next: (res) => {
-        const entry = this.isLogoMode() ? res.logoDuelMe : res.duelMe;
-        this.myRank.set(entry?.rank ?? null);
-      },
-    });
+  private async loadRank(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.leaderboardApi.getMyLeaderboardEntries().pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      const entry = this.isLogoMode() ? res.logoDuelMe : res.duelMe;
+      this.myRank.set(entry?.rank ?? null);
+    } catch {
+      // ignore — rank just stays as-is
+    }
   }
 
   private async loadGames(): Promise<void> {

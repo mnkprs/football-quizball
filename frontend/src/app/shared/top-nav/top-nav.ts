@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, computed, signal, effect, HostListener, OnInit, Injector, ElementRef, ViewChild, AfterViewInit, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, computed, signal, effect, HostListener, OnInit, Injector, Input } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { A11yModule } from '@angular/cdk/a11y';
 import { firstValueFrom } from 'rxjs';
@@ -8,47 +8,37 @@ import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { NotificationsApiService } from '../../core/notifications-api.service';
 import { LanguageService } from '../../core/language.service';
-import { ThemeService } from '../../core/theme.service';
 import { ProService } from '../../core/pro.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { ProfileEditService } from '../../core/profile-edit.service';
-import { ConfirmModalComponent } from '../confirm-modal/confirm-modal';
 import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-top-nav',
   standalone: true,
-  imports: [RouterLink, ConfirmModalComponent, NgOptimizedImage, A11yModule],
+  imports: [RouterLink, NgOptimizedImage, A11yModule],
   templateUrl: './top-nav.html',
   styleUrl: './top-nav.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TopNavComponent implements OnInit {
-  /** When false, the visual bar hides but settings/edit modals still render
-   *  so other surfaces (e.g. /profile pencil → ProfileEditService) work. */
+  /** When false, the visual bar hides but the Edit Profile modal still
+   *  renders so other surfaces (e.g. /profile pencil → ProfileEditService)
+   *  can trigger it from anywhere. */
   @Input() showBar = true;
 
   auth = inject(AuthService);
   lang = inject(LanguageService);
-  theme = inject(ThemeService);
   pro = inject(ProService);
   store = inject(ProfileStore);
   readonly notificationsApi = inject(NotificationsApiService);
   private profileEdit = inject(ProfileEditService);
   private authModal = inject(AuthModalService);
-  private router = inject(Router);
   private injector = inject(Injector);
 
   private http = inject(HttpClient);
 
-  settingsOpen = signal(false);
   avatarFailed = signal(false);
-  upgrading = signal(false);
-  showDeleteConfirm = signal(false);
-  deleting = signal(false);
-  deleteError = signal<string | null>(null);
-
-  private settingsTriggerEl: HTMLElement | null = null;
 
   // Edit profile panel
   editPanelOpen = signal(false);
@@ -59,7 +49,6 @@ export class TopNavComponent implements OnInit {
   editError = signal<string | null>(null);
   editSuccess = signal<string | null>(null);
   resetSending = signal(false);
-  readonly buyMeACoffeeUrl = environment.buyMeACoffeeUrl;
 
   tierColor = computed(() => this.store.tier().color);
   tierGlow = computed(() => this.store.tier().glow);
@@ -77,34 +66,11 @@ export class TopNavComponent implements OnInit {
     return typeof fromIdentity === 'string' ? fromIdentity : null;
   });
 
-  displayName = computed(() => {
-    const user = this.auth.user();
-    if (!user) return 'User';
-    const meta = user.user_metadata ?? {};
-    const fromMeta = (meta['username'] as string | undefined) ?? (meta['full_name'] as string | undefined);
-    if (fromMeta) return fromMeta;
-    const profileUsername = this.store.profile()?.username;
-    if (profileUsername && !this.looksLikePrivateRelayId(profileUsername)) return profileUsername;
-    if (user.email && !AuthService.isPrivateRelayEmail(user.email)) return user.email;
-    return 'Player';
-  });
-
-  /** Email shown in the settings panel — hide ugly Apple Hide-My-Email relay addresses. */
-  visibleEmail = computed(() => {
-    const email = this.auth.user()?.email ?? '';
-    return AuthService.isPrivateRelayEmail(email) ? '' : email;
-  });
-
-  private looksLikePrivateRelayId(name: string): boolean {
-    // Hide-My-Email default usernames look like 32+ char hex strings
-    return /^[a-f0-9]{16,}$/i.test(name);
-  }
-
   initials = computed(() => {
-    const name = String(this.displayName());
-    const parts = name.split(/\s+/).filter(Boolean);
+    const name = this.store.profile()?.username ?? this.auth.user()?.email ?? 'Player';
+    const parts = String(name).split(/\s+/).filter(Boolean);
     if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    return name.slice(0, 2).toUpperCase();
+    return String(name).slice(0, 2).toUpperCase();
   });
 
   ngOnInit(): void {
@@ -119,10 +85,8 @@ export class TopNavComponent implements OnInit {
 
     this.notificationsApi.refreshUnreadCount();
 
-    // Other surfaces (profile page hero pencil) request edit via the service.
-    // Fire on every *increment*, not when t > 0 — otherwise once t > 0 the modal
-    // would reopen on every effect re-run (e.g. when auth.isLoggedIn() re-emits
-    // during navigation/session-restore). lastSeen captures the value at setup.
+    // Other surfaces (profile page hero pencil, profile Account section)
+    // request edit via the service. Fire on every *increment* of openTrigger.
     let lastSeen = this.profileEdit.openTrigger();
     effect(() => {
       const t = this.profileEdit.openTrigger();
@@ -136,38 +100,6 @@ export class TopNavComponent implements OnInit {
   }
 
   openAuth(): void { this.authModal.open(); }
-
-  toggleSettings(): void {
-    if (!this.settingsOpen()) {
-      this.settingsTriggerEl = document.activeElement as HTMLElement;
-    }
-    this.settingsOpen.update(v => !v);
-    if (this.settingsOpen() && this.auth.isLoggedIn()) {
-      this.pro.ensureLoaded();
-    }
-  }
-
-  closeSettings(): void {
-    this.settingsOpen.set(false);
-    this.editPanelOpen.set(false);
-    this.deleteError.set(null);
-    this.settingsTriggerEl?.focus();
-    this.settingsTriggerEl = null;
-  }
-
-  upgrade(): void {
-    this.pro.showUpgradeModal.set(true);
-  }
-
-  managePlan(): void {
-    this.pro.showUpgradeModal.set(true);
-  }
-
-  async signOut(): Promise<void> {
-    this.closeSettings();
-    await this.auth.signOut();
-    this.router.navigate(['/']);
-  }
 
   openEditPanel(): void {
     this.editUsername = this.store.profile()?.username ?? '';
@@ -239,34 +171,10 @@ export class TopNavComponent implements OnInit {
     }
   }
 
-  async confirmDeleteAccount(): Promise<void> {
-    this.deleting.set(true);
-    this.deleteError.set(null);
-    try {
-      const token = this.auth.accessToken();
-      await firstValueFrom(
-        this.http.delete(`${environment.apiUrl}/api/profile/account`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-      );
-      await this.auth.signOut();
-      this.closeSettings();
-      this.router.navigate(['/']);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete account. Please try again.';
-      this.deleteError.set(msg);
-    } finally {
-      this.deleting.set(false);
-      this.showDeleteConfirm.set(false);
-    }
-  }
-
   @HostListener('document:keydown.escape')
   onEscape(): void {
     if (this.editPanelOpen()) {
       this.closeEditPanel();
-      return;
     }
-    this.closeSettings();
   }
 }

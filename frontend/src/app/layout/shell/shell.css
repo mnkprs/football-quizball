@@ -13,6 +13,13 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* Reserve safe-area-inset-top here ONLY when the top-nav is hidden
+     (e.g., in-game phases). When the top-nav is visible, the page itself
+     reserves space via --top-nav-reserve (= 3.75rem + safe-area-inset-top),
+     so adding the inset here too would double-count it and leave a gap
+     between the top-nav and the page (notched iOS only). The
+     .shell-main--no-top-pad modifier (toggled in shell.html when the
+     top-nav is visible) opts out of this padding. */
   padding-top: env(safe-area-inset-top, 0px);
   /* Bottom-nav reservation lives in --bottom-nav-reserve (tokens.css).
      Single source of truth — feature screens must NOT add their own. */

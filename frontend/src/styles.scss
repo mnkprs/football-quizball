@@ -78,9 +78,13 @@ body {
 }
 
 /* =============================================
-   Global brand text — mirrors .top-nav__brand.
-   Use this class wherever "STEPOVR." appears
-   outside of the top nav.
+   Global brand wordmark — used wherever "STEPOVR." appears
+   (top-nav, splash, setup, join-invite).
+
+   Refined treatment: a single static text-shadow gives the wordmark a
+   subtle pressed-into-glass depth without animating. The 9s color-cycle
+   loop was decorative noise and has been removed; nothing on a primary
+   chrome surface should pulse forever.
    ============================================= */
 .brand-text {
   font-family: var(--font-display);
@@ -89,52 +93,9 @@ body {
   letter-spacing: 0.04em;
   font-style: italic;
   color: #f0f0f0;
-  animation: brandChromeReflect 9s ease-in-out infinite;
-}
-
-@keyframes brandChromeReflect {
-  0%, 100% {
-    color: #f0f0f0;
-    text-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.7),
-      0 1px 0 rgba(110, 110, 110, 0.5),
-      0 2px 1px rgba(0, 0, 0, 0.35),
-      0 3px 6px rgba(0, 0, 0, 0.45);
-  }
-  25% {
-    color: #f8f8f8;
-    text-shadow:
-      -1px -1px 0 rgba(255, 255, 255, 0.85),
-      1px 1px 0 rgba(100, 100, 100, 0.4),
-      2px 2px 1px rgba(0, 0, 0, 0.3),
-      3px 3px 7px rgba(0, 0, 0, 0.4);
-  }
-  50% {
-    color: #ffffff;
-    text-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.9),
-      0 1px 0 rgba(90, 90, 90, 0.35),
-      0 2px 2px rgba(0, 0, 0, 0.25),
-      0 4px 10px rgba(255, 255, 255, 0.08),
-      0 3px 6px rgba(0, 0, 0, 0.4);
-  }
-  75% {
-    color: #f8f8f8;
-    text-shadow:
-      1px -1px 0 rgba(255, 255, 255, 0.85),
-      -1px 1px 0 rgba(100, 100, 100, 0.4),
-      -2px 2px 1px rgba(0, 0, 0, 0.3),
-      -3px 3px 7px rgba(0, 0, 0, 0.4);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .brand-text {
-    animation: none;
-    text-shadow:
-      0 -1px 0 rgba(255, 255, 255, 0.7),
-      0 1px 0 rgba(110, 110, 110, 0.5),
-      0 2px 1px rgba(0, 0, 0, 0.35),
-      0 3px 6px rgba(0, 0, 0, 0.45);
-  }
+  text-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.7),
+    0 1px 0 rgba(110, 110, 110, 0.5),
+    0 2px 1px rgba(0, 0, 0, 0.35),
+    0 3px 6px rgba(0, 0, 0, 0.45);
 }

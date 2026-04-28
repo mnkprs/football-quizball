@@ -32,7 +32,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         err.message;
 
       if (err.status === 401) {
-        authModal.open();
+        authModal.open('session-expired');
       } else if (err.status === 402) {
         pro.showUpgradeModal.set(true);
       } else if (err.status === 0) {

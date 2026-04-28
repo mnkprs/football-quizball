@@ -1,23 +1,39 @@
 <div class="app-container" [class.app-container--full]="isAdminRoute()">
   <router-outlet />
-  @if (achievementUnlock.showModal()) {
-    <app-achievement-unlock-modal />
+  @defer (when achievementUnlock.showModal()) {
+    @if (achievementUnlock.showModal()) {
+      <app-achievement-unlock-modal />
+    }
   }
-  @if (donateService.showModal()) {
-    <app-donate-modal />
+  @defer (when donateService.showModal()) {
+    @if (donateService.showModal()) {
+      <app-donate-modal />
+    }
   }
-  @if (authModal.isOpen()) {
-    <app-auth-modal />
+  @defer (when authModal.isOpen()) {
+    @if (authModal.isOpen()) {
+      <app-auth-modal />
+    }
   }
-  @if (usernameModal.isOpen()) {
-    <app-username-modal />
+  @defer (when usernameModal.isOpen()) {
+    @if (usernameModal.isOpen()) {
+      <app-username-modal />
+    }
   }
 </div>
-<app-offline-banner />
+@defer (on idle) {
+  <app-offline-banner />
+}
 <app-toast />
-<app-force-update-banner />
-<app-level-up-overlay />
-<app-tier-promotion-overlay />
+@defer (on idle) {
+  <app-force-update-banner />
+}
+@defer (on idle) {
+  <app-level-up-overlay />
+}
+@defer (on idle) {
+  <app-tier-promotion-overlay />
+}
 
 @if (showSplash()) {
   <div class="splash-overlay" [class.fading]="splashFading()">

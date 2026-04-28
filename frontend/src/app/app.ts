@@ -29,6 +29,9 @@ import { CrashlyticsService } from './core/crashlytics.service';
 @Component({
   selector: 'app-root',
   standalone: true,
+  // NOTE: Modal/overlay components below are referenced inside @defer blocks in
+  // app.html. Angular's compiler detects @defer-only usage and code-splits them
+  // out of the initial bundle automatically — they must remain in `imports:`.
   imports: [RouterOutlet, DonateModalComponent, AuthModalComponent, UsernameModalComponent, AchievementUnlockModalComponent, ToastComponent, NgOptimizedImage, ForceUpdateBannerComponent, LevelUpOverlayComponent, TierPromotionOverlayComponent, OfflineBannerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',

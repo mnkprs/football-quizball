@@ -102,7 +102,7 @@ export class NewsModeComponent implements OnInit, OnDestroy {
       // is replaced here with a deliberate, loggable equivalent. Without this
       // branch the user would land in the 'empty' state with no sign-in CTA.
       if (!this.auth.isLoggedIn()) {
-        this.authModal.open();
+        this.authModal.open('play-news');
         this.phase.set('empty');
         return;
       }

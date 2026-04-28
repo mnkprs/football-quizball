@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DecimalPipe, UpperCasePipe, PercentPipe } from '@angular/common';
+import { DecimalPipe, UpperCasePipe, PercentPipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { BattleRoyaleStore } from '../battle-royale/battle-royale.store';
@@ -43,6 +43,15 @@ import { ToastService } from '../../core/toast.service';
 
 type Phase = 'idle' | 'loading' | 'question' | 'finished';
 type SubMode = 'solo' | 'duel' | 'royale';
+
+/** Animation timings (ms) used by pulseHeaderAnimations. */
+const ANIM_ELO_BUMP_MS = 400;
+const ANIM_DELTA_REFRESH_MS = 350;
+const ANIM_SCORE_TICK_MS = 300;
+const ANIM_BORDER_GLOW_STRONG_MS = 750;
+const ANIM_BORDER_GLOW_MS = 550;
+/** Per-question countdown for solo logo quiz. */
+const QUESTION_TIME_SECONDS = 30;
 
 @Component({
   selector: 'app-logo-quiz',
@@ -79,6 +88,7 @@ export class LogoQuizComponent implements OnDestroy {
   private tierPromotion = inject(TierPromotionService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private location = inject(Location);
   private queueState = inject(QueueStateService);
   private toast = inject(ToastService);
   lang = inject(LanguageService);
@@ -153,9 +163,10 @@ export class LogoQuizComponent implements OnDestroy {
   reportDisabled = this.reportCooldown.disabled;
   problemReported = this.reportCooldown.reported;
 
-  // Mastery upsell
+  // Mastery upsell. Cached at startup — read on every answer otherwise.
   showMasteryUpsell = signal(false);
   private readonly MASTERY_DISMISSED_KEY = 'logo_mastery_upsell_dismissed';
+  private masteryDismissed = signal(false);
 
   // Hardcore mode
   hardcoreMode = signal(false);
@@ -176,7 +187,7 @@ export class LogoQuizComponent implements OnDestroy {
   showRoyaleSheet = signal(false);
   royaleLoading = signal(false);
   royaleError = signal<string | null>(null);
-  royaleInviteCode = '';
+  royaleInviteCode = signal('');
   openRoyaleSheet(): void { this.showRoyaleSheet.set(true); this.royaleError.set(null); }
   closeRoyaleSheet(): void { this.showRoyaleSheet.set(false); }
   async royaleCreatePrivate(): Promise<void> {
@@ -192,7 +203,7 @@ export class LogoQuizComponent implements OnDestroy {
     }
   }
   async royaleJoinByCode(): Promise<void> {
-    const code = this.royaleInviteCode.trim().toUpperCase();
+    const code = this.royaleInviteCode().trim().toUpperCase();
     if (!code) return;
     this.royaleLoading.set(true);
     this.royaleError.set(null);
@@ -255,6 +266,8 @@ export class LogoQuizComponent implements OnDestroy {
   deltaRefreshed = signal(false);
   borderGlow = signal<'' | 'glow' | 'glow-strong'>('');
   private previousTier = signal<string>('');
+  /** Pending pulse-animation timers — cleared on destroy to avoid stale signal writes. */
+  private pulseTimers: Array<ReturnType<typeof setTimeout>> = [];
 
   // Timer
   private timer = createGameTimer();
@@ -284,6 +297,12 @@ export class LogoQuizComponent implements OnDestroy {
   });
 
   constructor() {
+    // Cache localStorage read once at startup. Wrapped in try/catch because
+    // Capacitor private mode / iframes can throw on access.
+    try {
+      this.masteryDismissed.set(localStorage.getItem(this.MASTERY_DISMISSED_KEY) === 'true');
+    } catch { /* ignore */ }
+
     // Lobby = bottom nav visible + top nav bar visible. Other phases = hide both.
     effect(() => {
       const inLobby = this.phase() === 'idle';
@@ -388,6 +407,8 @@ export class LogoQuizComponent implements OnDestroy {
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
+    for (const t of this.pulseTimers) clearTimeout(t);
+    this.pulseTimers.length = 0;
   }
 
   async startPlaying(): Promise<void> {
@@ -412,9 +433,11 @@ export class LogoQuizComponent implements OnDestroy {
       const q = await firstValueFrom(this.api.getQuestion(diff, hc));
       this.currentQuestion.set(q);
       this.phase.set('question');
-      this.timer.start(30, () => void this.onTimeout());
-    } catch (err: any) {
-      this.error.set(err?.error?.message ?? 'No more questions available');
+      this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
+    } catch (err: unknown) {
+      const msg = (err as { error?: { message?: string } })?.error?.message
+        ?? 'No more questions available';
+      this.error.set(msg);
       this.phase.set('finished');
     } finally {
       this.loading.set(false);
@@ -430,28 +453,9 @@ export class LogoQuizComponent implements OnDestroy {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
       );
-
-      this.questionsAnswered.update(v => v + 1);
-      if (result.correct) this.correctAnswers.update(v => v + 1);
-      this.currentElo.set(result.elo_after);
-
-      this.revealResultData.set({
-        correct: result.correct,
-        correct_answer: result.correct_answer,
-        user_answer: answer,
-        elo_change: result.elo_change,
-        elo_after: result.elo_after,
-        // Revealed by the server only on the POST /answer response — it is
-        // intentionally absent from the pre-answer GET /question payload.
-        original_image_url: result.original_image_url,
-      });
-      this.revealing.set(true);
-      this.pulseHeaderAnimations(result.correct);
-      if (result.elo_capped && !localStorage.getItem(this.MASTERY_DISMISSED_KEY)) {
-        this.showMasteryUpsell.set(true);
-      }
+      this.applyAnswerResult(result, answer, false);
       await this.adService.onAnswerSubmitted();
-    } catch (err: any) {
+    } catch {
       this.error.set('Failed to submit answer');
     }
   }
@@ -465,30 +469,47 @@ export class LogoQuizComponent implements OnDestroy {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, 'TIMEOUT', true, this.hardcoreMode()),
       );
-
-      this.questionsAnswered.update(v => v + 1);
-      this.currentElo.set(result.elo_after);
-
-      this.revealResultData.set({
-        correct: false,
-        correct_answer: result.correct_answer,
-        timed_out: true,
-        elo_change: result.elo_change,
-        elo_after: result.elo_after,
-        original_image_url: result.original_image_url,
-      });
-      this.revealing.set(true);
-      this.pulseHeaderAnimations(false);
-      if (result.elo_capped && !localStorage.getItem(this.MASTERY_DISMISSED_KEY)) {
-        this.showMasteryUpsell.set(true);
-      }
+      this.applyAnswerResult(result, undefined, true);
     } catch {
       this.error.set('Failed to submit timeout');
     }
   }
 
+  /**
+   * Shared post-answer pipeline for both submitAnswer and onTimeout.
+   * Updates counters, ELO, reveal data, fires animations, and surfaces the
+   * mastery upsell if the backend signals the ELO is capped.
+   */
+  private applyAnswerResult(
+    result: Awaited<ReturnType<LogoQuizApiService['submitAnswer']> extends import('rxjs').Observable<infer R> ? R : never>,
+    userAnswer: string | undefined,
+    timedOut: boolean,
+  ): void {
+    this.questionsAnswered.update(v => v + 1);
+    if (result.correct) this.correctAnswers.update(v => v + 1);
+    this.currentElo.set(result.elo_after);
+
+    this.revealResultData.set({
+      correct: result.correct,
+      correct_answer: result.correct_answer,
+      user_answer: userAnswer,
+      timed_out: timedOut || undefined,
+      elo_change: result.elo_change,
+      elo_after: result.elo_after,
+      // Revealed by the server only on the POST /answer response — it is
+      // intentionally absent from the pre-answer GET /question payload.
+      original_image_url: result.original_image_url,
+    });
+    this.revealing.set(true);
+    this.pulseHeaderAnimations(result.correct);
+    if (result.elo_capped && !this.masteryDismissed()) {
+      this.showMasteryUpsell.set(true);
+    }
+  }
+
   dismissMasteryUpsell(): void {
-    localStorage.setItem(this.MASTERY_DISMISSED_KEY, 'true');
+    try { localStorage.setItem(this.MASTERY_DISMISSED_KEY, 'true'); } catch { /* ignore */ }
+    this.masteryDismissed.set(true);
     this.showMasteryUpsell.set(false);
   }
 
@@ -514,29 +535,31 @@ export class LogoQuizComponent implements OnDestroy {
     await this.adService.onGameEnd();
     this.adService.markFirstSessionComplete();
     if (this.auth.user()) {
-      this.api.checkAchievements(this.correctAnswers()).subscribe({
-        next: (res) => {
-          if (res.newly_unlocked?.length) {
-            this.achievementUnlock.show(res.newly_unlocked);
-          }
-        },
-      });
+      this.api.checkAchievements(this.correctAnswers())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => {
+            if (res.newly_unlocked?.length) {
+              this.achievementUnlock.show(res.newly_unlocked);
+            }
+          },
+        });
     }
   }
 
   private pulseHeaderAnimations(correct: boolean): void {
     // ELO bump — always fires since ELO always changes
     this.eloBumped.set(true);
-    setTimeout(() => this.eloBumped.set(false), 400);
+    this.pulseTimers.push(setTimeout(() => this.eloBumped.set(false), ANIM_ELO_BUMP_MS));
 
     // Delta refresh — re-trigger pop on subsequent answers
     this.deltaRefreshed.set(true);
-    setTimeout(() => this.deltaRefreshed.set(false), 350);
+    this.pulseTimers.push(setTimeout(() => this.deltaRefreshed.set(false), ANIM_DELTA_REFRESH_MS));
 
     // Score tick — only on correct answers
     if (correct) {
       this.scoreTicked.set(true);
-      setTimeout(() => this.scoreTicked.set(false), 300);
+      this.pulseTimers.push(setTimeout(() => this.scoreTicked.set(false), ANIM_SCORE_TICK_MS));
     }
 
     // Tier promotion check — fires the shared TierPromotionOverlay (see app.html).
@@ -545,12 +568,12 @@ export class LogoQuizComponent implements OnDestroy {
     if (prev && newTier.tier !== prev) {
       const eloGained = this.currentElo() - this.startElo();
       this.borderGlow.set('glow-strong');
-      setTimeout(() => this.borderGlow.set(''), 750);
+      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_STRONG_MS));
       this.tierPromotion.show(newTier, Math.max(1, eloGained));
     } else {
       // Normal ELO change — subtle border glow
       this.borderGlow.set('glow');
-      setTimeout(() => this.borderGlow.set(''), 550);
+      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_MS));
     }
     this.previousTier.set(newTier.tier);
   }
@@ -565,7 +588,10 @@ export class LogoQuizComponent implements OnDestroy {
 
   goHome(): void {
     this.timer.stop();
-    window.history.back();
+    // Use the Location service rather than window.history.back() — keeps the
+    // SPA's router state coherent (e.g., scroll restoration, view-transition
+    // hooks).
+    this.location.back();
   }
 
 }

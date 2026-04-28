@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, computed, effect, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ElementRef, inject, signal, computed, effect, OnDestroy, viewChild, ChangeDetectionStrategy, afterNextRender, Injector } from '@angular/core';
 import { DecimalPipe, NgOptimizedImage, UpperCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -49,6 +49,7 @@ export class SoloComponent implements OnDestroy {
   private levelUpService = inject(LevelUpService);
   private tierPromotion = inject(TierPromotionService);
   private shellUi = inject(ShellUiService);
+  private injector = inject(Injector);
   lang = inject(LanguageService);
 
   phase = signal<SoloPhase>('idle');
@@ -60,7 +61,7 @@ export class SoloComponent implements OnDestroy {
     return profile.rank ?? null;
   });
 
-  @ViewChild('finishedHeading') finishedHeading?: ElementRef<HTMLElement>;
+  finishedHeading = viewChild<ElementRef<HTMLElement>>('finishedHeading');
 
   constructor() {
     effect(() => {
@@ -68,17 +69,17 @@ export class SoloComponent implements OnDestroy {
       this.shellUi.hideBottomNav.set(!inLobby);
       this.shellUi.showTopNavBar.set(inLobby);
     });
-    effect(() => {
-      if (this.phase() === 'finished' && !this.achievementUnlock.showModal()) {
-        if (!this.pro.isPro()) this.pro.showUpgradeModal.set(true);
-      }
-    });
     // a11y: pull screen-reader focus onto the finished-session heading when
     // phase transitions question -> finished. Without this, focus sits on the
     // now-removed answer button and falls to <body>, losing context.
+    let lastPhaseForFocus: SoloPhase | null = null;
     effect(() => {
-      if (this.phase() !== 'finished') return;
-      queueMicrotask(() => this.finishedHeading?.nativeElement.focus());
+      const p = this.phase();
+      const wasFinished = lastPhaseForFocus === 'finished';
+      lastPhaseForFocus = p;
+      if (p === 'finished' && !wasFinished) {
+        afterNextRender(() => this.finishedHeading()?.nativeElement.focus(), { injector: this.injector });
+      }
     });
     // Load profile to get rank (only if logged in)
     if (this.auth.isLoggedIn()) {
@@ -107,6 +108,7 @@ export class SoloComponent implements OnDestroy {
   bestStreak = signal(0);
   lastXpGain = signal<{ amount: number; streak?: number } | null>(null);
   private xpGainTimeout?: ReturnType<typeof setTimeout>;
+  private destroyed = false;
 
   currentQuestion = signal<NextQuestionResponse | null>(null);
   lastResult = signal<AnswerResponse | null>(null);
@@ -162,7 +164,7 @@ export class SoloComponent implements OnDestroy {
 
   async startSession(): Promise<void> {
     if (!this.auth.isLoggedIn()) {
-      this.authModal.open();
+      this.authModal.open('play-solo');
       return;
     }
     this.adService.resetQuestionCounter();
@@ -209,6 +211,7 @@ export class SoloComponent implements OnDestroy {
     this.eloBumping.set(true);
 
     const step = (now: number) => {
+      if (this.destroyed) return;
       const elapsed = now - start;
       const progress = Math.min(elapsed / duration, 1);
       // ease-out-quart
@@ -327,6 +330,12 @@ export class SoloComponent implements OnDestroy {
       accuracy: this.accuracy(),
     });
     this.phase.set('finished');
+    // Trigger upgrade modal at the explicit "session ended" moment rather than
+    // via an effect on phase — keeps side-effects intentional and avoids
+    // re-firing if phase happens to be set elsewhere.
+    if (!this.pro.isPro() && !this.achievementUnlock.showModal()) {
+      this.pro.showUpgradeModal.set(true);
+    }
     await this.adService.onGameEnd();
     this.adService.markFirstSessionComplete();
   }
@@ -372,6 +381,8 @@ export class SoloComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
     this.timer.destroy();
     this.reportCooldown.destroy();
     this.shellUi.hideBottomNav.set(false);

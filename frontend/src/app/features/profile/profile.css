@@ -426,3 +426,56 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 0.625rem;
 }
+
+/* ── Account actions ──────────────────────
+   Folded in from the old top-nav cog. List of scoped account actions. */
+.account-section { margin-bottom: 2rem; }
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.account-action {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
+  color: var(--color-fg);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.account-action:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.18); }
+.account-action:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.account-action .material-icons { font-size: 1.25rem; color: var(--color-fg-muted); }
+.account-action__label { flex: 1; }
+.account-action__chev { font-size: 1.125rem !important; opacity: 0.5; }
+
+.account-action--pro { border-color: rgba(230, 168, 0, 0.35); }
+.account-action--pro .material-icons:first-child { color: var(--color-pro, #e6a800); }
+
+.account-action--coffee { color: #fbbf24; }
+.account-action--coffee .material-icons:first-child { color: #fbbf24; }
+
+.account-action--danger { color: var(--color-red); border-color: rgba(239,68,68,0.18); }
+.account-action--danger:hover { background: rgba(239,68,68,0.06); border-color: rgba(239,68,68,0.32); }
+.account-action--danger .material-icons:first-child { color: var(--color-red); }
+
+.account-error {
+  font-size: var(--text-sm);
+  color: var(--color-error);
+  background: rgba(179, 38, 30, 0.1);
+  border: 1px solid rgba(179, 38, 30, 0.2);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}

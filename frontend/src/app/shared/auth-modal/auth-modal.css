@@ -1,3 +1,9 @@
+/* =========================================================
+   Auth bottom sheet — aligned with DESIGN.md (Floodlit Arena)
+   - Glass surface, neon glow CTA, ghost borders, design tokens
+   - GPU-friendly motion (transform/opacity), paint containment
+   ========================================================= */
+
 :host {
   position: fixed;
   inset: 0;
@@ -5,29 +11,53 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: am-in 0.2s ease;
+  /* Lifts the sheet above the soft keyboard on Android (set from TS via Keyboard plugin). */
+  padding-bottom: var(--kb-height, 0px);
+  transition: padding-bottom var(--anim-reveal, 200ms) var(--ease-out-quart);
+  animation: am-fade-in 180ms ease-out;
 }
 
-@keyframes am-in {
+@keyframes am-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 
+/* ---- Backdrop: heavy glass blur over the app ---- */
 .auth-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
+/* ---- Sheet ---- */
 .auth-modal-sheet {
   position: relative;
   width: 100%;
-  max-width: var(--content-narrow-width);
-  background: var(--color-card, #1a1a1a);
+  max-width: var(--content-narrow-width, var(--app-max-width, 480px));
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  padding: 2rem 1.5rem 3rem;
-  animation: am-slide 0.3s var(--ease-out-quart);
+  padding: 1.5rem 1.25rem 2.25rem;
+
+  /* Glass surface (per DESIGN.md "Glassmorphism" + "Ambient Shadows") */
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur) saturate(140%);
+  -webkit-backdrop-filter: var(--glass-blur) saturate(140%);
+  /* Top edge highlight only — boundary via tonal shift, not opaque border */
+  box-shadow:
+    inset 0 1px 0 var(--glass-border-strong),
+    0 -8px 40px rgba(0, 0, 0, 0.45);
+
+  /* Cap height + internal scroll so content stays reachable when keyboard is up. */
+  max-height: calc(100dvh - var(--kb-height, 0px) - 1rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+
+  /* Paint isolation — prevents the rest of the page from re-painting during animation. */
+  contain: layout paint;
+  will-change: transform;
+  animation: am-slide 350ms var(--ease-out-spring) both;
 }
 
 @keyframes am-slide {
@@ -35,28 +65,42 @@
   to   { transform: translateY(0); }
 }
 
+/* ---- Grabber (iOS-style drag handle) ---- */
+.auth-modal-grabber {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 1rem;
+  border-radius: var(--radius-full);
+  background: var(--glass-border-strong);
+}
+
+/* ---- Close button (glass chip) ---- */
 .auth-modal-close {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  display: flex;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
+  background: var(--glass-bg-subtle);
+  color: var(--color-muted-foreground);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
+              color var(--anim-feedback, 150ms) var(--ease-out-quart),
+              transform var(--anim-tap, 100ms) var(--ease-out-quart);
 }
+.auth-modal-close:hover { background: var(--color-surface-high); color: var(--color-foreground); }
+.auth-modal-close:active { transform: scale(0.92); }
 
-.auth-modal-close:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-}
-
+/* ---- Body layout ---- */
 .auth-modal-body {
   display: flex;
   flex-direction: column;
@@ -65,30 +109,33 @@
 
 .auth-modal-header {
   text-align: center;
-}
-
-.auth-modal-icon {
-  font-size: 2.5rem;
-  margin-bottom: 0.75rem;
+  padding: 0.25rem 0 0.25rem;
 }
 
 .auth-modal-title {
-  font-size: 1.375rem;
-  font-weight: 800;
+  /* Title-lg per DESIGN.md typography scale: Inter 600 / 22px / 1.25 */
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: var(--text-title-lg, 1.375rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
   margin: 0 0 0.375rem;
-  color: var(--mat-sys-on-surface, #fff);
 }
 
 .auth-modal-subtitle {
-  font-size: 0.875rem;
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-weight: 400;
+  font-size: var(--text-body-md, 0.875rem);
+  line-height: 1.5;
   color: var(--color-muted-foreground);
   margin: 0;
-  line-height: 1.5;
 }
 
+/* ---- Tabs (segmented control on subtle glass) ---- */
 .auth-tabs {
   display: flex;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--glass-bg-subtle);
   border-radius: var(--radius-lg);
   padding: 0.25rem;
   gap: 0.25rem;
@@ -96,23 +143,28 @@
 
 .auth-tab {
   flex: 1;
-  padding: 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
   border: none;
   background: transparent;
   color: var(--color-muted-foreground);
-  font-size: 0.9rem;
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
   font-weight: 600;
+  font-size: var(--text-body-md, 0.875rem);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
+              color var(--anim-feedback, 150ms) var(--ease-out-quart);
 }
 
+/* Active tab — tonal step, no drop shadow (anti-slop) */
 .auth-tab--active {
-  background: var(--color-card, #1a1a1a);
-  color: var(--color-foreground, #fff);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  background: var(--color-surface-high);
+  color: var(--color-foreground);
 }
 
+/* ---- Form ---- */
 .auth-form {
   display: flex;
   flex-direction: column;
@@ -122,152 +174,366 @@
 .auth-input {
   width: 100%;
   padding: 0.875rem 1rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-border, rgba(255,255,255,0.12));
-  border-radius: var(--radius-lg);
-  color: var(--color-foreground, #fff);
-  font-size: 0.9375rem;
+  background: var(--color-surface-low);
+  /* Ghost border per anti-slop rule (15% opacity, never opaque 1px) */
+  border: none;
+  box-shadow: var(--ghost-border);
+  border-radius: var(--radius-md);
+  color: var(--color-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  /* Must be >= 16px on iOS to prevent auto-zoom on focus (WKWebView behavior). */
+  font-size: 16px;
   outline: none;
-  transition: border-color 0.15s;
   box-sizing: border-box;
+  transition: box-shadow var(--anim-feedback, 150ms) var(--ease-out-quart),
+              background var(--anim-feedback, 150ms) var(--ease-out-quart);
 }
+
+.auth-input::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
 
 .auth-input:focus {
-  border-color: var(--color-accent);
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 2px var(--color-accent),
+    0 0 0 4px var(--color-accent-bg);
 }
 
+/* ---- Primary CTA (gradient + neon glow per DESIGN.md) ---- */
 .auth-submit-btn {
   width: 100%;
-  padding: 0.9rem 1.5rem;
-  background: var(--color-accent);
-  color: #000;
-  border: none;
-  border-radius: 0.875rem;
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity 0.15s;
   min-height: 3.25rem;
-  margin-top: 0.125rem;
+  padding: 0.9rem 1.5rem;
+  margin-top: 0.25rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dim) 100%);
+  color: var(--color-accent-foreground); /* WHITE — fixes contrast vs previous black */
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: var(--text-label-lg, 0.875rem);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: var(--neon-glow);
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow var(--anim-feedback, 150ms) var(--ease-out-quart),
+              transform var(--anim-tap, 100ms) var(--ease-out-quart),
+              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
 }
+
+.auth-submit-btn:hover:not(:disabled) {
+  box-shadow: var(--floodlit-glow), var(--neon-glow);
+}
+.auth-submit-btn:active:not(:disabled) { transform: scale(0.97); }
 
 .auth-submit-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 
-.auth-submit-btn:hover:not(:disabled) {
-  opacity: 0.88;
-}
-
+/* ---- Divider (soft, glass-edge tone) ---- */
 .auth-divider {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  margin: 0.25rem 0;
 }
 
 .auth-divider-line {
   flex: 1;
   height: 1px;
-  background: var(--color-border, rgba(255,255,255,0.12));
+  background: var(--glass-border);
 }
 
 .auth-divider-text {
-  font-size: 0.8125rem;
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-md, 0.75rem);
   color: var(--color-muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
-.auth-google-btn {
-  width: 100%;
-  padding: 1rem 1.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: 0.875rem;
-  color: var(--color-foreground);
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.auth-google-btn:hover:not(:disabled) {
-  background: var(--color-muted);
-}
-
-.auth-google-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.auth-google-icon {
-  flex-shrink: 0;
-}
-
+/* ---- Secondary OAuth buttons (glass chips, ghost border) ---- */
+.auth-google-btn,
 .auth-apple-btn {
   width: 100%;
-  padding: 1rem 1.5rem;
-  display: flex;
+  min-height: 3.25rem;
+  padding: 0.9rem 1.5rem;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  background: #000;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 0.875rem;
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 500;
+  gap: 0.625rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: var(--text-body-lg, 1rem);
   cursor: pointer;
-  transition: opacity 0.2s;
   -webkit-tap-highlight-color: transparent;
-  margin-top: 0.5rem;
+  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
+              transform var(--anim-tap, 100ms) var(--ease-out-quart),
+              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
 }
+
+.auth-google-btn:active:not(:disabled),
+.auth-apple-btn:active:not(:disabled) { transform: scale(0.97); }
+
+.auth-google-btn:disabled,
+.auth-apple-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.auth-google-btn {
+  background: var(--color-surface-high);
+  color: var(--color-foreground);
+  box-shadow: var(--ghost-border);
+}
+.auth-google-btn:hover:not(:disabled) { background: var(--color-surface-highest); }
+
+/* Apple HIG allows the high-contrast black "Sign in with Apple" button
+   even in dark themes — keep it true black for brand recognition. */
+.auth-apple-btn {
+  background: #000;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  margin-top: 0.25rem;
+}
+.auth-apple-btn:hover:not(:disabled) { opacity: 0.92; }
 
 :host-context(html:not(.dark)) .auth-apple-btn {
-  border-color: rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
-.auth-apple-btn:hover:not(:disabled) {
-  opacity: 0.88;
-}
+.auth-google-icon,
+.auth-apple-icon { flex-shrink: 0; }
 
-.auth-apple-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.auth-apple-icon {
-  flex-shrink: 0;
-}
-
+/* ---- Error state ---- */
 .auth-modal-error {
-  color: var(--color-loss);
-  font-size: 0.875rem;
-  text-align: center;
   margin: 0;
-}
-
-.auth-modal-legal {
-  color: var(--color-muted-foreground);
-  font-size: 0.75rem;
-  line-height: 1.4;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 180, 171, 0.08);
+  box-shadow: var(--ghost-border);
+  color: var(--color-loss);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-body-md, 0.875rem);
   text-align: center;
-  margin: 1rem 0 0;
 }
 
+/* ---- Legal copy ---- */
+.auth-modal-legal {
+  margin: 0.5rem 0 0;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-sm, 0.6875rem);
+  line-height: 1.5;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
 .auth-modal-legal a {
   color: var(--color-muted-foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
+  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart);
+}
+.auth-modal-legal a:hover { color: var(--color-foreground); }
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  :host { animation: none; }
+  .auth-modal-sheet { animation: am-fade-in 180ms ease-out both; will-change: auto; }
+  .auth-submit-btn:active:not(:disabled),
+  .auth-google-btn:active:not(:disabled),
+  .auth-apple-btn:active:not(:disabled),
+  .auth-modal-close:active { transform: none; }
 }
 
-.auth-modal-legal a:hover {
+/* =========================================================
+   CRO additions: OAuth stack, password affix, forgot link,
+   magic-link toggle, secondary row, notice
+   ========================================================= */
+
+/* OAuth pair stacked tight at the top — they're the primary path on native */
+.auth-oauth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+/* Override the previous top-margin baked into .auth-apple-btn since it's now
+   in a flex stack with explicit gap. */
+.auth-oauth-stack .auth-apple-btn { margin-top: 0; }
+
+/* Password input + show/hide affix button */
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-input--with-affix { padding-right: 3rem; }
+.auth-affix-btn {
+  position: absolute;
+  right: 0.375rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart),
+              background var(--anim-feedback, 150ms) var(--ease-out-quart);
+}
+.auth-affix-btn:hover { color: var(--color-foreground); background: var(--glass-bg-subtle); }
+.auth-affix-btn:active { transform: translateY(-50%) scale(0.92); }
+
+/* ============================================================================
+   Unified low-emphasis text link — replaces auth-forgot-btn, auth-magic-toggle,
+   and auth-text-btn. One class, modifiers for placement only. Removes three
+   look-alike styles that previously diverged in font-size + spacing.
+   ============================================================================ */
+.auth-link {
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0.25rem;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-body-md, 0.875rem);
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart),
+              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+}
+.auth-link:hover:not(:disabled) { color: var(--color-foreground); }
+.auth-link:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.auth-link--end       { align-self: flex-end; margin-top: -0.25rem; padding: 0.25rem; }
+.auth-link--center    { align-self: center; }
+.auth-link--small     { font-size: var(--text-label-md, 0.8125rem); }
+
+/* Soft success-style notice (distinct from .auth-modal-error) */
+.auth-modal-notice {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-md);
+  background: rgba(34, 197, 94, 0.08);
+  box-shadow: var(--ghost-border);
+  color: var(--color-win, #22C55E);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-body-md, 0.875rem);
+  text-align: center;
+}
+
+/* Distill: collapsed default — single low-emphasis reveal under the OAuth pair.
+   Ghost-bordered chip so it reads as "another option" without competing with OAuth.
+   Shared with .auth-resend-btn via the .auth-ghost-btn base class. */
+.auth-ghost-btn,
+.auth-email-reveal {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.625rem 1rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  box-shadow: var(--ghost-border);
   color: var(--color-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-body-lg, 0.9375rem);
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
+              transform var(--anim-feedback, 150ms) var(--ease-out-quart),
+              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+}
+.auth-ghost-btn:hover:not(:disabled),
+.auth-email-reveal:hover { background: var(--color-surface-hover, rgba(255, 255, 255, 0.04)); }
+.auth-ghost-btn:active:not(:disabled),
+.auth-email-reveal:active { transform: scale(0.99); }
+.auth-ghost-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Inline validation error state on inputs — preserves the existing border-via-shadow
+   pattern so it composes with .auth-input--with-affix without box-shadow stacking issues. */
+.auth-input--error,
+.auth-input--error:focus {
+  box-shadow: 0 0 0 1.5px var(--color-error, #FF3B30);
+}
+.auth-input--error::placeholder { color: rgba(255, 59, 48, 0.55); }
+
+/* Field-level error message — appears directly under the offending input. */
+.auth-field-error {
+  margin: -0.25rem 0.125rem 0;
+  color: var(--color-error, #FF3B30);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-md, 0.8125rem);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* Long emails on the confirmation screen would otherwise blow out the sheet width. */
+.auth-modal-subtitle strong {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* ============================================================================
+   Confirmation peak moment — spring-scale icon, accent halo, check stroke draw.
+   Single brand beat after the user has just committed. Quick (≤ 600ms total),
+   never repeats, fully muted under prefers-reduced-motion.
+   ============================================================================ */
+.auth-confirm-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 0.75rem;
+  color: var(--color-foreground);
+  border-radius: 50%;
+  /* Soft accent halo — telegraphs success without color-coding it green. */
+  background: radial-gradient(closest-side, rgba(0, 122, 255, 0.18), rgba(0, 122, 255, 0) 70%);
+  animation: auth-confirm-pop 520ms var(--ease-out-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+.auth-confirm-icon svg { display: block; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.25)); }
+
+/* Stroke-draw the badge check after the icon settles. */
+.auth-confirm-check {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: auth-check-draw 320ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)) 280ms forwards;
+}
+
+@keyframes auth-confirm-pop {
+  0%   { opacity: 0; transform: scale(0.4); }
+  60%  { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes auth-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-confirm-icon { animation: none; }
+  .auth-confirm-check { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+}
+
+/* Confirmation actions group — keeps Resend + "Wrong email?" visually linked
+   instead of inheriting the body's 1rem gap. */
+.auth-confirm-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
 }

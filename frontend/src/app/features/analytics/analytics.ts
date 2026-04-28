@@ -1,6 +1,19 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  BarController,
+  LineController,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
 import { AnalyticsApiService, AnalyticsSummary, AnalyticsMode } from '../../core/analytics-api.service';
 import { ProService } from '../../core/pro.service';
 import { AuthService } from '../../core/auth.service';
@@ -11,6 +24,26 @@ import { EraBreakdownComponent } from './widgets/era-breakdown';
 import { LeagueTierBreakdownComponent } from './widgets/league-tier-breakdown';
 import { CompetitionTypeBreakdownComponent } from './widgets/competition-type-breakdown';
 import { ProTeaserComponent } from './widgets/pro-teaser';
+
+// Chart.js scales/controllers/plugins are registered here (not in main.ts) so the
+// ~70 KB Chart.js payload only loads when this lazy route is entered.
+let chartJsRegistered = false;
+function ensureChartJsRegistered(): void {
+  if (chartJsRegistered) return;
+  ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    PointElement,
+    LineElement,
+    BarElement,
+    BarController,
+    LineController,
+    Title,
+    Tooltip,
+    Legend,
+  );
+  chartJsRegistered = true;
+}
 
 @Component({
   selector: 'app-analytics',
@@ -39,6 +72,10 @@ export class AnalyticsComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly isPro = this.pro.isPro;
   readonly mode = signal<AnalyticsMode>('solo');
+
+  constructor() {
+    ensureChartJsRegistered();
+  }
 
   async ngOnInit(): Promise<void> {
     if (!this.auth.session()) {
