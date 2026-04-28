@@ -2,7 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { RedisService } from '../redis/redis.service';
-import type { Profile, ProStatus, SetProParams } from '../common/interfaces/profile.interface';
+import type {
+  Profile,
+  ProStatus,
+  SetProParams,
+} from '../common/interfaces/profile.interface';
 import { XP_VALUES } from '../xp/xp.constants';
 import type {
   SoloLeaderboardEntry,
@@ -15,13 +19,26 @@ import type {
   DuelLeaderboardEntryWithRank,
   MayhemLeaderboardEntry,
 } from '../common/interfaces/leaderboard.interface';
-import type { BlitzLeaderboardEntry, BlitzLeaderboardEntryWithRank } from '../common/interfaces/blitz.interface';
-import type { EloHistoryEntry, CommitSoloAnswerParams } from '../common/interfaces/elo.interface';
-import type { MatchResult, MatchHistoryEntry } from '../common/interfaces/match.interface';
+import type {
+  BlitzLeaderboardEntry,
+  BlitzLeaderboardEntryWithRank,
+} from '../common/interfaces/blitz.interface';
+import type {
+  EloHistoryEntry,
+  CommitSoloAnswerParams,
+} from '../common/interfaces/elo.interface';
+import type {
+  MatchResult,
+  MatchHistoryEntry,
+} from '../common/interfaces/match.interface';
 import type { Achievement } from '../common/interfaces/achievement.interface';
-import type { MayhemStats, UpsertMayhemStatsParams, BlitzStats } from '../common/interfaces/stats.interface';
+import type {
+  MayhemStats,
+  UpsertMayhemStatsParams,
+  BlitzStats,
+} from '../common/interfaces/stats.interface';
 
-const RANK_TTL = 60;        // 60s — stale rank is fine
+const RANK_TTL = 60; // 60s — stale rank is fine
 const LEADERBOARD_TTL = 60; // 60s — leaderboard refreshes every minute
 
 @Injectable()
@@ -48,17 +65,28 @@ export class SupabaseService {
   async getProfile(userId: string): Promise<Profile | null> {
     const { data: profile } = await this.client
       .from('profiles')
-      .select('id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level')
+      .select(
+        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level',
+      )
       .eq('id', userId)
       .maybeSingle();
     if (profile) return profile as Profile;
     const { data: dummy } = await this.client
       .from('dummy_users')
-      .select('id, username, elo, games_played, questions_answered, correct_answers')
+      .select(
+        'id, username, elo, games_played, questions_answered, correct_answers',
+      )
       .eq('id', userId)
       .maybeSingle();
     if (!dummy) return null;
-    const d = dummy as { id: string; username: string; elo: number; games_played: number; questions_answered: number; correct_answers: number };
+    const d = dummy as {
+      id: string;
+      username: string;
+      elo: number;
+      games_played: number;
+      questions_answered: number;
+      correct_answers: number;
+    };
     return {
       ...d,
       logo_quiz_elo: 1000,
@@ -80,9 +108,15 @@ export class SupabaseService {
     };
   }
 
-  /** Returns max ELO ever reached (current elo or peak from history). */
-  async getMaxElo(userId: string): Promise<number | null> {
-    const profile = await this.getProfile(userId);
+  /** Returns max ELO ever reached (current elo or peak from history).
+   *  Pass `knownProfile` to skip the duplicate profiles fetch when the caller
+   *  already has it (e.g. solo profile endpoint, leaderboard /me). */
+  async getMaxElo(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<number | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
     if (!profile) return null;
     const { data } = await this.client
       .from('elo_history')
@@ -95,18 +129,23 @@ export class SupabaseService {
     return Math.max(profile.elo, maxFromHistory);
   }
 
-  /** Returns 1-based rank by ELO (1 = highest). Cached 60s per user. */
-  async getSoloRank(userId: string): Promise<number | null> {
+  /** Returns 1-based rank by ELO (1 = highest). Cached 60s per user.
+   *  Pass `knownElo` to skip the inner getProfile call. */
+  async getSoloRank(userId: string, knownElo?: number): Promise<number | null> {
     const cacheKey = `rank:solo:${userId}`;
     const cached = await this.redisService.get<number>(cacheKey);
     if (cached !== undefined) return cached;
 
-    const profile = await this.getProfile(userId);
-    if (!profile) return null;
+    let elo = knownElo;
+    if (elo === undefined) {
+      const profile = await this.getProfile(userId);
+      if (!profile) return null;
+      elo = profile.elo;
+    }
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('elo', profile.elo);
+      .gt('elo', elo);
     const rank = (count ?? 0) + 1;
     await this.redisService.set(cacheKey, rank, RANK_TTL);
     return rank;
@@ -117,17 +156,31 @@ export class SupabaseService {
    * Returns null for players who have not played a logo quiz yet
    * (logo_quiz_games_played = 0) — they are excluded from the leaderboard.
    */
-  async getLogoQuizRank(userId: string): Promise<number | null> {
+  async getLogoQuizRank(
+    userId: string,
+    known?: { logoQuizElo: number; logoQuizGamesPlayed: number },
+  ): Promise<number | null> {
     const cacheKey = `rank:logo:${userId}`;
     const cached = await this.redisService.get<number>(cacheKey);
     if (cached !== undefined) return cached;
 
-    const { data } = await this.client
-      .from('profiles')
-      .select('logo_quiz_elo, logo_quiz_games_played')
-      .eq('id', userId)
-      .maybeSingle();
-    const row = data as { logo_quiz_elo: number; logo_quiz_games_played: number } | null;
+    let row: { logo_quiz_elo: number; logo_quiz_games_played: number } | null;
+    if (known) {
+      row = {
+        logo_quiz_elo: known.logoQuizElo,
+        logo_quiz_games_played: known.logoQuizGamesPlayed,
+      };
+    } else {
+      const { data } = await this.client
+        .from('profiles')
+        .select('logo_quiz_elo, logo_quiz_games_played')
+        .eq('id', userId)
+        .maybeSingle();
+      row = data as {
+        logo_quiz_elo: number;
+        logo_quiz_games_played: number;
+      } | null;
+    }
     if (!row || row.logo_quiz_games_played === 0) return null;
 
     const { count } = await this.client
@@ -152,10 +205,12 @@ export class SupabaseService {
 
   async getLeaderboard(limit: number): Promise<SoloLeaderboardEntry[]> {
     const cacheKey = `leaderboard:solo:${limit}`;
-    const cached = await this.redisService.get<SoloLeaderboardEntry[]>(cacheKey);
+    const cached =
+      await this.redisService.get<SoloLeaderboardEntry[]>(cacheKey);
     if (cached) return cached;
 
-    const cols = 'id, username, elo, games_played, questions_answered, correct_answers';
+    const cols =
+      'id, username, elo, games_played, questions_answered, correct_answers';
     const { data } = await this.client
       .from('profiles')
       .select(cols)
@@ -167,17 +222,25 @@ export class SupabaseService {
     return result;
   }
 
-  /** Returns current user's solo leaderboard entry with rank, for display below top 5. */
-  async getLeaderboardEntryForUser(userId: string): Promise<SoloLeaderboardEntryWithRank | null> {
-    const profile = await this.getProfile(userId);
+  /** Returns current user's solo leaderboard entry with rank, for display below top 5.
+   *  Pass `knownProfile` to skip the duplicate profile fetch. */
+  async getLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<SoloLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
     if (!profile) return null;
-    const rank = await this.getSoloRank(userId);
+    const rank = await this.getSoloRank(userId, profile.elo);
     return { ...profile, rank: rank ?? 0 };
   }
 
-  async getLogoQuizLeaderboard(limit: number): Promise<LogoQuizLeaderboardEntry[]> {
+  async getLogoQuizLeaderboard(
+    limit: number,
+  ): Promise<LogoQuizLeaderboardEntry[]> {
     const cacheKey = `leaderboard:logo-quiz:${limit}`;
-    const cached = await this.redisService.get<LogoQuizLeaderboardEntry[]>(cacheKey);
+    const cached =
+      await this.redisService.get<LogoQuizLeaderboardEntry[]>(cacheKey);
     if (cached) return cached;
 
     const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
@@ -193,26 +256,48 @@ export class SupabaseService {
     return result;
   }
 
-  async getLogoQuizLeaderboardEntryForUser(userId: string): Promise<LogoQuizLeaderboardEntryWithRank | null> {
-    const { data: p } = await this.client
-      .from('profiles')
-      .select('id, username, logo_quiz_elo, logo_quiz_games_played')
-      .eq('id', userId)
-      .maybeSingle();
-    if (!p) return null;
-    const profile = p as LogoQuizLeaderboardEntry;
+  async getLogoQuizLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<LogoQuizLeaderboardEntryWithRank | null> {
+    let profile: LogoQuizLeaderboardEntry | null;
+    if (knownProfile !== undefined) {
+      profile = knownProfile
+        ? {
+            id: knownProfile.id,
+            username: knownProfile.username,
+            logo_quiz_elo: knownProfile.logo_quiz_elo,
+            logo_quiz_games_played: knownProfile.logo_quiz_games_played,
+          }
+        : null;
+    } else {
+      const { data: p } = await this.client
+        .from('profiles')
+        .select('id, username, logo_quiz_elo, logo_quiz_games_played')
+        .eq('id', userId)
+        .maybeSingle();
+      profile = p as LogoQuizLeaderboardEntry | null;
+    }
+    if (!profile) return null;
     if (profile.logo_quiz_games_played === 0) return null;
 
-    const rank = await this.getLogoQuizRank(userId);
+    const rank = await this.getLogoQuizRank(userId, {
+      logoQuizElo: profile.logo_quiz_elo,
+      logoQuizGamesPlayed: profile.logo_quiz_games_played,
+    });
     return { ...profile, rank: rank ?? 0 };
   }
 
-  async getLogoQuizHardcoreLeaderboard(limit: number): Promise<LogoQuizHardcoreLeaderboardEntry[]> {
+  async getLogoQuizHardcoreLeaderboard(
+    limit: number,
+  ): Promise<LogoQuizHardcoreLeaderboardEntry[]> {
     const cacheKey = `leaderboard:logo-quiz-hardcore:${limit}`;
-    const cached = await this.redisService.get<LogoQuizHardcoreLeaderboardEntry[]>(cacheKey);
+    const cached =
+      await this.redisService.get<LogoQuizHardcoreLeaderboardEntry[]>(cacheKey);
     if (cached) return cached;
 
-    const cols = 'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
+    const cols =
+      'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
     const { data } = await this.client
       .from('profiles')
       .select(cols)
@@ -225,14 +310,32 @@ export class SupabaseService {
     return result;
   }
 
-  async getLogoQuizHardcoreLeaderboardEntryForUser(userId: string): Promise<LogoQuizHardcoreLeaderboardEntryWithRank | null> {
-    const { data: p } = await this.client
-      .from('profiles')
-      .select('id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played')
-      .eq('id', userId)
-      .maybeSingle();
-    if (!p) return null;
-    const profile = p as LogoQuizHardcoreLeaderboardEntry;
+  async getLogoQuizHardcoreLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<LogoQuizHardcoreLeaderboardEntryWithRank | null> {
+    let profile: LogoQuizHardcoreLeaderboardEntry | null;
+    if (knownProfile !== undefined) {
+      profile = knownProfile
+        ? {
+            id: knownProfile.id,
+            username: knownProfile.username,
+            logo_quiz_hardcore_elo: knownProfile.logo_quiz_hardcore_elo,
+            logo_quiz_hardcore_games_played:
+              knownProfile.logo_quiz_hardcore_games_played,
+          }
+        : null;
+    } else {
+      const { data: p } = await this.client
+        .from('profiles')
+        .select(
+          'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played',
+        )
+        .eq('id', userId)
+        .maybeSingle();
+      profile = p as LogoQuizHardcoreLeaderboardEntry | null;
+    }
+    if (!profile) return null;
     if (profile.logo_quiz_hardcore_games_played === 0) return null;
 
     const { count } = await this.client
@@ -306,32 +409,51 @@ export class SupabaseService {
 
   /** Update profile max_blitz_score only if this session is a new high score.
    *  Uses a conditional UPDATE to avoid a read-before-write race condition. */
-  async upsertMaxBlitzScore(userId: string, score: number, totalAnswered: number): Promise<void> {
+  async upsertMaxBlitzScore(
+    userId: string,
+    score: number,
+    totalAnswered: number,
+  ): Promise<void> {
     await this.client
       .from('profiles')
-      .update({ max_blitz_score: score, max_blitz_total_answered: totalAnswered })
+      .update({
+        max_blitz_score: score,
+        max_blitz_total_answered: totalAnswered,
+      })
       .eq('id', userId)
       .or(`max_blitz_score.is.null,max_blitz_score.lt.${score}`);
   }
 
   async getBlitzLeaderboard(limit: number): Promise<BlitzLeaderboardEntry[]> {
-    const { data } = await this.client.rpc('get_blitz_leaderboard', { p_limit: limit });
+    const { data } = await this.client.rpc('get_blitz_leaderboard', {
+      p_limit: limit,
+    });
     return data ?? [];
   }
 
-  /** Returns current user's best blitz entry with rank, for display below top 5. */
-  async getBlitzLeaderboardEntryForUser(userId: string): Promise<BlitzLeaderboardEntryWithRank | null> {
-    const profile = await this.getProfile(userId);
+  /** Returns current user's best blitz entry with rank, for display below top 5.
+   *  Pass `knownProfile` to skip the duplicate profile fetch. */
+  async getBlitzLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<BlitzLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
     if (!profile) return null;
     const { data: p } = await this.client
       .from('profiles')
       .select('max_blitz_score, max_blitz_total_answered')
       .eq('id', userId)
       .maybeSingle();
-    const row = p as { max_blitz_score?: number; max_blitz_total_answered?: number } | null;
+    const row = p as {
+      max_blitz_score?: number;
+      max_blitz_total_answered?: number;
+    } | null;
     const score = row?.max_blitz_score ?? 0;
     if (score === 0) return null;
-    const { data: rank } = await this.client.rpc('get_blitz_rank', { p_user_id: userId });
+    const { data: rank } = await this.client.rpc('get_blitz_rank', {
+      p_user_id: userId,
+    });
     return {
       user_id: userId,
       username: profile.username,
@@ -345,28 +467,45 @@ export class SupabaseService {
 
   async getDuelLeaderboard(limit: number): Promise<DuelLeaderboardEntry[]> {
     const cacheKey = `leaderboard:duel:${limit}`;
-    const cached = await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
+    const cached =
+      await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
     if (cached) return cached;
 
-    const { data } = await this.client.rpc('get_duel_leaderboard', { p_limit: limit });
+    const { data } = await this.client.rpc('get_duel_leaderboard', {
+      p_limit: limit,
+    });
     const result = (data ?? []) as DuelLeaderboardEntry[];
     await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
     return result;
   }
 
-  async getDuelLeaderboardEntryForUser(userId: string): Promise<DuelLeaderboardEntryWithRank | null> {
-    const profile = await this.getProfile(userId);
+  async getDuelLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<DuelLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
     if (!profile) return null;
 
-    const { data: stats } = await this.client.rpc('get_duel_user_stats', { p_user_id: userId });
-    const row = (stats as Array<{ wins: number; losses: number; games_played: number }> | null)?.[0];
+    const { data: stats } = await this.client.rpc('get_duel_user_stats', {
+      p_user_id: userId,
+    });
+    const row = (
+      stats as Array<{
+        wins: number;
+        losses: number;
+        games_played: number;
+      }> | null
+    )?.[0];
     // Null only when the user has literally never played a duel. A player with
     // 0 wins / 5 losses still returns their record — callers that want to
     // hide unranked users should check `rank == null`, not short-circuit
     // here (which would hide losses on the profile Ratings card).
     if (!row || row.games_played === 0) return null;
 
-    const { data: rank } = await this.client.rpc('get_duel_rank', { p_user_id: userId });
+    const { data: rank } = await this.client.rpc('get_duel_rank', {
+      p_user_id: userId,
+    });
     return {
       user_id: userId,
       username: profile.username,
@@ -379,22 +518,39 @@ export class SupabaseService {
 
   async getLogoDuelLeaderboard(limit: number): Promise<DuelLeaderboardEntry[]> {
     const cacheKey = `leaderboard:logo_duel:${limit}`;
-    const cached = await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
+    const cached =
+      await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
     if (cached) return cached;
-    const { data } = await this.client.rpc('get_logo_duel_leaderboard', { p_limit: limit });
+    const { data } = await this.client.rpc('get_logo_duel_leaderboard', {
+      p_limit: limit,
+    });
     const result = (data ?? []) as DuelLeaderboardEntry[];
     await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
     return result;
   }
 
-  async getLogoDuelLeaderboardEntryForUser(userId: string): Promise<DuelLeaderboardEntryWithRank | null> {
-    const profile = await this.getProfile(userId);
+  async getLogoDuelLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<DuelLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
     if (!profile) return null;
-    const { data: stats } = await this.client.rpc('get_logo_duel_user_stats', { p_user_id: userId });
-    const row = (stats as Array<{ wins: number; losses: number; games_played: number }> | null)?.[0];
+    const { data: stats } = await this.client.rpc('get_logo_duel_user_stats', {
+      p_user_id: userId,
+    });
+    const row = (
+      stats as Array<{
+        wins: number;
+        losses: number;
+        games_played: number;
+      }> | null
+    )?.[0];
     // See comment on getDuelLeaderboardEntryForUser — null only when never played.
     if (!row || row.games_played === 0) return null;
-    const { data: rank } = await this.client.rpc('get_logo_duel_rank', { p_user_id: userId });
+    const { data: rank } = await this.client.rpc('get_logo_duel_rank', {
+      p_user_id: userId,
+    });
     return {
       user_id: userId,
       username: profile.username,
@@ -411,9 +567,12 @@ export class SupabaseService {
       .select('max_blitz_score')
       .eq('id', userId)
       .maybeSingle();
-    const score = (p as { max_blitz_score?: number } | null)?.max_blitz_score ?? 0;
+    const score =
+      (p as { max_blitz_score?: number } | null)?.max_blitz_score ?? 0;
     if (score === 0) return null;
-    const { data: rank } = await this.client.rpc('get_blitz_rank', { p_user_id: userId });
+    const { data: rank } = await this.client.rpc('get_blitz_rank', {
+      p_user_id: userId,
+    });
     return {
       bestScore: score,
       totalGames: 0,
@@ -435,7 +594,9 @@ export class SupabaseService {
   async getProStatus(userId: string): Promise<ProStatus | null> {
     const { data } = await this.client
       .from('profiles')
-      .select('is_pro, trial_battle_royale_used, purchase_type, pro_lifetime_owned, subscription_expires_at, daily_duels_played, daily_duels_reset_at')
+      .select(
+        'is_pro, trial_battle_royale_used, purchase_type, pro_lifetime_owned, subscription_expires_at, daily_duels_played, daily_duels_reset_at',
+      )
       .eq('id', userId)
       .maybeSingle();
     return data ?? null;
@@ -477,7 +638,9 @@ export class SupabaseService {
    *             rather than on queue-join. Kept for backwards compatibility.
    */
   async incrementDailyDuel(userId: string): Promise<number> {
-    const { data, error } = await this.client.rpc('increment_daily_duel', { p_user_id: userId });
+    const { data, error } = await this.client.rpc('increment_daily_duel', {
+      p_user_id: userId,
+    });
     if (error) {
       this.logger.error(`incrementDailyDuel RPC failed: ${error.message}`);
       // Fallback: return a high number to be safe (deny rather than allow on error)
@@ -491,8 +654,12 @@ export class SupabaseService {
    * queue cooldown (NULL if not blocked). Auto-resets the daily counter when
    * the stored reset date is stale.
    */
-  async checkDuelQuota(userId: string): Promise<{ remaining: number; blockedUntil: string | null }> {
-    const { data, error } = await this.client.rpc('check_duel_quota', { p_user_id: userId });
+  async checkDuelQuota(
+    userId: string,
+  ): Promise<{ remaining: number; blockedUntil: string | null }> {
+    const { data, error } = await this.client.rpc('check_duel_quota', {
+      p_user_id: userId,
+    });
     if (error) {
       this.logger.error(`checkDuelQuota RPC failed: ${error.message}`);
       // Fail closed: report no remaining quota so the guard denies entry.
@@ -511,7 +678,9 @@ export class SupabaseService {
    * user was already at their daily limit (fire-and-forget caller logs it).
    */
   async consumeDuelTrial(userId: string): Promise<number> {
-    const { data, error } = await this.client.rpc('consume_duel_trial', { p_user_id: userId });
+    const { data, error } = await this.client.rpc('consume_duel_trial', {
+      p_user_id: userId,
+    });
     if (error) {
       this.logger.error(`consumeDuelTrial RPC failed: ${error.message}`);
       return -1;
@@ -524,7 +693,9 @@ export class SupabaseService {
    * the third strike trips the 24h cooldown, NULL otherwise.
    */
   async recordDuelNoShow(userId: string): Promise<string | null> {
-    const { data, error } = await this.client.rpc('record_duel_no_show', { p_user_id: userId });
+    const { data, error } = await this.client.rpc('record_duel_no_show', {
+      p_user_id: userId,
+    });
     if (error) {
       this.logger.error(`recordDuelNoShow RPC failed: ${error.message}`);
       return null;
@@ -572,13 +743,19 @@ export class SupabaseService {
   }
 
   async incrementBattleRoyaleTrial(userId: string): Promise<void> {
-    await this.client.rpc('increment_trial_battle_royale', { p_user_id: userId });
+    await this.client.rpc('increment_trial_battle_royale', {
+      p_user_id: userId,
+    });
   }
 
   // incrementTrialGames removed — Solo is now free
   // incrementDuelTrial removed — replaced by daily rate limit (incrementDailyDuel)
 
-  async incrementGamesPlayed(userId: string, questionsAnswered: number, correctAnswers: number): Promise<void> {
+  async incrementGamesPlayed(
+    userId: string,
+    questionsAnswered: number,
+    correctAnswers: number,
+  ): Promise<void> {
     const { error } = await this.client.rpc('increment_stats', {
       p_user_id: userId,
       p_questions: questionsAnswered,
@@ -592,11 +769,14 @@ export class SupabaseService {
         .eq('id', userId)
         .single();
       if (!profile) return;
-      await this.client.from('profiles').update({
-        games_played: profile.games_played + 1,
-        questions_answered: profile.questions_answered + questionsAnswered,
-        correct_answers: profile.correct_answers + correctAnswers,
-      }).eq('id', userId);
+      await this.client
+        .from('profiles')
+        .update({
+          games_played: profile.games_played + 1,
+          questions_answered: profile.questions_answered + questionsAnswered,
+          correct_answers: profile.correct_answers + correctAnswers,
+        })
+        .eq('id', userId);
     }
   }
 
@@ -604,7 +784,11 @@ export class SupabaseService {
    * Increment only questions_answered and correct_answers on the profile (no games_played bump).
    * Used by modes that track questions individually (logo quiz, duel, battle royale, etc.).
    */
-  async incrementQuestionStats(userId: string, correctAnswers: number, questionsAnswered = 1): Promise<void> {
+  async incrementQuestionStats(
+    userId: string,
+    correctAnswers: number,
+    questionsAnswered = 1,
+  ): Promise<void> {
     const { error } = await this.client.rpc('increment_question_stats', {
       p_user_id: userId,
       p_questions: questionsAnswered,
@@ -617,10 +801,13 @@ export class SupabaseService {
         .eq('id', userId)
         .single();
       if (!profile) return;
-      await this.client.from('profiles').update({
-        questions_answered: profile.questions_answered + questionsAnswered,
-        correct_answers: profile.correct_answers + correctAnswers,
-      }).eq('id', userId);
+      await this.client
+        .from('profiles')
+        .update({
+          questions_answered: profile.questions_answered + questionsAnswered,
+          correct_answers: profile.correct_answers + correctAnswers,
+        })
+        .eq('id', userId);
     }
   }
 
@@ -647,7 +834,9 @@ export class SupabaseService {
       p_response_ms: responseMs,
     });
     if (error) {
-      this.logger.warn(`[recordAnswerOutcome] ${questionId} failed: ${error.message}`);
+      this.logger.warn(
+        `[recordAnswerOutcome] ${questionId} failed: ${error.message}`,
+      );
     }
   }
 
@@ -656,14 +845,19 @@ export class SupabaseService {
   async getMayhemStats(userId: string): Promise<MayhemStats | null> {
     const { data } = await this.client
       .from('user_mode_stats')
-      .select('current_elo, max_elo, best_session_score, games_played, questions_answered, correct_answers')
+      .select(
+        'current_elo, max_elo, best_session_score, games_played, questions_answered, correct_answers',
+      )
       .eq('user_id', userId)
       .eq('mode', 'mayhem')
       .maybeSingle();
     return data ?? null;
   }
 
-  async upsertMayhemStats(userId: string, stats: UpsertMayhemStatsParams): Promise<void> {
+  async upsertMayhemStats(
+    userId: string,
+    stats: UpsertMayhemStatsParams,
+  ): Promise<void> {
     // Read current stats first to compute cumulative values
     const current = await this.getMayhemStats(userId);
     const newRow = {
@@ -671,22 +865,33 @@ export class SupabaseService {
       mode: 'mayhem',
       current_elo: stats.current_elo,
       max_elo: Math.max(stats.max_elo, current?.max_elo ?? 0),
-      best_session_score: Math.max(stats.best_session_score, current?.best_session_score ?? 0),
+      best_session_score: Math.max(
+        stats.best_session_score,
+        current?.best_session_score ?? 0,
+      ),
       games_played: (current?.games_played ?? 0) + stats.games_played_increment,
-      questions_answered: (current?.questions_answered ?? 0) + stats.questions_increment,
-      correct_answers: (current?.correct_answers ?? 0) + stats.correct_increment,
+      questions_answered:
+        (current?.questions_answered ?? 0) + stats.questions_increment,
+      correct_answers:
+        (current?.correct_answers ?? 0) + stats.correct_increment,
       updated_at: new Date().toISOString(),
     };
-    await this.client.from('user_mode_stats').upsert(newRow, { onConflict: 'user_id,mode' });
+    await this.client
+      .from('user_mode_stats')
+      .upsert(newRow, { onConflict: 'user_id,mode' });
   }
 
   async getMayhemLeaderboard(limit: number): Promise<MayhemLeaderboardEntry[]> {
-    const { data } = await this.client.rpc('get_mayhem_leaderboard', { p_limit: limit });
+    const { data } = await this.client.rpc('get_mayhem_leaderboard', {
+      p_limit: limit,
+    });
     return data ?? [];
   }
 
   async getMayhemRank(userId: string): Promise<number> {
-    const { data } = await this.client.rpc('get_mayhem_rank', { p_user_id: userId });
+    const { data } = await this.client.rpc('get_mayhem_rank', {
+      p_user_id: userId,
+    });
     return (data as number) ?? 1;
   }
 
@@ -694,14 +899,31 @@ export class SupabaseService {
 
   async getAchievements(userId: string): Promise<Achievement[]> {
     const [allRes, earnedRes] = await Promise.all([
-      this.client.from('achievements').select('id, name, description, icon, category, condition_value'),
-      this.client.from('user_achievements').select('achievement_id, earned_at').eq('user_id', userId),
+      this.client
+        .from('achievements')
+        .select('id, name, description, icon, category, condition_value'),
+      this.client
+        .from('user_achievements')
+        .select('achievement_id, earned_at')
+        .eq('user_id', userId),
     ]);
     const earned = new Map(
-      (earnedRes.data ?? []).map((e: { achievement_id: string; earned_at: string }) => [e.achievement_id, e.earned_at]),
+      (earnedRes.data ?? []).map(
+        (e: { achievement_id: string; earned_at: string }) => [
+          e.achievement_id,
+          e.earned_at,
+        ],
+      ),
     );
     return (allRes.data ?? []).map(
-      (a: { id: string; name: string; description: string; icon: string; category: string; condition_value: { min?: number } | null }) => ({
+      (a: {
+        id: string;
+        name: string;
+        description: string;
+        icon: string;
+        category: string;
+        condition_value: { min?: number } | null;
+      }) => ({
         id: a.id,
         name: a.name,
         description: a.description,
@@ -714,7 +936,10 @@ export class SupabaseService {
     );
   }
 
-  async awardAchievement(userId: string, achievementId: string): Promise<boolean> {
+  async awardAchievement(
+    userId: string,
+    achievementId: string,
+  ): Promise<boolean> {
     const { error } = await this.client
       .from('user_achievements')
       .insert({ user_id: userId, achievement_id: achievementId })
@@ -728,10 +953,15 @@ export class SupabaseService {
       .from('user_achievements')
       .select('achievement_id')
       .eq('user_id', userId);
-    return new Set((data ?? []).map((r: { achievement_id: string }) => r.achievement_id));
+    return new Set(
+      (data ?? []).map((r: { achievement_id: string }) => r.achievement_id),
+    );
   }
 
-  async getDuelWinCount(userId: string, gameType?: 'standard' | 'logo'): Promise<number> {
+  async getDuelWinCount(
+    userId: string,
+    gameType?: 'standard' | 'logo',
+  ): Promise<number> {
     let query = this.client
       .from('duel_games')
       .select('id, host_id, guest_id, scores')
@@ -740,13 +970,24 @@ export class SupabaseService {
     if (gameType) query = query.eq('game_type', gameType);
     const { data } = await query;
     if (!data) return 0;
-    return data.filter((g: { host_id: string; guest_id: string; scores: { host: number; guest: number } }) => {
-      const isHost = g.host_id === userId;
-      return isHost ? g.scores.host > g.scores.guest : g.scores.guest > g.scores.host;
-    }).length;
+    return data.filter(
+      (g: {
+        host_id: string;
+        guest_id: string;
+        scores: { host: number; guest: number };
+      }) => {
+        const isHost = g.host_id === userId;
+        return isHost
+          ? g.scores.host > g.scores.guest
+          : g.scores.guest > g.scores.host;
+      },
+    ).length;
   }
 
-  async getDuelGameCount(userId: string, gameType?: 'standard' | 'logo'): Promise<number> {
+  async getDuelGameCount(
+    userId: string,
+    gameType?: 'standard' | 'logo',
+  ): Promise<number> {
     let query = this.client
       .from('duel_games')
       .select('*', { count: 'exact', head: true })
@@ -766,43 +1007,70 @@ export class SupabaseService {
     return count ?? 0;
   }
 
-  async getModesPlayed(userId: string): Promise<string[]> {
+  /** Determines which modes a user has played. Pass `knownProfile` to skip
+   *  the duplicate profiles fetch (the profile already contains the columns
+   *  we need: games_played, logo_quiz_games_played) — caller must also pass
+   *  `maxBlitzScore` since that column isn't on the standard Profile shape. */
+  async getModesPlayed(
+    userId: string,
+    knownProfile?: Profile | null,
+    knownMaxBlitzScore?: number,
+  ): Promise<string[]> {
     const modes: string[] = [];
 
-    const { data: profile } = await this.client
-      .from('profiles')
-      .select('games_played, logo_quiz_games_played, max_blitz_score')
-      .eq('id', userId)
-      .maybeSingle();
-    if (profile?.games_played > 0) modes.push('solo');
-    if (profile?.logo_quiz_games_played > 0) modes.push('logo_quiz');
-    if (profile?.max_blitz_score && profile.max_blitz_score > 0) modes.push('blitz');
+    let profileGames: {
+      games_played: number;
+      logo_quiz_games_played: number;
+      max_blitz_score: number;
+    } | null;
+    if (knownProfile && knownMaxBlitzScore !== undefined) {
+      profileGames = {
+        games_played: knownProfile.games_played,
+        logo_quiz_games_played: knownProfile.logo_quiz_games_played,
+        max_blitz_score: knownMaxBlitzScore,
+      };
+    } else {
+      const { data } = await this.client
+        .from('profiles')
+        .select('games_played, logo_quiz_games_played, max_blitz_score')
+        .eq('id', userId)
+        .maybeSingle();
+      profileGames = data as typeof profileGames;
+    }
+    if ((profileGames?.games_played ?? 0) > 0) modes.push('solo');
+    if ((profileGames?.logo_quiz_games_played ?? 0) > 0)
+      modes.push('logo_quiz');
+    if ((profileGames?.max_blitz_score ?? 0) > 0) modes.push('blitz');
 
-    const { data: mayhem } = await this.client
-      .from('user_mode_stats')
-      .select('games_played')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (mayhem?.games_played > 0) modes.push('mayhem');
+    // Parallelize the remaining count queries — they are independent.
+    const [mayhemRes, duelRes, brRes] = await Promise.all([
+      this.client
+        .from('user_mode_stats')
+        .select('games_played')
+        .eq('user_id', userId)
+        .maybeSingle(),
+      this.client
+        .from('duel_games')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'finished')
+        .or(`host_id.eq.${userId},guest_id.eq.${userId}`),
+      this.client
+        .from('match_history')
+        .select('id', { count: 'exact', head: true })
+        .eq('player1_id', userId)
+        .in('match_mode', ['battle_royale', 'team_logo_battle']),
+    ]);
 
-    const { count: duelCount } = await this.client
-      .from('duel_games')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'finished')
-      .or(`host_id.eq.${userId},guest_id.eq.${userId}`);
-    if ((duelCount ?? 0) > 0) modes.push('duel');
-
-    const { count: brCount } = await this.client
-      .from('match_history')
-      .select('*', { count: 'exact', head: true })
-      .eq('player1_id', userId)
-      .in('match_mode', ['battle_royale', 'team_logo_battle']);
-    if ((brCount ?? 0) > 0) modes.push('battle_royale');
+    if ((mayhemRes.data?.games_played ?? 0) > 0) modes.push('mayhem');
+    if ((duelRes.count ?? 0) > 0) modes.push('duel');
+    if ((brRes.count ?? 0) > 0) modes.push('battle_royale');
 
     return modes;
   }
 
-  async updateDailyStreak(userId: string): Promise<{ current_daily_streak: number; awarded_today: boolean }> {
+  async updateDailyStreak(
+    userId: string,
+  ): Promise<{ current_daily_streak: number; awarded_today: boolean }> {
     const today = new Date().toISOString().slice(0, 10);
     const { data: profile } = await this.client
       .from('profiles')
@@ -817,7 +1085,10 @@ export class SupabaseService {
 
     if (lastActive === today) {
       // Already counted today — idempotent no-op. Callers should not award XP.
-      return { current_daily_streak: profile.current_daily_streak, awarded_today: false };
+      return {
+        current_daily_streak: profile.current_daily_streak,
+        awarded_today: false,
+      };
     }
 
     const yesterday = new Date();
@@ -844,16 +1115,23 @@ export class SupabaseService {
         p_metadata: { streak: newStreak },
       });
       if (error) {
-        this.logger.warn(`[updateDailyStreak] daily_streak XP award failed: ${error.message}`);
+        this.logger.warn(
+          `[updateDailyStreak] daily_streak XP award failed: ${error.message}`,
+        );
       }
     } catch (err) {
-      this.logger.warn(`[updateDailyStreak] daily_streak XP award threw: ${(err as Error)?.message}`);
+      this.logger.warn(
+        `[updateDailyStreak] daily_streak XP award threw: ${(err as Error)?.message}`,
+      );
     }
 
     return { current_daily_streak: newStreak, awarded_today: true };
   }
 
-  async updateMaxCorrectStreak(userId: string, currentStreak: number): Promise<void> {
+  async updateMaxCorrectStreak(
+    userId: string,
+    currentStreak: number,
+  ): Promise<void> {
     await this.client
       .from('profiles')
       .update({ max_correct_streak: currentStreak })
@@ -870,15 +1148,20 @@ export class SupabaseService {
    * deploy) — this is the same defensive pattern as incrementQuestionStats.
    */
   async incrementLogoQuizCorrect(userId: string): Promise<number> {
-    const { data, error } = await this.client.rpc('increment_logo_quiz_correct', {
-      p_user_id: userId,
-    });
+    const { data, error } = await this.client.rpc(
+      'increment_logo_quiz_correct',
+      {
+        p_user_id: userId,
+      },
+    );
     if (!error && typeof data === 'number') return data;
 
     // Fallback path — only hit if the RPC is missing or threw. Logged so we
     // notice if every call is going through the slow racy path.
     if (error) {
-      this.logger.warn(`increment_logo_quiz_correct RPC failed (${error.message}) — falling back to read-modify-write`);
+      this.logger.warn(
+        `increment_logo_quiz_correct RPC failed (${error.message}) — falling back to read-modify-write`,
+      );
     }
     const { data: profile } = await this.client
       .from('profiles')
@@ -893,7 +1176,10 @@ export class SupabaseService {
     return current;
   }
 
-  async incrementTotalQuestions(userId: string, count: number): Promise<number> {
+  async incrementTotalQuestions(
+    userId: string,
+    count: number,
+  ): Promise<number> {
     const { data: profile } = await this.client
       .from('profiles')
       .select('total_questions_all_modes')
@@ -907,7 +1193,10 @@ export class SupabaseService {
     return newTotal;
   }
 
-  async incrementDuelWins(userId: string, gameType: 'standard' | 'logo' = 'standard'): Promise<number> {
+  async incrementDuelWins(
+    userId: string,
+    gameType: 'standard' | 'logo' = 'standard',
+  ): Promise<number> {
     // Atomic UPDATE via RPC. Earlier read-modify-write was vulnerable to a
     // lost-update race when two duels for the same user finalized concurrently.
     // See migration 20260424140000_atomic_increment_duel_wins.sql.
@@ -953,7 +1242,8 @@ export class SupabaseService {
 
   async saveMatchResult(match: MatchResult): Promise<boolean> {
     const { error } = await this.client.from('match_history').insert(match);
-    if (error) this.logger.error(`[saveMatchResult] Insert failed: ${error.message}`);
+    if (error)
+      this.logger.error(`[saveMatchResult] Insert failed: ${error.message}`);
     return !error;
   }
 
@@ -968,7 +1258,11 @@ export class SupabaseService {
   }
 
   /** Increment stats on a dummy_user (bot) after a game. */
-  async updateDummyUserStats(botId: string, questionsAnswered: number, correctAnswers: number): Promise<void> {
+  async updateDummyUserStats(
+    botId: string,
+    questionsAnswered: number,
+    correctAnswers: number,
+  ): Promise<void> {
     const { error } = await this.client.rpc('increment_dummy_user_stats', {
       p_id: botId,
       p_questions: questionsAnswered,
@@ -1002,11 +1296,16 @@ export class SupabaseService {
     if (error) throw error;
   }
 
-  private static readonly UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  private static readonly UUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  async getMatchHistory(userId: string, limit = 20): Promise<MatchHistoryEntry[]> {
+  async getMatchHistory(
+    userId: string,
+    limit = 20,
+  ): Promise<MatchHistoryEntry[]> {
     if (!SupabaseService.UUID_RE.test(userId)) return [];
-    const sel = 'id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at, game_ref_id, game_ref_type';
+    const sel =
+      'id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at, game_ref_id, game_ref_type';
     const { data } = await this.client
       .from('match_history')
       .select(sel)
@@ -1021,7 +1320,9 @@ export class SupabaseService {
     // .maybeSingle() returns HTTP 200 + data:null for 0 rows; .single() fires HTTP 406 PGRST116.
     const { data } = await this.client
       .from('match_history')
-      .select('id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at, game_ref_id, game_ref_type, detail_snapshot')
+      .select(
+        'id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at, game_ref_id, game_ref_type, detail_snapshot',
+      )
       .eq('id', matchId)
       .maybeSingle();
     return data;
@@ -1037,7 +1338,9 @@ export class SupabaseService {
   async getDuelGameById(gameId: string) {
     const { data } = await this.client
       .from('duel_games')
-      .select('id, scores, question_results, questions, game_type, host_id, guest_id')
+      .select(
+        'id, scores, question_results, questions, game_type, host_id, guest_id',
+      )
       .eq('id', gameId)
       .maybeSingle();
     return data;
@@ -1054,8 +1357,16 @@ export class SupabaseService {
 
   async getBRRoomWithPlayers(roomId: string) {
     const [roomRes, playersRes] = await Promise.all([
-      this.client.from('battle_royale_rooms').select('id, mode, questions').eq('id', roomId).maybeSingle(),
-      this.client.from('battle_royale_players').select('user_id, username, score, team_id, player_answers').eq('room_id', roomId).order('score', { ascending: false }),
+      this.client
+        .from('battle_royale_rooms')
+        .select('id, mode, questions')
+        .eq('id', roomId)
+        .maybeSingle(),
+      this.client
+        .from('battle_royale_players')
+        .select('user_id, username, score, team_id, player_answers')
+        .eq('room_id', roomId)
+        .order('score', { ascending: false }),
     ]);
     return { room: roomRes.data, players: playersRes.data ?? [] };
   }
@@ -1086,14 +1397,16 @@ export class SupabaseService {
     if (error) {
       const isCasConflict = /ELO conflict/i.test(error.message ?? '');
       if (isCasConflict) {
-        this.logger.warn(JSON.stringify({
-          event: 'solo_cas_conflict',
-          user_id: params.user_id,
-          elo_before: params.elo_before,
-          elo_after: params.elo_after,
-          difficulty: params.difficulty,
-          correct: params.correct,
-        }));
+        this.logger.warn(
+          JSON.stringify({
+            event: 'solo_cas_conflict',
+            user_id: params.user_id,
+            elo_before: params.elo_before,
+            elo_after: params.elo_after,
+            difficulty: params.difficulty,
+            correct: params.correct,
+          }),
+        );
       }
       throw new Error(`commitSoloAnswer RPC failed: ${error.message}`);
     }
@@ -1139,7 +1452,14 @@ export class SupabaseService {
   async recordSeenQuestion(userId: string, questionId: string): Promise<void> {
     await this.client
       .from('user_question_history')
-      .upsert({ user_id: userId, question_id: questionId, seen_at: new Date().toISOString() }, { onConflict: 'user_id,question_id' });
+      .upsert(
+        {
+          user_id: userId,
+          question_id: questionId,
+          seen_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,question_id' },
+      );
   }
 
   async deleteUser(userId: string): Promise<void> {
@@ -1159,23 +1479,39 @@ export class SupabaseService {
   }
 
   async exportUserData(userId: string): Promise<Record<string, unknown>> {
-    const [profile, eloHistory, achievements, matchHistory, modeStats, blitzStats] =
-      await Promise.all([
-        this.client.from('profiles').select('*').eq('id', userId).single(),
-        this.client
-          .from('elo_history')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false }),
-        this.client.from('user_achievements').select('*').eq('user_id', userId),
-        this.client
-          .from('match_history')
-          .select('*')
-          .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
-          .order('played_at', { ascending: false }),
-        this.client.from('user_mode_stats').select('*').eq('user_id', userId),
-        this.client.from('blitz_scores').select('*').eq('user_id', userId),
-      ]);
+    // Cap heavy history tables to avoid 100MB+ payloads on prolific accounts.
+    // Recent activity is what users actually want; older rows still live in DB
+    // and can be served via a paginated endpoint if/when that need arises.
+    const HISTORY_LIMIT = 1000;
+    const [
+      profile,
+      eloHistory,
+      achievements,
+      matchHistory,
+      modeStats,
+      blitzStats,
+    ] = await Promise.all([
+      this.client.from('profiles').select('*').eq('id', userId).single(),
+      this.client
+        .from('elo_history')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(HISTORY_LIMIT),
+      this.client.from('user_achievements').select('*').eq('user_id', userId),
+      this.client
+        .from('match_history')
+        .select('*')
+        .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
+        .order('played_at', { ascending: false })
+        .limit(HISTORY_LIMIT),
+      this.client.from('user_mode_stats').select('*').eq('user_id', userId),
+      this.client
+        .from('blitz_scores')
+        .select('*')
+        .eq('user_id', userId)
+        .limit(HISTORY_LIMIT),
+    ]);
 
     return {
       exported_at: new Date().toISOString(),
@@ -1185,6 +1521,12 @@ export class SupabaseService {
       match_history: matchHistory.data ?? [],
       mode_stats: modeStats.data ?? [],
       blitz_scores: blitzStats.data ?? [],
+      truncated: {
+        elo_history: (eloHistory.data?.length ?? 0) >= HISTORY_LIMIT,
+        match_history: (matchHistory.data?.length ?? 0) >= HISTORY_LIMIT,
+        blitz_scores: (blitzStats.data?.length ?? 0) >= HISTORY_LIMIT,
+        limit: HISTORY_LIMIT,
+      },
     };
   }
 
@@ -1202,7 +1544,14 @@ export class SupabaseService {
   async setSetting(key: string, value: string): Promise<void> {
     await this.client
       .from('app_settings')
-      .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+      .upsert(
+        { key, value, updated_at: new Date().toISOString() },
+        { onConflict: 'key' },
+      );
+    // Invalidate the cache populated by ConfigController.getCachedSetting so
+    // admin-driven changes (kill switches, ad config, version pinning) take
+    // effect immediately rather than after the 5-min TTL expires.
+    await this.redisService.del(`config:${key}`);
   }
 
   // ── Analytics Helpers ────────────────────────────────────────────────────────
@@ -1249,7 +1598,8 @@ export class SupabaseService {
   > {
     const { data, error } = await this.client
       .from('elo_history')
-      .select(`
+      .select(
+        `
         created_at,
         correct,
         question_difficulty,
@@ -1259,7 +1609,8 @@ export class SupabaseService {
           competition_type,
           league_tier
         )
-      `)
+      `,
+      )
       .eq('user_id', userId)
       .eq('mode', mode)
       .order('created_at', { ascending: true })
@@ -1278,9 +1629,11 @@ export class SupabaseService {
 
   async getCurrentEloByMode(userId: string, mode: string): Promise<number> {
     const col =
-      mode === 'logo_quiz' ? 'logo_quiz_elo' :
-      mode === 'logo_quiz_hardcore' ? 'logo_quiz_hardcore_elo' :
-      'elo';
+      mode === 'logo_quiz'
+        ? 'logo_quiz_elo'
+        : mode === 'logo_quiz_hardcore'
+          ? 'logo_quiz_hardcore_elo'
+          : 'elo';
     const { data, error } = await this.client
       .from('profiles')
       .select(col)

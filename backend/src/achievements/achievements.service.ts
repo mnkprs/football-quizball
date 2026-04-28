@@ -24,14 +24,22 @@ export interface AchievementContext {
   totalXp?: number;
 }
 
-export function getEloTier(elo: number): { tier: string; color: string; label: string } {
-  if (elo >= 2400) return { tier: 'goat',         color: '#e8ff7a', label: 'GOAT' };
-  if (elo >= 2000) return { tier: 'ballon_dor',   color: '#eab308', label: "Ballon d'Or" };
-  if (elo >= 1650) return { tier: 'starting_xi',  color: '#2563eb', label: 'Starting XI' };
-  if (elo >= 1300) return { tier: 'pro',          color: '#10b981', label: 'Pro' };
-  if (elo >= 1000) return { tier: 'substitute',   color: '#94a3b8', label: 'Substitute' };
-  if (elo >= 750)  return { tier: 'academy',      color: '#b45309', label: 'Academy' };
-  return               { tier: 'sunday_league', color: '#6b7280', label: 'Sunday League' };
+export function getEloTier(elo: number): {
+  tier: string;
+  color: string;
+  label: string;
+} {
+  if (elo >= 2400) return { tier: 'goat', color: '#e8ff7a', label: 'GOAT' };
+  if (elo >= 2000)
+    return { tier: 'ballon_dor', color: '#eab308', label: "Ballon d'Or" };
+  if (elo >= 1650)
+    return { tier: 'starting_xi', color: '#2563eb', label: 'Starting XI' };
+  if (elo >= 1300) return { tier: 'pro', color: '#10b981', label: 'Pro' };
+  if (elo >= 1000)
+    return { tier: 'substitute', color: '#94a3b8', label: 'Substitute' };
+  if (elo >= 750)
+    return { tier: 'academy', color: '#b45309', label: 'Academy' };
+  return { tier: 'sunday_league', color: '#6b7280', label: 'Sunday League' };
 }
 
 @Injectable()
@@ -45,46 +53,73 @@ export class AchievementsService {
   }
 
   async getForUserWithProgress(userId: string): Promise<Achievement[]> {
-    const [achievements, profile, streak, duelWins, duelGames, brGames, modesPlayed] = await Promise.all([
+    // Fetch profile FIRST so we can pass it to getModesPlayed and skip the
+    // duplicate `profiles` read it would otherwise issue. Then fan out the
+    // remaining independent reads in parallel.
+    const profile = await this.supabaseService.getProfile(userId);
+    if (!profile) {
+      return this.supabaseService.getAchievements(userId);
+    }
+
+    // max_blitz_score isn't on the standard Profile shape — fetch alongside
+    // the other parallel reads. Match-history rows are also batched here so
+    // there's no extra serial round-trip after the Promise.all returns.
+    const [
+      achievements,
+      streak,
+      duelWins,
+      duelGames,
+      brGames,
+      matchData,
+      blitzRow,
+      mayhemStats,
+    ] = await Promise.all([
       this.supabaseService.getAchievements(userId),
-      this.supabaseService.getProfile(userId),
       this.supabaseService.getCorrectStreak(userId),
       this.supabaseService.getDuelWinCount(userId, 'standard'),
       this.supabaseService.getDuelGameCount(userId, 'standard'),
       this.supabaseService.getBrGameCount(userId),
-      this.supabaseService.getModesPlayed(userId),
+      this.supabaseService.client
+        .from('match_history')
+        .select('winner_id')
+        .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
+        .not('match_mode', 'in', '("battle_royale","team_logo_battle")'),
+      this.supabaseService.client
+        .from('profiles')
+        .select('max_blitz_score')
+        .eq('id', userId)
+        .maybeSingle(),
+      this.supabaseService.client
+        .from('user_mode_stats')
+        .select('games_played')
+        .eq('user_id', userId)
+        .maybeSingle(),
     ]);
 
-    if (!profile) return achievements;
+    const maxBlitzScore =
+      (blitzRow.data as { max_blitz_score?: number } | null)?.max_blitz_score ??
+      0;
 
-    const accuracy = profile.questions_answered > 0
-      ? Math.round((profile.correct_answers / profile.questions_answered) * 100)
-      : 0;
+    // getModesPlayed runs its own count queries (mayhem/duel/br) — pass the
+    // profile + maxBlitzScore so it doesn't re-fetch the profiles row.
+    const modesPlayed = await this.supabaseService.getModesPlayed(
+      userId,
+      profile,
+      maxBlitzScore,
+    );
+
+    const accuracy =
+      profile.questions_answered > 0
+        ? Math.round(
+            (profile.correct_answers / profile.questions_answered) * 100,
+          )
+        : 0;
 
     const bestStreak = Math.max(streak, profile.max_correct_streak ?? 0);
 
-    // Match wins from match_history (excluding BR)
-    const { data: matchData } = await this.supabaseService.client
-      .from('match_history')
-      .select('winner_id')
-      .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
-      .not('match_mode', 'in', '("battle_royale","team_logo_battle")');
-    const matchWins = (matchData ?? []).filter((m: { winner_id: string | null }) => m.winner_id === userId).length;
-
-    // max_blitz_score from profiles (not in Profile interface — direct query)
-    const { data: blitzRow } = await this.supabaseService.client
-      .from('profiles')
-      .select('max_blitz_score')
-      .eq('id', userId)
-      .maybeSingle();
-    const maxBlitzScore = (blitzRow as { max_blitz_score?: number } | null)?.max_blitz_score ?? 0;
-
-    // Mayhem from user_mode_stats
-    const { data: mayhemStats } = await this.supabaseService.client
-      .from('user_mode_stats')
-      .select('games_played')
-      .eq('user_id', userId)
-      .maybeSingle();
+    const matchWins = (matchData.data ?? []).filter(
+      (m: { winner_id: string | null }) => m.winner_id === userId,
+    ).length;
 
     const progressMap: Record<string, number> = {
       first_solo_win: profile.games_played,
@@ -97,7 +132,9 @@ export class AchievementsService {
       blitz_50: maxBlitzScore,
       blitz_100: maxBlitzScore,
       blitz_150: maxBlitzScore,
-      mayhem_master: mayhemStats?.games_played ?? 0,
+      mayhem_master:
+        (mayhemStats.data as { games_played?: number } | null)?.games_played ??
+        0,
       elo_750: profile.elo,
       elo_1000: profile.elo,
       elo_1300: profile.elo,
@@ -128,9 +165,12 @@ export class AchievementsService {
       daily_7: profile.current_daily_streak ?? 0,
       daily_30: profile.current_daily_streak ?? 0,
       all_modes: modesPlayed.length,
-      first_correct: profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
-      questions_1000: profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
-      questions_5000: profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
+      first_correct:
+        profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
+      questions_1000:
+        profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
+      questions_5000:
+        profile.total_questions_all_modes ?? profile.questions_answered ?? 0,
       perfect_solo_round: 0,
       level_5: profile.level ?? 1,
       level_10: profile.level ?? 1,
@@ -144,17 +184,29 @@ export class AchievementsService {
     };
 
     // perfect_solo_round: 1 if earned
-    if (achievements.some(a => a.id === 'perfect_solo_round' && a.earned_at)) {
+    if (
+      achievements.some((a) => a.id === 'perfect_solo_round' && a.earned_at)
+    ) {
       progressMap['perfect_solo_round'] = 1;
     }
 
-    return achievements.map(a => ({
+    return achievements.map((a) => ({
       ...a,
       current: Math.min(progressMap[a.id] ?? 0, a.target),
     }));
   }
 
-  async getByIds(ids: string[]): Promise<Array<{ id: string; name: string; description: string; icon: string; category: string }>> {
+  async getByIds(
+    ids: string[],
+  ): Promise<
+    Array<{
+      id: string;
+      name: string;
+      description: string;
+      icon: string;
+      category: string;
+    }>
+  > {
     if (ids.length === 0) return [];
     const { data } = await this.supabaseService.client
       .from('achievements')
@@ -163,8 +215,12 @@ export class AchievementsService {
     return data ?? [];
   }
 
-  async checkAndAward(userId: string, ctx: AchievementContext): Promise<string[]> {
-    const alreadyEarned = await this.supabaseService.getUserAchievementIds(userId);
+  async checkAndAward(
+    userId: string,
+    ctx: AchievementContext,
+  ): Promise<string[]> {
+    const alreadyEarned =
+      await this.supabaseService.getUserAchievementIds(userId);
     const toAward: string[] = [];
 
     // Lazy-fetch level/xp if caller didn't supply — avoids touching all 7 call sites.
@@ -283,8 +339,12 @@ export class AchievementsService {
     check('streak_bonus_15', bestStreak >= 15);
 
     if (toAward.length > 0) {
-      await Promise.allSettled(toAward.map(id => this.supabaseService.awardAchievement(userId, id)));
-      this.logger.debug(`[checkAndAward] Awarded to ${userId}: ${toAward.join(', ')}`);
+      await Promise.allSettled(
+        toAward.map((id) => this.supabaseService.awardAchievement(userId, id)),
+      );
+      this.logger.debug(
+        `[checkAndAward] Awarded to ${userId}: ${toAward.join(', ')}`,
+      );
     }
 
     return toAward;

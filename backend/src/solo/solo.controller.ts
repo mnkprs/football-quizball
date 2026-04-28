@@ -1,4 +1,12 @@
-import { Controller, Post, Get, Param, Body, UseGuards, Req } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Param,
+  Body,
+  UseGuards,
+  Req,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
 import { SoloService } from './solo.service';
@@ -29,7 +37,11 @@ export class SoloController {
   @Post('session/:id/answer')
   @UseGuards(AuthGuard)
   @Throttle({ answer: { limit: 60, ttl: 60_000 } })
-  submitAnswer(@Param('id') id: string, @Body() body: SubmitAnswerDto, @Req() req: AuthenticatedRequest) {
+  submitAnswer(
+    @Param('id') id: string,
+    @Body() body: SubmitAnswerDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.soloService.submitAnswer(id, req.user.id, body.answer);
   }
 
@@ -53,37 +65,62 @@ export class SoloController {
   @Get('profile/:userId')
   @UseGuards(AuthGuard)
   async getProfile(@Param('userId') userId: string) {
+    // Fetch the profile ONCE up front; pass it into every dependent method
+    // so they skip their own getProfile re-fetch. Previously this endpoint
+    // ran 5 separate `profiles` reads (getProfile + getSoloRank + getMaxElo
+    // + getDuelLeaderboardEntryForUser + getLogoDuelLeaderboardEntryForUser).
+    const profile = await this.supabaseService.getProfile(userId);
+    if (!profile) {
+      return {
+        profile: null,
+        blitz_stats: { bestScore: 0, totalGames: 0, rank: null },
+        mayhem_stats: null,
+        duel_stats: { wins: 0, losses: 0, rank: null },
+        logo_duel_stats: { wins: 0, losses: 0, rank: null },
+        history: [],
+        session_elo_delta: 0,
+        correct_streak: 0,
+      };
+    }
     const results = await Promise.allSettled([
-      this.supabaseService.getProfile(userId),
-      this.supabaseService.getSoloRank(userId),
-      this.supabaseService.getMaxElo(userId),
+      this.supabaseService.getSoloRank(userId, profile.elo),
+      this.supabaseService.getMaxElo(userId, profile),
       this.supabaseService.getBlitzStatsForUser(userId),
       this.supabaseService.getMayhemStats(userId),
       this.supabaseService.getSessionEloDelta(userId),
       this.supabaseService.getCorrectStreak(userId),
-      this.supabaseService.getDuelLeaderboardEntryForUser(userId),
-      this.supabaseService.getLogoDuelLeaderboardEntryForUser(userId),
+      this.supabaseService.getDuelLeaderboardEntryForUser(userId, profile),
+      this.supabaseService.getLogoDuelLeaderboardEntryForUser(userId, profile),
+      this.supabaseService.getEloHistory(userId, 20),
     ]);
-    const val = <T>(r: PromiseSettledResult<T>, fallback: T) => r.status === 'fulfilled' ? r.value : fallback;
-    const profile = val(results[0], null);
-    const rank = val(results[1], null);
-    const maxElo = val(results[2], null);
-    const blitzStats = val(results[3], null);
-    const mayhemStats = val(results[4], null);
-    const sessionDelta = val(results[5], 0);
-    const correctStreak = val(results[6], 0);
-    const duelStats = val(results[7], null);
-    const logoDuelStats = val(results[8], null);
-    const history = profile ? await this.supabaseService.getEloHistory(userId, 20) : [];
+    const val = <T>(r: PromiseSettledResult<T>, fallback: T) =>
+      r.status === 'fulfilled' ? r.value : fallback;
+    const rank = val(results[0], null);
+    const maxElo = val(results[1], null);
+    const blitzStats = val(results[2], null);
+    const mayhemStats = val(results[3], null);
+    const sessionDelta = val(results[4], 0);
+    const correctStreak = val(results[5], 0);
+    const duelStats = val(results[6], null);
+    const logoDuelStats = val(results[7], null);
+    const history = val(results[8], [] as any[]);
     return {
-      profile: profile ? { ...profile, rank, max_elo: maxElo ?? profile.elo } : null,
+      profile: { ...profile, rank, max_elo: maxElo ?? profile.elo },
       blitz_stats: blitzStats ?? { bestScore: 0, totalGames: 0, rank: null },
       mayhem_stats: mayhemStats ?? null,
       duel_stats: duelStats
-        ? { wins: duelStats.wins, losses: duelStats.losses, rank: duelStats.rank }
+        ? {
+            wins: duelStats.wins,
+            losses: duelStats.losses,
+            rank: duelStats.rank,
+          }
         : { wins: 0, losses: 0, rank: null },
       logo_duel_stats: logoDuelStats
-        ? { wins: logoDuelStats.wins, losses: logoDuelStats.losses, rank: logoDuelStats.rank }
+        ? {
+            wins: logoDuelStats.wins,
+            losses: logoDuelStats.losses,
+            rank: logoDuelStats.rank,
+          }
         : { wins: 0, losses: 0, rank: null },
       history,
       session_elo_delta: sessionDelta,

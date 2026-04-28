@@ -1,5 +1,6 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
 
 interface AdConfig {
   answerReveal: { everyNthQuestion: number };
@@ -86,49 +87,97 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function mergeFeatureFlags(override: unknown): FeatureFlags {
   if (!isPlainObject(override)) return DEFAULT_FEATURE_FLAGS;
   const modes = isPlainObject(override['modes']) ? override['modes'] : {};
-  const maintenance = isPlainObject(override['maintenance']) ? override['maintenance'] : {};
-  const purchases = isPlainObject(override['purchases']) ? override['purchases'] : {};
+  const maintenance = isPlainObject(override['maintenance'])
+    ? override['maintenance']
+    : {};
+  const purchases = isPlainObject(override['purchases'])
+    ? override['purchases']
+    : {};
   return {
-    modes: { ...DEFAULT_FEATURE_FLAGS.modes, ...modes } as FeatureFlags['modes'],
-    maintenance: { ...DEFAULT_FEATURE_FLAGS.maintenance, ...maintenance } as FeatureFlags['maintenance'],
-    purchases: { ...DEFAULT_FEATURE_FLAGS.purchases, ...purchases } as FeatureFlags['purchases'],
+    modes: {
+      ...DEFAULT_FEATURE_FLAGS.modes,
+      ...modes,
+    } as FeatureFlags['modes'],
+    maintenance: {
+      ...DEFAULT_FEATURE_FLAGS.maintenance,
+      ...maintenance,
+    } as FeatureFlags['maintenance'],
+    purchases: {
+      ...DEFAULT_FEATURE_FLAGS.purchases,
+      ...purchases,
+    } as FeatureFlags['purchases'],
   };
 }
 
 @Controller('api/config')
 export class ConfigController {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly redis: RedisService,
+  ) {}
+
+  // Config endpoints are hit on every cold app start (~100k/day in prod).
+  // Each hit was a `select … from app_settings` round-trip against Supabase,
+  // which is pure waste for values that change at most a few times per week.
+  // 5-min Redis TTL + 5-min HTTP cache header collapses both server-side and
+  // client-side load. To force-refresh after a settings change, run
+  // `redis-cli del config:ad_config` (or restart the cluster — TTL caps it).
+  private static readonly SETTING_TTL_SECONDS = 300;
+
+  private async getCachedSetting<T>(
+    key: string,
+    fallback: T,
+    parse: (raw: string) => T,
+  ): Promise<T> {
+    const cacheKey = `config:${key}`;
+    const cached = await this.redis.get<T>(cacheKey);
+    if (cached !== undefined) return cached;
+    const raw = await this.supabase.getSetting(key);
+    let value = fallback;
+    if (raw) {
+      try {
+        value = parse(raw);
+      } catch {
+        /* fall back to default on bad JSON */
+      }
+    }
+    await this.redis.set(cacheKey, value, ConfigController.SETTING_TTL_SECONDS);
+    return value;
+  }
 
   @Get('ads')
+  @Header('Cache-Control', 'public, max-age=300')
   async getAdConfig(): Promise<AdConfig> {
-    const raw = await this.supabase.getSetting('ad_config');
-    if (!raw) return DEFAULT_AD_CONFIG;
-    try {
-      return { ...DEFAULT_AD_CONFIG, ...JSON.parse(raw) };
-    } catch {
-      return DEFAULT_AD_CONFIG;
-    }
+    return this.getCachedSetting<AdConfig>(
+      'ad_config',
+      DEFAULT_AD_CONFIG,
+      (raw) => ({
+        ...DEFAULT_AD_CONFIG,
+        ...(JSON.parse(raw) as Partial<AdConfig>),
+      }),
+    );
   }
 
   @Get('version')
+  @Header('Cache-Control', 'public, max-age=300')
   async getVersionConfig(): Promise<VersionConfig> {
-    const raw = await this.supabase.getSetting('version_config');
-    if (!raw) return DEFAULT_VERSION_CONFIG;
-    try {
-      return { ...DEFAULT_VERSION_CONFIG, ...JSON.parse(raw) };
-    } catch {
-      return DEFAULT_VERSION_CONFIG;
-    }
+    return this.getCachedSetting<VersionConfig>(
+      'version_config',
+      DEFAULT_VERSION_CONFIG,
+      (raw) => ({
+        ...DEFAULT_VERSION_CONFIG,
+        ...(JSON.parse(raw) as Partial<VersionConfig>),
+      }),
+    );
   }
 
   @Get('feature-flags')
+  @Header('Cache-Control', 'public, max-age=300')
   async getFeatureFlags(): Promise<FeatureFlags> {
-    const raw = await this.supabase.getSetting('feature_flags');
-    if (!raw) return DEFAULT_FEATURE_FLAGS;
-    try {
-      return mergeFeatureFlags(JSON.parse(raw));
-    } catch {
-      return DEFAULT_FEATURE_FLAGS;
-    }
+    return this.getCachedSetting<FeatureFlags>(
+      'feature_flags',
+      DEFAULT_FEATURE_FLAGS,
+      (raw) => mergeFeatureFlags(JSON.parse(raw)),
+    );
   }
 }
