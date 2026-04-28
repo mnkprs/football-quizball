@@ -2,6 +2,32 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.37] - 2026-04-28
+
+### Changed — Capacitor 8 upgrade
+
+Upgraded Capacitor to v8 across iOS and Android projects. Dropped unused `push-notifications` plugin patch (`@capacitor-community/admob` patch removed). iOS Podfile now ships an inline-commented `CapacitorFirebaseAnalytics/Analytics` subspec patch and a portable BSD/GNU `sed` invocation in `cap:sync` so syncs work on macOS and CI Linux runners alike.
+
+### Added — Splash screen lifecycle hardening
+
+Manual splash hide with an idempotent backstop timer that survives multiple invocations and is cleared on app destroy. Analytics dynamic import errors are caught so a missing native module can't keep the splash alive.
+
+### Performance — Lazy Capacitor plugin loading
+
+Heavy Capacitor plugins (push notifications, AdMob, Firebase Analytics, etc.) are now dynamic-imported on first use instead of pulled in at boot, reducing initial JS execution and time-to-interactive.
+
+### Changed — Pre-production UX polish
+
+- **Onboarding:** restyled flow with new copy, behavior, and CSS hierarchy.
+- **Auth modal & upgrade modal:** redesigned layouts, refined glass treatment, expanded interaction logic.
+- **Home / Login / Profile / News mode / Logo Quiz / Game question / Join-invite:** spacing, hierarchy and micro-interaction tweaks aligned with the Apple Liquid Glass direction.
+- **Push notifications, particle burst, achievement unlock, error interceptor:** smaller refinements for reliability and feel.
+- New `SoKeyboardAwareDirective` for native-feeling input handling and a dedicated `auth-token.interceptor` separating token attachment from error handling.
+
+### Changed — Online game backend
+
+Updates to `online-game` controller and service supporting the refreshed join/invite UX.
+
 ## [0.10.0.36] - 2026-04-28
 
 ### Changed — Auth modal redesign
