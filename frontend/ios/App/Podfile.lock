@@ -31,8 +31,6 @@ PODS:
   - CapacitorFirebaseMessaging (8.2.0):
     - Capacitor
     - FirebaseMessaging (~> 12.7.0)
-  - CapacitorHaptics (8.0.2):
-    - Capacitor
   - CapacitorKeyboard (8.0.3):
     - Capacitor
   - CapacitorNetwork (8.0.1):
@@ -179,7 +177,6 @@ DEPENDENCIES:
   - "CapacitorFirebaseApp (from `../../node_modules/@capacitor-firebase/app`)"
   - "CapacitorFirebaseCrashlytics (from `../../node_modules/@capacitor-firebase/crashlytics`)"
   - "CapacitorFirebaseMessaging (from `../../node_modules/@capacitor-firebase/messaging`)"
-  - "CapacitorHaptics (from `../../node_modules/@capacitor/haptics`)"
   - "CapacitorKeyboard (from `../../node_modules/@capacitor/keyboard`)"
   - "CapacitorNetwork (from `../../node_modules/@capacitor/network`)"
   - "CapacitorShare (from `../../node_modules/@capacitor/share`)"
@@ -234,8 +231,6 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor-firebase/crashlytics"
   CapacitorFirebaseMessaging:
     :path: "../../node_modules/@capacitor-firebase/messaging"
-  CapacitorHaptics:
-    :path: "../../node_modules/@capacitor/haptics"
   CapacitorKeyboard:
     :path: "../../node_modules/@capacitor/keyboard"
   CapacitorNetwork:
@@ -261,7 +256,6 @@ SPEC CHECKSUMS:
   CapacitorFirebaseApp: 90f6ef45ae71052303a16cd8d6c57f72e55effbd
   CapacitorFirebaseCrashlytics: beb78c76d06bce7bb658038a93c12eb18b36cf09
   CapacitorFirebaseMessaging: 09f9402613a755af4ef37c6ce2fd7b4c02250246
-  CapacitorHaptics: 296f771ecd89c7a1bd92a7b6826a7d268e2e70f5
   CapacitorKeyboard: 31c8285d92c9d1410071d52449f16d2c6673b6f4
   CapacitorNetwork: 8812ce60d11fb63d8f2e4ba51a49b2e59892ebe2
   CapacitorShare: 0c58305114538568059bfc07111f22dcb9cb2a82
@@ -289,6 +283,6 @@ SPEC CHECKSUMS:
   PromisesSwift: 9d77319bbe72ebf6d872900551f7eeba9bce2851
   SouthdevsCapacitorGoogleAuth: 6488c21faed47c2cf72404bfbfc0fe0e9af766bc
 
-PODFILE CHECKSUM: 8b89d4177bc1e3b8d801133ba0dd29d67a799075
+PODFILE CHECKSUM: b37dd5185ffd518007ca5a268ad24b2e067a1d2b
 
 COCOAPODS: 1.16.2

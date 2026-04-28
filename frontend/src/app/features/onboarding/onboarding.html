@@ -1,143 +1,151 @@
 <div class="onboarding-root page-stagger">
+  <!-- Atmospheric backdrop: floodlit-pitch radial wash + subtle vignette.
+       Pure CSS so we don't ship an extra image asset for one screen. -->
+  <div class="onboarding-backdrop" aria-hidden="true"></div>
+
   <div class="onboarding-inner">
 
-    <!-- Header -->
-    <div class="onboarding-header">
-      <h1 class="text-foreground font-bold text-base">⚽ Quick intro</h1>
-      @if (phase() === 'playing' || phase() === 'flash') {
-        <div class="text-muted-foreground text-sm font-semibold tabular-nums">
-          {{ currentIndex() + 1 }} / {{ questions().length }}
+    <!-- ─── HEADER ───────────────────────────────────────────────
+         Lobby/finished:  brand wordmark only.
+         Playing:         compact progress + score chip + Skip. -->
+    <header class="onboarding-header">
+      @if (phase() === 'playing') {
+        <div class="header-progress type-label-md" aria-label="Question progress">
+          {{ currentIndex() + 1 }}<span class="opacity-50"> / {{ questions().length }}</span>
         </div>
+        <div class="header-stats" aria-live="polite">
+          @if (score() > 0) {
+            <span class="stat-chip stat-chip--score">
+              <span class="stat-chip__num">{{ score() }}</span>
+              <span class="stat-chip__lbl">correct</span>
+            </span>
+          }
+          @if (streak() >= 2) {
+            <span class="stat-chip stat-chip--streak">
+              <span class="stat-chip__num">×{{ streak() }}</span>
+              <span class="stat-chip__lbl">streak</span>
+            </span>
+          }
+        </div>
+        <button (click)="skip()" class="skip-btn type-label-md" aria-keyshortcuts="Escape">
+          Skip<span class="skip-btn__hint" aria-hidden="true"> · Esc</span>
+        </button>
+      } @else {
+        <div class="brand-wordmark" aria-label="StepOver">STEPOVER</div>
       }
-      <button (click)="skip()" class="skip-btn">Skip</button>
-    </div>
+    </header>
 
     <!-- ─── LOBBY PHASE ─────────────────────────────────────────── -->
     @if (phase() === 'lobby') {
-      <div class="flex-1 flex flex-col items-center justify-center px-4 text-center">
-        <div class="text-6xl mb-5">⚽</div>
-        <h2 class="text-2xl font-black text-foreground mb-3">Welcome to StepOver</h2>
-        <p class="text-muted-foreground text-base leading-relaxed max-w-xs mb-6">
-          A fast intro — 5 football questions, one from each of our modes.
+      <div class="lobby-stage">
+        <h1 class="lobby-title type-display-md">
+          Prove you know football.
+        </h1>
+        <p class="lobby-sub type-body-lg">
+          One question from every category. Let's see what you've actually got.
         </p>
 
-        <div class="flex gap-3 mb-8 text-2xl">
-          <span aria-label="Logo Quiz">🛡️</span>
-          <span aria-label="Higher or Lower">📊</span>
-          <span aria-label="Geography">🌍</span>
-          <span aria-label="History">📜</span>
-          <span aria-label="Player ID">👤</span>
+        <div class="lobby-cta">
+          <app-primary-btn
+            variant="accent"
+            size="lg"
+            fullWidth
+            (pressed)="startOnboarding()"
+          >
+            I'm ready
+          </app-primary-btn>
         </div>
-
-        <app-primary-btn
-          variant="accent"
-          size="lg"
-          fullWidth
-          (pressed)="startOnboarding()"
-        >
-          Let's go
-        </app-primary-btn>
-
-        <p class="text-muted-foreground text-xs mt-4">Takes about a minute</p>
       </div>
     }
 
     <!-- ─── LOADING PHASE (user tapped Start before prefetch finished) ── -->
     @if (phase() === 'loading') {
-      <div class="flex-1 flex items-center justify-center">
-        <div class="text-muted-foreground text-sm">Loading questions…</div>
+      <div class="loading-stage">
+        <div class="loading-pulse" aria-hidden="true"></div>
+        <p class="type-body-md text-muted-foreground">Lining up the questions…</p>
       </div>
     }
 
-    <!-- ─── PLAYING / FLASH PHASE ───────────────────────────────── -->
-    @if (phase() === 'playing' || phase() === 'flash') {
-      <div class="flex flex-col flex-1 relative">
+    <!-- ─── PLAYING PHASE ───────────────────────────────────────── -->
+    @if (phase() === 'playing') {
+      <div class="play-stage">
 
-        @if (currentQuestion(); as q) {
-
-          <!-- Category tag -->
-          <div class="text-accent text-xs font-bold uppercase tracking-wider text-center mb-3">
-            {{ categoryLabel() }}
-          </div>
-
-          <!-- ─── VARIANT: LOGO_QUIZ (crest image + prompt) ───────── -->
-          @if (q.category === 'LOGO_QUIZ' && q.image_url) {
-            <div class="bg-card rounded-2xl p-6 mb-5 border border-border flex flex-col items-center justify-center min-h-[220px]">
-              <img
-                [ngSrc]="q.image_url"
-                alt="Team crest"
-                width="160"
-                height="160"
-                class="w-40 h-40 object-contain"
-              />
-              <p class="text-foreground text-base mt-4 font-semibold text-center">{{ q.prompt }}</p>
-            </div>
-          }
-
-          <!-- ─── VARIANT: STANDARD (all others) ──────────────────── -->
-          @else {
-            <div class="bg-card rounded-2xl p-5 mb-5 border border-border min-h-[110px] flex items-center">
-              <p class="text-foreground text-lg leading-relaxed">{{ q.prompt }}</p>
-            </div>
-          }
-
-          <!-- Choices (shared across variants) -->
-          <div class="flex flex-col gap-3">
-            @for (choice of q.choices; track currentIndex() + '-' + $index) {
-              <button
-                (click)="selectChoice(choice)"
-                [disabled]="showFlash()"
-                [class]="choiceClass(choice)"
-              >
-                {{ choice }}
-              </button>
-            }
+        <!-- Resume toast — appears for ~2s after sessionStorage hydration so
+             the user understands why they're not at question 1. -->
+        @if (resumed()) {
+          <div class="resume-toast type-label-md" role="status">
+            Picking up where you left off
           </div>
         }
 
-        <!-- Flash overlay -->
-        @if (showFlash()) {
-          <div
-            role="alert"
-            (click)="dismissFlash()"
-            class="absolute inset-0 flex flex-col items-center justify-center rounded-2xl z-10 cursor-pointer backdrop-blur-xl"
-            [class]="flashCorrect() ? 'bg-win/95' : 'bg-loss/95'"
-          >
-            <div class="text-5xl mb-3 shrink-0">{{ flashCorrect() ? '✅' : '❌' }}</div>
-            <div class="text-white font-black text-2xl mb-2 shrink-0">{{ flashCorrect() ? 'Correct!' : 'Wrong' }}</div>
-            @if (currentQuestion(); as q) {
-              @if (q.category === 'LOGO_QUIZ' && q.original_image_url) {
-                <div class="bg-white rounded-2xl p-3 mb-3 shrink-0">
-                  <img
-                    [ngSrc]="q.original_image_url"
-                    alt="Original crest"
-                    width="112"
-                    height="112"
-                    class="w-28 h-28 object-contain"
-                  />
-                </div>
+        @if (currentQuestion(); as q) {
+          <!-- Category pill, mirrors the "category badge above the card" pattern.
+               The shared <app-game-question> mode badge says "SOLO"; this pill
+               tells the user which CATEGORY they're answering. -->
+          <div class="category-pill type-label-md">{{ categoryLabel() }}</div>
+
+          <!-- LOGO_QUIZ: render the crest hero above the shared component.
+               Switches from obscured → original on reveal. -->
+          @if (logoHeroSrc(); as src) {
+            <div class="logo-hero">
+              <img
+                [ngSrc]="src"
+                alt="Team crest"
+                width="160"
+                height="160"
+                class="logo-hero__img"
+                priority
+              />
+              @if (revealing() && q.original_image_url) {
+                <span class="logo-hero__tag type-label-sm">ORIGINAL</span>
               }
-            }
-            @if (!flashCorrect()) {
-              <div class="text-white/90 text-sm text-center px-6 mb-3 shrink-0">Answer: {{ flashAnswer() }}</div>
-            }
-            @if (currentQuestion(); as q) {
-              <div class="text-white text-sm text-center px-6 max-w-md max-h-[40vh] overflow-y-auto leading-relaxed break-words overscroll-contain">
-                {{ q.explanation }}
-              </div>
-            }
-            <div class="text-white/70 text-xs mt-4 shrink-0">Tap to continue</div>
-          </div>
+            </div>
+          }
+
+          <!-- Canonical question + reveal UI (project's design system). -->
+          <app-game-question
+            mode="solo"
+            [question]="questionData()"
+            [showPoints]="false"
+            [reveal]="revealing()"
+            [revealResult]="revealResultData()"
+            (optionSelected)="selectChoice($event)"
+            (nextClicked)="advanceQuestion()"
+          />
         }
       </div>
     }
 
     <!-- ─── FINISHED PHASE ──────────────────────────────────────── -->
     @if (phase() === 'finished') {
-      <div class="flex-1 flex flex-col items-center justify-center">
-        <div class="text-6xl mb-4">🏆</div>
-        <h2 class="text-2xl font-black text-foreground mb-2">You're ready!</h2>
-        <p class="text-muted-foreground text-center">Heading to the game…</p>
+      <div class="finished-stage">
+        <div class="finished-score type-display-lg">
+          {{ score() }}<span class="finished-score__total">/{{ questions().length }}</span>
+        </div>
+        <h2 class="finished-title type-headline-lg">{{ scoreVerdict().title }}</h2>
+        <p class="finished-sub type-body-lg">{{ scoreVerdict().sub }}</p>
+
+        @if (bestStreak() >= 2) {
+          <div class="finished-best type-label-md">
+            Best streak — <span class="text-accent">×{{ bestStreak() }}</span>
+          </div>
+        }
+
+        <div class="finished-cta">
+          <app-primary-btn
+            variant="accent"
+            size="lg"
+            fullWidth
+            (pressed)="goToNext()"
+          >
+            {{ nextLabel() }}
+          </app-primary-btn>
+          <p class="finished-cta-sub type-label-md">{{ nextSubtitle() }}</p>
+
+          <button (click)="goToInvite()" class="invite-btn type-label-md">
+            Or challenge a friend →
+          </button>
+        </div>
       </div>
     }
 

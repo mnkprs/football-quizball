@@ -37,6 +37,14 @@ export class ParticleBurstService {
     this.ctx?.scale(devicePixelRatio, devicePixelRatio);
   }
 
+  /** Eagerly create the fullscreen canvas + GPU layer at app idle so the first
+   *  burst() doesn't pay the cold-start cost (canvas alloc + initial GPU layer
+   *  upload is the main cause of first-correct-answer lag on mobile WKWebView). */
+  prewarm(): void {
+    this.ensureCanvas();
+    if (this.canvas) this.canvas.style.display = 'none';
+  }
+
   burst(originEl?: HTMLElement): void {
     this.ensureCanvas();
     if (!this.ctx || !this.canvas) return;

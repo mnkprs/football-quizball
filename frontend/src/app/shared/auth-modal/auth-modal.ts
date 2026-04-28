@@ -5,7 +5,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Keyboard } from '@capacitor/keyboard';
-import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService, AuthOpenReason } from '../../core/auth-modal.service';
@@ -75,6 +74,26 @@ export class AuthModalComponent implements OnDestroy {
   /** Touched flags flip on blur — keeps the form quiet while the user is still typing. */
   emailTouched = signal(false);
   passwordTouched = signal(false);
+
+  /**
+   * Flips true when the slide-in animation finishes, which strips
+   * `will-change: transform` from the sheet (see `.auth-modal-sheet--settled`
+   * in the CSS). This is one half of the WKWebView "View <(null):0x0> does
+   * not conform to UITextInput protocol" workaround — the other half is the
+   * `:focus-within` rule that kills `backdrop-filter` while typing.
+   */
+  sheetSettled = signal(false);
+
+  /**
+   * Bridges the gap between `pointerdown` and `:focus-within`. The
+   * focus-within selector only fires AFTER focus is committed — but the
+   * costly backdrop-filter snapshot stall happens during the first-focus
+   * frame itself. Flipping this on `pointerdown` (which fires ~1 frame
+   * before focus on iOS) drops the filter early so the keyboard inflation
+   * frame is already cheap. Sticky for the modal's lifetime — once armed,
+   * the user is committed to typing.
+   */
+  inputArmed = signal(false);
 
   /** RFC 5322-lite check via module-level EMAIL_RE constant. */
   emailValid = computed(() => EMAIL_RE.test(this.email().trim()));
@@ -214,12 +233,23 @@ export class AuthModalComponent implements OnDestroy {
     const next = Math.max(this.capacitorKbHeight, this.viewportKbHeight);
     if (next === this.keyboardHeight) return;
     this.keyboardHeight = next;
-    // CRITICAL: use setProperty for CSS custom properties.
-    // Renderer2.setStyle silently no-ops on `--*` props (it sets el.style['--kb-height']
-    // instead of el.style.setProperty('--kb-height', ...)) — that's why the signal logged
-    // the correct height but the sheet didn't move.
-    this.hostEl.style.setProperty('--kb-height', `${next}px`);
+    // Coalesce style writes through rAF — visualViewport.resize + .scroll +
+    // window.resize all fire in close succession during keyboard inflation,
+    // and writing --kb-height on a backdrop-filter sheet triggers a fresh
+    // GPU snapshot every time. One write per frame is plenty.
+    if (this.kbWriteScheduled) return;
+    this.kbWriteScheduled = true;
+    requestAnimationFrame(() => {
+      this.kbWriteScheduled = false;
+      if (this.destroyed) return;
+      // CRITICAL: use setProperty for CSS custom properties.
+      // Renderer2.setStyle silently no-ops on `--*` props (it sets el.style['--kb-height']
+      // instead of el.style.setProperty('--kb-height', ...)) — that's why the signal logged
+      // the correct height but the sheet didn't move.
+      this.hostEl.style.setProperty('--kb-height', `${this.keyboardHeight}px`);
+    });
   }
+  private kbWriteScheduled = false;
 
   ngOnDestroy(): void {
     this.destroyed = true;
@@ -281,26 +311,54 @@ export class AuthModalComponent implements OnDestroy {
     }
   }
 
-  /** When an input gains focus, ensure it scrolls into the visible area inside the sheet AND
-   *  actively re-poll the visualViewport. The `resize` event for the soft keyboard can lag
-   *  150-500ms on iOS Safari (sometimes never fires inside transformed containers), so we
-   *  manually re-read at +300ms and +600ms to guarantee --kb-height catches up. */
-  onInputFocus(ev: FocusEvent): void {
-    const el = ev.target as HTMLElement | null;
-    if (!el) return;
+  /** Bound to a delegated pointerdown on the sheet — flips `inputArmed`
+   *  the moment the user touches any text-input target, BEFORE focus
+   *  commits. Combined with the `--armed` CSS class, this kills the
+   *  backdrop-filter snapshot stall on the first-focus frame.
+   *  Pointerdown fires for both touch and mouse on iOS WKWebView. */
+  onSheetPointerDown(ev: PointerEvent): void {
+    if (this.inputArmed()) return;
+    const t = ev.target as HTMLElement | null;
+    if (!t) return;
+    if (t.matches('input, textarea, [contenteditable="true"]')) {
+      this.inputArmed.set(true);
+    }
+  }
+
+  /** When an input gains focus, re-poll the visualViewport so --kb-height catches
+   *  up — iOS Safari's `resize` event for the soft keyboard can lag 150-500ms,
+   *  sometimes never fires inside transformed containers. We deliberately do NOT
+   *  call scrollIntoView({behavior:'smooth'}) here: the smooth-scroll animation
+   *  runs concurrently with the keyboard inflation animation and produces a
+   *  visible 800ms+ stutter on the first focus. The browser's native
+   *  scrollIntoView-to-focused-input behaviour handles the common case fine. */
+  onInputFocus(_ev: FocusEvent): void {
     const repoll = this.forceKbRecompute;
+    if (!repoll) return;
     const id1 = setTimeout(() => {
       this.focusScrollTimers = this.focusScrollTimers.filter(t => t !== id1);
-      if (this.destroyed || !el.isConnected) return;
-      repoll?.();
-      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* legacy */ }
+      if (this.destroyed) return;
+      repoll();
     }, 300);
     const id2 = setTimeout(() => {
       this.focusScrollTimers = this.focusScrollTimers.filter(t => t !== id2);
       if (this.destroyed) return;
-      repoll?.();
+      repoll();
     }, 600);
     this.focusScrollTimers.push(id1, id2);
+  }
+
+  /**
+   * Bound to the sheet's `animationend` event. Flips `sheetSettled` once the
+   * slide-in completes so the CSS can drop `will-change: transform`. We filter
+   * by `animationName` because animationend bubbles from descendants too —
+   * the password-toggle button has its own active-state animation, and the
+   * confirmation envelope check has a draw-in keyframe.
+   */
+  onSheetAnimationEnd(ev: AnimationEvent): void {
+    if (ev.target !== ev.currentTarget) return;
+    if (ev.animationName !== 'am-slide' && ev.animationName !== 'am-fade-in') return;
+    this.sheetSettled.set(true);
   }
 
   toggleMagicLink(): void {
@@ -528,15 +586,9 @@ export class AuthModalComponent implements OnDestroy {
     return this.mode() === 'signup' ? 'Create account' : 'Sign in';
   }
 
-  private async successHaptic(): Promise<void> {
-    if (!this.platform.isNative) return;
-    try { await Haptics.notification({ type: NotificationType.Success }); } catch { /* unavailable */ }
-  }
+  private async successHaptic(): Promise<void> { /* haptics removed */ }
 
-  private async errorHaptic(): Promise<void> {
-    if (!this.platform.isNative) return;
-    try { await Haptics.impact({ style: ImpactStyle.Medium }); } catch { /* unavailable */ }
-  }
+  private async errorHaptic(): Promise<void> { /* haptics removed */ }
 
   private extractMessage(err: any): string | undefined {
     return err?.error?.message ?? err?.error_description ?? err?.message;

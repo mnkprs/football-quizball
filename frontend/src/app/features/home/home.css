@@ -50,10 +50,77 @@
 .home-content > *:nth-child(2) { animation-delay:  60ms; }
 .home-content > *:nth-child(3) { animation-delay: 120ms; }
 .home-content > *:nth-child(4) { animation-delay: 180ms; }
+.home-content > *:nth-child(5) { animation-delay: 240ms; }
 
 @keyframes anim-stagger-in {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════════
+ * Today strip — daily-hook entry point
+ * Glass surface, accent-tinted icon. Tappable.
+ * ═══════════════════════════════════════════════ */
+.home-today-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: var(--color-fg, #fff);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)),
+              background-color 120ms ease;
+}
+.home-today-strip:active {
+  transform: scale(0.985);
+  background: rgba(255, 255, 255, 0.09);
+}
+.home-today-strip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md, 8px);
+  background: rgba(0, 122, 255, 0.16);
+  color: var(--color-accent, #007AFF);
+  font-size: 20px;
+  flex: 0 0 auto;
+}
+.home-today-strip__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.home-today-strip__label {
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.home-today-strip__sub {
+  font-family: 'Lexend', 'Inter', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  line-height: 1.2;
+}
+.home-today-strip__chev {
+  font-size: 20px;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.5));
+  flex: 0 0 auto;
 }
 
 /* ═══════════════════════════════════════════════

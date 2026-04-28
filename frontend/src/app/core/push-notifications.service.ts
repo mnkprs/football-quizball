@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, Injector, effect, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
@@ -26,6 +26,7 @@ export class PushNotificationsService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private injector = inject(Injector);
   private base = `${environment.apiUrl}/api/push`;
 
   private initialized = false;
@@ -47,8 +48,26 @@ export class PushNotificationsService {
     }
 
     await this.auth.sessionReady;
-    if (!this.auth.isLoggedIn()) return;
+    if (!this.auth.isLoggedIn()) {
+      // First app open before sign-up: defer the iOS permission prompt until
+      // the user authenticates instead of silently giving up. Without this,
+      // the prompt only appeared on the *second* app launch (when the
+      // restored session was already present at boot). The effect runs at
+      // most once — it disposes itself the moment it triggers bootstrap().
+      const stop = effect(() => {
+        if (this.auth.isLoggedIn() && !this.initialized) {
+          stop.destroy();
+          void this.bootstrap();
+        }
+      }, { injector: this.injector, allowSignalWrites: true });
+      return;
+    }
 
+    await this.bootstrap();
+  }
+
+  private async bootstrap(): Promise<void> {
+    if (this.initialized) return;
     this.initialized = true;
 
     // Each Capacitor call is wrapped individually so a UNIMPLEMENTED on one

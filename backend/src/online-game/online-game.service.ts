@@ -1042,6 +1042,76 @@ export class OnlineGameService {
     };
   }
 
+  /**
+   * Returns the number of distinct players currently in a ranked online game
+   * (status = 'active', updated within the last 5 minutes). Cached in Redis
+   * for 30s, with stampede protection via a short-lived lock so only one
+   * request computes when the cache expires.
+   *
+   * Used as live social-proof on the home screen. Never throws — returns 0
+   * on any failure so the home page degrades gracefully.
+   *
+   * Note: 'waiting' games are deliberately excluded — they always have
+   * guest_id = null (status flips to 'active' on join) and represent a single
+   * host who may have abandoned, which would inflate the count.
+   */
+  async getOnlineCount(): Promise<{ count: number }> {
+    const cacheKey = 'online_games:online_count';
+    const lockKey = 'online_games:online_count:lock';
+
+    try {
+      const cached = await this.redisService.get<{ count: number }>(cacheKey);
+      if (cached !== undefined) return cached;
+    } catch (e) {
+      this.logger.warn(`getOnlineCount cache read failed: ${(e as Error).message}`);
+    }
+
+    // Cache miss — only one request computes; others return safe fallback.
+    let gotLock = false;
+    try {
+      gotLock = await this.redisService.acquireLock(lockKey, 10);
+    } catch (e) {
+      this.logger.warn(`getOnlineCount lock acquire failed: ${(e as Error).message}`);
+    }
+    if (!gotLock) return { count: 0 };
+
+    let count = 0;
+    try {
+      const since = new Date(Date.now() - 5 * 60_000).toISOString();
+      const { data, error } = await this.supabaseService.client
+        .from('online_games')
+        .select('host_id, guest_id')
+        .eq('status', 'active')
+        .gte('updated_at', since);
+
+      if (!error && data) {
+        const ids = new Set<string>();
+        for (const row of data as Array<{ host_id: string | null; guest_id: string | null }>) {
+          if (row.host_id) ids.add(row.host_id);
+          if (row.guest_id) ids.add(row.guest_id);
+        }
+        count = ids.size;
+      } else if (error) {
+        this.logger.warn(`getOnlineCount query failed: ${error.message}`);
+      }
+    } catch (e) {
+      this.logger.warn(`getOnlineCount unexpected error: ${(e as Error).message}`);
+    }
+
+    const payload = { count };
+    try {
+      await this.redisService.set(cacheKey, payload, 30);
+    } catch (e) {
+      this.logger.warn(`getOnlineCount cache write failed: ${(e as Error).message}`);
+    }
+    try {
+      await this.redisService.releaseLock(lockKey);
+    } catch {
+      /* lock will expire on its own via TTL */
+    }
+    return payload;
+  }
+
   async joinQueue(userId: string): Promise<OnlinePublicView> {
     // Look for a waiting game without a guest (not own game)
     const { data: existing } = await this.supabaseService.client

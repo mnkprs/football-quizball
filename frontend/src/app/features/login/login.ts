@@ -1,6 +1,5 @@
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthModalService } from '../../core/auth-modal.service';
 
 @Component({
   selector: 'app-login',
@@ -10,11 +9,13 @@ import { AuthModalService } from '../../core/auth-modal.service';
   templateUrl: './login.html',
 })
 export class LoginComponent implements OnInit {
-  private authModal = inject(AuthModalService);
   private router = inject(Router);
 
+  // The auth sheet must only open from explicit user actions (e.g. top-nav
+  // login button or a logged-out CTA tap that calls AuthModalService.open()).
+  // Previously this route auto-opened the sheet, which caused it to pop up
+  // whenever guards or programmatic redirects landed users on /login → home.
   ngOnInit(): void {
-    this.authModal.open();
     this.router.navigate(['/'], { replaceUrl: true });
   }
 }

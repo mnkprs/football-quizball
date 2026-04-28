@@ -1,35 +1,104 @@
-import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { NgOptimizedImage } from '@angular/common';
 import { OnboardingApiService, OnboardingQuestion } from '../../core/onboarding-api.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { FeedbackService } from '../../core/feedback.service';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
+import { GameQuestionComponent, type QuestionData, type RevealResult } from '../../shared/game-question/game-question';
 
-type OnboardingPhase = 'lobby' | 'loading' | 'playing' | 'flash' | 'finished';
+type OnboardingPhase = 'lobby' | 'loading' | 'playing' | 'finished';
+
+interface PersistedState {
+  v: 1;
+  ts: number;
+  phase: OnboardingPhase;
+  questions: OnboardingQuestion[];
+  currentIndex: number;
+  score: number;
+  streak: number;
+  bestStreak: number;
+}
+
+const STORAGE_KEY = 'onboarding_state_v1';
+const STATE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [NgOptimizedImage, PrimaryBtnComponent],
+  imports: [NgOptimizedImage, PrimaryBtnComponent, GameQuestionComponent],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class OnboardingComponent implements OnInit {
+export class OnboardingComponent implements OnInit, OnDestroy {
   private api = inject(OnboardingApiService);
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
+  private feedback = inject(FeedbackService);
 
   phase = signal<OnboardingPhase>('lobby');
   questions = signal<OnboardingQuestion[]>([]);
   currentIndex = signal(0);
-  showFlash = signal(false);
-  flashCorrect = signal(false);
-  flashAnswer = signal('');
+  revealing = signal(false);
   selectedChoice = signal<string | null>(null);
-  private advanceTimeout: ReturnType<typeof setTimeout> | null = null;
+  score = signal(0);
+  streak = signal(0);
+  bestStreak = signal(0);
+  /** True for ~2s after a sessionStorage resume, so the play stage can show
+   *  a "Picking up where you left off" toast. Cleared on first interaction
+   *  or via the auto-dismiss timer. */
+  resumed = signal(false);
+  private resumedTimeout: ReturnType<typeof setTimeout> | null = null;
   private loadFailed = false;
+  private hydrating = false;
+
+  // Persist quiz state to sessionStorage on every change so a backgrounded
+  // webview (iOS WKWebView is aggressive) can resume mid-quiz instead of
+  // resetting to lobby with score 0.
+  private persistEffect = effect(() => {
+    // Read all signals we care about so the effect re-runs when any of them change.
+    const snapshot: PersistedState = {
+      v: 1,
+      ts: Date.now(),
+      phase: this.phase(),
+      questions: this.questions(),
+      currentIndex: this.currentIndex(),
+      score: this.score(),
+      streak: this.streak(),
+      bestStreak: this.bestStreak(),
+    };
+    if (this.hydrating) return;
+    // Only persist mid-flow phase; lobby/finished have nothing useful to restore.
+    if (snapshot.phase !== 'playing') return;
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch { /* sessionStorage unavailable / quota — best-effort persist */ }
+  });
+
+  scoreVerdict = computed(() => {
+    const s = this.score();
+    const total = this.questions().length || 5;
+    const ratio = s / total;
+    if (ratio >= 0.8) return { title: 'Top form.',     sub: 'Claim your rank in Solo.' };
+    if (ratio >= 0.6) return { title: 'Solid.',        sub: 'Sharpen the edges and you\'re unstoppable.' };
+    if (ratio >= 0.4) return { title: 'Warming up.',   sub: 'A few rounds and the tactics will click.' };
+    return                     { title: 'Rough start.', sub: 'Sharpen up on Daily.' };
+  });
+
+  /** Returns the next route based on quiz score: high scorers go competitive, low scorers warm up. */
+  nextRoute = computed<string>(() => {
+    const ratio = (this.score() / (this.questions().length || 5));
+    return ratio >= 0.6 ? '/solo' : '/daily';
+  });
+
+  nextLabel = computed(() => this.nextRoute() === '/solo' ? 'Claim your rank' : 'Try Daily');
+  nextSubtitle = computed(() =>
+    this.nextRoute() === '/solo'
+      ? 'Solo — climb the leaderboard.'
+      : 'Daily — one quick quiz, every day.',
+  );
 
   currentQuestion = computed(() => {
     const qs = this.questions();
@@ -37,27 +106,184 @@ export class OnboardingComponent implements OnInit {
     return qs[idx] ?? null;
   });
 
+  /** Adapt OnboardingQuestion → QuestionData for <app-game-question>.
+   *  We force category to 'CLASSIC' so the multiple-choice template is used
+   *  for every onboarding question, including LOGO_QUIZ — the shared
+   *  LOGO_QUIZ template uses text input, but onboarding always presents
+   *  options. The crest hero for LOGO_QUIZ is rendered separately above. */
+  questionData = computed<QuestionData | null>(() => {
+    const q = this.currentQuestion();
+    if (!q) return null;
+    return {
+      category: 'CLASSIC',
+      question_text: q.prompt,
+      options: q.choices,
+      difficulty: 'EASY',
+    };
+  });
+
+  revealResultData = computed<RevealResult | null>(() => {
+    if (!this.revealing()) return null;
+    const q = this.currentQuestion();
+    if (!q) return null;
+    const selected = this.selectedChoice() ?? '';
+    const correct = selected.trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
+    return {
+      correct,
+      correct_answer: q.correct_answer,
+      user_answer: selected,
+      explanation: q.explanation,
+      original_image_url: q.original_image_url,
+    };
+  });
+
+  /** For LOGO_QUIZ: which crest to render in the hero above the shared
+   *  question component. Switches to the un-obscured original on reveal. */
+  logoHeroSrc = computed<string | null>(() => {
+    const q = this.currentQuestion();
+    if (!q || q.category !== 'LOGO_QUIZ') return null;
+    if (this.revealing() && q.original_image_url) return q.original_image_url;
+    return q.image_url ?? null;
+  });
+
   categoryLabel = computed(() => {
     const q = this.currentQuestion();
     if (!q) return '';
     switch (q.category) {
-      case 'LOGO_QUIZ':       return '🛡️ Logo Quiz';
-      case 'HIGHER_OR_LOWER': return '📊 Higher or Lower';
-      case 'GEOGRAPHY':       return '🌍 Geography';
-      case 'HISTORY':         return '📜 History';
-      case 'PLAYER_ID':       return '👤 Player ID';
+      case 'LOGO_QUIZ':       return 'Logo Quiz';
+      case 'HIGHER_OR_LOWER': return 'Higher or Lower';
+      case 'GEOGRAPHY':       return 'Geography';
+      case 'HISTORY':         return 'History';
+      case 'PLAYER_ID':       return 'Player ID';
     }
   });
 
   ngOnInit(): void {
+    // Try to resume an in-flight quiz before kicking off a fresh prefetch.
+    if (this.tryHydrate()) {
+      return;
+    }
     // Prefetch in the background so the questions are ready when the user taps Start.
     void this.prefetchQuestions();
+  }
+
+  ngOnDestroy(): void {
+    if (this.resumedTimeout) {
+      clearTimeout(this.resumedTimeout);
+      this.resumedTimeout = null;
+    }
+  }
+
+  /** Returns true if a non-stale persisted quiz was restored. */
+  private tryHydrate(): boolean {
+    let raw: string | null = null;
+    try {
+      raw = sessionStorage.getItem(STORAGE_KEY);
+    } catch { return false; }
+    if (!raw) return false;
+    try {
+      const state: PersistedState = JSON.parse(raw);
+      if (state.v !== 1) return false;
+      if (Date.now() - state.ts > STATE_TTL_MS) {
+        this.clearPersistedState();
+        return false;
+      }
+      if (!Array.isArray(state.questions) || state.questions.length === 0) return false;
+      if (state.phase !== 'playing') return false;
+
+      this.hydrating = true;
+      try {
+        this.questions.set(state.questions);
+        this.currentIndex.set(state.currentIndex);
+        this.score.set(state.score);
+        this.streak.set(state.streak);
+        this.bestStreak.set(state.bestStreak);
+        this.phase.set('playing');
+        this.revealing.set(false);
+        this.selectedChoice.set(null);
+      } finally {
+        this.hydrating = false;
+      }
+      this.analytics.track('tutorial_resumed', {
+        index: state.currentIndex,
+        score: state.score,
+      });
+      this.flagResumed();
+      return true;
+    } catch {
+      this.clearPersistedState();
+      return false;
+    }
+  }
+
+  private clearPersistedState(): void {
+    try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* noop */ }
+  }
+
+  /** Show the "picking up where you left off" toast briefly, then clear it. */
+  private flagResumed(): void {
+    this.resumed.set(true);
+    if (this.resumedTimeout) clearTimeout(this.resumedTimeout);
+    this.resumedTimeout = setTimeout(() => {
+      this.resumed.set(false);
+      this.resumedTimeout = null;
+    }, 2400);
+  }
+
+  private clearResumedFlag(): void {
+    if (!this.resumed()) return;
+    this.resumed.set(false);
+    if (this.resumedTimeout) {
+      clearTimeout(this.resumedTimeout);
+      this.resumedTimeout = null;
+    }
+  }
+
+  // ─── Keyboard support ────────────────────────────────────────
+  // Number keys 1-4 (and letters A-D) select the corresponding choice during play.
+  // Esc skips onboarding when not revealing; otherwise advances the reveal.
+  // Enter / Space advances the reveal once an answer has been submitted.
+
+  @HostListener('document:keydown', ['$event'])
+  handleKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
+    if (this.phase() !== 'playing') return;
+    const key = event.key;
+
+    if (key === 'Escape') {
+      event.preventDefault();
+      this.skip();
+      return;
+    }
+
+    // Reveal phase: Enter / Space advance to next question.
+    if (this.revealing()) {
+      if (key === 'Enter' || key === ' ') {
+        event.preventDefault();
+        this.advanceQuestion();
+      }
+      return;
+    }
+
+    // Selection phase: 1-4 or A-D pick a choice.
+    const choices = this.currentQuestion()?.choices ?? [];
+    let idx = -1;
+    if (/^[1-4]$/.test(key)) {
+      idx = parseInt(key, 10) - 1;
+    } else if (/^[a-dA-D]$/.test(key)) {
+      idx = key.toUpperCase().charCodeAt(0) - 'A'.charCodeAt(0);
+    }
+    if (idx >= 0 && idx < choices.length) {
+      event.preventDefault();
+      this.selectChoice(choices[idx]);
+    }
   }
 
   /** Entry point from the lobby Start button. */
   startOnboarding(): void {
     if (this.loadFailed) {
-      this.completeOnboarding();
+      // Don't mark onboarding done — let the next visit retry the prefetch.
+      this.router.navigate(['/']);
       return;
     }
     if (this.questions().length > 0) {
@@ -74,8 +300,9 @@ export class OnboardingComponent implements OnInit {
       const qs = res.questions ?? [];
       if (qs.length === 0) {
         this.loadFailed = true;
-        // If the user is already waiting, bail out.
-        if (this.phase() === 'loading') this.completeOnboarding();
+        this.analytics.track('tutorial_failed', { reason: 'empty_response' });
+        this.clearPersistedState();
+        if (this.phase() === 'loading') this.handleLoadFailure();
         return;
       }
       this.questions.set(qs);
@@ -83,8 +310,16 @@ export class OnboardingComponent implements OnInit {
       if (this.phase() === 'loading') this.beginPlaying();
     } catch {
       this.loadFailed = true;
-      if (this.phase() === 'loading') this.completeOnboarding();
+      this.analytics.track('tutorial_failed', { reason: 'request_failed' });
+      this.clearPersistedState();
+      if (this.phase() === 'loading') this.handleLoadFailure();
     }
+  }
+
+  /** When questions can't be loaded, drop the user into the app WITHOUT
+   *  marking onboarding done — we'll retry on the next visit. */
+  private handleLoadFailure(): void {
+    this.router.navigate(['/']);
   }
 
   private beginPlaying(): void {
@@ -94,61 +329,46 @@ export class OnboardingComponent implements OnInit {
   }
 
   choiceClass(choice: string): string {
-    const base = 'w-full py-4 px-5 rounded-2xl font-bold text-left text-base transition pressable';
-    if (!this.showFlash()) {
-      return `${base} onboarding-choice bg-card border border-border text-foreground active:scale-95`;
-    }
-    const isSelected = choice === this.selectedChoice();
-    const correctAns = this.currentQuestion()?.correct_answer ?? '';
-    const isCorrectAnswer = choice.trim().toLowerCase() === correctAns.trim().toLowerCase();
-    if (isCorrectAnswer) {
-      return `${base} bg-win/20 border-2 border-win text-win`;
-    }
-    if (isSelected && !this.flashCorrect()) {
-      return `${base} bg-loss/20 border-2 border-loss text-loss`;
-    }
-    return `${base} bg-card border border-border text-muted-foreground opacity-40`;
+    // Kept only for any external references; the shared <app-game-question>
+    // owns the option button styling now.
+    return `onboarding-choice ${choice === this.selectedChoice() ? 'onboarding-choice--selected' : ''}`;
   }
 
   selectChoice(choice: string): void {
-    if (this.showFlash()) return;
+    if (this.revealing()) return;
     const q = this.currentQuestion();
     if (!q) return;
+    this.clearResumedFlag();
 
     this.selectedChoice.set(choice);
-    this.showFlash.set(true);
+    this.revealing.set(true);
 
     const correct = choice.trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
-    this.flashCorrect.set(correct);
-    this.flashAnswer.set(q.correct_answer);
+
+    if (correct) {
+      this.score.update(s => s + 1);
+      const newStreak = this.streak() + 1;
+      this.streak.set(newStreak);
+      if (newStreak > this.bestStreak()) this.bestStreak.set(newStreak);
+      this.feedback.tapSuccess();
+    } else {
+      this.streak.set(0);
+      this.feedback.tapError();
+    }
 
     this.analytics.track('onboarding_question_answered', {
       category: q.category,
       index: this.currentIndex(),
       correct,
     });
-
-    if (correct) {
-      this.advanceTimeout = setTimeout(() => this.advanceQuestion(), 1500);
-    }
   }
 
-  dismissFlash(): void {
-    if (!this.showFlash()) return;
-    if (this.advanceTimeout) {
-      clearTimeout(this.advanceTimeout);
-      this.advanceTimeout = null;
-    }
-    this.advanceQuestion();
-  }
-
-  private advanceQuestion(): void {
-    if (this.advanceTimeout) {
-      clearTimeout(this.advanceTimeout);
-      this.advanceTimeout = null;
-    }
+  /** Called when the user taps the "Next Question →" button rendered by
+   *  <app-question-reveal> inside <app-game-question>. */
+  advanceQuestion(): void {
+    if (!this.revealing()) return;
     (document.activeElement as HTMLElement)?.blur();
-    this.showFlash.set(false);
+    this.revealing.set(false);
     this.selectedChoice.set(null);
 
     const idx = this.currentIndex() + 1;
@@ -156,28 +376,51 @@ export class OnboardingComponent implements OnInit {
 
     if (idx >= total) {
       this.phase.set('finished');
-      this.analytics.track('tutorial_complete', { method: 'finished' });
-      this.completeOnboarding(1500);
+      this.analytics.track('tutorial_complete', {
+        method: 'finished',
+        score: this.score(),
+        total,
+        best_streak: this.bestStreak(),
+      });
+      // Mark onboarding done immediately so a refresh doesn't replay it,
+      // but stay on the finished screen so the user can choose where to go next.
+      localStorage.setItem('onboarding_done', 'true');
     } else {
       this.currentIndex.set(idx);
     }
   }
 
   skip(): void {
-    if (this.advanceTimeout) {
-      clearTimeout(this.advanceTimeout);
-      this.advanceTimeout = null;
-    }
-    this.analytics.track('tutorial_complete', { method: 'skipped' });
+    this.analytics.track('tutorial_complete', {
+      method: 'skipped',
+      score: this.score(),
+      step: this.currentIndex(),
+    });
     this.completeOnboarding();
   }
 
-  private completeOnboarding(delay = 0): void {
+  /** Finished-screen CTA: route to the score-appropriate next mode. */
+  goToNext(): void {
+    const route = this.nextRoute();
+    this.analytics.track('onboarding_finished_cta', { action: 'next', route, score: this.score() });
+    this.feedback.tapMedium();
+    this.completeOnboarding(0, route);
+  }
+
+  /** Finished-screen CTA: invite a friend (viral activation loop). */
+  goToInvite(): void {
+    this.analytics.track('onboarding_finished_cta', { action: 'invite', score: this.score() });
+    this.feedback.tapMedium();
+    this.completeOnboarding(0, '/invite');
+  }
+
+  private completeOnboarding(delay = 0, route = '/'): void {
     localStorage.setItem('onboarding_done', 'true');
+    this.clearPersistedState();
     if (delay > 0) {
-      setTimeout(() => this.router.navigate(['/']), delay);
+      setTimeout(() => this.router.navigate([route]), delay);
     } else {
-      this.router.navigate(['/']);
+      this.router.navigate([route]);
     }
   }
 }

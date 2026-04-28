@@ -118,6 +118,13 @@ export class OnlineGameApiService {
     return this.http.get<{ count: number; isPro: boolean; max: number }>(`${this.base}/count`, { headers: this.headers() });
   }
 
+  /** Public live count of players currently in a ranked online game. No auth required,
+   *  but we forward the bearer token when available so the throttler keys off user id
+   *  instead of NAT IP (see UserThrottlerGuard). */
+  getOnlineCount(): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`${this.base}/online-count`, { headers: this.headers() });
+  }
+
   joinQueue(): Observable<OnlineGamePublicView> {
     return this.http.post<OnlineGamePublicView>(`${this.base}/queue`, {}, { headers: this.headers() });
   }

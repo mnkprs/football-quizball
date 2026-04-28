@@ -6,6 +6,8 @@ import { ProService } from '../../core/pro.service';
 import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { OnlineGameApiService } from '../../core/online-game-api.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 import {
   SoModeCardComponent,
   SoModeRowComponent,
@@ -34,8 +36,17 @@ export class HomeComponent implements OnInit {
   store = inject(ProfileStore);
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
+  private onlineApi = inject(OnlineGameApiService);
+  private authModal = inject(AuthModalService);
 
-  onlinePlayers = signal(Math.floor(Math.random() * 40) + 12);
+  /** Live count of players currently in a ranked online game. null = unknown / not loaded. */
+  onlinePlayers = signal<number | null>(null);
+
+  /** Sub-copy for the Online primary CTA. Surfaces live count when known, falls back otherwise. */
+  onlineSub = computed(() => {
+    const n = this.onlinePlayers();
+    return n != null && n > 0 ? `${n} online · ranked` : 'Play ranked';
+  });
 
   private userElo(): number { return this.store.elo(); }
   private eloRank(): string {
@@ -82,6 +93,14 @@ export class HomeComponent implements OnInit {
         this.pro.ensureLoaded();
       }
     });
+
+    // Fire-and-forget: live online count for the Online CTA social proof.
+    // Endpoint is public (no auth) and server-cached for 15s. Errors are swallowed
+    // — onlineSub() falls back to "Play ranked" when the count is null.
+    this.onlineApi.getOnlineCount().subscribe({
+      next: (res) => this.onlinePlayers.set(res?.count ?? null),
+      error: () => this.onlinePlayers.set(null),
+    });
   }
 
   hasActive2PlayerGame(): boolean {
@@ -93,11 +112,12 @@ export class HomeComponent implements OnInit {
     this.router.navigate(['/game']);
   }
   goOnline(): void {
+    this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'online' });
     if (this.auth.isLoggedIn()) this.router.navigate(['/online-game']);
-    else this.router.navigate(['/login'], { queryParams: { redirect: '/online-game' } });
+    else this.authModal.open('play-online');
   }
   goSolo(): void {
-    if (!this.auth.isLoggedIn()) { this.router.navigate(['/login']); return; }
+    if (!this.auth.isLoggedIn()) { this.authModal.open('play-solo'); return; }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'solo' });
     this.router.navigate(['/solo']);
   }
@@ -105,9 +125,13 @@ export class HomeComponent implements OnInit {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'logo_quiz' });
     this.router.navigate(['/logo-quiz']);
   }
+  goToday(): void {
+    this.analytics.track('select_content', { content_type: 'home_strip', item_id: 'today' });
+    this.router.navigate(['/today']);
+  }
   goBattleRoyale(): void {
     if (!this.auth.isLoggedIn()) {
-      this.router.navigate(['/login'], { queryParams: { redirect: '/battle-royale' } });
+      this.authModal.open();
       return;
     }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'battle_royale' });
@@ -115,7 +139,7 @@ export class HomeComponent implements OnInit {
   }
   goDuel(): void {
     if (!this.auth.isLoggedIn()) {
-      this.router.navigate(['/login'], { queryParams: { redirect: '/duel' } });
+      this.authModal.open();
       return;
     }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'duel' });

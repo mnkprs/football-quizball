@@ -83,6 +83,7 @@
         />
 
         <button
+          soKeyboardAware
           (click)="submitAnswer()"
           [disabled]="!answer.trim() || submitting()"
           class="news-action-btn"

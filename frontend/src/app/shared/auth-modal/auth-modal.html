@@ -1,8 +1,12 @@
 <div class="auth-modal-backdrop" (click)="requestClose()" aria-hidden="true"></div>
 
 <div class="auth-modal-sheet"
+     [class.auth-modal-sheet--settled]="sheetSettled()"
+     [class.auth-modal-sheet--armed]="inputArmed()"
+     (animationend)="onSheetAnimationEnd($event)"
      role="dialog"
      aria-modal="true"
+     (pointerdown)="onSheetPointerDown($event)"
      (click)="dismissKeyboardOnTap($event)"
      [attr.aria-label]="emailSent() ? 'Check your email' : (mode() === 'signup' ? 'Create account' : 'Sign in')">
   <div class="auth-modal-grabber" aria-hidden="true"></div>
