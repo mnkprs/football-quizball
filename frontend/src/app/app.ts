@@ -129,9 +129,14 @@ export class App implements OnInit, OnDestroy {
   }
 
   private splashHidden = false;
+  private splashBackstopTimer?: ReturnType<typeof setTimeout>;
   private hideNativeSplashOnce(): void {
     if (this.splashHidden) return;
     this.splashHidden = true;
+    if (this.splashBackstopTimer !== undefined) {
+      clearTimeout(this.splashBackstopTimer);
+      this.splashBackstopTimer = undefined;
+    }
     SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
       // Plugin not registered (e.g. early dev build) — no-op.
     });
@@ -157,8 +162,10 @@ export class App implements OnInit, OnDestroy {
       // the native splash fades out — avoids a white flash.
       queueMicrotask(() => this.hideNativeSplashOnce());
       // Backstop: force-hide after 4s in case first render never completes
-      // (matches launchShowDuration in capacitor.config.ts).
-      setTimeout(() => this.hideNativeSplashOnce(), 4000);
+      // (matches launchShowDuration in capacitor.config.ts). Cleared by
+      // hideNativeSplashOnce on the success path and by ngOnDestroy if the
+      // root component is torn down before either fires.
+      this.splashBackstopTimer = setTimeout(() => this.hideNativeSplashOnce(), 4000);
       this.checkOnboarding();
       return;
     }
@@ -180,6 +187,10 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    if (this.splashBackstopTimer !== undefined) {
+      clearTimeout(this.splashBackstopTimer);
+      this.splashBackstopTimer = undefined;
+    }
   }
 
   private checkOnboarding(): void {
