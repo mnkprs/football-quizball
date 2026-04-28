@@ -128,12 +128,25 @@ export class App implements OnInit, OnDestroy {
     this.initSplash();
   }
 
+  private splashHidden = false;
+  private hideNativeSplashOnce(): void {
+    if (this.splashHidden) return;
+    this.splashHidden = true;
+    SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
+      // Plugin not registered (e.g. early dev build) — no-op.
+    });
+  }
+
   /**
    * Splash handoff strategy:
    * - Native (iOS/Android): Capacitor's SplashScreen plugin covers the launch
    *   through first paint. We hide the web CSS splash immediately (would only
    *   duplicate the native splash) and hide the Capacitor splash on the next
    *   tick, once Angular has rendered the root view.
+   *   `launchAutoHide` is `false` in capacitor.config.ts so the native splash
+   *   stays up until we explicitly hide it — avoiding a white flash on cold
+   *   starts that exceed launchShowDuration. A 4s backstop hides it anyway
+   *   if first render somehow never fires.
    * - Web, deep-linked URL: skip splash — the user wants the destination page.
    * - Web, root URL: show the CSS splash for 2s, fade 600ms, then proceed.
    */
@@ -142,11 +155,10 @@ export class App implements OnInit, OnDestroy {
       this.showSplash.set(false);
       // Defer to the next tick so the first Angular render happens before
       // the native splash fades out — avoids a white flash.
-      queueMicrotask(() => {
-        SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
-          // Plugin not registered (e.g. early dev build) — no-op.
-        });
-      });
+      queueMicrotask(() => this.hideNativeSplashOnce());
+      // Backstop: force-hide after 4s in case first render never completes
+      // (matches launchShowDuration in capacitor.config.ts).
+      setTimeout(() => this.hideNativeSplashOnce(), 4000);
       this.checkOnboarding();
       return;
     }
