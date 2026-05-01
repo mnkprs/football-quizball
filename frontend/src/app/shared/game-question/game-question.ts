@@ -13,7 +13,9 @@ import { CommonModule } from '@angular/common';
 import { LanguageService } from '../../core/language.service';
 import { ParticleBurstService } from '../../core/particle-burst.service';
 import { FeedbackService } from '../../core/feedback.service';
-import { QuestionRevealComponent } from '../question-reveal/question-reveal';
+// QuestionRevealComponent is mounted by individual bodies, not the shell —
+// each body's template imports it directly so the reveal renders inline
+// alongside the body's own input/state.
 
 import { GqChromeSoloComponent } from './chrome/gq-chrome-solo.component';
 import { GqChromeDuelComponent } from './chrome/gq-chrome-duel.component';
@@ -21,7 +23,9 @@ import { GqChrome2pComponent } from './chrome/gq-chrome-2p.component';
 import { GqFiftyFiftyCtaComponent } from './extras/gq-fifty-fifty-cta.component';
 import { GqArmedBannerComponent } from './extras/gq-armed-banner.component';
 import { GqReportFooterComponent } from './extras/gq-report-footer.component';
-import { GqLoadingBodyComponent } from './extras/gq-loading-body.component';
+// gq-loading-body is shipped via the barrel for host-side use; the shell
+// template doesn't render a full-screen loading body itself (per-body
+// inline `submitting` states cover between-question disabling).
 
 import { BodyMcComponent } from './bodies/body-mc/body-mc.component';
 import { BodyClassicComponent } from './bodies/body-classic/body-classic.component';
@@ -71,14 +75,12 @@ export type {
   standalone: true,
   imports: [
     CommonModule,
-    QuestionRevealComponent,
     GqChromeSoloComponent,
     GqChromeDuelComponent,
     GqChrome2pComponent,
     GqFiftyFiftyCtaComponent,
     GqArmedBannerComponent,
     GqReportFooterComponent,
-    GqLoadingBodyComponent,
     BodyMcComponent,
     BodyClassicComponent,
     BodyLogoComponent,
