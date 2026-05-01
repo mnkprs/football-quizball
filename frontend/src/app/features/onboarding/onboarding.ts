@@ -6,6 +6,7 @@ import { OnboardingApiService, OnboardingQuestion } from '../../core/onboarding-
 import { AnalyticsService } from '../../core/analytics.service';
 import { FeedbackService } from '../../core/feedback.service';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
+import { SoChipComponent } from '../../shared/ui/so-chip/so-chip';
 import { GameQuestionComponent, type QuestionData, type RevealResult } from '../../shared/game-question/game-question';
 
 type OnboardingPhase = 'lobby' | 'loading' | 'playing' | 'finished';
@@ -24,10 +25,34 @@ interface PersistedState {
 const STORAGE_KEY = 'onboarding_state_v1';
 const STATE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+/** Display labels per backend category. Single source of truth for both the
+ *  lobby preview chips and the in-game category pill above the card. */
+const CATEGORY_LABELS: Record<OnboardingQuestion['category'], string> = {
+  LOGO_QUIZ: 'Logo Quiz',
+  HIGHER_OR_LOWER: 'Higher / Lower',
+  GEOGRAPHY: 'Geography',
+  HISTORY: 'History',
+  PLAYER_ID: 'Player ID',
+};
+
+/** Canonical category order — matches backend `ONBOARDING_CATEGORIES`.
+ *  Used as the lobby chip fallback while the prefetch is still in flight. */
+const FALLBACK_CATEGORY_ORDER: OnboardingQuestion['category'][] = [
+  'LOGO_QUIZ',
+  'HIGHER_OR_LOWER',
+  'GEOGRAPHY',
+  'HISTORY',
+  'PLAYER_ID',
+];
+
+/** Word forms for small counts so the stake line reads naturally
+ *  ("Five questions" rather than "5 questions"). */
+const COUNT_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
 @Component({
   selector: 'app-onboarding',
   standalone: true,
-  imports: [NgOptimizedImage, PrimaryBtnComponent, GameQuestionComponent],
+  imports: [NgOptimizedImage, PrimaryBtnComponent, SoChipComponent, GameQuestionComponent],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,10 +106,10 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     const s = this.score();
     const total = this.questions().length || 5;
     const ratio = s / total;
-    if (ratio >= 0.8) return { title: 'Top form.',     sub: 'Claim your rank in Solo.' };
-    if (ratio >= 0.6) return { title: 'Solid.',        sub: 'Sharpen the edges and you\'re unstoppable.' };
-    if (ratio >= 0.4) return { title: 'Warming up.',   sub: 'A few rounds and the tactics will click.' };
-    return                     { title: 'Rough start.', sub: 'Sharpen up on Daily.' };
+    if (ratio >= 0.8) return { title: 'Top form.',     sub: 'Take it to Solo.' };
+    if (ratio >= 0.6) return { title: 'Solid.',        sub: 'Plenty more in the tank.' };
+    if (ratio >= 0.4) return { title: 'Warming up.',   sub: 'Few more rounds and it clicks.' };
+    return                     { title: 'Rough start.', sub: 'Daily will sharpen you up.' };
   });
 
   /** Returns the next route based on quiz score: high scorers go competitive, low scorers warm up. */
@@ -93,11 +118,18 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     return ratio >= 0.6 ? '/solo' : '/daily';
   });
 
-  nextLabel = computed(() => this.nextRoute() === '/solo' ? 'Claim your rank' : 'Try Daily');
+  /** Used by the finished phase to swap to the celebratory backdrop image and
+   *  amplify the score-pop glow. Mirrors the >=80% "Top form." verdict. */
+  isVictory = computed<boolean>(() => {
+    const total = this.questions().length || 5;
+    return (this.score() / total) >= 0.8;
+  });
+
+  nextLabel = computed(() => this.nextRoute() === '/solo' ? 'Claim your rank' : 'Warm up on Daily');
   nextSubtitle = computed(() =>
     this.nextRoute() === '/solo'
-      ? 'Solo — climb the leaderboard.'
-      : 'Daily — one quick quiz, every day.',
+      ? 'Solo · climb the leaderboard.'
+      : 'Daily · same questions for everyone, every day.',
   );
 
   currentQuestion = computed(() => {
@@ -149,13 +181,25 @@ export class OnboardingComponent implements OnInit, OnDestroy {
   categoryLabel = computed(() => {
     const q = this.currentQuestion();
     if (!q) return '';
-    switch (q.category) {
-      case 'LOGO_QUIZ':       return 'Logo Quiz';
-      case 'HIGHER_OR_LOWER': return 'Higher or Lower';
-      case 'GEOGRAPHY':       return 'Geography';
-      case 'HISTORY':         return 'History';
-      case 'PLAYER_ID':       return 'Player ID';
-    }
+    return CATEGORY_LABELS[q.category];
+  });
+
+  /** Lobby preview chips — derived from the actual fetched pack so users see
+   *  exactly which categories they'll face. Falls back to the canonical 5
+   *  while the prefetch is still in flight, so the lobby never renders empty. */
+  categoryChips = computed<string[]>(() => {
+    const qs = this.questions();
+    const cats = qs.length > 0
+      ? qs.map(q => q.category)
+      : FALLBACK_CATEGORY_ORDER;
+    return cats.map(c => CATEGORY_LABELS[c]);
+  });
+
+  /** Stake line copy — uses the actual fetched count so we don't lie when
+   *  the backend skips a category that couldn't produce a valid question. */
+  questionCountLabel = computed<string>(() => {
+    const n = this.questions().length || FALLBACK_CATEGORY_ORDER.length;
+    return COUNT_WORDS[n] ?? String(n);
   });
 
   ngOnInit(): void {
@@ -404,7 +448,19 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     const route = this.nextRoute();
     this.analytics.track('onboarding_finished_cta', { action: 'next', route, score: this.score() });
     this.feedback.tapMedium();
-    this.completeOnboarding(0, route);
+    // Hand the warm-up score off via router state so the auth modal opened
+    // from /solo can render a concrete preview ("You scored 7/10 — Solid.")
+    // above its headline. Loss-aversion framing for the highest-intent moment.
+    const navState = route === '/solo'
+      ? {
+          authContext: {
+            score: this.score(),
+            total: this.questions().length,
+            verdict: this.scoreVerdict().title,
+          },
+        }
+      : undefined;
+    this.completeOnboarding(0, route, navState);
   }
 
   /** Finished-screen CTA: invite a friend (viral activation loop). */
@@ -414,13 +470,14 @@ export class OnboardingComponent implements OnInit, OnDestroy {
     this.completeOnboarding(0, '/invite');
   }
 
-  private completeOnboarding(delay = 0, route = '/'): void {
+  private completeOnboarding(delay = 0, route = '/', state?: Record<string, unknown>): void {
     localStorage.setItem('onboarding_done', 'true');
     this.clearPersistedState();
+    const navigate = () => this.router.navigate([route], state ? { state } : undefined);
     if (delay > 0) {
-      setTimeout(() => this.router.navigate([route]), delay);
+      setTimeout(navigate, delay);
     } else {
-      this.router.navigate([route]);
+      navigate();
     }
   }
 }

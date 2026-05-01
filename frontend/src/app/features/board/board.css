@@ -1,11 +1,13 @@
-/* ─── BOARD PHASE — Arena Scoreboard (Vibrant, block-based, duotone) ───
-   Each player card is a solid duotone block. Inactive cards are dark
-   neutral with a thin player-color stripe on the left. The active card
-   floods with the player's color, lifts visually, and runs a subtle
-   moving sheen so "whose turn" reads from across the room.
+/* ─── BOARD PHASE — Liquid Glass Scoreboard ───
+   One translucent surface per card. Identity = a single bottom edge
+   accent + surface opacity step on activation. No opaque rings, no
+   drop shadows, no decorative gradients, no glow stacks, radius capped
+   at 12px. The card gets THICKER (more opaque) when active — that is
+   the Liquid Glass affordance for "live".
 
-   Score is 72px stadium-jumbotron slab (Alfa Slab One) — the hero.
-   VS is a chunky geometric coin that looks punched out of metal.
+   Documented exceptions: armed-2x magenta pulse (one state, communicates
+   urgency, not decoration). VS hex coin keeps its metallic gradient
+   because the gradient IS the object's identity, not a treatment.
    ───────────────────────────────────────────────────────── */
 
 .board-page {
@@ -14,29 +16,7 @@
   z-index: 1;
 }
 
-/* ─── Header badge ─── */
-
-.board-header-badge {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.4);
-  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.4);
-  box-shadow:
-    inset 0 0 0 1px var(--glass-border),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-
-.board-header-logo {
-  width: 1.75rem;
-  height: 1.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-accent);
-  border-radius: var(--radius-md);
-  box-shadow: var(--glow-accent-sm);
-}
-
-/* ─── Score bar — bolder gaps, balanced cards ─── */
+/* ─── Score bar ─── */
 
 .board-scorebar {
   display: flex;
@@ -44,209 +24,136 @@
   gap: var(--space-2);
 }
 
-/* ─── Duotone score card ─── */
+/* Liquid-Glass card: translucent surface, blur-backed, hairline border,
+   ambient occlusion only (1px shadow). No drop shadow, no inset ring,
+   no decorative gradient. */
 
 .board-score-card {
   position: relative;
   overflow: hidden;
-  background: #0f0f10;
-  border-radius: var(--radius-xl);
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(var(--glass-blur-md)) saturate(1.2);
+  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(1.2);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-border),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.08);
   transition:
-    transform var(--duration-normal) var(--ease-out-quart),
     background var(--duration-normal) ease-out,
-    box-shadow var(--duration-normal) ease-out;
+    box-shadow var(--duration-normal) ease-out,
+    transform var(--duration-normal) var(--ease-out-quart);
 }
 
-/* Left-edge player identity stripe — always on, so identity persists even when inactive */
+/* Single identity signal: a 2px BOTTOM edge in the player's hue.
+   Inactive = low opacity hint. Active = full saturation, taller. */
 
-.board-score-card::before {
+.board-score-card::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
   left: 0;
-  width: 4px;
-  transition: width var(--duration-normal) var(--ease-out-quart);
-}
-
-.board-score-card--p1::before { background: var(--color-accent); }
-.board-score-card--p2::before { background: var(--color-warning); }
-
-/* Inactive baseline: dark charcoal, desaturated, thin identity stripe */
-
-.board-score-card--p1 {
-  background:
-    radial-gradient(circle at 0% 0%, rgba(0, 122, 255, 0.08), transparent 55%),
-    #141416;
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 122, 255, 0.12),
-    0 4px 14px rgba(0, 0, 0, 0.4);
-}
-
-.board-score-card--p2 {
-  background:
-    radial-gradient(circle at 0% 0%, rgba(255, 149, 0, 0.08), transparent 55%),
-    #141416;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 149, 0, 0.12),
-    0 4px 14px rgba(0, 0, 0, 0.4);
-}
-
-/* ─── Active state — the color FLOODS in ─── */
-
-.board-score-card--p1.active {
-  background:
-    linear-gradient(135deg, rgba(0, 122, 255, 0.38) 0%, rgba(0, 122, 255, 0.14) 50%, rgba(0, 40, 90, 0.12) 100%),
-    #0b1324;
-  box-shadow:
-    inset 0 0 0 2px var(--color-accent),
-    var(--glow-accent-lg),
-    0 12px 32px rgba(0, 122, 255, 0.22);
-  transform: translateY(-2px);
-}
-
-.board-score-card--p2.active {
-  background:
-    linear-gradient(135deg, rgba(255, 149, 0, 0.38) 0%, rgba(255, 149, 0, 0.14) 50%, rgba(80, 40, 0, 0.12) 100%),
-    #1e1508;
-  box-shadow:
-    inset 0 0 0 2px var(--color-warning),
-    0 0 40px rgba(255, 149, 0, 0.3),
-    0 12px 32px rgba(255, 149, 0, 0.22);
-  transform: translateY(-2px);
-}
-
-.board-score-card.active::before { width: 6px; }
-
-/* Subtle moving sheen on active card (stadium scoreboard scan) */
-
-.board-score-card.active::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.06) 50%,
-    transparent 60%
-  );
-  animation: board-sheen 3.2s ease-in-out infinite;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  opacity: 0.4;
+  transition:
+    opacity var(--duration-normal) var(--ease-out-quart),
+    height var(--duration-normal) var(--ease-out-quart);
   pointer-events: none;
 }
 
-@keyframes board-sheen {
-  0%   { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
+.board-score-card--p1::after { background: var(--color-accent); }
+.board-score-card--p2::after { background: var(--color-warning); }
+
+/* Active = the glass thickens (stronger backdrop) + edge fully lights up.
+   No rings, no glows. The opacity shift is the entire signal. */
+
+.board-score-card.active {
+  background: var(--glass-bg-default);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-border-strong),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+  transform: translateY(-1px);
+}
+
+.board-score-card.active::after {
+  opacity: 1;
+  height: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board-score-card.active::after { animation: none; display: none; }
   .board-score-card.active { transform: none; }
 }
 
-/* Turn indicator strip — hide the old one; identity is the whole card now */
-
-.board-turn-strip { display: none; }
-
-/* ─── Player name — small caps, always in player color for identity ─── */
+/* ─── Player name ─── */
 
 .board-player-name {
   font-family: var(--font-numeric);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   font-weight: 700;
+  color: var(--color-fg-muted);
 }
-
-.board-player-name--p1 { color: var(--color-accent-light); }
-.board-player-name--p2 { color: #ffb95e; }
 
 .board-score-card.active .board-player-name {
-  color: #ffffff;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  color: var(--color-fg);
 }
 
-/* ─── TURN pill — blocky, not pretty ─── */
+/* ─── TURN pill — minimal hairline tag ─── */
 
 .board-turn-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   font-family: var(--font-numeric);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  padding: 3px 7px !important;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 6px !important;
   border-radius: var(--radius-sm);
-  background: #ffffff;
-  color: #0a0a0a;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
-  animation: board-turn-bob 1.8s ease-in-out infinite;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-fg);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
 }
 
-@keyframes board-turn-bob {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-2px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .board-turn-badge { animation: none; }
-}
-
-/* ─── Score — the hero numeral. Slab-serif, massive, tabular. ─── */
+/* ─── Score — hero numeral, single subtle text-shadow only ─── */
 
 .board-score {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;        /* Alfa Slab is single-weight display */
-  font-size: 4rem;         /* 64px baseline */
+  font-weight: 400;
+  font-size: 3.5rem;
   line-height: 1;
   letter-spacing: -0.01em;
-  color: var(--color-fg);
-  text-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.45),
-    0 4px 14px rgba(0, 0, 0, 0.35);
+  color: var(--color-fg-muted);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
   transition:
     color var(--duration-normal) ease-out,
-    text-shadow var(--duration-normal) ease-out,
     transform var(--duration-slow) var(--ease-spring);
 }
 
 .board-score-card.active .board-score {
-  color: #ffffff;
-  transform: scale(1.06);
+  color: var(--color-fg);
+  transform: scale(1.04);
 }
 
-.board-score-card--p1.active .board-score {
-  text-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.55),
-    0 0 18px rgba(77, 163, 255, 0.55),
-    0 0 2px rgba(255, 255, 255, 0.8);
-}
-
-.board-score-card--p2.active .board-score {
-  text-shadow:
-    0 2px 0 rgba(0, 0, 0, 0.55),
-    0 0 18px rgba(255, 149, 0, 0.55),
-    0 0 2px rgba(255, 255, 255, 0.8);
-}
-
-/* ─── Power-ups — solid duotone chips ─── */
+/* ─── Power-ups — tonal chips ─── */
 
 .board-powerup {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  min-width: 3.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-fg);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  min-width: 3.25rem;
   min-height: 32px;
   font-family: var(--font-numeric);
   font-weight: 700;
   letter-spacing: 0.02em;
+  border-radius: var(--radius-md);
 }
 
 .board-score-card.active .board-powerup {
-  background: rgba(0, 0, 0, 0.35);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .board-powerup--used {
@@ -255,90 +162,82 @@
   text-decoration-thickness: 2px;
 }
 
-/* Armed 2x — unique electric magenta (#ec4899). Not a design-system token:
-   intentionally bound to this single state so no other component inherits it.
-   Chosen because it doesn't collide with P1 blue, P2 orange, success green,
-   error red, or the battle-royale purple already in use. */
+/* Armed 2x — documented exception. The magenta + pulse communicate
+   "high-stakes commitment pending"; this is state, not decoration.
+   Soft inset (not opaque ring) keeps it within Liquid-Glass spirit. */
 .board-powerup-armed {
   background: #ec4899 !important;
-  color: #ffffff !important;
+  color: var(--color-accent-foreground) !important;
   box-shadow:
-    inset 0 0 0 2px #ffffff,
-    0 0 20px rgba(236, 72, 153, 0.55) !important;
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 0 16px rgba(236, 72, 153, 0.5) !important;
   animation: board-armed-pulse 1.2s ease-in-out infinite;
   font-weight: 900 !important;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 
 @keyframes board-armed-pulse {
-  0%, 100% { transform: scale(1);    box-shadow: inset 0 0 0 2px #ffffff, 0 0 20px rgba(236, 72, 153, 0.55); }
-  50%      { transform: scale(1.08); box-shadow: inset 0 0 0 2px #ffffff, 0 0 32px rgba(236, 72, 153, 0.75); }
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 16px rgba(236, 72, 153, 0.5); }
+  50%      { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.8), 0 0 24px rgba(236, 72, 153, 0.7); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .board-powerup-armed { animation: none; }
 }
 
-/* Use-2x call-to-action — looks like a button, not a link */
+/* Use-2x CTA — solid fill (CTAs are allowed brand colour), no chunky
+   3D shadow, no decorative glow. Just a clean filled button. */
 
 .board-use-double {
   background: var(--color-accent);
-  color: #ffffff;
-  box-shadow:
-    0 3px 0 var(--color-accent-dim),
-    0 0 20px rgba(0, 122, 255, 0.3);
+  color: var(--color-accent-foreground);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
   transition:
     transform var(--duration-fast) var(--ease-out-quart),
-    box-shadow var(--duration-fast) ease-out;
-  font-weight: 800 !important;
+    background-color var(--duration-fast) ease-out;
+  font-weight: 700 !important;
   letter-spacing: 0.04em;
-  min-height: 44px;        /* Apple HIG / Material 44pt touch target */
+  min-height: 36px;
   text-transform: uppercase;
 }
 
 .board-score-card--p2 .board-use-double {
   background: var(--color-warning);
-  box-shadow:
-    0 3px 0 #cc7700,
-    0 0 20px rgba(255, 149, 0, 0.3);
 }
 
-.board-use-double:hover {
-  transform: translateY(-1px);
+.board-use-double--cancel,
+.board-score-card--p2 .board-use-double--cancel {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-fg-muted);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
 }
 
 .board-use-double:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--color-accent-dim);
+  transform: scale(0.98);
 }
 
-/* ─── Stats row — chips stand out as small trophies, not text ─── */
+/* ─── Stat combo — single chip, streak in success colour ─── */
 
-.board-stat {
+.board-stat-combo {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: rgba(255, 255, 255, 0.8);
+  gap: 6px;
+  color: var(--color-fg-muted);
   font-family: var(--font-numeric);
   font-weight: 600;
-  background: rgba(0, 0, 0, 0.3);
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
   font-size: var(--text-xs);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-.board-stat::before {
-  content: '';
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  background: var(--color-success);
-  border-radius: 50%;
-  box-shadow: 0 0 6px var(--color-success);
+.board-stat-streak {
+  color: var(--color-success);
+  font-weight: 700;
 }
 
-/* ─── VS chunky hexagonal divider ─── */
+.board-stat-sep {
+  opacity: 0.4;
+}
+
+/* ─── VS hex coin — keep metallic identity, drop the offset shadow ─── */
 
 .board-vs-divider {
   min-width: 3rem;
@@ -352,44 +251,88 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: var(--text-md);
-  color: #0a0a0a;
+  color: var(--color-surface-lowest);
   letter-spacing: 0.02em;
   background: linear-gradient(135deg, #f5f5f5 0%, #c4c4c4 100%);
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(255, 255, 255, 0.15);
-  opacity: 1;
-  transform: rotate(0deg);
 }
 
 .board-end-btn {
-  background: rgba(0, 0, 0, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.6);
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(var(--glass-blur-sm));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm));
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  color: var(--color-fg-muted);
+  border-radius: var(--radius-full);
   transition:
     background-color var(--duration-normal) ease-out,
-    color var(--duration-normal) ease-out,
-    box-shadow var(--duration-normal) ease-out;
+    color var(--duration-normal) ease-out;
 }
 
 .board-end-btn:hover {
-  background: rgba(179, 38, 30, 0.25);
-  color: var(--color-error);
-  box-shadow: inset 0 0 0 1px rgba(179, 38, 30, 0.45);
+  background: var(--color-error-surface);
+  color: var(--color-error-light);
 }
 
-/* ─── Category rows — blocky, colored, with subtle vignette on BG image ─── */
+/* ─── Category rows — Liquid Glass surface + subtle data-category edge ─── */
 
 .board-category-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.1);
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.1);
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 4px 14px rgba(0, 0, 0, 0.3);
+    inset 0 0 0 1px var(--glass-border),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Distribute remaining viewport height across all 9 rows so the board
+     fills tall phones edge-to-edge. The min-height keeps touch targets
+     comfortable on iPhone SE where rows compress to baseline. */
+  flex: 1 1 0;
+  min-height: 56px;
+}
+
+/* Single 3px left edge per category. Low-saturation tonal hues only
+   — this is identity, not decoration. Capped at 0.55 opacity so it
+   reads as a tag, not a coloured panel. */
+
+.board-category-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  opacity: 0.55;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.board-category-row[data-category="HISTORY"]::before         { background: #b08968; } /* terracotta */
+.board-category-row[data-category="PLAYER_ID"]::before       { background: #8b7ab8; } /* mauve */
+.board-category-row[data-category="LOGO_QUIZ"]::before       { background: var(--color-accent-dim); }
+.board-category-row[data-category="HIGHER_OR_LOWER"]::before { background: #c97064; } /* dusty red */
+.board-category-row[data-category="GUESS_SCORE"]::before     { background: #5b9b9b; } /* slate teal */
+.board-category-row[data-category="GEOGRAPHY"]::before       { background: #6b9b6b; } /* moss */
+.board-category-row[data-category="GOSSIP"]::before          { background: #c47fa5; } /* dusty pink */
+.board-category-row[data-category="TOP_5"]::before           { background: #b8985a; } /* old gold */
+.board-category-row[data-category="NEWS"]::before            { background: #a8855e; } /* sienna */
+
+.board-category-row__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2\.5);
+  padding-left: calc(var(--space-2\.5) + 6px);
+  height: 100%;
 }
 
 .board-category-bg {
@@ -398,44 +341,88 @@
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  opacity: 0.38;
+  opacity: 0.4;
   pointer-events: none;
   mix-blend-mode: screen;
 }
 
 .board-category-icon {
-  background: rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
 }
 
-/* ─── Question circles — chunky, clickable, feel like tokens ─── */
+.board-category-label {
+  flex: 1;
+  font-family: var(--font-headline);
+  font-weight: 700;
+  color: var(--color-fg);
+  font-size: var(--text-body-md);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.board-category-cells {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+/* ─── Question circles — Liquid-Glass discs, no drop shadow ─── */
 
 .board-question-circle {
-  background: rgba(0, 0, 0, 0.4);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.35);
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.2),
-    0 2px 6px rgba(0, 0, 0, 0.4);
+    inset 0 0 0 1px var(--glass-border-strong),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   transition:
     transform var(--duration-fast) var(--ease-out-quart),
-    box-shadow var(--duration-fast) ease-out,
-    background-color var(--duration-fast) ease-out;
+    background-color var(--duration-fast) ease-out,
+    box-shadow var(--duration-fast) ease-out;
+}
+
+.board-question-circle__points {
+  font-family: var(--font-numeric);
+  font-weight: 800;
+  font-size: var(--text-body-md);
+  color: var(--color-fg);
+  line-height: 1;
 }
 
 .board-question-circle:not(:disabled):hover {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.5);
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.55),
-    0 4px 10px rgba(0, 0, 0, 0.5);
-  transform: scale(1.08);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: scale(1.06);
 }
 
 .board-question-circle:not(:disabled):active {
-  transform: scale(0.92);
+  transform: scale(0.94);
 }
 
 .board-question-circle:disabled {
-  opacity: 0.4;
   cursor: default;
+  opacity: 0.4;
+}
+
+.board-question-circle:disabled .board-question-circle__points {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
 }

@@ -67,6 +67,7 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
       this.isLogoMode.set(true);
     }
     this.shellUi.showTopNavBar.set(true);
+    if (!this.auth.isLoggedIn()) return;
     this.refreshSvc.register(() => this.refreshAll());
     this.refreshAll();
     // Keep the cooldown badge / disabled button accurate. Cheap call — the

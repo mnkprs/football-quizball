@@ -54,6 +54,8 @@ export class BattleRoyaleLobbyComponent implements OnInit, OnDestroy {
 
     this.shellUi.showTopNavBar.set(true);
 
+    if (!this.auth.isLoggedIn()) return;
+
     // Team Logo mode is invite-only (private rooms), so no public rooms to browse
     if (!this.isTeamLogoMode()) {
       this.fetchRooms();

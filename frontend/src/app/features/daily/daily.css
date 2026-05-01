@@ -12,7 +12,8 @@
   overflow: hidden;
 }
 
-/* Background — Stitch: fixed, opacity-40, grayscale, gradient overlay */
+/* Background — defaults to atmospheric for the lobby; gameplay phases
+   apply .daily-bg--dim to fade it out so the question is the hero. */
 .daily-bg {
   position: fixed;
   inset: 0;
@@ -24,39 +25,39 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(20%) brightness(40%);
+  filter: brightness(75%) contrast(1.05);
+  animation: daily-bg-drift 32s ease-in-out infinite alternate;
 }
 
+/* Vignette: keep the hero readable without killing the photo. */
 .daily-bg-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, transparent, rgba(14, 14, 14, 0.8), rgb(14, 14, 14));
+  background:
+    radial-gradient(ellipse at top, rgba(14,14,14,0.25), rgba(14,14,14,0.65) 60%, rgba(14,14,14,0.92) 100%),
+    linear-gradient(to bottom, rgba(14,14,14,0.15), rgba(14,14,14,0.55) 70%, rgba(14,14,14,0.95));
 }
 
-/* Start button */
-.daily-start-btn {
-  width: 100%;
-  max-width: 20rem;
-  padding: 1.25rem 1.5rem;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #4da3ff 0%, var(--color-accent) 100%);
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 1.125rem;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 122, 255, 0.2);
-  transition: transform 0.15s;
+/* Gameplay variant: re-darken so the question card dominates. */
+.daily-bg--dim .daily-bg-img {
+  filter: brightness(40%) grayscale(20%);
+  animation: none;
 }
-.daily-start-btn:active:not(:disabled) {
-  transform: scale(0.95);
+.daily-bg--dim .daily-bg-overlay {
+  background: linear-gradient(to bottom, transparent, rgba(14,14,14,0.8), rgb(14,14,14));
 }
-.daily-start-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+
+@keyframes daily-bg-drift {
+  0%   { transform: scale(1.04) translate3d(0, 0, 0); }
+  100% { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .daily-bg-img { animation: none; }
+}
+
+/* Start button → replaced with <app-primary-btn variant="accent" size="lg">.
+   Daily-specific styles removed; the canonical CTA component owns visual
+   treatment so all start buttons across the app render identically. */
 
 /* Progress bar — Stitch: neon-glow fill */
 .daily-progress-bar {
@@ -71,9 +72,8 @@
 .daily-progress-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(to right, #4da3ff, var(--color-accent));
+  background: var(--color-accent);
   border-radius: var(--radius-full);
-  box-shadow: 0 0 15px rgba(0, 122, 255, 0.3);
   transform: scaleX(var(--progress, 0));
   transform-origin: left;
   transition: transform 0.3s var(--ease-out-quart);
@@ -236,28 +236,186 @@
   border: 1px solid rgba(73, 72, 71, 0.15);
 }
 
-/* Next question — Stitch: gradient from-primary to-primary-container */
-.daily-next-btn {
+/* Next question button & finished CTAs → replaced with <app-primary-btn>.
+   Daily-specific styles removed; canonical CTA component owns visual treatment. */
+.daily-finished-cta {
   width: 100%;
-  padding: 1.25rem;
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #4da3ff 0%, var(--color-accent) 100%) !important;
-  color: #ffffff !important;
-  font-weight: 800;
-  font-size: 1.125rem;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(0, 122, 255, 0.2);
-  transition: transform .15s;
-  -webkit-appearance: none;
+  max-width: 20rem;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5rem;
+  flex-direction: column;
+  gap: 0.625rem;
 }
 
-.daily-next-btn:active {
-  transform: scale(0.95);
+/* ─── Lobby date chip → replaced with <so-chip variant="glass" size="sm">.
+   Custom styles removed; design-system component owns visual treatment. */
+
+/* ─── Finished score ──────────────────────────────────────
+   Uses the shared `.type-display-lg` typography utility. Only the glow
+   and the entrance pop live here — they're behavioural, not typographic. */
+.daily-finished-score {
+  color: var(--color-foreground);
+  text-shadow: 0 0 32px rgba(0, 122, 255, 0.45);
+  margin-bottom: 0.5rem;
+  animation: daily-finished-score-pop 700ms var(--ease-out-quart, cubic-bezier(.22,1,.36,1)) both;
+}
+.daily-finished-score__total {
+  color: var(--color-muted-foreground);
+  font-size: 0.45em;
+  font-weight: 600;
+  margin-left: 0.125rem;
+}
+@keyframes daily-finished-score-pop {
+  0%   { transform: scale(0.6); opacity: 0; text-shadow: 0 0 0 rgba(0, 122, 255, 0); }
+  60%  { transform: scale(1.12); opacity: 1; text-shadow: 0 0 56px rgba(0, 122, 255, 0.7); }
+  100% { transform: scale(1);    opacity: 1; text-shadow: 0 0 32px rgba(0, 122, 255, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily-finished-score { animation: none; }
+}
+
+/* ─── Daily lobby ──────────────────────────────────────────
+   Anchored near top (no vertical-center void). Hero date sets the
+   "on this day" frame; chips carry the trust + streak signals; CTA
+   sits in the lower half of the visible content with a secondary
+   ghost link below for users who already played today. */
+.daily-lobby {
+  flex: 1;
+  min-height: 0;
+  padding-top: 1rem;
+}
+
+/* Hero date — vintage fixture treatment, oversized accent numeral. */
+.daily-date-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  margin-bottom: 1.5rem;
+}
+.daily-date-hero__month {
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.32em;
+}
+.daily-date-hero__day {
+  color: var(--color-accent);
+  line-height: 0.95;
+  text-shadow: 0 0 18px rgba(0, 122, 255, 0.28);
+  animation: daily-date-day-pop 600ms var(--ease-out-quart, cubic-bezier(.22,1,.36,1)) both;
+}
+.daily-date-hero__meta {
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  margin-top: 0.25rem;
+}
+
+@keyframes daily-date-day-pop {
+  0%   { transform: scale(0.85); opacity: 0; text-shadow: 0 0 0 rgba(0, 122, 255, 0); }
+  100% { transform: scale(1);    opacity: 1; text-shadow: 0 0 18px rgba(0, 122, 255, 0.28); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily-date-hero__day { animation: none; }
+}
+
+/* Lobby copy — title is the hook, sub is the explanation. */
+.daily-lobby__title {
+  color: var(--color-foreground);
+  text-align: center;
+  margin-bottom: 0.375rem;
+}
+.daily-lobby__sub {
+  color: var(--color-muted-foreground);
+  text-align: center;
+  max-width: 22rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Chip row — trust signal + optional streak. */
+.daily-lobby__chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+/* CTA cluster — primary then ghost secondary, pinned to bottom-ish. */
+.daily-lobby__cta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.875rem;
+  margin-top: auto;
+  padding-bottom: 1rem;
+}
+.daily-lobby__secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted-foreground);
+  text-decoration: none;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-full);
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.daily-lobby__secondary:hover,
+.daily-lobby__secondary:focus-visible {
+  color: var(--color-foreground);
+  background: var(--glass-bg-subtle);
+  outline: none;
+}
+
+/* ─── Already-played-today recap ───────────────────────────
+   Replaces the start CTA when the user has finished today's daily.
+   Surfaces the score they got + a "new questions in Xh Ym" line so
+   they have a reason to come back tomorrow. */
+.daily-lobby__recap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.5rem 0 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-xl, 24px);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+}
+.daily-lobby__recap-score {
+  color: var(--color-accent);
+}
+.daily-lobby__recap-label {
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.daily-lobby__recap-reset {
+  margin-top: 0.5rem;
+  color: var(--color-foreground);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* In the recap state the leaderboard link is the only action — promote
+   it to a more prominent treatment than the regular secondary link. */
+.daily-lobby__primary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  color: var(--color-accent);
+  text-decoration: none;
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(0, 122, 255, 0.35);
+  background: rgba(0, 122, 255, 0.08);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.daily-lobby__primary-link:hover,
+.daily-lobby__primary-link:focus-visible {
+  background: rgba(0, 122, 255, 0.16);
+  border-color: rgba(0, 122, 255, 0.55);
+  color: var(--color-foreground);
+  outline: none;
 }

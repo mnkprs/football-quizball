@@ -1,19 +1,22 @@
 import { Component, inject, signal, computed, effect, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { DailyApiService, DailyQuestionRef } from '../../core/daily-api.service';
+import { DailyApiService, DailyMetadata, DailyQuestionRef } from '../../core/daily-api.service';
 import { ProService } from '../../core/pro.service';
 import { LanguageService } from '../../core/language.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { ProfileStore } from '../../core/profile-store.service';
 import { ShellUiService } from '../../core/shell-ui.service';
+import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
+import { SoChipComponent } from '../../shared/ui/so-chip/so-chip';
 
 type DailyPhase = 'idle' | 'loading' | 'playing' | 'flash' | 'finished';
 
 @Component({
   selector: 'app-daily',
   standalone: true,
-  imports: [NgOptimizedImage],
+  imports: [NgOptimizedImage, RouterLink, PrimaryBtnComponent, SoChipComponent],
   host: { class: 'daily-host' },
   templateUrl: './daily.html',
   styleUrl: './daily.css',
@@ -24,25 +27,131 @@ export class DailyComponent implements OnDestroy {
   private router = inject(Router);
   private pro = inject(ProService);
   private analytics = inject(AnalyticsService);
+  private profileStore = inject(ProfileStore);
   private shellUi = inject(ShellUiService);
   lang = inject(LanguageService);
 
   phase = signal<DailyPhase>('idle');
 
+  /** Today's date split into hero parts so the lobby reads like a fixture
+   *  date and reinforces the "on this day in football" theme. */
+  private readonly todayDate = new Date();
+  todayMonth = computed(() =>
+    this.todayDate.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+  );
+  todayDay = computed(() => String(this.todayDate.getDate()));
+  todayWeekday = computed(() =>
+    this.todayDate.toLocaleString('en-US', { weekday: 'long' }),
+  );
+  todayYear = computed(() => String(this.todayDate.getFullYear()));
+
+  /** Honest streak signal: surfaces the user's correct-answer streak when
+   *  signed in and meaningful (>=2). Hides otherwise — no fabricated data. */
+  streak = computed(() => this.profileStore.correctStreak());
+  showStreak = computed(() => this.streak() >= 2);
+
+  /** Lobby metadata (resetsAt, count, headline) loaded once on mount. */
+  metadata = signal<DailyMetadata | null>(null);
+
+  /** Server-issued editorial headline; falls back to the localised title
+   *  when the cron hasn't generated for today yet. */
+  lobbyHeadline = computed(() => {
+    const m = this.metadata();
+    return m?.headline?.trim() || this.lang.t().dailyTitle;
+  });
+
+  /**
+   * Local-only "already played today" flag. Backend doesn't yet track
+   * per-user completion for the daily, so we persist a date-keyed marker
+   * in localStorage when the user finishes today's run. Cheap to clear
+   * (cookies/storage), but acceptable until a server-side endpoint exists.
+   */
+  private static readonly COMPLETED_KEY_PREFIX = 'daily:completed:';
+  private todayKey(): string {
+    return DailyComponent.COMPLETED_KEY_PREFIX + this.todayDate.toISOString().slice(0, 10);
+  }
+  alreadyPlayed = signal(false);
+  /** Stored result from the last completed daily run for the recap chip. */
+  lastResult = signal<{ score: number; total: number } | null>(null);
+
+  /** Re-evaluated every minute by `tickClock`. Drives the reset countdown. */
+  now = signal(Date.now());
+  resetCountdown = computed(() => {
+    const m = this.metadata();
+    if (!m?.resetsAt) return '';
+    const diffMs = new Date(m.resetsAt).getTime() - this.now();
+    if (diffMs <= 0) return 'now';
+    const totalMin = Math.floor(diffMs / 60000);
+    const h = Math.floor(totalMin / 60);
+    const min = totalMin % 60;
+    if (h > 0) return `${h}h ${min}m`;
+    return `${min}m`;
+  });
+  private clockInterval: ReturnType<typeof setInterval> | null = null;
+
   constructor() {
     effect(() => {
-      this.shellUi.hideBottomNav.set(this.phase() !== 'idle');
+      // Mirror blitz/logo-quiz/game pattern: shell top-nav visible while in
+      // the lobby (idle/loading), hidden once the quiz is in progress so the
+      // gameplay surface owns the viewport.
+      const inLobby = this.phase() === 'idle' || this.phase() === 'loading';
+      this.shellUi.showTopNavBar.set(inLobby);
     });
     effect(() => {
       if (this.phase() === 'finished') {
         if (!this.pro.isPro()) this.pro.showUpgradeModal.set(true);
+        // Persist completion so a return visit gets the recap state.
+        this.persistCompletion(this.score(), this.questions().length);
       }
     });
+
+    // Hydrate completion flag + metadata once on construction.
+    this.hydrateCompletion();
+    this.loadMetadata();
+    this.clockInterval = setInterval(() => this.now.set(Date.now()), 60_000);
   }
 
   ngOnDestroy(): void {
     if (this.advanceTimeout) clearTimeout(this.advanceTimeout);
-    this.shellUi.hideBottomNav.set(false);
+    if (this.clockInterval) clearInterval(this.clockInterval);
+    this.shellUi.showTopNavBar.set(false);
+  }
+
+  private async loadMetadata(): Promise<void> {
+    try {
+      const meta = await firstValueFrom(this.api.getMetadata());
+      this.metadata.set(meta);
+    } catch {
+      // Non-fatal: lobby falls back to local copy without headline/countdown.
+    }
+  }
+
+  private hydrateCompletion(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(this.todayKey());
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { score: number; total: number };
+      if (typeof parsed?.score === 'number' && typeof parsed?.total === 'number') {
+        this.lastResult.set(parsed);
+        this.alreadyPlayed.set(true);
+      }
+    } catch {
+      // Corrupted entry — clear and continue.
+      try { localStorage.removeItem(this.todayKey()); } catch { /* noop */ }
+    }
+  }
+
+  private persistCompletion(score: number, total: number): void {
+    if (total === 0 || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(this.todayKey(), JSON.stringify({ score, total }));
+      this.lastResult.set({ score, total });
+      this.alreadyPlayed.set(true);
+    } catch {
+      // Storage may be unavailable (private mode, quota); recap simply won't
+      // persist across sessions in that case.
+    }
   }
   loading = signal(false);
   error = signal<string | null>(null);

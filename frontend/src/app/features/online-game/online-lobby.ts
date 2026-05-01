@@ -20,6 +20,7 @@ import { firstValueFrom } from 'rxjs';
 import { OnlineGameApiService, OnlineGameSummary } from '../../core/online-game-api.service';
 import { AuthService } from '../../core/auth.service';
 import { LanguageService } from '../../core/language.service';
+import { ShellUiService } from '../../core/shell-ui.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 
@@ -45,6 +46,7 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   lang = inject(LanguageService);
+  private shellUi = inject(ShellUiService);
 
   readonly codeLength = INVITE_CODE_LENGTH;
 
@@ -75,6 +77,11 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
   loading = (): boolean => this.pendingAction() !== null;
 
   ngOnInit(): void {
+    this.shellUi.showTopNavBar.set(true);
+    if (!this.auth.isLoggedIn()) {
+      this.hasLoaded.set(true);
+      return;
+    }
     this.refresh();
 
     this.tickHandle = setInterval(() => this.now.set(Date.now()), DEADLINE_TICK_MS);
@@ -94,6 +101,7 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.tickHandle) clearInterval(this.tickHandle);
+    this.shellUi.showTopNavBar.set(false);
   }
 
   /** Re-fetch when the tab becomes visible — opponent may have moved while we were away. */

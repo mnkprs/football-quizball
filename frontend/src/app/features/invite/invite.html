@@ -1,52 +1,46 @@
-<div class="invite-page page-stagger">
-  <div class="invite-content">
-    <div class="invite-hero">
-      <div class="invite-emoji">🤝</div>
-      <h1 class="invite-title">{{ lang.t().inviteTitle }}</h1>
-      <p class="invite-subtitle">
-        {{ lang.t().inviteSubtitle }}
-      </p>
-    </div>
+<section class="invite-page">
+  <div class="invite-stack page-stagger">
+    <header class="invite-hero">
+      <span class="invite-hero__eyebrow">{{ lang.t().inviteEyebrow }}</span>
+      <h1 class="invite-hero__title type-display-md">
+        {{ lang.t().inviteTitleLead }}
+        <span class="invite-hero__accent">{{ lang.t().inviteTitleAccent }}</span>
+      </h1>
+      <p class="invite-hero__subtitle">{{ lang.t().inviteSubtitle }}</p>
+    </header>
+
+    <article class="invite-preview" aria-label="Outgoing message preview">
+      <span class="invite-preview__label">{{ lang.t().invitePreviewLabel }}</span>
+      <p class="invite-preview__body">{{ lang.t().invitePreviewBody }}</p>
+      <div class="invite-preview__link" role="presentation">
+        <span class="invite-preview__url">stepovr://invite</span>
+        <span class="invite-preview__hint">{{ lang.t().invitePreviewLinkHint }}</span>
+      </div>
+    </article>
 
     <div class="invite-actions">
       <button
-        mat-flat-button
-        color="primary"
-        class="invite-btn invite-btn-primary"
-        (click)="copyLink()"
+        type="button"
+        class="invite-cta"
+        (click)="share()"
       >
-        <span class="material-icons">content_copy</span>
-        {{ copied() ? lang.t().inviteCopied : lang.t().inviteCopy }}
+        <span class="material-icons" aria-hidden="true">send</span>
+        <span>{{ lang.t().inviteShare }}</span>
       </button>
 
-      @if (canShare()) {
-        <button
-          mat-stroked-button
-          class="invite-btn"
-          (click)="share()"
-        >
-          <span class="material-icons">share</span>
-          {{ lang.t().inviteShare }}
-        </button>
-      }
+      <button
+        type="button"
+        class="invite-copy"
+        (click)="copyLink()"
+        [attr.aria-pressed]="copied()"
+      >
+        <span class="material-icons" aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</span>
+        <span>{{ copied() ? lang.t().inviteCopied : lang.t().inviteCopy }}</span>
+      </button>
     </div>
 
-    <!-- <div class="invite-steps">
-      <h3 class="invite-steps-title">{{ lang.t().inviteHowItWorks }}</h3>
-      <ol class="invite-steps-list">
-        <li>
-          <span class="invite-step-num">1</span>
-          <span>{{ lang.t().inviteStep1 }}</span>
-        </li>
-        <li>
-          <span class="invite-step-num">2</span>
-          <span>{{ lang.t().inviteStep2 }}</span>
-        </li>
-        <li>
-          <span class="invite-step-num">3</span>
-          <span>{{ lang.t().inviteStep3 }}</span>
-        </li>
-      </ol>
-    </div> -->
+    <p class="invite-status" aria-live="polite">
+      {{ copied() ? lang.t().inviteCopied : '' }}
+    </p>
   </div>
-</div>
+</section>

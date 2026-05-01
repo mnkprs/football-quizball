@@ -6,6 +6,7 @@ import { NewsApiService, NewsMetadata } from '../../core/news-api.service';
 import { LanguageService } from '../../core/language.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
+import { AuthService } from '../../core/auth.service';
 import { MatIconModule } from '@angular/material/icon';
 import { DailyHeroComponent } from '../../shared/daily-hero/daily-hero';
 
@@ -19,6 +20,7 @@ import { DailyHeroComponent } from '../../shared/daily-hero/daily-hero';
 })
 export class TodayComponent implements OnInit, OnDestroy {
   lang = inject(LanguageService);
+  auth = inject(AuthService);
   private router = inject(Router);
   private dailyApi = inject(DailyApiService);
   private newsApi = inject(NewsApiService);

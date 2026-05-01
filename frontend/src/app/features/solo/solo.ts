@@ -8,7 +8,6 @@ import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
-import { AuthModalService } from '../../core/auth-modal.service';
 import { ProService } from '../../core/pro.service';
 import { GameApiService } from '../../core/game-api.service';
 import { LanguageService } from '../../core/language.service';
@@ -37,8 +36,7 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
 })
 export class SoloComponent implements OnDestroy {
   private api = inject(SoloApiService);
-  private auth = inject(AuthService);
-  private authModal = inject(AuthModalService);
+  auth = inject(AuthService);
   private router = inject(Router);
   private pro = inject(ProService);
   private achievementUnlock = inject(AchievementUnlockService);
@@ -163,10 +161,7 @@ export class SoloComponent implements OnDestroy {
   });
 
   async startSession(): Promise<void> {
-    if (!this.auth.isLoggedIn()) {
-      this.authModal.open('play-solo');
-      return;
-    }
+    if (!this.auth.isLoggedIn()) return;
     this.adService.resetQuestionCounter();
     this.loading.set(true);
     this.error.set(null);

@@ -1,111 +1,273 @@
+/* ===================================================================
+   Invite — recruitment screen.
+   Brand: Apple Liquid Glass + StepOver competitive voice.
+   Top-anchored, left-aligned, single iOS Blue accent. Glass surface
+   previews the outgoing share message — the actual content the
+   recipient will see in WhatsApp.
+   =================================================================== */
+
 .invite-page {
   min-height: 100%;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: clamp(1.25rem, 4vw, 2rem) clamp(1.25rem, 5vw, 2rem) 2rem;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Floodlit ambient glow — atmospheric, not decorative noise.
+   Anchored top-right, fades out. Single accent presence. */
+.invite-page::before {
+  content: '';
+  position: absolute;
+  top: -10%;
+  right: -20%;
+  width: 90%;
+  aspect-ratio: 1;
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 122, 255, 0.18),
+    rgba(0, 122, 255, 0.04) 55%,
+    transparent 75%
+  );
+  filter: blur(20px);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.invite-stack {
+  width: 100%;
+  max-width: var(--app-max-width);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
+  gap: clamp(1.25rem, 4vw, 1.75rem);
+  padding-top: clamp(1rem, 6vh, 3rem);
 }
 
-.invite-content {
-  max-width: var(--content-narrow-width);
-  width: 100%;
-}
-
+/* ── Hero ─────────────────────────────────────────────────── */
 .invite-hero {
-  text-align: center;
-  margin-bottom: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  text-align: left;
 }
 
-.invite-emoji {
-  font-size: 4rem;
-  line-height: 1;
-  margin-bottom: 1rem;
+.invite-hero__eyebrow {
+  font-family: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-label-md);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--color-accent);
 }
 
-.invite-title {
-  font-size: 1.75rem;
-  font-weight: 800;
-  margin: 0 0 0.5rem 0;
-  color: var(--mat-sys-on-surface);
-}
-
-.invite-subtitle {
-  font-size: 1rem;
-  color: var(--mat-sys-on-surface-variant);
+.invite-hero__title {
   margin: 0;
-  line-height: 1.5;
+  color: var(--color-foreground);
+  /* Override the role-class default size with a fluid, page-specific scale */
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  line-height: 1.02;
 }
 
+.invite-hero__accent {
+  color: var(--color-accent);
+  font-style: italic;
+}
+
+.invite-hero__subtitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+  max-width: 30ch;
+}
+
+/* ── Glass preview surface ────────────────────────────────── */
+.invite-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.125rem 1.125rem 1rem;
+  border-radius: var(--radius-lg);                    /* 12px — anti-slop max for cards */
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur) saturate(140%);
+  -webkit-backdrop-filter: var(--glass-blur) saturate(140%);
+  /* Inset hairline = light refraction edge; ambient occlusion replaces drop shadow */
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-border-strong),
+    inset 0 0 0 1px var(--glass-border),
+    0 1px 0 0 rgba(0, 0, 0, 0.4),
+    var(--floodlit-glow);
+  overflow: hidden;
+}
+
+/* Subtle corner highlight — completes the glass illusion */
+.invite-preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    transparent 35%
+  );
+  pointer-events: none;
+}
+
+.invite-preview__label {
+  font-family: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-label-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--color-muted-foreground);
+}
+
+.invite-preview__body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-foreground);
+}
+
+.invite-preview__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-bg);
+  box-shadow: inset 0 0 0 1px var(--color-accent-glow);
+}
+
+.invite-preview__url {
+  font-family: var(--font-numeric);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--color-accent-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.invite-preview__hint {
+  font-family: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-label-sm);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-muted-foreground);
+  flex-shrink: 0;
+}
+
+/* ── Actions ──────────────────────────────────────────────── */
 .invite-actions {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
 }
 
-.invite-btn {
-  display: flex;
+.invite-cta {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 1rem 1.5rem !important;
-  font-size: 1.0625rem !important;
-  font-weight: 600 !important;
+  min-height: 52px;                                    /* touch target ≥44px */
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* Ambient occlusion + subtle floodlit edge — no generic drop shadow */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+    0 0 24px -8px rgba(0, 122, 255, 0.55);
+  transition:
+    transform var(--anim-tap, 100ms) var(--ease-out-quart),
+    background-color var(--anim-feedback, 150ms) var(--ease-out-quart),
+    box-shadow var(--anim-feedback, 150ms) var(--ease-out-quart);
 }
 
-.invite-btn .material-icons {
+.invite-cta:active {
+  transform: scale(0.98);
+  background: var(--color-accent-dim);
+}
+
+.invite-cta .material-icons {
   font-size: 1.25rem;
 }
 
-.invite-btn-primary {
-  font-weight: 700 !important;
-}
-
-.invite-steps {
-  margin-top: 2.5rem;
-  padding: 1.5rem;
-  border-radius: 1rem;
-  background: var(--mat-sys-surface-container-low, rgba(0, 0, 0, 0.03));
-  border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, 0.08));
-}
-
-.invite-steps-title {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  margin: 0 0 1rem 0;
-  color: var(--mat-sys-on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.invite-steps-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.invite-steps-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: 0.9375rem;
-  color: var(--mat-sys-on-surface);
-}
-
-.invite-step-num {
-  display: flex;
+.invite-copy {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  flex-shrink: 0;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-family: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color var(--anim-feedback, 150ms) var(--ease-out-quart),
+    transform var(--anim-tap, 100ms) var(--ease-out-quart);
+}
+
+.invite-copy:active {
+  transform: scale(0.98);
+}
+
+.invite-copy[aria-pressed='true'] {
+  color: var(--color-accent-light);
+}
+
+.invite-copy .material-icons {
+  font-size: 1.125rem;
+}
+
+/* Visually hidden live region — announces "Link copied" to AT */
+.invite-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Reduced motion ──────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .invite-cta,
+  .invite-copy {
+    transition: none;
+  }
+  .invite-cta:active,
+  .invite-copy:active {
+    transform: none;
+  }
 }

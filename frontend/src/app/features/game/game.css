@@ -7,7 +7,9 @@
 /* Host fills the shell-main flex column so .game-shell's flex-1 has a parent
    that actually flexes. Mirrors :host on solo / blitz / logo-quiz components.
    Without this, the lobby content shrinks to its intrinsic height and the
-   background ends mid-screen above the bottom-nav. */
+   background ends mid-screen above the bottom-nav.
+   `min-height: 0` is the standard flexbox guard — keep it; without it the
+   inner phase content can't shrink below its intrinsic height. */
 :host {
   display: flex;
   flex: 1;
@@ -43,14 +45,16 @@
 }
 
 .game-shell::after {
-  /* Vignette: protects UI contrast, dims edges, leaves a soft warm bloom up top */
+  /* Vignette: protects UI contrast, dims edges, leaves a soft warm bloom up top.
+     Stops are derived from --color-bg via color-mix so a future palette shift
+     follows automatically. */
   background:
     radial-gradient(
       ellipse 120% 80% at 50% 15%,
-      rgba(19, 19, 19, 0)   0%,
-      rgba(19, 19, 19, 0.35) 45%,
-      rgba(19, 19, 19, 0.75) 85%,
-      rgba(19, 19, 19, 0.92) 100%
+      color-mix(in oklab, var(--color-bg) 0%,  transparent)  0%,
+      color-mix(in oklab, var(--color-bg) 35%, transparent) 45%,
+      color-mix(in oklab, var(--color-bg) 75%, transparent) 85%,
+      color-mix(in oklab, var(--color-bg) 92%, transparent) 100%
     );
   z-index: -1;
 }
@@ -60,8 +64,42 @@
   to   { transform: scale(1.04); opacity: 0.9; }
 }
 
+/* Pause the breathing animation during a question — let the player focus.
+   Frees a frame on lower-end Android during the highest-cognition moment. */
+.game-shell--question::before {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game-shell::before { animation: none; }
+}
+
+/* ─── Phase fade-in transitions ───
+   Each phase component fades+slides in on mount. Outgoing phase hard-cuts
+   (the stadium backdrop stays continuous, so the eye anchors there). */
+.game-shell > app-setup,
+.game-shell > app-loading,
+.game-shell > app-board,
+.game-shell > app-question,
+.game-shell > app-result,
+.game-shell > app-results {
+  animation: phase-fade-in 220ms var(--ease-out-quart, ease-out) both;
+}
+
+@keyframes phase-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-shell > app-setup,
+  .game-shell > app-loading,
+  .game-shell > app-board,
+  .game-shell > app-question,
+  .game-shell > app-result,
+  .game-shell > app-results {
+    animation: none;
+  }
 }
 
 .game-back-btn {

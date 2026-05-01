@@ -77,8 +77,8 @@
     }
 
     <!-- Play Button -->
-    <button class="duel-start-btn lobby-start-btn" (click)="openPlaySheet()" [disabled]="loading()">
-      PLAY
+    <button class="duel-start-btn lobby-start-btn" (click)="openPlaySheet()" [disabled]="loading() || !auth.isLoggedIn()">
+      {{ !auth.isLoggedIn() ? 'Sign Up/Log In to Play' : 'PLAY' }}
     </button>
   </div>
 </div>

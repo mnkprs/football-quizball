@@ -168,7 +168,7 @@
   </div>
 </ng-template>
 
-<!-- Logo Quiz template -->
+<!-- Logo Quiz template — searchable team select (parity with solo logo quiz) -->
 <ng-template #logoTemplate>
   <div class="flex flex-col">
     <div class="question-card bg-card rounded-xl p-6 mb-6 text-center">
@@ -185,12 +185,27 @@
       }
     </div>
     <div class="flex gap-3">
-      <input
-        [(ngModel)]="answer"
-        (keydown.enter)="submit()"
-        [placeholder]="lang.t().clubName"
-        class="flex-1 px-5 py-3.5 rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none text-base"
-      />
+      <div class="question-logo-select-wrap relative flex-1">
+        @if (logoDropdownOpen() && filteredTeams().length) {
+          <div class="question-logo-dropdown" role="listbox" aria-label="Search results">
+            @for (team of filteredTeams(); track team) {
+              <button type="button" class="question-logo-dropdown-item" role="option" (click)="selectTeam(team)">
+                {{ team }}
+              </button>
+            }
+          </div>
+        }
+        <input
+          type="text"
+          [value]="answer"
+          (input)="onLogoSearchInput($any($event.target).value)"
+          (keydown.enter)="submit()"
+          [placeholder]="lang.t().clubName"
+          autocomplete="off"
+          aria-label="Type the club name"
+          class="w-full px-5 py-3.5 rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none text-base"
+        />
+      </div>
       <button
         (click)="submit()"
         [disabled]="!answer.trim()"

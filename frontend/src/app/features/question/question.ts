@@ -1,10 +1,12 @@
-import { Component, inject, computed, signal, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, computed, signal, OnDestroy, HostListener, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { GameStore } from '../../core/game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { GameApiService } from '../../core/game-api.service';
+import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
 import { createReportCooldown } from '../../core/report-cooldown';
 import { LanguageService } from '../../core/language.service';
 
@@ -20,6 +22,8 @@ export class QuestionComponent implements OnDestroy {
   store = inject(GAME_STORE_TOKEN, { optional: true }) ?? inject(GameStore);
   gameApi = inject(GameApiService);
   lang = inject(LanguageService);
+  private logoApi = inject(LogoQuizApiService);
+  private destroyRef = inject(DestroyRef);
   answer = '';
 
   private reportCooldown = createReportCooldown();
@@ -27,6 +31,29 @@ export class QuestionComponent implements OnDestroy {
   problemReported = this.reportCooldown.reported;
 
   question = this.store.currentQuestion;
+
+  // ─── Logo Quiz: searchable team-name select ───────────────────
+  // Mirrors the solo logo-quiz UX (shared/game-question). Free-text
+  // input + suggestion dropdown; server still fuzzy-matches on submit
+  // so missing/aliased names ("Inter" vs "Internazionale") still score.
+  teamNames = signal<string[]>([]);
+  logoSearchQuery = signal('');
+  logoDropdownOpen = signal(false);
+
+  filteredTeams = computed(() => {
+    const query = this.logoSearchQuery().toLowerCase().trim();
+    const names = this.teamNames();
+    if (!query || query.length < 2) return [];
+    return names.filter((n) => n.toLowerCase().includes(query)).slice(0, 8);
+  });
+
+  constructor() {
+    // Cached via shareReplay(1) — second consumer pays nothing after first load.
+    this.logoApi
+      .getTeamNames()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((names) => this.teamNames.set(names));
+  }
 
   categoryLabel = computed(() => {
     const t = this.lang.t();
@@ -85,6 +112,30 @@ export class QuestionComponent implements OnDestroy {
     if (!this.answer.trim()) return;
     await this.store.submitAnswer(this.answer.trim());
     this.answer = '';
+    this.logoSearchQuery.set('');
+    this.logoDropdownOpen.set(false);
+  }
+
+  onLogoSearchInput(value: string): void {
+    this.answer = value;
+    this.logoSearchQuery.set(value);
+    this.logoDropdownOpen.set(value.trim().length >= 2);
+  }
+
+  selectTeam(team: string): void {
+    // Fill-and-confirm (matches solo). Player still has to press Submit —
+    // protects against mistaps, which matter more in 2P scoring.
+    this.answer = team;
+    this.logoSearchQuery.set(team);
+    this.logoDropdownOpen.set(false);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement;
+    if (!target.closest('.question-logo-select-wrap')) {
+      this.logoDropdownOpen.set(false);
+    }
   }
 
   async submitHol(choice: 'higher' | 'lower'): Promise<void> {

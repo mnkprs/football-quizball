@@ -4,17 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
-import { AuthModalService } from '../../core/auth-modal.service';
 import { LanguageService } from '../../core/language.service';
 import { NewsApiService, NewsQuestion, NewsAnswerResponse } from '../../core/news-api.service';
-import { SoKeyboardAwareDirective } from '../../shared/directives/so-keyboard-aware.directive';
 
 type NewsPhase = 'loading' | 'empty' | 'question' | 'result' | 'finished';
 
 @Component({
   selector: 'app-news-mode',
   standalone: true,
-  imports: [FormsModule, NgOptimizedImage, SoKeyboardAwareDirective],
+  imports: [FormsModule, NgOptimizedImage],
   host: { class: 'news-mode-host' },
   templateUrl: './news-mode.html',
   styleUrl: './news-mode.css',
@@ -24,8 +22,7 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   lang = inject(LanguageService);
   private router = inject(Router);
   private newsApi = inject(NewsApiService);
-  private auth = inject(AuthService);
-  private authModal = inject(AuthModalService);
+  auth = inject(AuthService);
 
   phase = signal<NewsPhase>('loading');
   questions = signal<NewsQuestion[]>([]);
@@ -97,13 +94,10 @@ export class NewsModeComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // `getQuestions` is AuthGuard-protected on the backend. For anonymous
-      // visitors, skip the call and open the sign-in modal directly — the
-      // error-interceptor path that previously surfaced it (401 → authModal)
-      // is replaced here with a deliberate, loggable equivalent. Without this
-      // branch the user would land in the 'empty' state with no sign-in CTA.
+      // `getQuestions` is AuthGuard-protected on the backend. Anonymous
+      // visitors land on the 'empty' phase, which now surfaces a disabled
+      // "Sign Up/Log In to Play" CTA instead of opening the auth-sheet.
       if (!this.auth.isLoggedIn()) {
-        this.authModal.open('play-news');
         this.phase.set('empty');
         return;
       }

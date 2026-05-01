@@ -43,35 +43,6 @@
   padding-bottom: var(--bottom-nav-reserve);
 }
 
-/* ─── Hero / brand poster moment ─── */
-
-.setup-hero-block {
-  /* Was 3.5rem to clear the absolute back-button. Inside the shell the
-     back-button is hidden in setup phase (top-nav handles navigation),
-     so the hero now only needs breathing room below --top-nav-reserve. */
-  margin-top: 0.5rem;
-  margin-bottom: 1.5rem;
-  padding-left: 0.5rem;
-  text-align: left;
-}
-
-.setup-hero {
-  font-size: 2.75rem;     /* ~44px mobile poster scale */
-  line-height: 0.95;
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-
-.setup-eyebrow {
-  font-family: var(--font-numeric);
-  font-size: 0.6875rem;   /* label-sm 11px */
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  color: var(--color-fg-muted);
-  margin: 0.75rem 0 0 0.25rem;
-}
-
 /* ─── Card (glass, now earning it by floating over pitch) ─── */
 
 .setup-card {
@@ -137,13 +108,49 @@
   box-shadow: none;
 }
 
-/* ─── How it works legend (always visible, sits above card) ─── */
+/* ─── Page heading (sentence-case, page-level identity) ─── */
+
+.setup-heading {
+  /* Sentence-case to differentiate from the legend's uppercase section header.
+     The legend title is the only uppercase ambient strip on screen. */
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-fg);
+  text-align: center;
+  margin: 0 0 1.5rem 0;
+  opacity: 0.65;
+}
+
+/* ─── How it works legend (subtle glass — quiet helper, NOT the card's peer) ─── */
 
 .setup-legend {
-  background: var(--color-surface-low);
-  border: 1px solid var(--color-border-ghost);
+  /* Knocked down a tier from the card's `--glass-bg-default` + `--glass-blur-md`.
+     Card stays the densest glass; legend reads as ambient companion. */
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(var(--glass-blur-sm));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   border-radius: var(--radius-lg);
-  padding: 0.75rem 1rem 1rem;
+  padding: 0;
+  overflow: hidden;
+}
+
+.setup-legend__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.setup-legend__summary::-webkit-details-marker {
+  display: none;
+}
+
+.setup-legend__summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .setup-legend__title {
@@ -152,7 +159,16 @@
   color: var(--color-fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  margin: 0 0 0.75rem 0;
+}
+
+.setup-legend__chevron {
+  font-size: 0.875rem;
+  color: var(--color-fg-muted);
+  transition: transform var(--duration-normal) ease-out;
+}
+
+.setup-legend[open] .setup-legend__chevron {
+  transform: rotate(180deg);
 }
 
 .setup-legend__items {
@@ -160,7 +176,7 @@
   grid-template-columns: auto 1fr;
   gap: 0.5rem 1rem;
   margin: 0;
-  padding: 0;
+  padding: 0 1rem 1rem;
   font-size: 0.75rem;
   line-height: 1.45;
 }
@@ -181,4 +197,52 @@
   color: var(--color-fg);
   font-style: normal;
   font-weight: 600;
+}
+
+/* ─── "Restored from last match" banner (only visible when localStorage prefilled names) ─── */
+
+.setup-restored-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md, 0.5rem);
+  background: var(--color-surface-low);
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
+}
+
+.setup-restored-banner__clear {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 0.25rem);
+  transition: color var(--duration-fast) ease-out;
+}
+
+.setup-restored-banner__clear:hover,
+.setup-restored-banner__clear:focus-visible {
+  color: var(--color-fg);
+  outline: none;
+}
+
+/* ─── Ready pulse — fires once when both inputs first cross validity ─── */
+
+.setup-kickoff-btn--ready-pulse {
+  animation: kickoff-ready-pulse 320ms var(--ease-out-quart, ease-out);
+}
+
+@keyframes kickoff-ready-pulse {
+  0%   { transform: scale(1);    box-shadow: var(--glow-accent-sm); }
+  50%  { transform: scale(1.025); box-shadow: var(--glow-accent-lg); }
+  100% { transform: scale(1);    box-shadow: var(--glow-accent-sm); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-kickoff-btn--ready-pulse { animation: none; }
 }

@@ -1,7 +1,11 @@
 <div class="onboarding-root page-stagger">
-  <!-- Atmospheric backdrop: floodlit-pitch radial wash + subtle vignette.
-       Pure CSS so we don't ship an extra image asset for one screen. -->
-  <div class="onboarding-backdrop" aria-hidden="true"></div>
+  <!-- Atmospheric backdrop: cinematic floodlit-pitch montage generated via
+       Vertex AI Imagen, with a victory-lit variant on the finished screen. -->
+  <div
+    class="onboarding-backdrop"
+    [class.onboarding-backdrop--victory]="phase() === 'finished' && isVictory()"
+    aria-hidden="true"
+  ></div>
 
   <div class="onboarding-inner">
 
@@ -28,7 +32,7 @@
           }
         </div>
         <button (click)="skip()" class="skip-btn type-label-md" aria-keyshortcuts="Escape">
-          Skip<span class="skip-btn__hint" aria-hidden="true"> · Esc</span>
+          Skip warm-up<span class="skip-btn__hint" aria-hidden="true"> · Esc</span>
         </button>
       } @else {
         <div class="brand-wordmark" aria-label="StepOver">STEPOVER</div>
@@ -42,8 +46,24 @@
           Prove you know football.
         </h1>
         <p class="lobby-sub type-body-lg">
-          One question from every category. Let's see what you've actually got.
+          A quick warm-up across the categories. Don't fumble.
         </p>
+
+        <!-- Category preview — chips derived from the fetched pack so what
+             we promise here is exactly what the user will play. -->
+        <div class="lobby-categories" aria-label="Categories you'll face">
+          @for (label of categoryChips(); track label) {
+            <so-chip variant="default" size="sm">{{ label }}</so-chip>
+          }
+        </div>
+
+        <!-- Stake line — only honest claim is the routing
+             (>=60% -> /solo, otherwise /daily). No rank seeding. -->
+        <div class="lobby-stake type-label-md">
+          <span>{{ questionCountLabel() }} questions</span>
+          <span aria-hidden="true">·</span>
+          <span>Your score picks where you go next</span>
+        </div>
 
         <div class="lobby-cta">
           <app-primary-btn
@@ -52,7 +72,7 @@
             fullWidth
             (pressed)="startOnboarding()"
           >
-            I'm ready
+            Step on
           </app-primary-btn>
         </div>
       </div>
@@ -118,7 +138,7 @@
 
     <!-- ─── FINISHED PHASE ──────────────────────────────────────── -->
     @if (phase() === 'finished') {
-      <div class="finished-stage">
+      <div class="finished-stage" [class.finished-stage--victory]="isVictory()">
         <div class="finished-score type-display-lg">
           {{ score() }}<span class="finished-score__total">/{{ questions().length }}</span>
         </div>
@@ -143,7 +163,7 @@
           <p class="finished-cta-sub type-label-md">{{ nextSubtitle() }}</p>
 
           <button (click)="goToInvite()" class="invite-btn type-label-md">
-            Or challenge a friend →
+            Settle it with a friend →
           </button>
         </div>
       </div>

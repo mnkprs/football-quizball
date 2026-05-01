@@ -22,7 +22,7 @@ import {
   SoChipComponent,
   SoToggleComponent,
 } from '../../shared/ui';
-import { LogoQuizApiService, type LogoQuestionResponse } from '../../core/logo-quiz-api.service';
+import { LogoQuizApiService, type LogoQuestionResponse, type LogoAnonPoolEntry } from '../../core/logo-quiz-api.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AuthService } from '../../core/auth.service';
@@ -170,6 +170,20 @@ export class LogoQuizComponent implements OnDestroy {
 
   // Hardcore mode
   hardcoreMode = signal(false);
+
+  // ─── Anonymous (signed-out) solo play ─────────────────────────────────
+  // Anon users get the 100-logo free pool, recycled. No ELO, no leaderboard,
+  // no achievements — purely client-side. The pool is fetched once via
+  // GET /api/logo-quiz/anon-pool and shuffled per session.
+  private anonPool = signal<LogoAnonPoolEntry[]>([]);
+  /** Active shuffled order; rebuilt on session start and on recycle. */
+  private anonOrder: number[] = [];
+  private anonOrderIndex = 0;
+  /** Currently-served anon entry — held so submitAnswer can validate locally. */
+  private anonCurrent: LogoAnonPoolEntry | null = null;
+  /** Sessions completed in this app run — used to nudge sign-up after the first. */
+  anonSessionsCompleted = signal(0);
+  isAnon = computed(() => !this.auth.isLoggedIn());
 
   // Hero emblem PNG per sub-mode. Hardcore solo gets the desaturated variant.
   // (Filenames: emblem_blue/red/gold use underscore; emblem-hardcore uses dash —
@@ -417,11 +431,108 @@ export class LogoQuizComponent implements OnDestroy {
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
     this.previousTier.set(this.eloTier().tier);
-    this.analytics.track('game_mode_started', { mode: 'logo_quiz', hardcore: this.hardcoreMode() });
+    this.analytics.track('game_mode_started', {
+      mode: 'logo_quiz',
+      hardcore: this.hardcoreMode(),
+      anon: this.isAnon(),
+    });
+    if (this.isAnon()) {
+      await this.startAnonSession();
+      return;
+    }
     await this.loadNextQuestion();
   }
 
+  /**
+   * Bootstrap an anonymous session: lazily load the 100-logo free pool, shuffle
+   * the play order, and serve the first question. Pool is cached in the API
+   * service (shareReplay) so subsequent sessions in the same app run skip the
+   * network call.
+   */
+  private async startAnonSession(): Promise<void> {
+    this.phase.set('loading');
+    this.loading.set(true);
+    try {
+      let pool = this.anonPool();
+      if (pool.length === 0) {
+        pool = await firstValueFrom(this.api.getAnonPool());
+        this.anonPool.set(pool);
+      }
+      if (pool.length === 0) {
+        this.error.set('No logos available');
+        this.phase.set('finished');
+        return;
+      }
+      this.shuffleAnonOrder();
+      this.serveNextAnonQuestion();
+    } catch {
+      this.error.set('Failed to load logos');
+      this.phase.set('finished');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** Fisher-Yates shuffle of the play-order indices. */
+  private shuffleAnonOrder(): void {
+    const pool = this.anonPool();
+    this.anonOrder = pool.map((_, i) => i);
+    for (let i = this.anonOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.anonOrder[i], this.anonOrder[j]] = [this.anonOrder[j], this.anonOrder[i]];
+    }
+    this.anonOrderIndex = 0;
+  }
+
+  /** Serve the next anon question, recycling the pool when exhausted. */
+  private serveNextAnonQuestion(): void {
+    const pool = this.anonPool();
+    if (pool.length === 0) {
+      this.error.set('No logos available');
+      this.phase.set('finished');
+      return;
+    }
+    if (this.anonOrderIndex >= this.anonOrder.length) {
+      this.shuffleAnonOrder();
+    }
+    const entry = pool[this.anonOrder[this.anonOrderIndex++]];
+    this.anonCurrent = entry;
+    const imageUrl = this.hardcoreMode() ? entry.hard_image_url : entry.image_url;
+    this.currentQuestion.set({
+      id: entry.id,
+      difficulty: this.hardcoreMode() ? 'HARD' : entry.difficulty,
+      image_url: imageUrl,
+    });
+    this.revealing.set(false);
+    this.revealResultData.set(null);
+    this.phase.set('question');
+    this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
+  }
+
+  /**
+   * Server-side fuzzyMatch parity (LogoQuizService.fuzzyMatch): normalize both
+   * sides (lowercase, NFD, strip diacritics, drop non-alphanumerics, trim) then
+   * exact-match. Kept identical so anon validation matches authed validation.
+   */
+  private anonFuzzyMatch(submitted: string, correct: string): boolean {
+    const normalize = (s: string): string =>
+      s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, '')
+        .trim();
+    const a = normalize(submitted);
+    const b = normalize(correct);
+    if (!a) return false;
+    return a === b;
+  }
+
   async loadNextQuestion(): Promise<void> {
+    if (this.isAnon()) {
+      this.serveNextAnonQuestion();
+      return;
+    }
     this.phase.set('loading');
     this.loading.set(true);
     this.revealing.set(false);
@@ -449,6 +560,12 @@ export class LogoQuizComponent implements OnDestroy {
     if (!q || this.revealing()) return;
     this.timer.stop();
 
+    if (this.isAnon()) {
+      this.applyAnonAnswer(answer, false);
+      await this.adService.onAnswerSubmitted();
+      return;
+    }
+
     try {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
@@ -465,6 +582,11 @@ export class LogoQuizComponent implements OnDestroy {
     if (!q || this.revealing()) return;
     this.timer.stop();
 
+    if (this.isAnon()) {
+      this.applyAnonAnswer(undefined, true);
+      return;
+    }
+
     try {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, 'TIMEOUT', true, this.hardcoreMode()),
@@ -473,6 +595,30 @@ export class LogoQuizComponent implements OnDestroy {
     } catch {
       this.error.set('Failed to submit timeout');
     }
+  }
+
+  /**
+   * Anon-mode equivalent of applyAnswerResult — validates locally against the
+   * cached pool entry, bumps session counters, and surfaces the standard
+   * reveal payload (no ELO fields). No backend calls, no animations tied to
+   * tier promotion (anon has no ELO).
+   */
+  private applyAnonAnswer(userAnswer: string | undefined, timedOut: boolean): void {
+    const entry = this.anonCurrent;
+    if (!entry) return;
+    const correct = !timedOut && userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
+    this.questionsAnswered.update(v => v + 1);
+    if (correct) this.correctAnswers.update(v => v + 1);
+    this.revealResultData.set({
+      correct,
+      correct_answer: entry.correct_answer,
+      user_answer: userAnswer,
+      timed_out: timedOut || undefined,
+      elo_change: 0,
+      elo_after: 0,
+      original_image_url: entry.original_image_url,
+    });
+    this.revealing.set(true);
   }
 
   /**
@@ -531,7 +677,11 @@ export class LogoQuizComponent implements OnDestroy {
       total_questions: this.questionsAnswered(),
       accuracy: this.accuracy(),
       elo_delta: this.eloDelta(),
+      anon: this.isAnon(),
     });
+    if (this.isAnon()) {
+      this.anonSessionsCompleted.update(v => v + 1);
+    }
     await this.adService.onGameEnd();
     this.adService.markFirstSessionComplete();
     if (this.auth.user()) {

@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy, HostListener, viewChild, ElementRef, effect } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
@@ -17,12 +17,13 @@ import { ErrorStateComponent } from '../../shared/error-state/error-state';
 import { SoTabStripComponent, SoTab } from '../../shared/ui/so-tab-strip/so-tab-strip';
 import { LbSectionComponent } from './lb-section/lb-section';
 import { toRows, meToRow, type LeaderboardRow } from './leaderboard-row';
+import { nextTierThreshold, getEloTier, type EloTierId } from '../../core/elo-tier';
 
 interface LegendTier {
+  readonly id: EloTierId;
   readonly label: string;
   readonly range: string;
   readonly color: string;
-  readonly gradientFrom: string;
   readonly icon: string;
 }
 
@@ -32,13 +33,13 @@ const LEGEND_SEEN_KEY = 'leaderboard_legend_seen';
 
 // Keep in sync with elo-tier.ts tier definitions
 const LEGEND_TIERS: readonly LegendTier[] = [
-  { label: 'GOAT',          range: '2400+',       color: '#e8ff7a', gradientFrom: '#c4d94a', icon: '🐐' },
-  { label: "Ballon d'Or",   range: '2000 – 2399', color: '#eab308', gradientFrom: '#ca8a04', icon: '🥇' },
-  { label: 'Starting XI',   range: '1650 – 1999', color: '#2563eb', gradientFrom: '#1d4ed8', icon: '🎽' },
-  { label: 'Pro',           range: '1300 – 1649', color: '#10b981', gradientFrom: '#059669', icon: '⚽' },
-  { label: 'Substitute',    range: '1000 – 1299', color: '#94a3b8', gradientFrom: '#64748b', icon: '🪑' },
-  { label: 'Academy',       range: '750 – 999',   color: '#b45309', gradientFrom: '#92400e', icon: '🎒' },
-  { label: 'Sunday League', range: '500 – 749',   color: '#6b7280', gradientFrom: '#4b5563', icon: '🥾' },
+  { id: 'goat',          label: 'GOAT',          range: '2400+',       color: '#e8ff7a', icon: '🐐' },
+  { id: 'ballon_dor',    label: "Ballon d'Or",   range: '2000 – 2399', color: '#eab308', icon: '🥇' },
+  { id: 'starting_xi',   label: 'Starting XI',   range: '1650 – 1999', color: '#2563eb', icon: '🎽' },
+  { id: 'pro',           label: 'Pro',           range: '1300 – 1649', color: '#10b981', icon: '⚽' },
+  { id: 'substitute',    label: 'Substitute',    range: '1000 – 1299', color: '#94a3b8', icon: '🪑' },
+  { id: 'academy',       label: 'Academy',       range: '750 – 999',   color: '#b45309', icon: '🎒' },
+  { id: 'sunday_league', label: 'Sunday League', range: '500 – 749',   color: '#6b7280', icon: '🥾' },
 ] as const;
 
 // Duel parent tab now exclusively shows Logo Duel (standard duel only stores
@@ -109,7 +110,47 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   activeTab = signal<LeaderboardTab>('solo');
   showLegend = signal(false);
 
+  // Native <dialog> reference — calling showModal() promotes the dialog into
+  // the browser's top layer, which renders above ALL stacking contexts. This
+  // sidesteps the .shell-main stacking context (created by view-transition-name)
+  // that otherwise traps the overlay below the top-nav and bottom-nav.
+  private legendDialog = viewChild<ElementRef<HTMLDialogElement>>('legendDialog');
+
+  constructor() {
+    effect(() => {
+      const dlg = this.legendDialog()?.nativeElement;
+      if (!dlg) return;
+      const open = this.showLegend();
+      if (open && !dlg.open) {
+        dlg.showModal();
+        // Centre the user's tier row after the cascade-in finishes so the
+        // "you are here" marker is the first thing they see, not buried
+        // halfway down the list.
+        setTimeout(() => {
+          const row = dlg.querySelector<HTMLElement>('.legend-tier-row[data-current="true"]');
+          row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 280);
+      } else if (!open && dlg.open) {
+        dlg.close();
+      }
+    });
+  }
+
   readonly legendTiers = LEGEND_TIERS;
+
+  // Personalised footer status — uses solo ELO since that's the canonical
+  // ranked mode. Returns null for logged-out users so we can fall back to a
+  // generic line in the template.
+  readonly currentUserTierId = computed<EloTierId | null>(() => this.soloMeRow()?.tier ?? null);
+  readonly currentUserStatus = computed<{ elo: number; toNext: number | null; nextTierLabel: string | null } | null>(() => {
+    const me = this.soloMeRow();
+    if (!me) return null;
+    const next = nextTierThreshold(me.score);
+    if (next === null) {
+      return { elo: me.score, toNext: null, nextTierLabel: null };
+    }
+    return { elo: me.score, toNext: next - me.score, nextTierLabel: getEloTier(next).label };
+  });
   readonly modeTabs = MODE_TABS;
 
   openLegend(): void {
@@ -119,6 +160,30 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   closeLegend(): void {
     this.showLegend.set(false);
     try { localStorage.setItem(LEGEND_SEEN_KEY, 'true'); } catch { /* quota/security errors */ }
+  }
+
+  // Backdrop click: native <dialog> click events bubble from inner content too,
+  // so we only close when the click target is the dialog element itself
+  // (i.e., the ::backdrop area outside the legend card).
+  onLegendBackdropClick(event: MouseEvent): void {
+    if (event.target === this.legendDialog()?.nativeElement) {
+      this.closeLegend();
+    }
+  }
+
+  // Esc fires the native 'cancel' event; preventDefault stops the dialog
+  // from closing imperatively so our signal-driven effect stays in charge.
+  onLegendDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.closeLegend();
+  }
+
+  // Sync signal back to false if the dialog was closed by any other means
+  // (e.g., the form-method=dialog button or programmatic close).
+  onLegendDialogClose(): void {
+    if (this.showLegend()) {
+      this.showLegend.set(false);
+    }
   }
 
   @HostListener('document:keydown.escape', ['$event'])

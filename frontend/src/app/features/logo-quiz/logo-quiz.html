@@ -57,10 +57,13 @@
             <div class="lq-tab-panel" role="tabpanel" id="lq-panel-solo" aria-labelledby="lq-tab-solo">
               <div class="lq-stats-row lobby-stats-row">
                 <div class="lq-elo-card lobby-stat-card lobby-stat-card--elo"
-                     [style.border-color]="profileLoading() ? null : eloTier().color"
-                     [style.box-shadow]="profileLoading() ? null : '0 0 16px ' + eloTier().glow + '40'">
+                     [style.border-color]="(isAnon() || profileLoading()) ? null : eloTier().color"
+                     [style.box-shadow]="(isAnon() || profileLoading()) ? null : '0 0 16px ' + eloTier().glow + '40'">
                   <span class="lobby-stat-card__label">ELO RATING</span>
-                  @if (profileLoading()) {
+                  @if (isAnon()) {
+                    <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
+                    <span class="lobby-stat-card__tier">—</span>
+                  } @else if (profileLoading()) {
                     <span class="lq-skeleton lq-skeleton--value" aria-label="Loading ELO"></span>
                     <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
                   } @else {
@@ -72,7 +75,10 @@
                 </div>
                 <div class="lq-rank-card lobby-stat-card">
                   <span class="lobby-stat-card__label">RANK</span>
-                  @if (leaderboardLoading()) {
+                  @if (isAnon()) {
+                    <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
+                    <span class="lobby-stat-card__tier">—</span>
+                  } @else if (leaderboardLoading()) {
                     <span class="lq-skeleton lq-skeleton--value" aria-label="Loading rank"></span>
                     <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
                   } @else if (myRank() !== null) {
@@ -85,7 +91,11 @@
                 </div>
               </div>
 
-              @if (!proService.isPro()) {
+              @if (isAnon()) {
+                <a routerLink="/login" class="lq-free-hint">
+                  Playing 100 free logos · <span class="lq-free-hint__link">Sign up to track ELO + climb the ladder</span>
+                </a>
+              } @else if (!proService.isPro()) {
                 <button type="button" class="lq-free-hint" (click)="openProUpgrade()">
                   Playing with 100 free logos · <span class="lq-free-hint__link">Unlock all 1,000+</span>
                 </button>
@@ -152,9 +162,11 @@
                 variant="error"
                 size="lg"
                 [fullWidth]="true"
-                [disabled]="findingDuel() || proService.isDuelQueueBlocked()"
+                [disabled]="findingDuel() || proService.isDuelQueueBlocked() || !auth.isLoggedIn()"
                 (pressed)="onFindDuel()">
-                @if (proService.isDuelQueueBlocked()) {
+                @if (!auth.isLoggedIn()) {
+                  Sign Up/Log In to Play
+                } @else if (proService.isDuelQueueBlocked()) {
                   <span leading class="material-symbols-outlined" aria-hidden="true">lock_clock</span>
                   RETRY IN {{ proService.duelQueueRetryLabel() }}
                 } @else {
@@ -224,24 +236,26 @@
            role="status" aria-live="polite"
            [style.--tier-color]="eloTier().color"
            [style.--tier-glow]="eloTier().glow + '40'"
-           [attr.aria-label]="'ELO ' + currentElo() + ' ' + eloTier().label + ', ' + correctAnswers() + ' of ' + questionsAnswered() + ' correct'">
-        <div class="lq-session-elo">
-          <span class="lq-session-elo__value" [class.lq-session-elo__value--bumped]="eloBumped()">
-            {{ currentElo() | number }}
-          </span>
-          <span class="lq-session-elo__tier"
-                [style.color]="eloTier().color">
-            {{ eloTier().label }}
-          </span>
-          @if (eloDelta() !== 0) {
-            <span class="lq-session-elo__delta"
-                  [class.lq-session-elo__delta--up]="eloDelta() > 0"
-                  [class.lq-session-elo__delta--down]="eloDelta() < 0"
-                  [class.lq-session-elo__delta--refreshed]="deltaRefreshed()">
-              {{ eloDelta() > 0 ? '+' : '' }}{{ eloDelta() }}
+           [attr.aria-label]="(isAnon() ? '' : 'ELO ' + currentElo() + ' ' + eloTier().label + ', ') + correctAnswers() + ' of ' + questionsAnswered() + ' correct'">
+        @if (!isAnon()) {
+          <div class="lq-session-elo">
+            <span class="lq-session-elo__value" [class.lq-session-elo__value--bumped]="eloBumped()">
+              {{ currentElo() | number }}
             </span>
-          }
-        </div>
+            <span class="lq-session-elo__tier"
+                  [style.color]="eloTier().color">
+              {{ eloTier().label }}
+            </span>
+            @if (eloDelta() !== 0) {
+              <span class="lq-session-elo__delta"
+                    [class.lq-session-elo__delta--up]="eloDelta() > 0"
+                    [class.lq-session-elo__delta--down]="eloDelta() < 0"
+                    [class.lq-session-elo__delta--refreshed]="deltaRefreshed()">
+                {{ eloDelta() > 0 ? '+' : '' }}{{ eloDelta() }}
+              </span>
+            }
+          </div>
+        }
         <div class="lq-session-score">
           <span class="lq-session-score__correct" [class.lq-session-score__correct--ticked]="scoreTicked()">
             {{ correctAnswers() }}
@@ -292,24 +306,32 @@
     @if (phase() === 'finished') {
       <div class="lq-finished">
         <div class="lq-finished__flag" aria-hidden="true">🏁</div>
-        <h2 class="lq-finished__title">Session Complete</h2>
+        <h2 class="lq-finished__title">Full Time</h2>
 
         @if (error()) {
           <p class="lq-finished__error">{{ error() }}</p>
         }
 
-        <!-- Hero stat — ELO delta dominates -->
-        <div class="lq-finished__hero"
-             [class.lq-finished__hero--up]="eloDelta() >= 0"
-             [class.lq-finished__hero--down]="eloDelta() < 0">
-          <span class="lq-finished__hero-label">ELO CHANGE</span>
-          <span class="lq-finished__hero-value">
-            {{ eloDelta() >= 0 ? '+' : '' }}{{ eloDelta() }}
-          </span>
-          <span class="lq-finished__hero-tier" [style.color]="eloTier().color">
-            {{ eloTier().label | uppercase }} · {{ currentElo() | number }}
-          </span>
-        </div>
+        <!-- Hero stat — ELO delta dominates (or sign-up CTA for anon) -->
+        @if (isAnon()) {
+          <div class="lq-finished__hero lq-finished__hero--up">
+            <span class="lq-finished__hero-label">SAVE YOUR PROGRESS</span>
+            <span class="lq-finished__hero-value">+ELO</span>
+            <span class="lq-finished__hero-tier">Sign up to track ELO and climb the ladder</span>
+          </div>
+        } @else {
+          <div class="lq-finished__hero"
+               [class.lq-finished__hero--up]="eloDelta() >= 0"
+               [class.lq-finished__hero--down]="eloDelta() < 0">
+            <span class="lq-finished__hero-label">ELO CHANGE</span>
+            <span class="lq-finished__hero-value">
+              {{ eloDelta() >= 0 ? '+' : '' }}{{ eloDelta() }}
+            </span>
+            <span class="lq-finished__hero-tier" [style.color]="eloTier().color">
+              {{ eloTier().label | uppercase }} · {{ currentElo() | number }}
+            </span>
+          </div>
+        }
 
         <!-- Secondary stats grid -->
         <div class="lq-finished__grid">
@@ -331,6 +353,11 @@
           <so-button variant="primary" size="lg" [fullWidth]="true" (click)="resetToIdle()">
             Play Again
           </so-button>
+          @if (isAnon()) {
+            <so-button variant="gold" size="md" [fullWidth]="true" routerLink="/login">
+              Sign Up to Save ELO
+            </so-button>
+          }
           <so-button variant="ghost" size="md" [fullWidth]="true" routerLink="/">
             Back to Home
           </so-button>

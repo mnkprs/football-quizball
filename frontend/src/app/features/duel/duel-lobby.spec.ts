@@ -37,7 +37,7 @@ function setupLobby(opts: { modeParam: 'logo' | null; history: MatchHistoryEntry
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => k === 'mode' ? opts.modeParam : null } } } },
       { provide: DuelApiService, useValue: { listMyGames: () => of([]) } },
-      { provide: AuthService, useValue: { user: () => ({ id: USER_ID }) } },
+      { provide: AuthService, useValue: { user: () => ({ id: USER_ID }), isLoggedIn: () => true } },
       { provide: LanguageService, useValue: { t: () => ({}) } },
       { provide: LeaderboardApiService, useValue: { getMyLeaderboardEntries: () => of({ soloMe: null, blitzMe: null, logoQuizMe: null, logoQuizHardcoreMe: null, duelMe: opts.duelMe, logoDuelMe: opts.logoDuelMe }) } },
       { provide: MatchHistoryApiService, useValue: { getHistory: () => of(opts.history) } },

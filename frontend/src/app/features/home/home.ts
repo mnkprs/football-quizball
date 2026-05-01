@@ -7,7 +7,6 @@ import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { OnlineGameApiService } from '../../core/online-game-api.service';
-import { AuthModalService } from '../../core/auth-modal.service';
 import {
   SoModeCardComponent,
   SoModeRowComponent,
@@ -37,7 +36,6 @@ export class HomeComponent implements OnInit {
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
   private onlineApi = inject(OnlineGameApiService);
-  private authModal = inject(AuthModalService);
 
   /** Live count of players currently in a ranked online game. null = unknown / not loaded. */
   onlinePlayers = signal<number | null>(null);
@@ -113,11 +111,9 @@ export class HomeComponent implements OnInit {
   }
   goOnline(): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'online' });
-    if (this.auth.isLoggedIn()) this.router.navigate(['/online-game']);
-    else this.authModal.open('play-online');
+    this.router.navigate(['/online-game']);
   }
   goSolo(): void {
-    if (!this.auth.isLoggedIn()) { this.authModal.open('play-solo'); return; }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'solo' });
     this.router.navigate(['/solo']);
   }
@@ -130,18 +126,10 @@ export class HomeComponent implements OnInit {
     this.router.navigate(['/today']);
   }
   goBattleRoyale(): void {
-    if (!this.auth.isLoggedIn()) {
-      this.authModal.open();
-      return;
-    }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'battle_royale' });
     this.router.navigate(['/battle-royale']);
   }
   goDuel(): void {
-    if (!this.auth.isLoggedIn()) {
-      this.authModal.open();
-      return;
-    }
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'duel' });
     this.router.navigate(['/duel']);
   }

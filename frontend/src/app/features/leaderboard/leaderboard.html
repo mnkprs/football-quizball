@@ -111,51 +111,78 @@
     }
   }
 
-  <!-- ELO Legend Overlay -->
-  @if (showLegend()) {
-    <div class="legend-backdrop" (click)="closeLegend()" role="dialog" aria-modal="true" aria-label="Ranking Tiers">
+  <!-- ELO Legend Overlay — native <dialog> renders in the top layer so it
+       escapes the .shell-main stacking context (created by view-transition-name)
+       and reliably sits above the top-nav and bottom-nav. -->
+  <dialog
+    #legendDialog
+    class="legend-backdrop"
+    aria-label="The Pyramid"
+    (click)="onLegendBackdropClick($event)"
+    (close)="onLegendDialogClose()"
+    (cancel)="onLegendDialogCancel($event)">
+    @if (showLegend()) {
       <div class="legend-card" (click)="$event.stopPropagation()">
         <button class="legend-close" (click)="closeLegend()" aria-label="Close">
           <mat-icon>close</mat-icon>
         </button>
 
         <div class="legend-header">
-          <span class="legend-trophy">🏆</span>
-          <h2 class="legend-title">Ranking Tiers</h2>
-          <p class="legend-subtitle type-body-md">Climb the ladder by answering correctly</p>
+          <span class="legend-trophy" aria-hidden="true">🏆</span>
+          <h2 class="legend-title type-title-lg">The Pyramid</h2>
+          <p class="legend-subtitle type-body-md">Sunday League to GOAT. Climb.</p>
         </div>
 
         <div class="legend-section">
-          <h3 class="legend-section__eyebrow">All Tiers</h3>
+          <h3 class="legend-section__eyebrow type-label-sm">Top to bottom</h3>
           <div class="legend-tiers">
-            @for (tier of legendTiers; track tier.label; let i = $index) {
+            @for (tier of legendTiers; track tier.id; let i = $index) {
               <div
                 class="legend-tier-row"
                 [style.--tier-color]="tier.color"
-                [style.--tier-gradient-from]="tier.gradientFrom"
-                [style.animation-delay]="(i * 50) + 'ms'">
-                <div class="legend-tier-icon">{{ tier.icon }}</div>
-                <span class="legend-tier-name">{{ tier.label }}</span>
-                <span class="legend-tier-range">{{ tier.range }}</span>
+                [style.animation-delay]="(i * 30) + 'ms'"
+                [attr.data-current]="tier.id === currentUserTierId() ? 'true' : null">
+                <div class="legend-tier-icon" aria-hidden="true">{{ tier.icon }}</div>
+                <span class="legend-tier-name type-body-md">{{ tier.label }}</span>
+                <span class="legend-tier-range type-body-md">{{ tier.range }}</span>
+                @if (tier.id === currentUserTierId()) {
+                  <span class="legend-tier-you" aria-label="Your current tier">YOU</span>
+                }
               </div>
             }
           </div>
         </div>
 
         <div class="legend-section legend-section--explainer">
-          <h3 class="legend-section__eyebrow">How ELO works</h3>
-          <p class="legend-explainer">
-            Every ranked match adjusts your ELO based on your opponent's rating and the result.
-            Beat a higher-rated player and you gain more; lose to a lower-rated one and you lose more.
-            Climb through the tiers by playing consistently and answering quickly.
+          <h3 class="legend-section__eyebrow type-label-sm">How you climb</h3>
+          <p class="legend-explainer type-body-md">
+            Beat a higher-ranked player and you climb faster. Lose to a lower-ranked one and you slide harder.
           </p>
+          <div class="legend-explainer__example type-body-md" aria-hidden="true">
+            <span class="legend-explainer__caption">Beat a 2000:</span>
+            <span class="legend-explainer__delta legend-explainer__delta--up">+18</span>
+            <span class="legend-explainer__sep">·</span>
+            <span class="legend-explainer__caption">Lose to a 900:</span>
+            <span class="legend-explainer__delta legend-explainer__delta--down">−22</span>
+          </div>
         </div>
 
         <div class="legend-footer">
-          <p class="legend-note">All players start at <span class="legend-note-highlight">Substitute (1000 ELO)</span></p>
-          <button class="legend-cta" (click)="closeLegend()">Got it</button>
+          @if (currentUserStatus(); as status) {
+            <p class="legend-status type-body-md">
+              <span class="legend-status__elo">{{ status.elo }} ELO</span>
+              @if (status.nextTierLabel !== null) {
+                <span class="legend-status__delta">{{ status.toNext }} from {{ status.nextTierLabel }}</span>
+              } @else {
+                <span class="legend-status__delta">GOAT — top of the pyramid</span>
+              }
+            </p>
+          } @else {
+            <p class="legend-status type-body-md">Everyone starts as a <span class="legend-status__elo">Substitute (1000 ELO)</span></p>
+          }
+          <button class="legend-cta type-label-lg" (click)="closeLegend()">Climb</button>
         </div>
       </div>
-    </div>
-  }
+    }
+  </dialog>
 </div>

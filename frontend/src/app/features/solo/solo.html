@@ -35,10 +35,10 @@
           size="lg"
           fullWidth
           [loading]="loading()"
-          [disabled]="loading()"
+          [disabled]="loading() || !auth.isLoggedIn()"
           (pressed)="startSession()"
         >
-          {{ loading() ? lang.t().soloStarting : 'START PLAYING' }}
+          {{ !auth.isLoggedIn() ? 'Sign Up/Log In to Play' : (loading() ? lang.t().soloStarting : 'START PLAYING') }}
         </app-primary-btn>
         @if (error()) {
           <p class="solo-inline-error">{{ error() }}</p>

@@ -4,7 +4,6 @@ import { skip } from 'rxjs/operators';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/auth.service';
 import { ProService } from '../../core/pro.service';
 import { LanguageService } from '../../core/language.service';
@@ -19,8 +18,6 @@ import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { PlatformService } from '../../core/platform.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
-import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal';
-import { environment } from '../../../environments/environment';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -51,7 +48,6 @@ const TIER_BOUNDARIES: ReadonlyArray<readonly [number, number | null]> = [
     DecimalPipe,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
     EmptyStateComponent,
-    ConfirmModalComponent,
     SoAvatarComponent, SoSectionHeaderComponent,
     SoHistoryRowComponent, SoProgressCardComponent,
     SoRatingCardComponent,
@@ -79,13 +75,8 @@ export class ProfileComponent implements OnInit, OnDestroy {
   private platform = inject(PlatformService);
   private destroyRef = inject(DestroyRef);
   private injector = inject(Injector);
-  private http = inject(HttpClient);
 
-  // Account-action state (was in top-nav settings panel)
-  showDeleteConfirm = signal(false);
-  deleting = signal(false);
-  deleteError = signal<string | null>(null);
-  readonly buyMeACoffeeUrl = environment.buyMeACoffeeUrl;
+  // Account-action state moved to <app-settings-sheet> (navbar cog).
 
   profile = signal<LeaderboardEntry | null>(null);
   duelStats     = signal<{ wins: number; losses: number; rank: number | null } | null>(null);
@@ -356,36 +347,6 @@ export class ProfileComponent implements OnInit, OnDestroy {
 
   async restorePurchases(): Promise<void> {
     await this.iap.restore();
-  }
-
-  async signOut(): Promise<void> {
-    await this.auth.signOut();
-    this.router.navigate(['/']);
-  }
-
-  managePro(): void {
-    this.pro.showUpgradeModal.set(true);
-  }
-
-  async confirmDeleteAccount(): Promise<void> {
-    this.deleting.set(true);
-    this.deleteError.set(null);
-    try {
-      const token = this.auth.accessToken();
-      await firstValueFrom(
-        this.http.delete(`${environment.apiUrl}/api/profile/account`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-      );
-      await this.auth.signOut();
-      this.router.navigate(['/']);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete account. Please try again.';
-      this.deleteError.set(msg);
-    } finally {
-      this.deleting.set(false);
-      this.showDeleteConfirm.set(false);
-    }
   }
 
   goToLogin(): void {

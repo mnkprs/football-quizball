@@ -1,56 +1,48 @@
-<div class="board-page min-h-screen flex flex-col bg-background p-3">
+<div class="board-page min-h-screen flex flex-col bg-background pt-16 px-3 pb-3">
   <h1 class="sr-only">{{ lang.t().gameBoardHeading }}</h1>
 
-
-  <!-- Header -->
-  <div class="text-center mb-4">
-    <div class="board-header-badge inline-flex items-center gap-2.5 rounded-full px-5 py-2">
-      <div class="board-header-logo">
-        <img ngSrc="/stepover-logo-white-bg.png" alt="" class="w-5 h-5 object-contain" width="20" height="20" />
-      </div>
-      <span class="text-white font-black text-sm tracking-widest uppercase">{{ lang.t().appTitle }}</span>
-    </div>
-  </div>
-
   <!-- Score bar -->
-  <div class="board-scorebar flex items-stretch gap-3 mb-4">
+  <div class="board-scorebar flex items-stretch gap-3 mb-3">
     <!-- Player 1 Score Card -->
-    <div [class]="'board-score-card board-score-card--p1 flex-1 rounded-2xl overflow-hidden transition-all ' + scoreCardClass(0)">
-      <!-- Turn indicator strip -->
-      @if (isActivePlayer(0)) {
-        <div class="board-turn-strip board-turn-strip--p1"></div>
-      }
-      <div class="p-4">
+    <div [class]="'board-score-card board-score-card--p1 flex-1 overflow-hidden ' + scoreCardClass(0)">
+      <div class="p-3">
         <!-- Header: Name + Turn badge -->
         <div class="flex items-center justify-between mb-2">
-          <span class="board-player-name board-player-name--p1 text-sm font-bold uppercase tracking-wide">{{ players()[0]?.name }}</span>
+          <span class="board-player-name board-player-name--p1 text-xs uppercase">{{ players()[0]?.name }}</span>
           @if (isActivePlayer(0)) {
-            <span class="board-turn-badge board-turn-badge--p1 text-[10px] font-bold uppercase px-2 py-0.5 rounded">{{ lang.t().turn }}</span>
+            <span class="board-turn-badge text-[10px] uppercase">{{ lang.t().turn }}</span>
           }
         </div>
-        
+
         <!-- Score -->
-        <div class="board-score text-4xl font-black mb-3">{{ players()[0]?.score ?? 0 }}</div>
-        
+        <div class="board-score mb-2">{{ players()[0]?.score ?? 0 }}</div>
+
         <!-- Power-ups -->
         <div class="mb-2">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 rounded-md ' + (players()[0]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
-            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 rounded-md ' + (players()[0]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(0) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
+            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
+            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(0) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(0) && !players()[0]?.doubleUsed && !store.doubleArmed()) {
-            <button (click)="armDouble()" class="board-use-double w-full text-sm font-bold px-2.5 py-1.5 rounded-md transition pressable">{{ lang.t().use2x }}</button>
+          @if (isActivePlayer(0) && !players()[0]?.doubleUsed) {
+            @if (store.doubleArmed()) {
+              <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
+            } @else {
+              <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
+            }
           }
         </div>
-        
-        <!-- Stats row -->
+
+        <!-- Stat combo -->
         @if (store.currentStreak()[0] > 0 || store.totalAnswered()[0] > 0) {
-          <div class="flex items-center gap-2">
+          <div class="board-stat-combo">
             @if (store.currentStreak()[0] > 0) {
-              <span class="board-stat text-xs font-medium">{{ store.currentStreak()[0] }} streak</span>
+              <span class="board-stat-streak">{{ store.currentStreak()[0] }}🔥</span>
+            }
+            @if (store.currentStreak()[0] > 0 && store.totalAnswered()[0] > 0) {
+              <span class="board-stat-sep">·</span>
             }
             @if (store.totalAnswered()[0] > 0) {
-              <span class="board-stat text-xs font-medium">{{ store.accuracy()[0] }}%</span>
+              <span>{{ store.accuracy()[0] }}%</span>
             }
           </div>
         }
@@ -59,8 +51,8 @@
 
     <!-- VS divider -->
     <div class="board-vs-divider flex flex-col items-center justify-center">
-      <span class="board-vs text-xs font-black text-muted-foreground">VS</span>
-      <button (click)="endGame()" class="board-end-btn mt-2 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition pressable" [attr.aria-label]="lang.t().endGameLabel">
+      <span class="board-vs">VS</span>
+      <button (click)="endGame()" class="board-end-btn mt-2 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center transition pressable" [attr.aria-label]="lang.t().endGameLabel">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
         </svg>
@@ -68,42 +60,45 @@
     </div>
 
     <!-- Player 2 Score Card -->
-    <div [class]="'board-score-card board-score-card--p2 flex-1 rounded-2xl overflow-hidden transition-all ' + scoreCardClass(1)">
-      <!-- Turn indicator strip -->
-      @if (isActivePlayer(1)) {
-        <div class="board-turn-strip board-turn-strip--p2"></div>
-      }
-      <div class="p-4">
+    <div [class]="'board-score-card board-score-card--p2 flex-1 overflow-hidden ' + scoreCardClass(1)">
+      <div class="p-3">
         <!-- Header: Name + Turn badge -->
         <div class="flex items-center justify-between mb-2">
-          <span class="board-player-name board-player-name--p2 text-sm font-bold uppercase tracking-wide">{{ players()[1]?.name }}</span>
+          <span class="board-player-name board-player-name--p2 text-xs uppercase">{{ players()[1]?.name }}</span>
           @if (isActivePlayer(1)) {
-            <span class="board-turn-badge board-turn-badge--p2 text-[10px] font-bold uppercase px-2 py-0.5 rounded">{{ lang.t().turn }}</span>
+            <span class="board-turn-badge text-[10px] uppercase">{{ lang.t().turn }}</span>
           }
         </div>
-        
+
         <!-- Score -->
-        <div class="board-score text-4xl font-black mb-3">{{ players()[1]?.score ?? 0 }}</div>
-        
+        <div class="board-score mb-2">{{ players()[1]?.score ?? 0 }}</div>
+
         <!-- Power-ups -->
         <div class="mb-2">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 rounded-md ' + (players()[1]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
-            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 rounded-md ' + (players()[1]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(1) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
+            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
+            <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(1) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(1) && !players()[1]?.doubleUsed && !store.doubleArmed()) {
-            <button (click)="armDouble()" class="board-use-double w-full text-sm font-bold px-2.5 py-1.5 rounded-md transition pressable">{{ lang.t().use2x }}</button>
+          @if (isActivePlayer(1) && !players()[1]?.doubleUsed) {
+            @if (store.doubleArmed()) {
+              <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
+            } @else {
+              <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
+            }
           }
         </div>
-        
-        <!-- Stats row -->
+
+        <!-- Stat combo -->
         @if (store.currentStreak()[1] > 0 || store.totalAnswered()[1] > 0) {
-          <div class="flex items-center gap-2">
+          <div class="board-stat-combo">
             @if (store.currentStreak()[1] > 0) {
-              <span class="board-stat text-xs font-medium">{{ store.currentStreak()[1] }} streak</span>
+              <span class="board-stat-streak">{{ store.currentStreak()[1] }}🔥</span>
+            }
+            @if (store.currentStreak()[1] > 0 && store.totalAnswered()[1] > 0) {
+              <span class="board-stat-sep">·</span>
             }
             @if (store.totalAnswered()[1] > 0) {
-              <span class="board-stat text-xs font-medium">{{ store.accuracy()[1] }}%</span>
+              <span>{{ store.accuracy()[1] }}%</span>
             }
           </div>
         }
@@ -111,40 +106,31 @@
     </div>
   </div>
 
-  <!-- Category rows -->
-  <div class="flex flex-col gap-2">
+  <!-- Category rows — grow to fill remaining viewport height -->
+  <div class="board-categories flex-1 min-h-0 flex flex-col gap-2">
     @for (row of categoryRows(); track row.key) {
-      <div [class]="'board-category-row rounded-xl overflow-hidden relative ' + row.style.rowCls">
+      <div class="board-category-row" [attr.data-category]="row.key">
         @if (row.style.bgImage) {
           <div class="board-category-bg" [style.background-image]="'url(' + row.style.bgImage + ')'"></div>
         }
-        <div class="flex items-center px-2.5 py-4 gap-2 relative z-[1]">
+        <div class="board-category-row__inner">
 
           <!-- Icon -->
-          <div class="board-category-icon w-10 h-10 rounded-lg flex items-center justify-center text-lg shrink-0">
-            {{ row.style.icon }}
-          </div>
+          <div class="board-category-icon" aria-hidden="true">{{ row.style.icon }}</div>
 
           <!-- Label -->
-          <div class="flex-1 font-black text-white text-base tracking-wide uppercase leading-tight">
-            {{ row.label }}
-          </div>
+          <div class="board-category-label">{{ row.label }}</div>
 
           <!-- Question circles -->
-          <div class="flex items-center gap-1.5 shrink-0">
+          <div class="board-category-cells">
             @for (cell of row.cells; track cell.question_id) {
               <button
                 (click)="selectQuestion(cell)"
                 [disabled]="cell.answered || !cell.question_id"
-                [class]="'board-question-circle w-12 h-12 rounded-full flex flex-col items-center justify-center font-black transition-all ' + circleClass(cell, row.key)"
+                class="board-question-circle"
                 [attr.aria-label]="row.label + ', ' + cell.points + ' ' + lang.t().points + ', ' + (cell.answered ? lang.t().answered : lang.t().unanswered)"
               >
-                @if (cell.answered) {
-                  <span class="text-white/40 text-lg leading-none">X</span>
-                } @else {
-                  <span class="text-white/60 text-xs leading-none">x</span>
-                  <span class="text-white text-base leading-none font-black">{{ cell.points }}</span>
-                }
+                <span class="board-question-circle__points">{{ cell.points }}</span>
               </button>
             }
           </div>

@@ -93,9 +93,13 @@
     }
 
     <!-- Play button (pinned to bottom) -->
-    <button class="br-play-btn" (click)="openPlaySheet()" [disabled]="loading()">
-      <span class="material-icons">play_arrow</span>
-      PLAY
+    <button class="br-play-btn" (click)="openPlaySheet()" [disabled]="loading() || !auth.isLoggedIn()">
+      @if (auth.isLoggedIn()) {
+        <span class="material-icons">play_arrow</span>
+        PLAY
+      } @else {
+        Sign Up/Log In to Play
+      }
     </button>
   </div>
 

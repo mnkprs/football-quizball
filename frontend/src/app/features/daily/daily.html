@@ -1,27 +1,85 @@
 <div class="daily-root bg-background flex flex-col">
-  <!-- Background image — Stitch: opacity-40, grayscale, gradient overlay -->
-  <div class="daily-bg">
-    <img ngSrc="/today-in-football-bg.png" alt="" class="daily-bg-img" fill />
+  <!-- Background image — single asset, with phase-driven dim variant for
+       gameplay so the question card dominates without swapping files. -->
+  <div class="daily-bg" [class.daily-bg--dim]="phase() !== 'idle' && phase() !== 'loading'">
+    <img
+      ngSrc="/daily-lobby-bg.jpg"
+      alt=""
+      class="daily-bg-img"
+      fill
+      priority
+    />
     <div class="daily-bg-overlay"></div>
   </div>
   <div class="max-w-2xl mx-auto w-full flex flex-col flex-1 px-6 pt-6 relative z-10">
 
     <!-- IDLE / LOADING phase -->
     @if (phase() === 'idle' || phase() === 'loading') {
-      <div class="flex-1 flex flex-col items-center justify-center">
-        <div class="text-6xl mb-6">📅</div>
-        <h2 class="text-2xl font-black text-foreground mb-2">{{ lang.t().dailyTitle }}</h2>
-        <p class="text-muted-foreground text-center mb-2">{{ lang.t().dailySubtitle }}</p>
-        <p class="text-muted-foreground text-sm text-center mb-8 max-w-xs">
-          {{ lang.t().dailySameQuestions }}
-        </p>
-        <button
-          (click)="startQuiz()"
-          [disabled]="phase() === 'loading'"
-          class="daily-start-btn"
-        >
-          {{ phase() === 'loading' ? lang.t().dailyLoading : lang.t().dailyStart }}
-        </button>
+      <div class="daily-lobby flex flex-col items-center">
+        <!-- Hero date — vintage match-day fixture treatment.
+             Month label + oversized accent day numeral + weekday/year line. -->
+        <header class="daily-date-hero" aria-label="Today">
+          <div class="daily-date-hero__month type-label-md">{{ todayMonth() }}</div>
+          <div class="daily-date-hero__day type-display-lg tabular-nums">{{ todayDay() }}</div>
+          <div class="daily-date-hero__meta type-label-sm">
+            {{ todayWeekday() }} · {{ todayYear() }}
+          </div>
+        </header>
+
+        <!-- Title — backend "today's headline" when present, lang fallback otherwise. -->
+        <h2 class="daily-lobby__title type-headline-lg">{{ lobbyHeadline() }}</h2>
+        <p class="daily-lobby__sub type-body-md">{{ lang.t().dailySubtitle }}</p>
+
+        <!-- Trust + streak chips. Streak hides when not meaningful. Both
+             use accent so we don't squat on the gold = Pro reservation. -->
+        <div class="daily-lobby__chips">
+          <so-chip variant="glass" size="sm">{{ lang.t().dailySameQuestions }}</so-chip>
+          @if (showStreak()) {
+            <so-chip variant="accent" size="sm" aria-label="Your current streak">
+              {{ streak() }} streak
+            </so-chip>
+          }
+        </div>
+
+        @if (alreadyPlayed() && lastResult(); as r) {
+          <!-- Already-played-today recap state. Replaces the start CTA with a
+               result chip + reset countdown so a returning user sees their
+               score, not the same start button. -->
+          <div class="daily-lobby__recap" aria-live="polite">
+            <div class="daily-lobby__recap-score type-headline-md tabular-nums">
+              {{ r.score }}/{{ r.total }}
+            </div>
+            <div class="daily-lobby__recap-label type-label-sm">{{ lang.t().dailyAlreadyPlayed }}</div>
+            @if (resetCountdown()) {
+              <div class="daily-lobby__recap-reset type-label-sm">
+                {{ lang.t().dailyNewQuestionsIn }} {{ resetCountdown() }}
+              </div>
+            }
+          </div>
+          <div class="daily-lobby__cta">
+            <a routerLink="/leaderboard" class="daily-lobby__primary-link type-label-lg">
+              {{ lang.t().dailyOpenLeaderboard }} →
+            </a>
+          </div>
+        } @else {
+          <!-- First-play state. Date is the visual hero; CTA is demoted to
+               a ghost button so the colour palette has one clear focal point. -->
+          <div class="daily-lobby__cta">
+            <app-primary-btn
+              variant="ghost"
+              size="lg"
+              fullWidth
+              [loading]="phase() === 'loading'"
+              (pressed)="startQuiz()"
+            >
+              {{ phase() === 'loading' ? lang.t().dailyLoading : lang.t().dailyStart }} →
+            </app-primary-btn>
+            <a routerLink="/leaderboard" class="daily-lobby__secondary type-label-md">
+              {{ lang.t().dailyOpenLeaderboard }} →
+            </a>
+          </div>
+        }
+
         @if (error()) {
           <p class="text-loss text-sm mt-4">{{ error() }}</p>
         }
@@ -47,7 +105,7 @@
         @if (currentQuestion(); as q) {
           <!-- Category badge -->
           <div class="mb-4">
-            <span class="daily-category-badge">TODAY'S KICKOFF</span>
+            <span class="daily-category-badge">ON THIS DAY</span>
           </div>  
 
           <!-- Question text (no card — bare headline like Stitch) -->
@@ -97,9 +155,14 @@
               <div class="daily-explanation">
                 <p class="text-muted-foreground text-sm leading-relaxed">{{ translatedText(q, 'explanation') }}</p>
               </div>
-              <button (click)="dismissFlash()" class="daily-next-btn">
-                NEXT QUESTION →
-              </button>
+              <app-primary-btn
+                variant="accent"
+                size="lg"
+                fullWidth
+                (pressed)="dismissFlash()"
+              >
+                Next question →
+              </app-primary-btn>
             </div>
           }
         }
@@ -109,21 +172,28 @@
     <!-- FINISHED phase -->
     @if (phase() === 'finished') {
       <div class="flex-1 flex flex-col items-center justify-center">
-        <div class="text-5xl mb-4">🏆</div>
-        <h2 class="text-2xl font-black text-foreground mb-2">{{ lang.t().dailyAllDone }}</h2>
-        <div class="text-6xl font-black text-accent mb-2 tabular-nums">{{ score() }}/{{ questions().length }}</div>
+        <h2 class="text-2xl font-black text-foreground mb-3">{{ lang.t().dailyAllDone }}</h2>
+        <div class="daily-finished-score type-display-lg tabular-nums">{{ score() }}<span class="daily-finished-score__total">/{{ questions().length }}</span></div>
         <p class="text-muted-foreground mb-8">{{ accuracy() }}% {{ lang.t().dailyCorrectPct }}</p>
 
-        <button
-          (click)="resetToIdle()"
-          class="daily-next-btn mb-3"
-          style="max-width: 20rem;"
-        >
-          {{ lang.t().playAgain }}
-        </button>
-        <button (click)="goHome()" class="w-full max-w-xs py-3 rounded-xl border border-[rgba(73,72,71,0.15)] text-muted-foreground font-semibold transition pressable">
-          {{ lang.t().navHome }}
-        </button>
+        <div class="daily-finished-cta">
+          <app-primary-btn
+            variant="accent"
+            size="lg"
+            fullWidth
+            (pressed)="resetToIdle()"
+          >
+            {{ lang.t().playAgain }}
+          </app-primary-btn>
+          <app-primary-btn
+            variant="ghost"
+            size="md"
+            fullWidth
+            (pressed)="goHome()"
+          >
+            {{ lang.t().navHome }}
+          </app-primary-btn>
+        </div>
       </div>
     }
 
