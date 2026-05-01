@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import type { ScoringMode } from '../game-question.types';
 
 /**
  * <gq-chrome-solo> — solo-ranked chrome.
@@ -7,14 +8,15 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
  *     [qIndex]="3" [qTotal]="10"
  *     [streak]="4"
  *     [eloChange]="+12"
+ *     [scoringMode]="'elo'"          // 'elo' (default) → "ELO +12", 'points' → "PTS +12"
  *     [timer]="23" [totalTime]="30"
  *     difficulty="MEDIUM"
  *     (closed)="quit()"
  *   />
  *
  * Header row: ✕ button · SOLO badge · difficulty pill / streak · timer.
- * Below: Q n/N + ELO delta with progress bar.  No body — host projects
- * content via `<ng-content>`.
+ * Below: Q n/N + score delta (label switches via `scoringMode`) with
+ * progress bar.  No body — host projects content via `<ng-content>`.
  *
  * Canvas reference: question-refactor/canvas.html → "Solo Ranked".
  */
@@ -63,7 +65,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
         <div class="gq-cs__progress-row">
           <span>Q {{ qIndex() }} / {{ qTotal() }}</span>
           @if (eloChange() !== null) {
-            <span class="gq-cs__elo">ELO {{ eloChangeStr() }}</span>
+            <span class="gq-cs__elo">{{ scoreLabel() }} {{ eloChangeStr() }}</span>
           }
         </div>
         <div class="gq-cs__bar"
@@ -84,11 +86,21 @@ export class GqChromeSoloComponent {
   readonly qTotal = input<number>(10);
   readonly streak = input<number>(0);
   readonly eloChange = input<number | null>(null);
+  /**
+   * Suffix label for the per-question score delta. Default `'elo'` keeps the
+   * historical "ELO +12" rendering. Pass `'points'` to render "PTS +12" — used
+   * by future solo modes that award points instead of rating change.
+   */
+  readonly scoringMode = input<ScoringMode>('elo');
   readonly timer = input<number | null>(null);
   readonly totalTime = input<number>(30);
   readonly difficulty = input<string | null>(null);
 
   readonly closed = output<void>();
+
+  readonly scoreLabel = computed(() =>
+    this.scoringMode() === 'points' ? 'PTS' : 'ELO',
+  );
 
   readonly progressPct = computed(() => {
     const total = Math.max(1, this.qTotal());

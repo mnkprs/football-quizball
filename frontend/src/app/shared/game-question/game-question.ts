@@ -222,6 +222,20 @@ export class GameQuestionComponent {
     return r.score_change ?? r.elo_change ?? null;
   });
 
+  /**
+   * Derived scoring suffix for the chrome's per-question delta label.
+   * `2p-local` / `2p-online` / `mayhem` award POINTS, not ELO; everything
+   * else (solo / duel / news / blitz / fallback) is ELO. Chrome variants
+   * that don't render a per-question delta (chrome-duel, chrome-2p) ignore
+   * this — only chrome-solo currently consumes it.
+   */
+  scoringMode = computed<ScoringMode>(() => {
+    const m = this.mode();
+    return m === '2p-local' || m === '2p-online' || m === 'mayhem'
+      ? 'points'
+      : 'elo';
+  });
+
   /** Bridge legacy `reportDisabled` boolean → ReportState machine for the new footer. */
   reportState = computed<ReportState>(() =>
     this.reportDisabled() ? 'cooldown' : 'idle',

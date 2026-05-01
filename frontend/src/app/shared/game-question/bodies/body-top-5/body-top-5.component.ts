@@ -69,7 +69,7 @@ import type { QuestionData, RevealResult, Top5State } from '../../game-question.
     @if (state().wrongGuesses.length > 0) {
       <section class="so-bt__wrong">
         <div class="so-bt__wrong-label">Not in the top 5</div>
-        @for (w of state().wrongGuesses; track w.name) {
+        @for (w of state().wrongGuesses; track $index) {
           <div class="so-bt__wrong-item">
             <span aria-hidden="true">✗</span>
             <span>{{ w.name }}</span>
