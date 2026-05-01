@@ -86,7 +86,10 @@ export class TopNavComponent implements OnInit {
       }
     }, { injector: this.injector });
 
-    this.notificationsApi.refreshUnreadCount();
+    // Unread count is initialized by NotificationsApiService's constructor
+    // effect on auth.user() — calling refreshUnreadCount() here would fire a
+    // second buildFrontendNotifications() (duplicate /api/daily/metadata and
+    // /api/news/metadata calls) at boot.
 
     // Other surfaces (profile page hero pencil, profile Account section)
     // request edit via the service. Fire on every *increment* of openTrigger.

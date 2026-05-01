@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, finalize, shareReplay } from 'rxjs';
 import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
 
@@ -34,13 +34,23 @@ export class NewsApiService {
   private auth = inject(AuthService);
   private base = `${environment.apiUrl}/api/news`;
 
+  /** In-flight cache: top-nav notifications + /today both subscribe at boot;
+   *  shareReplay collapses the burst into a single network request, then
+   *  finalize evicts so a later subscription (e.g. pull-to-refresh) refetches. */
+  private metadata$: Observable<NewsMetadata> | null = null;
+
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
     return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 
   getMetadata(): Observable<NewsMetadata> {
-    return this.http.get<NewsMetadata>(`${this.base}/metadata`, { headers: this.headers() });
+    if (this.metadata$) return this.metadata$;
+    this.metadata$ = this.http.get<NewsMetadata>(`${this.base}/metadata`, { headers: this.headers() }).pipe(
+      finalize(() => { this.metadata$ = null; }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.metadata$;
   }
 
   getQuestions(): Observable<NewsQuestion[]> {

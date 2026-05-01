@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.40] - 2026-05-02
+
+### Fixed — `/api/daily/metadata` and `/api/news/metadata` no longer fire duplicate calls at boot
+
+`TopNavComponent.ngOnInit` was calling `notificationsApi.refreshUnreadCount()` directly while `NotificationsApiService`'s constructor `effect()` on `auth.user()` was already firing the same call when the session resolved — two parallel paths into `buildFrontendNotifications()` meant both `dailyApi.getMetadata()` and `newsApi.getMetadata()` went out twice on every home-page entry. Removed the redundant top-nav call. Added in-flight request deduplication to both API services using `shareReplay({ bufferSize: 1, refCount: false })` plus `finalize()` for cache eviction — concurrent or near-concurrent subscribers (top-nav notifications + `/today`) now share one network request, and a fresh subscription after completion still triggers a fresh fetch. Pull-to-refresh continues to refetch outside the dedup window.
+
 ## [0.10.0.39] - 2026-05-01
 
 ### Fixed — Top-5 proximity matcher: "Inter Milan" no longer blocks "AC Milan"
