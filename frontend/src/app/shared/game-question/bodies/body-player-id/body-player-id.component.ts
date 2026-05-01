@@ -35,6 +35,14 @@ import type { CareerEntry, QuestionData, RevealResult } from '../../game-questio
   host: { style: 'display: contents' },
   template: `
     <section class="so-bp__card">
+      @if (question().image_url) {
+        <figure class="so-bp__hero" aria-hidden="true">
+          <img class="so-bp__hero-img"
+               [src]="question().image_url"
+               alt=""
+               draggable="false"/>
+        </figure>
+      }
       <header class="so-bp__eyebrow">Guess this player from his career path</header>
 
       @if (career().length > 0) {
