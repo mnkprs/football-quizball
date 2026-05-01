@@ -62,13 +62,10 @@ describe('AnswerValidator', () => {
       ['lower', 'down', true],
       ['lower', 'higher', false],
       ['lower', 'banana', false],
-    ])(
-      'correct=%s submitted=%s → %s',
-      (correct, submitted, expected) => {
-        const q = makeQuestion(correct, 'HIGHER_OR_LOWER');
-        expect(validator.validate(q, submitted)).toBe(expected);
-      },
-    );
+    ])('correct=%s submitted=%s → %s', (correct, submitted, expected) => {
+      const q = makeQuestion(correct, 'HIGHER_OR_LOWER');
+      expect(validator.validate(q, submitted)).toBe(expected);
+    });
   });
 
   // ── GUESS_SCORE ────────────────────────────────────────────────────────
@@ -78,18 +75,15 @@ describe('AnswerValidator', () => {
       ['2-1', '2-1', true],
       ['2-1', '2:1', true],
       ['2-1', '2 1', true],
-      ['2-1', '2\u20131', true],   // en-dash
-      ['2-1', '2\u20141', true],   // em-dash
+      ['2-1', '2\u20131', true], // en-dash
+      ['2-1', '2\u20141', true], // em-dash
       ['2-1', '3-1', false],
       ['3-0', '3-0', true],
       ['3-0', '0-3', false],
-    ])(
-      'correct=%s submitted=%s → %s',
-      (correct, submitted, expected) => {
-        const q = makeQuestion(correct, 'GUESS_SCORE');
-        expect(validator.validate(q, submitted)).toBe(expected);
-      },
-    );
+    ])('correct=%s submitted=%s → %s', (correct, submitted, expected) => {
+      const q = makeQuestion(correct, 'GUESS_SCORE');
+      expect(validator.validate(q, submitted)).toBe(expected);
+    });
   });
 
   // ── PLAYER_ID ──────────────────────────────────────────────────────────
@@ -118,13 +112,10 @@ describe('AnswerValidator', () => {
       ['Lionel Messi', 'Cristiano Ronaldo', false],
       // last name fuzzy (distance 1, length > 4)
       ['Lionel Messi', 'Mesdi', true],
-    ])(
-      'correct="%s" submitted="%s" → %s',
-      (correct, submitted, expected) => {
-        const q = makeQuestion(correct, 'PLAYER_ID');
-        expect(validator.validate(q, submitted)).toBe(expected);
-      },
-    );
+    ])('correct="%s" submitted="%s" → %s', (correct, submitted, expected) => {
+      const q = makeQuestion(correct, 'PLAYER_ID');
+      expect(validator.validate(q, submitted)).toBe(expected);
+    });
   });
 
   // ── Default fuzzy ─────────────────────────────────────────────────────
@@ -137,13 +128,13 @@ describe('AnswerValidator', () => {
       ['Barcelona', 'barcelona', true],
       // Levenshtein 1 for short string (<=6)
       ['Milan', 'Milam', true],
-      ['Milan', 'Mxlxn', false],         // distance 2 on short string
+      ['Milan', 'Mxlxn', false], // distance 2 on short string
       // Levenshtein 2 for medium string (7-12)
-      ['Liverpool', 'Liverpol', true],    // distance 1
-      ['Liverpool', 'Liverpl', true],     // distance 2
-      ['Liverpool', 'Liverp', false],     // distance 3 on 9-char
+      ['Liverpool', 'Liverpol', true], // distance 1
+      ['Liverpool', 'Liverpl', true], // distance 2
+      ['Liverpool', 'Liverp', false], // distance 3 on 9-char
       // Levenshtein 3 for long string (>12)
-      ['Wolverhampton', 'Wolverhamton', true],  // distance 1
+      ['Wolverhampton', 'Wolverhamton', true], // distance 1
       // first word match — multi-word answer
       ['Inter Milan', 'Inter', true],
       // last word match
@@ -154,25 +145,22 @@ describe('AnswerValidator', () => {
       ['AC Milan', 'AC', false],
       // ── Reverse-prefix: submitted adds qualifier words to correct ──
       // (Regression for "as roma" → "Roma" bug reported 2026-04-19)
-      ['Roma', 'AS Roma', true],           // "as roma" → "Roma" (2-char prefix qualifier)
-      ['Bayern', 'FC Bayern', true],       // "fc bayern" → "Bayern"
+      ['Roma', 'AS Roma', true], // "as roma" → "Roma" (2-char prefix qualifier)
+      ['Bayern', 'FC Bayern', true], // "fc bayern" → "Bayern"
       ['Bayern', 'FC Bayern Munich', true], // "fc bayern munich" → "Bayern" (suffix qualifier too)
       ['Real Madrid', 'Real Madrid CF', true], // correct itself is multi-word, "cf" suffix
-      ['Milan', 'AC Milan', true],         // "ac milan" → "Milan" (Levenshtein-equivalent but test the reverse path)
-      ['Arsenal', 'Arsenal FC', true],     // suffix-only qualifier
+      ['Milan', 'AC Milan', true], // "ac milan" → "Milan" (Levenshtein-equivalent but test the reverse path)
+      ['Arsenal', 'Arsenal FC', true], // suffix-only qualifier
       // Guard: short stub alone must NOT match
-      ['Real Madrid', 'CF', false],        // "cf" alone, too ambiguous
-      ['Bayern', 'FC', false],             // "fc" alone
+      ['Real Madrid', 'CF', false], // "cf" alone, too ambiguous
+      ['Bayern', 'FC', false], // "fc" alone
       // Guard: long sentence with correct word as last token does NOT match
       ['Roma', 'I really think it is roma', false], // too many extra words
       ['Roma', 'definitely the answer roma', false], // avg word length too long
-    ])(
-      'correct="%s" submitted="%s" → %s',
-      (correct, submitted, expected) => {
-        const q = makeQuestion(correct);
-        expect(validator.validate(q, submitted)).toBe(expected);
-      },
-    );
+    ])('correct="%s" submitted="%s" → %s', (correct, submitted, expected) => {
+      const q = makeQuestion(correct);
+      expect(validator.validate(q, submitted)).toBe(expected);
+    });
   });
 
   // ── validateAsync — LLM judge flow ────────────────────────────────────
@@ -191,15 +179,12 @@ describe('AnswerValidator', () => {
       'PLAYER_ID',
       'TOP_5',
       'LOGO_QUIZ',
-    ])(
-      'does not call LLM for SKIP_JUDGE category %s',
-      async (category) => {
-        const q = makeQuestion('correct', category);
-        const result = await validator.validateAsync(q, 'totally wrong');
-        expect(result).toBe(false);
-        expect(llmGenerateJson).not.toHaveBeenCalled();
-      },
-    );
+    ])('does not call LLM for SKIP_JUDGE category %s', async (category) => {
+      const q = makeQuestion('correct', category);
+      const result = await validator.validateAsync(q, 'totally wrong');
+      expect(result).toBe(false);
+      expect(llmGenerateJson).not.toHaveBeenCalled();
+    });
 
     it('does not call LLM when fuzzy score is below MIN (< 0.4)', async () => {
       const q = makeQuestion('Barcelona');
@@ -270,12 +255,9 @@ describe('AnswerValidator', () => {
       ['Zinedine Zidane', -1],
       // empty string
       ['', -1],
-    ])(
-      'submitted="%s" → index %i',
-      (submitted, expectedIndex) => {
-        expect(validator.matchTop5Entry(entries, submitted)).toBe(expectedIndex);
-      },
-    );
+    ])('submitted="%s" → index %i', (submitted, expectedIndex) => {
+      expect(validator.matchTop5Entry(entries, submitted)).toBe(expectedIndex);
+    });
 
     it('matches compound name suffix with fuzzy tolerance', () => {
       const compoundEntries: Top5Entry[] = [
@@ -291,7 +273,135 @@ describe('AnswerValidator', () => {
       const longNameEntries: Top5Entry[] = [
         { name: 'Pierre Emerick Aubameyang', stat: '5' },
       ];
-      expect(validator.matchTop5Entry(longNameEntries, 'Pierre Emerick')).toBe(0);
+      expect(validator.matchTop5Entry(longNameEntries, 'Pierre Emerick')).toBe(
+        0,
+      );
+    });
+
+    // ── Regression: tier-based scoring beats first-acceptable-wins ─────────
+
+    it('prefers exact-last-name match over fuzzy-first-name match (Cristiano Ronaldo, not Ronald Koeman)', () => {
+      // User typed "ronaldo": exact last-name on Cristiano Ronaldo (tier 1)
+      // must beat Levenshtein-1 first-name match on Ronald Koeman (tier 8).
+      const ronaldoEntries: Top5Entry[] = [
+        { name: 'Lionel Messi', stat: '8' },
+        { name: 'Ronald Koeman', stat: '5' },
+        { name: 'Roberto Carlos', stat: '4' },
+        { name: 'Cristiano Ronaldo', stat: '3' },
+        { name: 'Roger Milla', stat: '2' },
+      ];
+      expect(validator.matchTop5Entry(ronaldoEntries, 'ronaldo')).toBe(3);
+    });
+
+    it('skips already-filled entries on first pass (Inter Milan filled → AC Milan wins)', () => {
+      const milanEntries: Top5Entry[] = [
+        { name: 'Inter Milan', stat: '20' },
+        { name: 'AC Milan', stat: '19' },
+        { name: 'Juventus', stat: '36' },
+        { name: 'Genoa', stat: '9' },
+        { name: 'Torino', stat: '7' },
+      ];
+      // First "milan": both teams tie at tier 1, first-occurrence wins.
+      const first = validator.matchTop5Entry(milanEntries, 'milan');
+      expect(first).toBe(0);
+
+      // Mark Inter Milan filled, retype "milan" — now AC Milan must win.
+      const filled: Array<Top5Entry | null> = [
+        milanEntries[0],
+        null,
+        null,
+        null,
+        null,
+      ];
+      const second = validator.matchTop5Entry(milanEntries, 'milan', filled);
+      expect(second).toBe(1);
+    });
+
+    it('still surfaces a filled entry as a no-op signal when nothing else matches', () => {
+      // If user re-types something only matching an already-filled entry,
+      // the matcher returns that filled index so the caller can no-op
+      // instead of incorrectly counting a wrong guess.
+      const entries: Top5Entry[] = [
+        { name: 'Lionel Messi', stat: '8' },
+        { name: 'Cristiano Ronaldo', stat: '5' },
+        { name: 'Kevin De Bruyne', stat: '4' },
+        { name: 'Robert Lewandowski', stat: '3' },
+        { name: 'Neymar Jr', stat: '2' },
+      ];
+      const filled: Array<Top5Entry | null> = [
+        entries[0],
+        null,
+        null,
+        null,
+        null,
+      ];
+      expect(validator.matchTop5Entry(entries, 'messi', filled)).toBe(0);
+    });
+
+    it('returns -1 when no entry matches and filledSlots is provided', () => {
+      const entries: Top5Entry[] = [
+        { name: 'Lionel Messi', stat: '8' },
+        { name: 'Cristiano Ronaldo', stat: '5' },
+      ];
+      const filled: Array<Top5Entry | null> = [entries[0], null];
+      expect(validator.matchTop5Entry(entries, 'Zinedine Zidane', filled)).toBe(
+        -1,
+      );
+    });
+  });
+
+  // ── Unified tier engine: parity across single-answer & Top5 ───────────
+
+  describe('unified tier engine', () => {
+    // Same correct answer + same submitted string → same outcome regardless
+    // of whether the question is default-fuzzy, PLAYER_ID, or a TOP_5 entry.
+    it.each<[string, string, boolean]>([
+      ['Lionel Messi', 'Messi', true], // exact last
+      ['Lionel Messi', 'Lionel', true], // exact first
+      ['Lionel Messi', 'Mesdi', true], // fuzzy last
+      ['Kevin De Bruyne', 'De Bruyne', true], // compound suffix
+      ['Cristiano Ronaldo', 'ronaldo', true], // case-insensitive last
+      ['Inter Milan', 'Inter', true], // team shorthand first word
+      ['Inter Milan', 'Milan', true], // team shorthand last word
+      ['Roma', 'AS Roma', true], // reverse-prefix qualifier
+      ['Bayern', 'FC Bayern', true], // reverse-prefix qualifier
+      ['Lionel Messi', 'Cristiano Ronaldo', false], // unrelated
+      ['AC Milan', 'AC', false], // first word too short
+    ])(
+      'correct="%s" submitted="%s" → %s across default-fuzzy, PLAYER_ID, and TOP_5',
+      (correct, submitted, expected) => {
+        // 1. Default-fuzzy single-answer
+        const defaultQ = makeQuestion(correct);
+        expect(validator.validate(defaultQ, submitted)).toBe(expected);
+
+        // 2. PLAYER_ID single-answer
+        const playerQ = makeQuestion(correct, 'PLAYER_ID');
+        expect(validator.validate(playerQ, submitted)).toBe(expected);
+
+        // 3. TOP_5 list with the same correct answer as the only entry
+        const entries: Top5Entry[] = [{ name: correct, stat: '1' }];
+        const top5Result = validator.matchTop5Entry(entries, submitted);
+        expect(top5Result === 0).toBe(expected);
+      },
+    );
+
+    it('TOP_5 now supports reverse-prefix qualifier (entries=[Roma], submitted="AS Roma")', () => {
+      // Pre-unification, this returned -1 because matchTop5Entry lacked the
+      // reverse-prefix tier. Unifying with validateFuzzy gives Top-5 the
+      // same "qualifier word" tolerance.
+      const entries: Top5Entry[] = [
+        { name: 'Roma', stat: '1' },
+        { name: 'Lazio', stat: '2' },
+      ];
+      expect(validator.matchTop5Entry(entries, 'AS Roma')).toBe(0);
+    });
+
+    it('PLAYER_ID rejects fuzzy match on short last names (false-positive guard)', () => {
+      // Pre-unification, validatePlayerName had no length guard on the
+      // final "lastNameDistance <= 1" check, so e.g. "Lo" matched "Mo Li".
+      // The unified scorer requires last-name length > 4 for fuzzy tier.
+      const q = makeQuestion('Mo Li', 'PLAYER_ID');
+      expect(validator.validate(q, 'Lo')).toBe(false);
     });
   });
 });
