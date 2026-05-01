@@ -83,11 +83,11 @@
 
 .so-bl__prompt {
   margin: 0.875rem 0 0;
-  font-family: var(--font-body, inherit);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-family: var(--font-display, inherit);
+  font-size: 1.125rem;
+  font-weight: 600;
   text-align: center;
-  color: var(--color-foreground-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-foreground);
   text-wrap: pretty;
 }
 

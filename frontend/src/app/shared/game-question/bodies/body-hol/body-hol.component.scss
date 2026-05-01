@@ -48,10 +48,10 @@
 /* ─── Question line ─────────────────────────────────── */
 .so-bh__question {
   text-align: center;
-  font-family: var(--font-body, inherit);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--color-foreground-soft, rgba(255, 255, 255, 0.78));
+  font-family: var(--font-display, inherit);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-foreground);
   margin: 0.25rem 0 0.875rem;
   text-wrap: pretty;
 

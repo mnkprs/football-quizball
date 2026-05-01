@@ -17,8 +17,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
     <div class="gq-ff" role="region" aria-label="50/50 lifeline">
       <span class="gq-ff__badge">50/50</span>
       <div class="gq-ff__copy">
-        <span class="gq-ff__line">Remove two wrong answers.</span>
-        <span class="gq-ff__cost">Worth 1 pt instead of 3.</span>
+        <span class="gq-ff__line">Reveal 2 possible answers.</span>
+        <span class="gq-ff__cost">Worth 1 pt if correct.</span>
       </div>
       <button type="button"
               class="gq-ff__btn"

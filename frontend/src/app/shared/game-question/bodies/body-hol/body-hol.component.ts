@@ -38,26 +38,30 @@ type HolDirection = 'higher' | 'lower';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <!-- Pivot card -->
-    <section class="so-bh__pivot" aria-label="Reference stat">
-      <div class="so-bh__pivot-label">{{ pivot().pivot_label }}</div>
-      <div class="so-bh__pivot-name">{{ pivot().pivot_name }}</div>
-      <div class="so-bh__pivot-stat">{{ pivot().pivot_stat }}</div>
-    </section>
+    @if (pivot(); as p) {
+      <!-- Structured layout — backend supplied hol_meta -->
+      <section class="so-bh__pivot" aria-label="Reference stat">
+        <div class="so-bh__pivot-label">{{ p.pivot_label }}</div>
+        <div class="so-bh__pivot-name">{{ p.pivot_name }}</div>
+        <div class="so-bh__pivot-stat">{{ p.pivot_stat }}</div>
+      </section>
 
-    <!-- Question line -->
-    <h2 class="so-bh__question">
-      Did <strong>{{ pivot().candidate_name }}</strong> have
-      <strong>HIGHER</strong> or <strong>LOWER</strong>
-      {{ pivot().candidate_label }}?
-    </h2>
+      <h2 class="so-bh__question">
+        Did <strong>{{ p.candidate_name }}</strong> have
+        <strong>HIGHER</strong> or <strong>LOWER</strong>
+        {{ p.candidate_label }}?
+      </h2>
 
-    <!-- Reveal: actual candidate stat -->
-    @if (reveal() && actualStat() != null) {
-      <div class="so-bh__actual">
-        <div class="so-bh__actual-label">actual: {{ pivot().candidate_name }}</div>
-        <div class="so-bh__actual-stat">{{ actualStat() }}</div>
-      </div>
+      @if (reveal() && actualStat() != null) {
+        <div class="so-bh__actual">
+          <div class="so-bh__actual-label">actual: {{ p.candidate_name }}</div>
+          <div class="so-bh__actual-stat">{{ actualStat() }}</div>
+        </div>
+      }
+    } @else {
+      <!-- Fallback — hol_meta missing on the payload, render the raw
+           question_text so the player can still see what's being asked. -->
+      <h2 class="so-bh__question">{{ question().question_text }}</h2>
     }
 
     <!-- Two big tap cards -->
@@ -109,19 +113,13 @@ export class BodyHolComponent {
   readonly pick = output<HolDirection>();
   readonly nextClicked = output<void>();
 
-  /** Structured pivot/candidate fields, with a graceful fallback. */
-  readonly pivot = computed<HolMeta>(() => {
-    const meta = this.question().hol_meta;
-    if (meta) return meta;
-    // Fallback — populate sensible empty strings so template stays clean.
-    return {
-      pivot_name: '—',
-      pivot_label: '',
-      pivot_stat: '—',
-      candidate_name: 'this player',
-      candidate_label: '',
-    };
-  });
+  /**
+   * Structured pivot/candidate fields. Returns null when the backend
+   * didn't send `hol_meta` so the template can fall back to rendering
+   * `question_text` directly instead of showing dashes (`—`) where the
+   * pivot stat should be.
+   */
+  readonly pivot = computed<HolMeta | null>(() => this.question().hol_meta ?? null);
 
   readonly actualStat = computed<number | string | null>(() => {
     const r = this.revealResult();
