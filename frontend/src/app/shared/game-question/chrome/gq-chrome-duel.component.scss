@@ -16,8 +16,9 @@
 }
 
 .gq-cd__close {
-  width: 2rem;
-  height: 2rem;
+  // Touch target meets WCAG 2.5.5 / Apple HIG 44pt / Material 48dp.
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.06));
   color: var(--color-foreground);

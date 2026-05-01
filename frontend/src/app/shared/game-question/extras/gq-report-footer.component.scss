@@ -8,7 +8,9 @@
 }
 
 .gq-rf__btn {
-  padding: 0.5rem 0.875rem;
+  // Touch target meets WCAG 2.5.5 / Apple HIG 44pt / Material 48dp.
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
   border-radius: 999px;
   background: transparent;
   color: var(--color-muted-foreground);

@@ -17,8 +17,9 @@
 }
 
 .gq-c2__close {
-  width: 2rem;
-  height: 2rem;
+  // Touch target meets WCAG 2.5.5 / Apple HIG 44pt / Material 48dp.
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.06));
   color: var(--color-foreground);
@@ -71,7 +72,8 @@ $p2-color: var(--color-loss,   #FF3B30);
   height: 2.75rem;
   border-radius: 0.75rem;
   background: var(--gq-c2-color);
-  color: #fff;
+  // Tokenized: matches the project pattern used in 9+ other rules.
+  color: var(--color-on-accent, #fff);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -19,7 +19,8 @@
   font-family: var(--font-display, inherit);
   font-weight: 800;
   font-size: 0.875rem;
-  color: #0a0a0a;
+  // Tokenized — matches the project pattern used in 9+ other rules.
+  color: var(--color-on-warning, #0a0a0a);
   background: var(--color-warning, #e6a800);
   padding: 0.125rem 0.5rem;
   border-radius: 0.375rem;

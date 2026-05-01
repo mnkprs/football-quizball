@@ -43,7 +43,7 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
           class="so-bl__crest-img"
           [class.so-bl__crest-img--reveal]="showOriginal()"
           [src]="crestUrl()"
-          alt="Club crest"
+          [alt]="crestAlt()"
           draggable="false"/>
 
         @if (showOriginal()) {
@@ -51,7 +51,7 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
         }
       </div>
 
-      <p class="so-bl__prompt">{{ question().question_text || 'Name the club' }}</p>
+      <h2 class="so-bl__prompt">{{ question().question_text || 'Name the club' }}</h2>
     </div>
 
     @if (!reveal()) {
@@ -142,6 +142,20 @@ export class BodyLogoComponent {
           ?? '';
     }
     return this.question().image_url ?? '';
+  });
+
+  /**
+   * Alt text for the crest image. Generic "Club crest" while the player
+   * is guessing (revealing the answer in alt would defeat the purpose);
+   * once revealed, switches to the actual club name so screen-reader
+   * users get the same answer sighted users do.
+   */
+  readonly crestAlt = computed<string>(() => {
+    if (this.showOriginal()) {
+      const answer = this.revealResult()?.correct_answer;
+      if (answer) return `${answer} crest`;
+    }
+    return 'Club crest';
   });
 
   constructor() {

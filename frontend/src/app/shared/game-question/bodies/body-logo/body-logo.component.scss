@@ -122,7 +122,7 @@
     color: var(--color-foreground-muted, rgba(255, 255, 255, 0.5));
   }
 
-  &:focus {
+  &:focus-visible {
     outline: none;
     background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
     box-shadow:
@@ -165,7 +165,7 @@
   }
 
   &:hover,
-  &:focus {
+  &:focus-visible {
     background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
   }
 }

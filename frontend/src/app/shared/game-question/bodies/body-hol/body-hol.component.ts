@@ -46,11 +46,11 @@ type HolDirection = 'higher' | 'lower';
     </section>
 
     <!-- Question line -->
-    <p class="so-bh__question">
+    <h2 class="so-bh__question">
       Did <strong>{{ pivot().candidate_name }}</strong> have
       <strong>HIGHER</strong> or <strong>LOWER</strong>
       {{ pivot().candidate_label }}?
-    </p>
+    </h2>
 
     <!-- Reveal: actual candidate stat -->
     @if (reveal() && actualStat() != null) {

@@ -240,10 +240,18 @@ export class GameQuestionComponent {
     return !!s && !s.complete && s.filledCount === 4;
   });
 
+  /**
+   * Mode-tinted accent surfaced as `--mode-color` on the shell root.
+   * Returns CSS var() expressions so ops can override the per-mode tints
+   * via tokens.css (e.g. `--gq-mode-color-default: var(--color-accent)`)
+   * without a code change. Hex fallbacks preserve the canvas-mock visuals
+   * when the override tokens are absent — see PRODUCT.md for the planned
+   * shift to iOS Blue (#007AFF) as the single brand accent.
+   */
   modeColor = computed(() => {
     switch (this.mode()) {
-      case 'mayhem': return '#ff6b2b';
-      default: return '#ccff00';
+      case 'mayhem': return 'var(--gq-mode-color-mayhem, #ff6b2b)';
+      default: return 'var(--gq-mode-color-default, #ccff00)';
     }
   });
 

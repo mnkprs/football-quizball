@@ -36,7 +36,7 @@ type RevealMark = 'correct' | 'wrong' | 'correct-revealed' | null;
   host: { style: 'display: contents' },
   template: `
     <div class="so-bm__card">
-      <p class="so-bm__text">{{ question().question_text }}</p>
+      <h2 class="so-bm__text">{{ question().question_text }}</h2>
     </div>
 
     <div class="so-bm__options" role="radiogroup">

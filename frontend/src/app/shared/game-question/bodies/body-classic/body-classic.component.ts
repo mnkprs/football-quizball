@@ -30,7 +30,7 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
   host: { style: 'display: contents' },
   template: `
     <div class="so-bc__card">
-      <p class="so-bc__text">{{ question().question_text }}</p>
+      <h2 class="so-bc__text">{{ question().question_text }}</h2>
     </div>
 
     @if (!reveal()) {
