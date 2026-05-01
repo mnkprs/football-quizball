@@ -828,3 +828,50 @@ All source screens: Stitch project `11680002323878810353`
 | Classic Mode Quiz Screen | `0e396cafd4254dd095aa7cbb6d883ed2` | Reference |
 | Challenge Mode Quiz Screen | `88e984db1d804c7aa2d4926f0cd9e03d` | Reference |
 | Quick Intro Mode Quiz Screen | `e0ebcf649bb04b8fb626276321df02ab` | Reference |
+
+---
+
+## Question Screen Tokens (`--gq-*`)
+
+Component-level tokens for `<app-game-question>` and every body component (`so-body-mc`, `so-body-classic`, `so-body-logo`, `so-body-hol`, `so-body-player-id`, `so-body-guess-score`, `so-body-top-5`). Defined in `frontend/src/styles/tokens.css`. **Use these instead of choosing fonts / sizes / surfaces ad-hoc per body** so the question-screen vocabulary stays consistent across modes.
+
+### Typography
+
+| Token | Resolves to | Used by |
+|---|---|---|
+| `--gq-question-font` | `var(--font-headline)` (Lexend) | Every body's question prompt heading. **Not** `--font-display` — Alfa Slab One is brand-only. |
+| `--gq-question-size` | `var(--text-title-lg)` (1.375rem / 22px) | Same — matches the "question text" scale row. |
+| `--gq-question-weight` | `600` | Same |
+| `--gq-question-line` | `1.3` | Same |
+| `--gq-eyebrow-font` | `var(--font-mono)` (JetBrains Mono) | Small uppercase eyebrows above the question (e.g. "TOP 5", "GUESS THIS PLAYER"). |
+| `--gq-eyebrow-size` | `var(--text-label-sm)` (11px) | Same |
+| `--gq-eyebrow-weight` | `600` | Same |
+| `--gq-eyebrow-track` | `0.14em` | Same |
+
+### Mode tints
+
+The shell exposes `--mode-color` per question via inline `[style.--mode-color]`. The TS resolver returns one of these tokens so a single edit in `tokens.css` retints every chrome variant:
+
+| Token | Resolves to | When used |
+|---|---|---|
+| `--gq-mode-color-default` | `var(--color-accent)` (#007AFF iOS Blue) | Solo, duel, 2p-local, 2p-online, news, blitz |
+| `--gq-mode-color-mayhem` | `var(--color-warning)` (#FF9500) | Mayhem mode |
+
+iOS Blue (`--color-accent`) is the **single brand accent** per PRODUCT.md. The earlier lime green (`#ccff00`) was a canvas-mock vestige and has been retired from the shell's default.
+
+### Surfaces
+
+Per the [No-Line Rule](#the-no-line-rule), surfaces should rely on tonal-step backgrounds, not 1px borders. These tokens map body cards to the surface stack:
+
+| Token | Resolves to | Use case |
+|---|---|---|
+| `--gq-surface-card` | `var(--color-surface-low)` (#1c1b1b) | Default body card surface, sitting on `--color-bg`. |
+| `--gq-surface-card-raised` | `var(--color-surface)` (#201f1f) | Raised slot / option / sub-card inside a body card. |
+
+### Migration notes
+
+When authoring or reviewing question-screen SCSS:
+
+- **Don't** set `font-family: var(--font-display, ...)` on question prompts — that paints Alfa Slab One. Use `var(--gq-question-font)`.
+- **Don't** add `border: 1px solid var(--color-border, ...)` or `box-shadow: inset 0 0 0 1px var(--color-border, ...)` to surfaces. Use a tonal-step background.
+- **Do** keep semantic borders that carry meaning: HOL `--color-win` / `--color-loss` outlines, difficulty-pill `--color-warning` rings, focus rings (`:focus-visible`).

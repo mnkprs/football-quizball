@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.38] - 2026-05-01
+
+### Documentation — Question screen tokens
+
+Document the new `--gq-*` design tokens (typography, mode tints, surfaces) under a dedicated DESIGN.md section so every body component speaks the same vocabulary.
+
 ## [0.10.0.37] - 2026-04-28
 
 ### Changed — Capacitor 8 upgrade
