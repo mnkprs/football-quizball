@@ -83,9 +83,9 @@
 
 .so-bl__prompt {
   margin: 0.875rem 0 0;
-  font-family: var(--font-display, inherit);
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-family: var(--gq-question-font);
+  font-size: var(--gq-question-size);
+  font-weight: var(--gq-question-weight);
   text-align: center;
   color: var(--color-foreground);
   text-wrap: pretty;

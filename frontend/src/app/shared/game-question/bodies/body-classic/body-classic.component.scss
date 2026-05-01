@@ -15,10 +15,10 @@
 // so-bp__question). Layout (alignment, surrounding margins) varies per
 // body; only font/size/weight/line-height/color unify.
 .so-bc__text {
-  font-family: var(--font-display, inherit);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--gq-question-font);
+  font-size: var(--gq-question-size);
+  font-weight: var(--gq-question-weight);
+  line-height: var(--gq-question-line);
   margin: 0;
   text-wrap: pretty;
   color: var(--color-foreground);

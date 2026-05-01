@@ -48,9 +48,9 @@
 /* ─── Question line ─────────────────────────────────── */
 .so-bh__question {
   text-align: center;
-  font-family: var(--font-display, inherit);
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-family: var(--gq-question-font);
+  font-size: var(--gq-question-size);
+  font-weight: var(--gq-question-weight);
   color: var(--color-foreground);
   margin: 0.25rem 0 0.875rem;
   text-wrap: pretty;

@@ -24,10 +24,10 @@
 
 .so-bt__prompt {
   margin: 0;
-  font-family: var(--font-display, inherit);
-  font-weight: 600;
-  font-size: 1.125rem;
-  line-height: 1.25;
+  font-family: var(--gq-question-font);
+  font-weight: var(--gq-question-weight);
+  font-size: var(--gq-question-size);
+  line-height: var(--gq-question-line);
   color: var(--color-foreground);
   text-wrap: pretty;
 }

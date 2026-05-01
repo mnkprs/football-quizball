@@ -87,6 +87,35 @@
   --text-label-md:    0.75rem;    /* 12px — chips / timer */
   --text-label-sm:    0.6875rem;  /* 11px — timestamps */
 
+  /* ---- Question screen tokens ----------------------------------
+     Used by <app-game-question> shell + every body component
+     (so-bm__, so-bc__, so-bl__, so-bh__, so-bp__, so-bg__, so-bt__).
+     Bodies pull these instead of choosing fonts/sizes ad-hoc, so the
+     question-screen vocabulary stays consistent across categories. */
+  --gq-question-font:   var(--font-headline);   /* Lexend — DESIGN.md "titles, labels". NOT --font-display (Alfa Slab One is brand-only). */
+  --gq-question-size:   var(--text-title-lg);   /* 1.375rem / 22px — DESIGN.md scale row "question text" */
+  --gq-question-weight: 600;
+  --gq-question-line:   1.3;
+
+  /* Eyebrow rules: small uppercase tags above the question heading
+     (e.g. "TOP 5", "GUESS THIS PLAYER FROM HIS CAREER PATH"). */
+  --gq-eyebrow-font:    var(--font-mono);       /* JetBrains Mono — small caps numeric look */
+  --gq-eyebrow-size:    var(--text-label-sm);   /* 11px */
+  --gq-eyebrow-weight:  600;
+  --gq-eyebrow-track:   0.14em;
+
+  /* Mode tints for the chrome's --mode-color custom property. Default
+     is iOS Blue (the ONE brand color per PRODUCT.md). Mayhem uses the
+     warning orange. Ops can override either via tokens.css to retheme
+     a mode without a code change. */
+  --gq-mode-color-default: var(--color-accent);   /* #007AFF — solo, duel, 2p, news, blitz */
+  --gq-mode-color-mayhem:  var(--color-warning);  /* #FF9500 — mayhem */
+
+  /* Body card surfaces. Replace borders + inset-shadows with tonal
+     elevation per DESIGN.md "The No-Line Rule". */
+  --gq-surface-card:        var(--color-surface-low);    /* default body card surface */
+  --gq-surface-card-raised: var(--color-surface);        /* raised slot / option / sub-card */
+
   /* ---- Glass / shadows ---- */
   --glass-bg:            rgba(58, 57, 57, 0.40);
   --glass-bg-subtle:     rgba(255, 255, 255, 0.08);
