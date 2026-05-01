@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { clearLogFile } from '../logger.util';
 
 import { CacheService } from '../cache/cache.service';
@@ -27,7 +32,15 @@ import {
 } from './game.types';
 import { Top5Entry, Top5Progress } from '../questions/question.types';
 
-const CATEGORIES_ORDER = ['HISTORY', 'PLAYER_ID', 'HIGHER_OR_LOWER', 'GUESS_SCORE', 'TOP_5', 'GEOGRAPHY', 'LOGO_QUIZ'] as const;
+const CATEGORIES_ORDER = [
+  'HISTORY',
+  'PLAYER_ID',
+  'HIGHER_OR_LOWER',
+  'GUESS_SCORE',
+  'TOP_5',
+  'GEOGRAPHY',
+  'LOGO_QUIZ',
+] as const;
 
 @Injectable()
 export class GameService {
@@ -44,20 +57,39 @@ export class GameService {
   async createGame(dto: CreateGameDto): Promise<GameSession> {
     clearLogFile();
     const gameId = crypto.randomUUID();
-    this.logger.debug(`Creating game ${gameId} for ${dto.player1Name} vs ${dto.player2Name}`);
+    this.logger.debug(
+      `Creating game ${gameId} for ${dto.player1Name} vs ${dto.player2Name}`,
+    );
 
-    const excludeNewsQuestionIds = dto.excludeNewsQuestionIds?.filter(Boolean).slice(0, 100) ?? [];
+    const excludeNewsQuestionIds =
+      dto.excludeNewsQuestionIds?.filter(Boolean).slice(0, 100) ?? [];
     const playerIds = dto.playerIds?.filter(Boolean) ?? [];
-    const result = await this.questionPoolService.drawBoard(excludeNewsQuestionIds, true, playerIds);
+    const result = await this.questionPoolService.drawBoard(
+      excludeNewsQuestionIds,
+      true,
+      playerIds,
+    );
     let questions: GeneratedQuestion[] = result.questions;
     const poolQuestionIds = result.poolQuestionIds;
-    questions = questions.map((question) => this.ensureQuestionLocaleState(question));
+    questions = questions.map((question) =>
+      this.ensureQuestionLocaleState(question),
+    );
 
     // Pool refill is operator-driven (manual seed script), not request-triggered.
 
     const players: [Player, Player] = [
-      { name: dto.player1Name, score: 0, lifelineUsed: false, doubleUsed: false },
-      { name: dto.player2Name, score: 0, lifelineUsed: false, doubleUsed: false },
+      {
+        name: dto.player1Name,
+        score: 0,
+        lifelineUsed: false,
+        doubleUsed: false,
+      },
+      {
+        name: dto.player2Name,
+        score: 0,
+        lifelineUsed: false,
+        doubleUsed: false,
+      },
     ];
 
     const usedQuestionIds = new Set<string>();
@@ -66,11 +98,18 @@ export class GameService {
       const slotPoints = CATEGORY_SLOT_POINTS[category];
       return slots.map((difficulty, slotIndex) => {
         const question = questions.find(
-          (q) => q.category === category && q.difficulty === difficulty && !usedQuestionIds.has(q.id),
+          (q) =>
+            q.category === category &&
+            q.difficulty === difficulty &&
+            !usedQuestionIds.has(q.id),
         );
-        if (!question) this.logger.warn(`Missing question for ${category}/${difficulty}`);
+        if (!question)
+          this.logger.warn(`Missing question for ${category}/${difficulty}`);
         if (question) usedQuestionIds.add(question.id);
-        const points = slotPoints?.[slotIndex] ?? question?.points ?? DIFFICULTY_POINTS[difficulty];
+        const points =
+          slotPoints?.[slotIndex] ??
+          question?.points ??
+          DIFFICULTY_POINTS[difficulty];
         return {
           question_id: question?.id || '',
           category,
@@ -85,7 +124,13 @@ export class GameService {
       id: gameId,
       players,
       currentPlayerIndex: 0,
-      questions: questions.map((q) => { const { _embedding, ...rest } = q as typeof q & { _embedding?: unknown }; void _embedding; return rest as typeof q; }),
+      questions: questions.map((q) => {
+        const { _embedding, ...rest } = q as typeof q & {
+          _embedding?: unknown;
+        };
+        void _embedding;
+        return rest as typeof q;
+      }),
       board,
       status: 'ACTIVE',
       createdAt: new Date(),
@@ -98,10 +143,13 @@ export class GameService {
     return session;
   }
 
-  private ensureQuestionLocaleState(question: GeneratedQuestion): GeneratedQuestion {
+  private ensureQuestionLocaleState(
+    question: GeneratedQuestion,
+  ): GeneratedQuestion {
     return {
       ...question,
-      source_question_text: question.source_question_text ?? question.question_text,
+      source_question_text:
+        question.source_question_text ?? question.question_text,
       source_explanation: question.source_explanation ?? question.explanation,
     };
   }
@@ -118,7 +166,12 @@ export class GameService {
     return {
       id: session.id,
       status: session.status,
-      players: session.players.map((p) => ({ name: p.name, score: p.score, lifelineUsed: p.lifelineUsed, doubleUsed: p.doubleUsed })),
+      players: session.players.map((p) => ({
+        name: p.name,
+        score: p.score,
+        lifelineUsed: p.lifelineUsed,
+        doubleUsed: p.doubleUsed,
+      })),
       currentPlayerIndex: session.currentPlayerIndex,
       board: session.board.map((row) =>
         row.map((cell) => ({
@@ -131,14 +184,21 @@ export class GameService {
           answered_by: cell.answered_by,
         })),
       ),
-      categories: CATEGORIES_ORDER.map((c) => ({ key: c, label: categoryLabels[c] })),
+      categories: CATEGORIES_ORDER.map((c) => ({
+        key: c,
+        label: categoryLabels[c],
+      })),
     };
   }
 
-  async getQuestion(gameId: string, questionId: string): Promise<GeneratedQuestion> {
+  async getQuestion(
+    gameId: string,
+    questionId: string,
+  ): Promise<GeneratedQuestion> {
     const session = await this.getGame(gameId);
     const question = session.questions.find((q) => q.id === questionId);
-    if (!question) throw new NotFoundException(`Question ${questionId} not found`);
+    if (!question)
+      throw new NotFoundException(`Question ${questionId} not found`);
 
     // Don't expose the correct answer or scoring internals to the client
     const {
@@ -149,19 +209,32 @@ export class GameService {
       source_explanation,
       ...safeQuestion
     } = question;
-    return { ...safeQuestion, correct_answer: '', fifty_fifty_hint: null } as GeneratedQuestion;
+    return {
+      ...safeQuestion,
+      correct_answer: '',
+      fifty_fifty_hint: null,
+    } as GeneratedQuestion;
   }
 
   /** Admin-only helper for e2e simulation scripts. Bypasses the answer-stripping in getQuestion. */
-  async peekAnswer(gameId: string, questionId: string): Promise<{ correct_answer: string; answer_type?: string }> {
+  async peekAnswer(
+    gameId: string,
+    questionId: string,
+  ): Promise<{ correct_answer: string; answer_type?: string }> {
     const session = await this.getGame(gameId);
     const question = session.questions.find((q) => q.id === questionId);
-    if (!question) throw new NotFoundException(`Question ${questionId} not found`);
+    if (!question)
+      throw new NotFoundException(`Question ${questionId} not found`);
     // Phase 2B: answer_type now lives on the top-level question_pool column
     // (difficulty_factors stripped from jsonb for new rows). Falls back to the
     // legacy in-memory jsonb field for not-yet-migrated rows.
-    let answerType: string | undefined = question.difficulty_factors?.answer_type;
-    if (!answerType && !questionId.startsWith('solo-') && !questionId.startsWith('fallback-')) {
+    let answerType: string | undefined =
+      question.difficulty_factors?.answer_type;
+    if (
+      !answerType &&
+      !questionId.startsWith('solo-') &&
+      !questionId.startsWith('fallback-')
+    ) {
       const { data } = await this.supabaseService.client
         .from('question_pool')
         .select('answer_type')
@@ -172,7 +245,10 @@ export class GameService {
     return { correct_answer: question.correct_answer, answer_type: answerType };
   }
 
-  async submitAnswer(gameId: string, dto: SubmitAnswerDto): Promise<AnswerResult> {
+  async submitAnswer(
+    gameId: string,
+    dto: SubmitAnswerDto,
+  ): Promise<AnswerResult> {
     const session = await this.getGame(gameId);
 
     if (session.status === 'FINISHED') {
@@ -183,9 +259,12 @@ export class GameService {
     if (!question) throw new NotFoundException('Question not found');
 
     // Find board cell
-    const cell = session.board.flat().find((c) => c.question_id === dto.questionId);
+    const cell = session.board
+      .flat()
+      .find((c) => c.question_id === dto.questionId);
     if (!cell) throw new NotFoundException('Board cell not found');
-    if (cell.answered) throw new BadRequestException('Question already answered');
+    if (cell.answered)
+      throw new BadRequestException('Question already answered');
 
     const player = session.players[dto.playerIndex];
     const lifelineUsed = !!cell.lifeline_applied;
@@ -196,10 +275,13 @@ export class GameService {
     const doubleApplied = !!dto.useDouble && !player.doubleUsed;
 
     const correct = this.answerValidator.validate(question, dto.answer);
-    void this.supabaseService.recordAnswerOutcome(dto.questionId, correct).catch(() => {});
+    void this.supabaseService
+      .recordAnswerOutcome(dto.questionId, correct)
+      .catch(() => {});
     // If 50-50 was used on this question, cell.points is already reduced to 1
     const basePoints = correct ? cell.points : 0;
-    const points_awarded = correct && doubleApplied ? basePoints * 2 : basePoints;
+    const points_awarded =
+      correct && doubleApplied ? basePoints * 2 : basePoints;
 
     if (correct) {
       session.players[dto.playerIndex].score += points_awarded;
@@ -245,22 +327,30 @@ export class GameService {
 
     const player = session.players[dto.playerIndex];
     if (player.lifelineUsed) {
-      throw new BadRequestException('50-50 already used this game (one per player)');
+      throw new BadRequestException(
+        '50-50 already used this game (one per player)',
+      );
     }
 
     const question = session.questions.find((q) => q.id === dto.questionId);
     if (!question) throw new NotFoundException('Question not found');
 
     if (!question.fifty_fifty_applicable) {
-      throw new BadRequestException('50-50 not applicable for this question type');
+      throw new BadRequestException(
+        '50-50 not applicable for this question type',
+      );
     }
 
     if (!question.fifty_fifty_hint) {
-      throw new BadRequestException('No decoy answer available for this question');
+      throw new BadRequestException(
+        'No decoy answer available for this question',
+      );
     }
 
     // Reduce points to 1 for this question and mark 50-50 as applied
-    const cell = session.board.flat().find((c) => c.question_id === dto.questionId);
+    const cell = session.board
+      .flat()
+      .find((c) => c.question_id === dto.questionId);
     if (cell && !cell.lifeline_applied) {
       cell.points = 1;
       cell.lifeline_applied = true;
@@ -323,7 +413,10 @@ export class GameService {
     };
   }
 
-  async submitTop5Guess(gameId: string, dto: Top5GuessDto): Promise<Top5GuessResult> {
+  async submitTop5Guess(
+    gameId: string,
+    dto: Top5GuessDto,
+  ): Promise<Top5GuessResult> {
     const session = await this.getGame(gameId);
 
     if (session.status === 'FINISHED') {
@@ -335,9 +428,12 @@ export class GameService {
       throw new NotFoundException('Top 5 question not found');
     }
 
-    const cell = session.board.flat().find((c) => c.question_id === dto.questionId);
+    const cell = session.board
+      .flat()
+      .find((c) => c.question_id === dto.questionId);
     if (!cell) throw new NotFoundException('Board cell not found');
-    if (cell.answered) throw new BadRequestException('Question already answered');
+    if (cell.answered)
+      throw new BadRequestException('Question already answered');
 
     const top5Entries = question.meta?.['top5'] as Top5Entry[];
 
@@ -352,7 +448,11 @@ export class GameService {
     }
     const progress = session.top5Progress[dto.questionId];
 
-    const matchedIndex = this.answerValidator.matchTop5Entry(top5Entries, dto.answer);
+    const matchedIndex = this.answerValidator.matchTop5Entry(
+      top5Entries,
+      dto.answer,
+      progress.filledSlots,
+    );
 
     let matched = false;
     let position: number | null = null;
@@ -381,7 +481,10 @@ export class GameService {
       position = matchedIndex + 1;
       fullName = entry.name;
       stat = entry.stat;
-      progress.filledSlots[matchedIndex] = { name: entry.name, stat: entry.stat };
+      progress.filledSlots[matchedIndex] = {
+        name: entry.name,
+        stat: entry.stat,
+      };
     } else {
       // Not in top 5 — record as wrong guess
       const statForWrong = ''; // we don't know their real stat
@@ -401,7 +504,8 @@ export class GameService {
       const player = session.players[dto.playerIndex];
       const doubleApplied = !!dto.useDouble && !player.doubleUsed;
       const basePoints = allFilled ? cell.points : 0;
-      const points_awarded = allFilled && doubleApplied ? basePoints * 2 : basePoints;
+      const points_awarded =
+        allFilled && doubleApplied ? basePoints * 2 : basePoints;
 
       if (allFilled) {
         session.players[dto.playerIndex].score += points_awarded;
@@ -460,18 +564,27 @@ export class GameService {
     };
   }
 
-  async stopTop5Early(gameId: string, dto: { questionId: string; playerIndex: 0 | 1 }): Promise<Top5GuessResult> {
+  async stopTop5Early(
+    gameId: string,
+    dto: { questionId: string; playerIndex: 0 | 1 },
+  ): Promise<Top5GuessResult> {
     const session = await this.getGame(gameId);
-    const question = session.questions.find((q) => q.id === dto.questionId && q.category === 'TOP_5');
+    const question = session.questions.find(
+      (q) => q.id === dto.questionId && q.category === 'TOP_5',
+    );
     if (!question) throw new NotFoundException('Top 5 question not found');
 
-    const cell = session.board.flat().find((c) => c.question_id === dto.questionId);
+    const cell = session.board
+      .flat()
+      .find((c) => c.question_id === dto.questionId);
     if (!cell) throw new NotFoundException('Board cell not found');
-    if (cell.answered) throw new BadRequestException('Question already answered');
+    if (cell.answered)
+      throw new BadRequestException('Question already answered');
 
     const progress = session.top5Progress[dto.questionId];
     const filledCount = progress?.filledSlots.filter(Boolean).length ?? 0;
-    if (filledCount < 4) throw new BadRequestException('Need at least 4 found to stop early');
+    if (filledCount < 4)
+      throw new BadRequestException('Need at least 4 found to stop early');
 
     const points_awarded = 1;
     session.players[dto.playerIndex].score += points_awarded;
@@ -535,10 +648,16 @@ export class GameService {
     session.status = 'FINISHED';
     const poolIds = (session.poolQuestionIds ?? []).filter(Boolean);
     if (poolIds.length > 0) {
-      this.logger.debug(`[finishSession] Returning ${poolIds.length} questions to pool`);
-      await this.questionPoolService.returnUnansweredToPool(poolIds).catch((err) =>
-        this.logger.error(`[finishSession] Failed to return questions to pool: ${(err as Error).message}`),
+      this.logger.debug(
+        `[finishSession] Returning ${poolIds.length} questions to pool`,
       );
+      await this.questionPoolService
+        .returnUnansweredToPool(poolIds)
+        .catch((err) =>
+          this.logger.error(
+            `[finishSession] Failed to return questions to pool: ${(err as Error).message}`,
+          ),
+        );
     }
   }
 
