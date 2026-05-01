@@ -40,6 +40,12 @@
           <span class="top-nav__bell-badge">{{ notificationsApi.unreadCount() > 9 ? '9+' : notificationsApi.unreadCount() }}</span>
         }
       </button>
+      <button type="button" class="top-nav__bell-btn pressable"
+              [attr.aria-label]="lang.t().settingsOpen"
+              [title]="lang.t().settingsOpen"
+              (click)="openSettings()">
+        <span class="material-icons">settings</span>
+      </button>
     </div>
   } @else {
     <!-- Logged out: Logo + Brand + Sign In -->
@@ -129,3 +135,8 @@
     </div>
   </div>
 }
+
+<!-- Global settings sheet — mounted here so any surface can open it via the
+     navbar cog (or call SettingsSheetService.open()) and reach the
+     canonical home for account-level actions. -->
+<app-settings-sheet />

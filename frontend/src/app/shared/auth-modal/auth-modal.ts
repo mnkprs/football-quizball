@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
 import { Keyboard } from '@capacitor/keyboard';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { AuthService } from '../../core/auth.service';
-import { AuthModalService, AuthOpenReason } from '../../core/auth-modal.service';
+import { AuthModalService, AuthOpenReason, AuthOpenContext } from '../../core/auth-modal.service';
 import { PlatformService } from '../../core/platform.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { CrashlyticsService } from '../../core/crashlytics.service';
@@ -22,6 +22,11 @@ interface ContextCopy { headline: string; subtitle: string; }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Supabase enforces this server-side; mirroring it client-side avoids the round-trip on weak passwords. */
 const PASSWORD_MIN_LENGTH = 6;
+/** localStorage key for the last successful auth method. Read on open to render
+ *  the "Last signed in with X" caption — collapses choice paralysis for
+ *  returning users without taking up button-internal real estate. */
+const LAST_AUTH_KEY = 'last_auth_method';
+type LastAuthMethod = 'apple' | 'google' | 'email';
 
 const COPY_BY_REASON: Record<AuthOpenReason, ContextCopy> = {
   'default':         { headline: 'Step onto the pitch',   subtitle: 'Sign up to compete on the leaderboard and track your progress.' },
@@ -119,6 +124,34 @@ export class AuthModalComponent implements OnDestroy {
 
   /** Copy keyed off the reason the modal was opened. */
   copy = computed<ContextCopy>(() => COPY_BY_REASON[this.modalService.reason()] ?? COPY_BY_REASON.default);
+
+  /** Optional payload from open(reason, context). Drives the score-preview
+   *  strip rendered above the headline for post-quiz / save-score gates.
+   *  Reads cleanly as null whenever the caller didn't pass anything. */
+  context = computed<AuthOpenContext | null>(() => this.modalService.context());
+  showScorePreview = computed(() => {
+    const ctx = this.context();
+    if (!ctx || ctx.score == null || ctx.total == null) return false;
+    const r = this.modalService.reason();
+    return r === 'play-solo' || r === 'save-score';
+  });
+
+  /** Last successful auth method, read once at construction from localStorage.
+   *  Used to render a tiny "Last signed in with Apple/Google/email" caption
+   *  above the OAuth stack — the lowest-friction signal for returning users. */
+  readonly lastAuthMethod: LastAuthMethod | null = (() => {
+    if (typeof localStorage === 'undefined') return null;
+    const v = localStorage.getItem(LAST_AUTH_KEY);
+    return v === 'apple' || v === 'google' || v === 'email' ? v : null;
+  })();
+  lastAuthLabel = computed<string | null>(() => {
+    switch (this.lastAuthMethod) {
+      case 'apple': return 'Apple';
+      case 'google': return 'Google';
+      case 'email': return 'email';
+      default: return null;
+    }
+  });
 
   /** Soft-keyboard height in px; written directly to `--kb-height` on the host. */
   private keyboardHeight = 0;
@@ -278,6 +311,29 @@ export class AuthModalComponent implements OnDestroy {
     this.analytics.track('auth_email_revealed', { reason: this.modalService.reason() });
   }
 
+  /** Returning-user shortcut: jumps straight into the email form in sign-in mode.
+   *  Rendered as a small text link below the OAuth stack so password users
+   *  don't have to tap "Continue with email" then flip the tabs. */
+  revealSignIn(): void {
+    this.emailRevealed.set(true);
+    this.mode.set('signin');
+    this.error.set(null);
+    this.notice.set(null);
+    this.submitAttempted.set(false);
+    this.analytics.track('auth_signin_link_tapped', { reason: this.modalService.reason() });
+  }
+
+  /** Persist the last successful method + close the modal with the right
+   *  outcome. Single chokepoint so every success path agrees on the
+   *  bookkeeping (analytics outcome, last_auth_method, modal close). */
+  private completeAuthSuccess(method: LastAuthMethod): void {
+    try {
+      localStorage.setItem(LAST_AUTH_KEY, method);
+    } catch { /* private mode / quota — non-fatal */ }
+    this.outcome = 'success';
+    this.modalService.close();
+  }
+
   /** True when the user has typed something — used to guard accidental backdrop dismissals. */
   hasFormContent = computed(() => this.email().length > 0 || this.password().length > 0);
 
@@ -384,19 +440,28 @@ export class AuthModalComponent implements OnDestroy {
     this.loading.set(true);
     try {
       if (this.mode() === 'signup') {
-        await this.auth.signUpWithEmail(this.email().trim(), this.password());
+        const { session } = await this.auth.signUpWithEmail(this.email().trim(), this.password());
+        this.analytics.track('sign_up', { method: 'email' });
+        await this.successHaptic();
+        if (session) {
+          // Email-confirmation disabled in Supabase — user is already signed in.
+          // Skip the "check your email" wall: the whole point of the lazy-verification
+          // change. The verify-email banner takes over from here at the app shell.
+          this.completeAuthSuccess('email');
+          return;
+        }
+        // No session = either (a) confirmation email pending OR (b) Supabase's
+        // anti-enumeration response for an existing email. Show an ambiguous
+        // "check your email" screen with both paths surfaced.
         this.sentEmail.set(this.email().trim());
         this.sentPassword = this.password();
         this.emailSent.set(true);
         this.startResendCooldown();
-        this.analytics.track('sign_up', { method: 'email' });
-        await this.successHaptic();
       } else {
         await this.auth.signInWithEmail(this.email().trim(), this.password());
         this.analytics.track('login', { method: 'email' });
         await this.successHaptic();
-        this.outcome = 'success';
-        this.modalService.close();
+        this.completeAuthSuccess('email');
       }
     } catch (err: any) {
       const msg = this.extractMessage(err);
@@ -464,15 +529,18 @@ export class AuthModalComponent implements OnDestroy {
     if (!this.sentPassword) {
       await this.sendMagicLink();
     } else {
-      // Re-issue the original signup so Supabase resends the confirmation email.
-      // Replays the exact password the user already chose — never a random one,
-      // which would silently overwrite their pending account and lock them out.
+      // Use Supabase's dedicated resend endpoint instead of replaying signUp.
+      // signUp would re-trigger anti-enumeration logic and (rarely) auto-sign
+      // the user in if confirmation was disabled mid-flow. resend() just
+      // re-issues the confirmation email — the only thing the user is waiting on.
       try {
         this.loading.set(true);
-        await this.auth.signUpWithEmail(this.sentEmail(), this.sentPassword);
+        await this.auth.resendVerificationEmail(this.sentEmail());
         this.startResendCooldown();
         this.notice.set('Email resent.');
       } catch {
+        // Even on failure we surface success copy to dodge enumeration; the
+        // cooldown still arms so users don't hammer the endpoint.
         this.startResendCooldown();
         this.notice.set('Email resent.');
       } finally {
@@ -528,8 +596,7 @@ export class AuthModalComponent implements OnDestroy {
       this.analytics.track('login', { method: 'google' });
       await this.successHaptic();
       if (this.platform.isNative) {
-        this.outcome = 'success';
-        this.modalService.close();
+        this.completeAuthSuccess('google');
       }
     } catch (err: any) {
       const msg = this.extractMessage(err);
@@ -553,8 +620,7 @@ export class AuthModalComponent implements OnDestroy {
       this.analytics.track('login', { method: 'apple' });
       await this.successHaptic();
       if (this.platform.isNative) {
-        this.outcome = 'success';
-        this.modalService.close();
+        this.completeAuthSuccess('apple');
       }
     } catch (err: any) {
       // Capacitor / Apple cancellations shouldn't be surfaced as errors

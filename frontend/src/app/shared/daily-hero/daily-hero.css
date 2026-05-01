@@ -25,6 +25,13 @@
   transform: scale(0.96);
 }
 
+.daily-hero:disabled {
+  cursor: not-allowed;
+}
+.daily-hero:disabled:active {
+  transform: none;
+}
+
 .daily-hero__bg-image,
 .daily-hero__bg-overlay {
   position: absolute;

@@ -1,0 +1,128 @@
+<!-- Settings sheet — full-screen modal triggered globally via
+     SettingsSheetService.open() (today: top-nav cog). Canonical home for
+     account-level actions, replacing the old profile page account-section. -->
+@if (open()) {
+  <div class="ss__backdrop" (click)="closeSheet()" role="presentation"></div>
+  <div class="ss" role="dialog" aria-modal="true" [attr.aria-label]="lang.t().settingsSheetTitle"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="ss__header">
+      <h2 class="ss__title">{{ lang.t().settingsSheetTitle }}</h2>
+      <button type="button" class="ss__close" (click)="closeSheet()"
+              [attr.aria-label]="lang.t().settingsSheetClose">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="ss__body">
+      <!-- Subscription (single item: no group label) -->
+      @if (pro.isPro()) {
+        <button type="button" class="ss-action ss-action--pro" (click)="managePro()">
+          <span class="material-icons ss-action__icon">workspace_premium</span>
+          <span class="ss-action__label">{{ lang.t().settingsManagePro }}</span>
+          <span class="ss-action__chev material-icons">chevron_right</span>
+        </button>
+      }
+
+      <!-- Support (single item: no group label) -->
+      @if (buyMeACoffeeUrl) {
+        <a class="ss-action ss-action--coffee"
+           [href]="buyMeACoffeeUrl" target="_blank" rel="noopener noreferrer">
+          <span class="material-icons ss-action__icon">local_cafe</span>
+          <span class="ss-action__label">{{ lang.t().navBuyMeACoffee }}</span>
+          <span class="ss-action__chev material-icons">open_in_new</span>
+        </a>
+      }
+
+      <!-- Legal & data — only group with multiple items, so the label earns its pixels -->
+      <div class="ss-group">
+        <h3 class="ss-group__label">{{ lang.t().settingsLegalData }}</h3>
+        <a class="ss-action" routerLink="/privacy" (click)="closeSheet()">
+          <span class="material-icons ss-action__icon">lock</span>
+          <span class="ss-action__label">{{ lang.t().settingsPrivacy }}</span>
+          <span class="ss-action__chev material-icons">chevron_right</span>
+        </a>
+        <a class="ss-action" routerLink="/terms" (click)="closeSheet()">
+          <span class="material-icons ss-action__icon">description</span>
+          <span class="ss-action__label">{{ lang.t().settingsTerms }}</span>
+          <span class="ss-action__chev material-icons">chevron_right</span>
+        </a>
+        <a class="ss-action" [href]="contactHref()">
+          <span class="material-icons ss-action__icon">mail_outline</span>
+          <span class="ss-action__label">{{ lang.t().settingsContactShort }}</span>
+          <span class="ss-action__chev material-icons">open_in_new</span>
+        </a>
+        <button type="button" class="ss-action" [disabled]="exporting()" (click)="exportMyData()">
+          <span class="material-icons ss-action__icon">download</span>
+          <span class="ss-action__label">
+            @if (exporting()) {
+              {{ lang.t().settingsExportBusy }}
+            } @else {
+              {{ lang.t().settingsExportData }}
+            }
+          </span>
+          @if (exporting()) {
+            <span class="ss-spinner" aria-hidden="true"></span>
+          }
+        </button>
+        @if (exportError()) {
+          <div class="ss-error" role="alert">{{ exportError() }}</div>
+        }
+      </div>
+
+      <!-- Sign out (single item: no group label, terminal styling) -->
+      <button type="button" class="ss-action ss-action--terminal"
+              [disabled]="signingOut()" (click)="signOut()">
+        <span class="material-icons ss-action__icon">logout</span>
+        <span class="ss-action__label">
+          @if (signingOut()) {
+            {{ lang.t().settingsSignOutBusy }}
+          } @else {
+            {{ lang.t().settingsSignOut }}
+          }
+        </span>
+        @if (signingOut()) {
+          <span class="ss-spinner" aria-hidden="true"></span>
+        }
+      </button>
+
+      <!-- Hang up the boots — destructive group, brand-aligned label,
+           extra spacing + colored label make the visual break unmissable. -->
+      <div class="ss-group ss-group--danger">
+        <h3 class="ss-group__label ss-group__label--danger">{{ lang.t().settingsDangerLabel }}</h3>
+        @if (deleteError()) {
+          <div class="ss-error" role="alert">{{ deleteError() }}</div>
+        }
+        <button type="button" class="ss-action ss-action--danger"
+                [disabled]="deleting()" (click)="requestDelete()">
+          <span class="material-icons ss-action__icon">delete_forever</span>
+          <span class="ss-action__body">
+            <span class="ss-action__label">
+              @if (deleting()) {
+                {{ lang.t().settingsDeleteBusy }}
+              } @else {
+                {{ lang.t().settingsDeleteAccount }}
+              }
+            </span>
+            <span class="ss-action__subtext">{{ lang.t().settingsDeleteSubtext }}</span>
+          </span>
+          @if (deleting()) {
+            <span class="ss-spinner ss-spinner--danger" aria-hidden="true"></span>
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+
+  @if (showDeleteConfirm()) {
+    <app-confirm-modal
+      [message]="lang.t().deleteConfirmMessage"
+      [confirmLabel]="lang.t().deleteConfirmLabel"
+      [cancelLabel]="lang.t().cancel"
+      (confirm)="confirmDelete()"
+      (cancel)="cancelDelete()" />
+  }
+}

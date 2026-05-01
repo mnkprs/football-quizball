@@ -1,7 +1,9 @@
 .confirm-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  /* Must sit above any surface that can spawn it, including the settings
+     sheet (z-index 1101). Keep below toast (10000) and force-update banner. */
+  z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: center;

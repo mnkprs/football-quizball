@@ -174,7 +174,7 @@
           }
 
           <div class="detail-section">
-            <h3 class="detail-section__title">Leaderboard</h3>
+            <h3 class="detail-section__title">League Table</h3>
             <div class="leaderboard">
               @for (p of d.br_players; track p.username; let i = $index) {
                 <div class="lb-row" [class.lb-row--me]="p.username === d.player1_username">

@@ -1,0 +1,107 @@
+/* Informational top-of-shell banner. Sits below the offline banner z-index so
+   the offline state (a hard error) wins when both apply. Glass surface so it
+   composes with the dark app shell — never an opaque accent fill. */
+.verify-banner {
+  position: fixed;
+  top: env(safe-area-inset-top, 0);
+  left: 0;
+  right: 0;
+  z-index: 9997;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-bg-elevated, rgba(20, 22, 28, 0.86)));
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 -1px 0 color-mix(in oklab, var(--color-accent) 22%, transparent);
+  color: var(--color-foreground);
+  animation: verifyBannerSlideDown 280ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+.verify-banner__content {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.verify-banner__icon {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.verify-banner__text {
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-md, 0.8125rem);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.005em;
+  /* Ellipsis instead of wrap so the banner stays one row tall — matches the
+     visual weight of the offline banner so users don't perceive it as critical. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verify-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.verify-banner__resend {
+  min-height: 32px;
+  padding: 0.25rem 0.625rem;
+  border: none;
+  border-radius: var(--radius-sm, 8px);
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  color: var(--color-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-md, 0.8125rem);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 150ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)),
+              opacity 150ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+.verify-banner__resend:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 32%, transparent);
+}
+.verify-banner__resend:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.verify-banner__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)),
+              background 150ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+.verify-banner__close:hover {
+  color: var(--color-foreground);
+  background: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+}
+
+@keyframes verifyBannerSlideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verify-banner { animation: none; }
+}

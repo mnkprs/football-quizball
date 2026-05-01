@@ -1,4 +1,4 @@
-<button type="button" class="shadow-lg daily-hero" (click)="play.emit()" [attr.aria-label]="playLabel() + ' ' + title()">
+<button type="button" class="shadow-lg daily-hero" (click)="play.emit()" [disabled]="disabled()" [attr.aria-label]="playLabel() + ' ' + title()">
   @if (backgroundImage(); as imagePath) {
     <img
       class="daily-hero__bg-image"

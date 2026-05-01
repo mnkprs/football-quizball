@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostBinding, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostBinding, booleanAttribute, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 @Component({
@@ -20,6 +20,7 @@ export class DailyHeroComponent {
   playLabel = input<string>('Play');
   backgroundImage = input<string>();
   variant = input<'default' | 'sky'>('default');
+  disabled = input(false, { transform: booleanAttribute });
 
   @HostBinding('class') get hostClass() {
     return `daily-hero-host daily-hero-host--${this.variant()}`;

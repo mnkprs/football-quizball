@@ -11,12 +11,14 @@ import { LanguageService } from '../../core/language.service';
 import { ProService } from '../../core/pro.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { ProfileEditService } from '../../core/profile-edit.service';
+import { SettingsSheetService } from '../../core/settings-sheet.service';
+import { SettingsSheetComponent } from '../settings-sheet/settings-sheet';
 import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-top-nav',
   standalone: true,
-  imports: [RouterLink, NgOptimizedImage, A11yModule],
+  imports: [RouterLink, NgOptimizedImage, A11yModule, SettingsSheetComponent],
   templateUrl: './top-nav.html',
   styleUrl: './top-nav.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +35,7 @@ export class TopNavComponent implements OnInit {
   store = inject(ProfileStore);
   readonly notificationsApi = inject(NotificationsApiService);
   private profileEdit = inject(ProfileEditService);
+  private settingsSheet = inject(SettingsSheetService);
   private authModal = inject(AuthModalService);
   private injector = inject(Injector);
 
@@ -100,6 +103,8 @@ export class TopNavComponent implements OnInit {
   }
 
   openAuth(): void { this.authModal.open(); }
+
+  openSettings(): void { this.settingsSheet.open(); }
 
   openEditPanel(): void {
     this.editUsername = this.store.profile()?.username ?? '';

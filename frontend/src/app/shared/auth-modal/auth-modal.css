@@ -576,3 +576,81 @@
   align-items: stretch;
   gap: 0.25rem;
 }
+
+/* ============================================================================
+   Score preview — concrete reward strip rendered above the headline when the
+   modal opens with a play-solo / save-score context. Loss-aversion framing:
+   the user sees the result they're locking in BEFORE the ask. Sized down so
+   it sits as a chip above the title, not as a competing hero.
+   ============================================================================ */
+.auth-score-preview {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0 auto 0.625rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 28%, transparent);
+}
+.auth-score-preview__num {
+  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-weight: 700;
+  font-size: var(--text-headline-md, 1.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
+}
+.auth-score-preview__got {
+  color: var(--color-accent);
+}
+.auth-score-preview__total {
+  color: var(--color-muted-foreground);
+  font-weight: 600;
+}
+.auth-score-preview__verdict {
+  margin: 0;
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-md, 0.8125rem);
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.005em;
+}
+
+/* Returning-user caption above the OAuth stack. Single short line, no border,
+   no chip — purely a glance. The strong call-out gives the eye a target
+   without competing with the buttons themselves. */
+.auth-last-used {
+  margin: -0.25rem 0 0.25rem;
+  text-align: center;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-size: var(--text-label-sm, 0.75rem);
+  letter-spacing: 0.01em;
+}
+.auth-last-used strong {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+/* "Already have an account? Sign in" — sits directly under the email-reveal
+   button when the user is in the OAuth-default view. Centred so it reads as
+   a tertiary action belonging to the email path, not a fourth primary button. */
+.auth-have-account {
+  margin: 0;
+  text-align: center;
+  color: var(--color-muted-foreground);
+}
+.auth-link--inline {
+  /* Inline variant of .auth-link — no flex alignment, just the link styling
+     so it can live mid-sentence in a paragraph. */
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+.auth-link--inline:hover:not(:disabled) {
+  color: var(--color-foreground);
+}

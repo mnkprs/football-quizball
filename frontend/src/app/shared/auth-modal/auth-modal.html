@@ -34,15 +34,16 @@
         </div>
         <h2 class="auth-modal-title">
           @if (useMagicLink()) { Tap the link we just sent }
-          @else { You're on the team list }
+          @else { Check your email }
         </h2>
         <p class="auth-modal-subtitle">
           @if (useMagicLink()) {
             We emailed a sign-in link to <strong>{{ sentEmail() }}</strong>.<br>
             Open it on this device. Check spam if it's missing.
           } @else {
-            We emailed a confirmation link to <strong>{{ sentEmail() }}</strong>.<br>
-            Tap it to finish creating your account. Check spam if it's missing.
+            We sent a message to <strong>{{ sentEmail() }}</strong>.<br>
+            New here? Tap the link to finish creating your account.
+            Already have an account? <button type="button" class="auth-link auth-link--inline" (click)="changeEmail(); revealSignIn();">Sign in instead</button>.
           }
         </p>
       </div>
@@ -76,9 +77,31 @@
     } @else {
       <!-- ====== Header — copy switches by reason (set by AuthModalService.open(reason)) ====== -->
       <div class="auth-modal-header">
+        @if (showScorePreview()) {
+          <!-- Concrete reward preview: shows the user the result they're about
+               to LOCK IN. Loss-aversion framing — the act of signing up is
+               directly tied to a tangible thing they just earned. Mounted
+               above the headline so it reads first. -->
+          <div class="auth-score-preview" role="status" aria-label="Your warm-up score">
+            <div class="auth-score-preview__num">
+              <span class="auth-score-preview__got">{{ context()!.score }}</span><span class="auth-score-preview__total">/{{ context()!.total }}</span>
+            </div>
+            @if (context()!.verdict) {
+              <p class="auth-score-preview__verdict">{{ context()!.verdict }}</p>
+            }
+          </div>
+        }
         <h2 class="auth-modal-title">{{ copy().headline }}</h2>
         <p class="auth-modal-subtitle">{{ copy().subtitle }}</p>
       </div>
+
+      @if (lastAuthLabel(); as last) {
+        <!-- Returning-user nudge. Tiny caption above the OAuth stack — collapses
+             choice paralysis without competing with the buttons themselves. -->
+        <p class="auth-last-used type-label-sm" aria-live="polite">
+          Last signed in with <strong>{{ last }}</strong>
+        </p>
+      }
 
       <!-- ====== OAuth FIRST — 1-tap path on native, lowest friction ====== -->
       <div class="auth-oauth-stack">
@@ -149,6 +172,15 @@
         <button type="button" class="auth-email-reveal" (click)="revealEmail()">
           Continue with email
         </button>
+        <!-- Returning-user shortcut: jumps straight into the email form in
+             sign-in mode. Hidden once email is revealed (the tabs take over)
+             and when the modal already opened in signin mode. -->
+        @if (mode() === 'signup' && modalService.reason() !== 'session-expired') {
+          <p class="auth-have-account type-label-md">
+            Already have an account?
+            <button type="button" class="auth-link auth-link--inline" (click)="revealSignIn()">Sign in</button>
+          </p>
+        }
       } @else {
       <!-- ====== Email form ====== -->
       <form (ngSubmit)="submitEmail()" class="auth-form" novalidate>
