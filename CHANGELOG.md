@@ -2,6 +2,28 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.39] - 2026-05-01
+
+### Fixed — Top-5 proximity matcher: "Inter Milan" no longer blocks "AC Milan"
+
+Typing `milan` after Inter Milan is already filled now resolves to AC Milan instead of no-op'ing on the filled slot. `matchTop5Entry` accepts an optional `filledSlots` parameter and runs in two passes — Pass 1 considers only unfilled entries (so the second `milan` skips Inter and matches AC); Pass 2 falls back to filled entries so a re-typed already-found name still surfaces as a no-op signal instead of an incorrect wrong-guess penalty. Both `submitTop5Guess` call sites (`game.service.ts`, `online-game.service.ts`) wired through.
+
+### Fixed — Top-5 proximity matcher: tier-based scoring beats first-acceptable-wins
+
+Typing `ronaldo` no longer matches Ronald Koeman over Cristiano Ronaldo. The matcher now scores every entry across all match kinds (exact full / exact last / exact first / compound suffix / multi-word prefix / reverse-prefix qualifier / fuzzy variants) and returns the entry with the strongest tier instead of the first one to satisfy any tier. Exact-last-name match (tier 1) on Cristiano Ronaldo correctly beats fuzzy-first-name match (tier 9, Levenshtein 1) on Ronald Koeman.
+
+### Changed — Unified proximity engine across single-answer and Top-5 questions
+
+Extracted a single private `scoreCandidate` tier scorer that powers all three matchers: `validateFuzzy` (default-fuzzy categories like HISTORY, GEOGRAPHY), `validatePlayerName` (PLAYER_ID), and `matchTop5Entry` (TOP_5). Same correct answer + same submitted text now produce the same outcome regardless of category.
+
+### Added — Reverse-prefix qualifier support in Top-5
+
+Top-5 now accepts qualifier-word inputs the single-answer matcher always supported. Entries `[Roma, Lazio, ...]` plus submitted `"AS Roma"` resolves to Roma at tier 5 (was -1 before). Same for `"FC Bayern"` → Bayern, etc.
+
+### Changed — Tightened PLAYER_ID fuzzy guard on short last names
+
+The PLAYER_ID matcher previously matched fuzzy on last names of any length, so `"Lo"` matched `"Mo Li"`. The unified engine now requires last-name length > 4 for the fuzzy-last tier, eliminating a class of false positives. Existing fuzzy matches on real players (`"Mesdi"` → `"Lionel Messi"`, etc.) unaffected.
+
 ## [0.10.0.37] - 2026-04-28
 
 ### Changed — Capacitor 8 upgrade
