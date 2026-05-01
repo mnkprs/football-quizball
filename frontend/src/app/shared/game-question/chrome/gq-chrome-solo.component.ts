@@ -111,7 +111,9 @@ export class GqChromeSoloComponent {
   readonly difficultyKey = computed(() => {
     const d = (this.difficulty() ?? '').toUpperCase();
     if (d === 'EASY') return 'easy';
-    if (d === 'HARD') return 'hard';
+    // EXPERT is the project's top tier (1800+ ELO) — render with the red
+    // `--hard` styling so the visual escalation matches the difficulty.
+    if (d === 'HARD' || d === 'EXPERT') return 'hard';
     return 'medium';
   });
 }
