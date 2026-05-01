@@ -1,0 +1,127 @@
+/* ─── Body: Multiple choice ─────────────────────────────── */
+
+:host { display: contents; }
+
+.so-bm__card {
+  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  border-radius: 1rem;
+  padding: 1.125rem 1.125rem;
+  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
+  margin-bottom: 0.875rem;
+}
+
+.so-bm__text {
+  font-family: var(--font-body, inherit);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin: 0;
+  text-wrap: pretty;
+  color: var(--color-foreground);
+}
+
+.so-bm__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ─── Option button ─────────────────────────────────── */
+.so-bm__option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  color: var(--color-foreground);
+  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
+  transition: background 180ms, box-shadow 180ms, transform 120ms;
+  font: inherit;
+
+  &:hover:not(:disabled) {
+    background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 35%, transparent);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  /* selected (pre-reveal) */
+  &--selected {
+    background: color-mix(in srgb, var(--gq-accent, var(--color-accent)) 15%, transparent);
+    color: var(--gq-accent, var(--color-accent));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 55%, transparent);
+  }
+
+  /* reveal: correct pick */
+  &--correct {
+    background: var(--color-win-soft, rgba(34, 197, 94, 0.12));
+    color: var(--color-win, #22C55E);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-win, #22C55E) 55%, transparent);
+  }
+
+  /* reveal: wrong pick */
+  &--wrong {
+    background: var(--color-loss-soft, rgba(239, 68, 68, 0.12));
+    color: var(--color-loss, #ef4444);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-loss, #ef4444) 55%, transparent);
+  }
+
+  /* reveal: correct answer (un-picked) */
+  &--answer {
+    background: var(--color-win-soft, rgba(34, 197, 94, 0.12));
+    color: var(--color-win, #22C55E);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-win, #22C55E) 55%, transparent);
+  }
+
+  /* dimmed: reveal-state, neither user pick nor correct */
+  &--dimmed {
+    opacity: 0.5;
+  }
+}
+
+/* ─── Letter avatar ─────────────────────────────────── */
+.so-bm__letter {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display, inherit);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.so-bm__label {
+  flex: 1;
+  font-family: var(--font-body, inherit);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+/* ─── Reveal chip (CORRECT / YOUR PICK / ANSWER) ─── */
+.so-bm__chip {
+  font-family: var(--font-mono, inherit);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: currentColor;
+  padding: 0.1875rem 0.4375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}

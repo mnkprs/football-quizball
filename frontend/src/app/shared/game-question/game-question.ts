@@ -6,12 +6,10 @@ import {
   computed,
   signal,
   effect,
-  HostListener,
   ElementRef,
   inject,
 } from '@angular/core';
-import { CommonModule, NgOptimizedImage } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { CommonModule } from '@angular/common';
 import { LanguageService } from '../../core/language.service';
 import { ParticleBurstService } from '../../core/particle-burst.service';
 import { FeedbackService } from '../../core/feedback.service';
@@ -23,6 +21,15 @@ import { GqChrome2pComponent } from './chrome/gq-chrome-2p.component';
 import { GqFiftyFiftyCtaComponent } from './extras/gq-fifty-fifty-cta.component';
 import { GqArmedBannerComponent } from './extras/gq-armed-banner.component';
 import { GqReportFooterComponent } from './extras/gq-report-footer.component';
+import { GqLoadingBodyComponent } from './extras/gq-loading-body.component';
+
+import { BodyMcComponent } from './bodies/body-mc/body-mc.component';
+import { BodyClassicComponent } from './bodies/body-classic/body-classic.component';
+import { BodyLogoComponent } from './bodies/body-logo/body-logo.component';
+import { BodyHolComponent } from './bodies/body-hol/body-hol.component';
+import { BodyPlayerIdComponent } from './bodies/body-player-id/body-player-id.component';
+import { BodyGuessScoreComponent } from './bodies/body-guess-score/body-guess-score.component';
+import { BodyTop5Component } from './bodies/body-top-5/body-top-5.component';
 
 import type {
   CareerEntry,
@@ -64,8 +71,6 @@ export type {
   standalone: true,
   imports: [
     CommonModule,
-    FormsModule,
-    NgOptimizedImage,
     QuestionRevealComponent,
     GqChromeSoloComponent,
     GqChromeDuelComponent,
@@ -73,6 +78,14 @@ export type {
     GqFiftyFiftyCtaComponent,
     GqArmedBannerComponent,
     GqReportFooterComponent,
+    GqLoadingBodyComponent,
+    BodyMcComponent,
+    BodyClassicComponent,
+    BodyLogoComponent,
+    BodyHolComponent,
+    BodyPlayerIdComponent,
+    BodyGuessScoreComponent,
+    BodyTop5Component,
   ],
   templateUrl: './game-question.html',
   styleUrl: './game-question.css',
@@ -96,7 +109,7 @@ export class GameQuestionComponent {
     requestAnimationFrame(() => {
       if (correct) {
         const el = this.elRef.nativeElement.querySelector(
-          '.gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct',
+          '.so-bm__option--correct, .so-bc__input--correct, .gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct',
         );
         this.particles.burst(el ?? undefined);
       } else {
@@ -118,7 +131,7 @@ export class GameQuestionComponent {
     setTimeout(() => v.remove(), 600);
   }
 
-  // ─── INPUTS ───────────────────────────────────────────────────
+  // ─── INPUTS (public API — unchanged from prior shell) ────────
   mode = input.required<GameMode>();
   question = input.required<QuestionData | null>();
   currentPlayer = input<PlayerInfo | null>(null);
@@ -138,18 +151,14 @@ export class GameQuestionComponent {
   /** Team names for LOGO_QUIZ searchable select. */
   teamNames = input<string[]>([]);
 
-  // ─── NEW: chrome-dispatch inputs (all optional) ───────────────
-  // When opponent + currentPlayer are both present for duel/2p, the new
-  // canvas-aligned chrome mounts; otherwise the legacy inline chrome
-  // renders (mayhem/news/blitz, or any call site that hasn't wired
-  // opponent yet).
+  // Chrome-dispatch inputs (all optional).
   opponent = input<PlayerInfo | null>(null);
   qIndex = input<number | null>(null);
   qTotal = input<number | null>(null);
   streak = input<number>(0);
   opponentFlash = input<boolean>(false);
 
-  // ─── OUTPUTS ──────────────────────────────────────────────────
+  // ─── OUTPUTS (public API — unchanged) ─────────────────────────
   answerSubmitted = output<string>();
   optionSelected = output<string>();
   nextClicked = output<void>();
@@ -163,9 +172,9 @@ export class GameQuestionComponent {
   closeClicked = output<void>();
 
   // ─── LOCAL STATE ──────────────────────────────────────────────
-  textAnswer = '';
-  top5Answer = '';
-  selectedOption = signal<string | null>(null);
+  // Body components own their own input state; the shell only tracks
+  // search-query state (so we can filter `teamNames` for body-logo's
+  // [suggestions] / [showSuggestions] inputs).
   transitioning = signal(false);
   entering = signal(false);
   logoSearchQuery = signal('');
@@ -216,6 +225,21 @@ export class GameQuestionComponent {
     this.reportDisabled() ? 'cooldown' : 'idle',
   );
 
+  /**
+   * Options to gray out in body-mc for 50/50 lifeline integration.
+   * Currently always empty — the legacy inline 50-50 picker handles
+   * lifeline selection. Once host call sites migrate to the new pattern
+   * (host computes the 2 wrong options and passes them here), the inline
+   * picker can be removed.
+   */
+  hiddenOptions = computed<string[]>(() => []);
+
+  /** Top-5 "stop early & bank" button shows when 4/5 are filled and not complete. */
+  top5CanBank = computed<boolean>(() => {
+    const s = this.top5State();
+    return !!s && !s.complete && s.filledCount === 4;
+  });
+
   modeColor = computed(() => {
     switch (this.mode()) {
       case 'mayhem': return '#ff6b2b';
@@ -248,61 +272,56 @@ export class GameQuestionComponent {
     return (left / total) * 100;
   });
 
-  needsEnglishHint = computed(() => {
-    const cat = this.questionCategory();
-    return ['PLAYER_ID', 'LOGO_QUIZ', 'TOP_5', 'GUESS_SCORE'].includes(cat);
-  });
-
   showReportButton = computed(() => {
     return !!this.question() && this.mode() !== 'mayhem' && this.mode() !== 'news';
   });
 
-  // ─── COMPUTED (reveal) ────────────────────────────────────────
-  optionClass = (option: string): string => {
-    const base = 'gq__option-btn';
-    const revealing = this.reveal();
-    const result = this.revealResult();
-    const selected = this.selectedOption();
-
-    if (!revealing || !result) {
-      if (selected === option) return `${base} gq__option-btn--selected`;
-      return base;
-    }
-
-    const isCorrectAnswer = option === result.correct_answer;
-    const isUserChoice = option === (result.user_answer ?? selected);
-
-    if (result.correct && isCorrectAnswer) return `${base} gq__option-btn--correct`;
-    if (!result.correct && isUserChoice) return `${base} gq__option-btn--wrong-chosen`;
-    if (!result.correct && isCorrectAnswer) return `${base} gq__option-btn--correct-revealed`;
-    if (revealing) return `${base} gq__option-btn--dimmed`;
-    return base;
-  };
-
   // ─── METHODS ──────────────────────────────────────────────────
-  submitTextAnswer(): void {
-    const answer = this.textAnswer.trim();
-    if (!answer) return;
-    this.answerSubmitted.emit(answer);
-    // Don't clear textAnswer — keep visible during reveal.
-  }
+  // Body components emit their own local state changes; the shell forwards
+  // category-specific events upward, applying minimal adapter logic where
+  // the body's API differs from the shell's public output shape.
 
-  selectOption(option: string): void {
+  /** body-mc's `(optionTapped)` — re-emit as `optionSelected`. */
+  onOptionTapped(option: string): void {
     if (this.reveal()) return;
     this.feedback.tapLight();
-    if (this.interactionMode() === 'blitz') {
-      this.optionSelected.emit(option);
-      return;
-    }
-    this.selectedOption.set(option);
     this.optionSelected.emit(option);
+  }
+
+  /** body-{classic, logo, player-id}'s `(submit)` — re-emit as `answerSubmitted`. */
+  onTextSubmit(value: string): void {
+    this.answerSubmitted.emit(value);
+  }
+
+  /**
+   * body-guess-score's `(submit)` emits a structured ScoreAnswer
+   * `{home, away}`. Backwards-compat with the existing string-based
+   * `answerSubmitted`: serialize as "H-A" so call sites that haven't
+   * migrated still work.
+   */
+  onGuessScoreSubmit(score: ScoreAnswer): void {
+    this.answerSubmitted.emit(`${score.home}-${score.away}`);
+  }
+
+  /** body-top-5's `(bank)` — re-emit as `top5StopEarly`. */
+  onTop5Bank(): void {
+    this.top5StopEarly.emit();
+  }
+
+  /** body-hol's `(pick)` — re-emit as `holAnswered`. */
+  onHolPick(direction: 'higher' | 'lower'): void {
+    this.holAnswered.emit(direction);
+  }
+
+  /** body-{logo, player-id}'s `(queryChange)` — drives the suggestion filter. */
+  onLogoSearchInput(value: string): void {
+    this.logoSearchQuery.set(value);
+    this.logoDropdownOpen.set(value.trim().length >= 2);
   }
 
   onNextClicked(): void {
     this.transitioning.set(true);
     setTimeout(() => {
-      this.selectedOption.set(null);
-      this.textAnswer = '';
       this.logoSearchQuery.set('');
       this.logoDropdownOpen.set(false);
       this.transitioning.set(false);
@@ -310,41 +329,6 @@ export class GameQuestionComponent {
       this.nextClicked.emit();
       setTimeout(() => this.entering.set(false), 300);
     }, 150);
-  }
-
-  onLogoSearchInput(value: string): void {
-    this.textAnswer = value;
-    this.logoSearchQuery.set(value);
-    this.logoDropdownOpen.set(value.trim().length >= 2);
-  }
-
-  selectTeam(team: string): void {
-    this.textAnswer = team;
-    this.logoSearchQuery.set(team);
-    this.logoDropdownOpen.set(false);
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement;
-    if (!target.closest('.gq__logo-select-wrap')) {
-      this.logoDropdownOpen.set(false);
-    }
-  }
-
-  submitHol(choice: 'higher' | 'lower'): void {
-    this.holAnswered.emit(choice);
-  }
-
-  submitTop5Guess(): void {
-    const guess = this.top5Answer.trim();
-    if (!guess) return;
-    this.top5Guessed.emit(guess);
-    this.top5Answer = '';
-  }
-
-  onStopTop5Early(): void {
-    this.top5StopEarly.emit();
   }
 
   onUseLifeline(): void {
