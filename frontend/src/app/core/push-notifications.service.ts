@@ -107,6 +107,13 @@ export class PushNotificationsService {
 
     try {
       const { FirebaseMessaging } = await this.load();
+      await FirebaseMessaging.subscribeToTopic({ topic: 'all-users' });
+    } catch (err) {
+      this.logCapacitorError('subscribeToTopic:all-users', err);
+    }
+
+    try {
+      const { FirebaseMessaging } = await this.load();
       await FirebaseMessaging.addListener('tokenReceived', async (event) => {
         if (event.token) await this.registerToken(event.token);
       });

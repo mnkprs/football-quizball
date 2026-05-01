@@ -24,6 +24,7 @@ export interface DailyMetadata {
   count: number;
   resetsAt: string;
   publishedAt: string | null;
+  headline: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

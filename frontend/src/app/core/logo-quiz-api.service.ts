@@ -31,6 +31,23 @@ export interface LogoAnswerResponse {
   rejected_too_fast?: boolean;
 }
 
+/**
+ * Anonymous (signed-out) free pool entry. Returned by GET /api/logo-quiz/anon-pool
+ * with answers + image URLs baked in so the client can play the 100 free logos
+ * entirely offline (no ELO, no leaderboard, no achievements for anon sessions).
+ */
+export interface LogoAnonPoolEntry {
+  id: string;
+  difficulty: 'EASY' | 'HARD';
+  correct_answer: string;
+  image_url: string;
+  hard_image_url: string;
+  original_image_url: string;
+  league: string;
+  country: string;
+  slug: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LogoQuizApiService {
   private http = inject(HttpClient);
@@ -39,6 +56,8 @@ export class LogoQuizApiService {
 
   /** Cached team names list (loaded once, shared across subscribers). */
   private teamNames$: Observable<string[]> | null = null;
+  /** Cached anon free pool (one network call per app session). */
+  private anonPool$: Observable<LogoAnonPoolEntry[]> | null = null;
 
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
@@ -86,5 +105,15 @@ export class LogoQuizApiService {
         .pipe(shareReplay(1));
     }
     return this.teamNames$;
+  }
+
+  /** Public 100-logo pool for signed-out solo play. Cached for the app session. */
+  getAnonPool(): Observable<LogoAnonPoolEntry[]> {
+    if (!this.anonPool$) {
+      this.anonPool$ = this.http
+        .get<LogoAnonPoolEntry[]>(`${this.base}/anon-pool`)
+        .pipe(shareReplay(1));
+    }
+    return this.anonPool$;
   }
 }

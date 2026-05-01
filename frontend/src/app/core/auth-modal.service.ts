@@ -13,15 +13,33 @@ export type AuthOpenReason =
   | 'save-score'        // Post-game prompt to save result
   | 'session-expired';  // 401 from API mid-session
 
+/**
+ * Optional payload threaded through with the open() call. Used by the modal to
+ * render a concrete preview of what the user is about to lock in (score, verdict)
+ * — loss-aversion framing for save-score / play-solo gates after the warm-up quiz.
+ */
+export interface AuthOpenContext {
+  score?: number;
+  total?: number;
+  verdict?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthModalService {
   isOpen = signal(false);
   reason = signal<AuthOpenReason>('default');
+  /** Cleared on every open() call that omits context, and on close(). Stops
+   *  stale score previews from bleeding across unrelated modal opens. */
+  context = signal<AuthOpenContext | null>(null);
 
-  open(reason: AuthOpenReason = 'default'): void {
+  open(reason: AuthOpenReason = 'default', context: AuthOpenContext | null = null): void {
     this.reason.set(reason);
+    this.context.set(context);
     this.isOpen.set(true);
   }
 
-  close(): void { this.isOpen.set(false); }
+  close(): void {
+    this.isOpen.set(false);
+    this.context.set(null);
+  }
 }

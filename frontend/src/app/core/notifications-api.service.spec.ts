@@ -37,7 +37,7 @@ describe('NotificationsApiService — frontend-synthesized notification timestam
     dailyApi = TestBed.inject(DailyApiService) as jasmine.SpyObj<DailyApiService>;
 
     // Daily metadata returns 0 by default so these tests focus on the news path.
-    dailyApi.getMetadata.and.returnValue(of<DailyMetadata>({ count: 0, resetsAt: '', publishedAt: null }));
+    dailyApi.getMetadata.and.returnValue(of<DailyMetadata>({ count: 0, resetsAt: '', publishedAt: null, headline: null }));
   });
 
   it('uses round_created_at as the news notification createdAt (happy path)', async () => {

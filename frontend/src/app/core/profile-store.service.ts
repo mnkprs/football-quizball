@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, Injector, inject, signal, computed, effect } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { firstValueFrom, filter } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -12,6 +12,7 @@ export class ProfileStore {
   private soloApi = inject(SoloApiService);
   private blitzApi = inject(BlitzApiService);
   private router = inject(Router);
+  private injector = inject(Injector);
 
   readonly profile = signal<LeaderboardEntry | null>(null);
   readonly blitzStats = signal<{ bestScore: number; totalGames: number; rank: number | null } | null>(null);
@@ -38,6 +39,11 @@ export class ProfileStore {
   readonly xpProgressPct = computed(() => xpProgressPct(this.xp(), this.level()));
   readonly xpToNextLevel = computed(() => xpToNextLevel(this.xp(), this.level()));
 
+  /** Tracks which user id the cached profile belongs to, so a different
+   *  account signing in (after a sign-out) invalidates the stale snapshot
+   *  instead of being short-circuited by the `loaded` guard. */
+  private loadedForUserId: string | null = null;
+
   constructor() {
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -45,6 +51,29 @@ export class ProfileStore {
     ).subscribe(() => {
       if (this.auth.isLoggedIn()) this.refresh();
     });
+
+    // React to identity changes: clear on sign-out, refetch when a different
+    // user signs in (e.g. account-switching). Without this the top-nav keeps
+    // showing the previous account's username/level until a manual refresh.
+    effect(() => {
+      const userId = this.auth.user()?.id ?? null;
+      if (userId === this.loadedForUserId) return;
+      this.resetState();
+      if (userId) {
+        this.loadedForUserId = userId;
+        void this._fetch();
+      }
+    }, { injector: this.injector });
+  }
+
+  private resetState(): void {
+    this.profile.set(null);
+    this.blitzStats.set(null);
+    this.duelStats.set(null);
+    this.sessionDelta.set(0);
+    this.correctStreak.set(0);
+    this.loaded = false;
+    this.loadedForUserId = null;
   }
 
   async loadProfile(): Promise<void> {
@@ -59,6 +88,7 @@ export class ProfileStore {
   private async _fetch(): Promise<void> {
     const userId = this.auth.user()?.id;
     if (!userId) return;
+    this.loadedForUserId = userId;
     this.loading.set(true);
     this.error.set(false);
     try {
@@ -66,6 +96,10 @@ export class ProfileStore {
         firstValueFrom(this.soloApi.getProfile(userId)).catch(() => null),
         firstValueFrom(this.blitzApi.getMyStats()).catch(() => null),
       ]);
+      // Guard against account-switch races: if the signed-in user changed
+      // while the network call was in flight, discard these stale results
+      // rather than overwriting the new user's (possibly already-loaded) data.
+      if (userId !== this.auth.user()?.id) return;
       if (profileRes?.profile) {
         this.profile.set(profileRes.profile);
         this.sessionDelta.set((profileRes as any).session_elo_delta ?? 0);

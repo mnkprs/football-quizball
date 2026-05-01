@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal, effect } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom, catchError, of } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -15,9 +15,24 @@ export class NotificationsApiService {
   private readonly auth = inject(AuthService);
   private readonly newsApi = inject(NewsApiService);
   private readonly dailyApi = inject(DailyApiService);
+  private readonly injector = inject(Injector);
   private readonly base = `${environment.apiUrl}/api/notifications`;
 
   readonly unreadCount = signal(0);
+
+  /** User id whose unread count is currently cached, so account switches
+   *  trigger a refresh instead of leaving the previous user's badge value. */
+  private loadedForUserId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const userId = this.auth.user()?.id ?? null;
+      if (userId === this.loadedForUserId) return;
+      this.loadedForUserId = userId;
+      this.unreadCount.set(0);
+      if (userId) void this.refreshUnreadCount();
+    }, { injector: this.injector });
+  }
 
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
@@ -152,6 +167,7 @@ export class NotificationsApiService {
       this.unreadCount.set(0);
       return;
     }
+    const userId = this.auth.user()?.id ?? null;
 
     try {
       const [backendResult, frontendNotifs] = await Promise.all([
@@ -162,6 +178,9 @@ export class NotificationsApiService {
         ),
         this.buildFrontendNotifications(),
       ]);
+
+      // Discard stale results if the user switched accounts mid-request.
+      if (userId !== (this.auth.user()?.id ?? null)) return;
 
       const frontendUnread = frontendNotifs.filter((n) => !n.read).length;
       this.unreadCount.set((backendResult?.count ?? 0) + frontendUnread);

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, Injector, inject, signal, computed, effect } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 export class ProService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
+  private injector = inject(Injector);
   private base = `${environment.apiUrl}/api/subscription`;
 
   readonly isPro = signal(false);
@@ -50,6 +51,34 @@ export class ProService {
 
   private inflight: Promise<void> | null = null;
   private blockTicker?: ReturnType<typeof setInterval>;
+  /** User id whose Pro status is currently cached. Lets us detect account
+   *  switches (sign-out → sign-in as different user) and clear stale state
+   *  so the previous user's Pro/duel-quota signals don't bleed across. */
+  private loadedForUserId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const userId = this.auth.user()?.id ?? null;
+      if (userId === this.loadedForUserId) return;
+      this.resetState();
+      if (userId) {
+        this.loadedForUserId = userId;
+        void this.loadStatus();
+      }
+    }, { injector: this.injector });
+  }
+
+  private resetState(): void {
+    this.isPro.set(false);
+    this.trialBattleRoyaleUsed.set(0);
+    this.dailyDuelsRemaining.set(1);
+    this.duelQueueBlockedUntil.set(null);
+    this.purchaseType.set(null);
+    this.subscriptionExpiresAt.set(null);
+    this.stopBlockTicker();
+    this.inflight = null;
+    this.loadedForUserId = null;
+  }
 
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
@@ -69,6 +98,9 @@ export class ProService {
   }
 
   private async doLoadStatus(): Promise<void> {
+    const userId = this.auth.user()?.id;
+    if (!userId) return;
+    this.loadedForUserId = userId;
     try {
       const status = await firstValueFrom(
         this.http.get<{
@@ -83,6 +115,8 @@ export class ProService {
           { headers: this.headers() },
         ),
       );
+      // Discard stale results if the user switched accounts mid-request.
+      if (userId !== this.auth.user()?.id) return;
       this.isPro.set(status.is_pro);
       this.trialBattleRoyaleUsed.set(status.trial_battle_royale_used ?? 0);
       this.dailyDuelsRemaining.set(status.daily_duels_remaining ?? 1);

@@ -100,6 +100,11 @@ export class AuthService {
     CapacitorApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
         void this.supabase.auth.startAutoRefresh().catch(() => undefined);
+        // Pick up out-of-band changes to the user object — the most common is
+        // `email_confirmed_at` flipping after the user taps the verify link
+        // in their mail app. Without this, the verify-email banner would
+        // stay on screen until the JWT next refreshed (~1h).
+        void this.refreshUser();
       } else {
         void this.supabase.auth.stopAutoRefresh().catch(() => undefined);
       }
@@ -108,13 +113,60 @@ export class AuthService {
     });
   }
 
-  async signUpWithEmail(email: string, password: string): Promise<void> {
-    const { error } = await this.supabase.auth.signUp({
+  /**
+   * Returns the resulting session if Supabase auto-signed the user in.
+   * Two ways `session` can be non-null here:
+   *   1. The Supabase project has email-confirmation disabled.
+   *   2. The user was already signed in (rare; we don't open the modal then).
+   * When `session` is null the caller MUST treat the outcome as ambiguous —
+   * it could be "verification email sent" OR Supabase's anti-enumeration
+   * response for a duplicate email. The UI copy should not assume "account
+   * created" in either case.
+   *
+   * The `_session` / `_user` signals are updated by `onAuthStateChange`
+   * (which fires synchronously inside `signUp` for sign-in events) — no
+   * manual signal writes here, otherwise we'd race the listener and risk
+   * stomping a fresher session if Supabase's timing ever shifts.
+   */
+  async signUpWithEmail(email: string, password: string): Promise<{ session: Session | null }> {
+    const { data, error } = await this.supabase.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: `${window.location.origin}/` },
     });
     if (error) throw error;
+    return { session: data.session };
+  }
+
+  /**
+   * Re-issues the signup confirmation email. Mirrors the original signUp's
+   * `emailRedirectTo` so the resent link behaves identically to the first one.
+   */
+  async resendVerificationEmail(email: string): Promise<void> {
+    const { error } = await this.supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/` },
+    });
+    if (error) throw error;
+  }
+
+  /**
+   * Force-refreshes the cached `user` from Supabase. The `email_confirmed_at`
+   * field flips to a timestamp once the user clicks the verification link in
+   * their mail app, but `onAuthStateChange` doesn't always fire when that
+   * happens out-of-band (separate app, separate tab). Call this on app
+   * foreground / after a successful resend so the verify-email banner
+   * disappears as soon as verification lands.
+   */
+  async refreshUser(): Promise<void> {
+    try {
+      const { data, error } = await this.supabase.auth.getUser();
+      if (error) return;
+      if (data.user) this._user.set(data.user);
+    } catch {
+      // Network blip — ignore; signal stays stale until next refresh.
+    }
   }
 
   async signInWithEmail(email: string, password: string): Promise<void> {

@@ -298,6 +298,10 @@ export const GameStore = signalStore(
       patchState(store, { doubleArmed: true });
     },
 
+    disarmDouble(): void {
+      patchState(store, { doubleArmed: false });
+    },
+
     async useLifeline(): Promise<void> {
       const gameId = store.gameId();
       const questionId = store.currentQuestionId();
