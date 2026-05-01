@@ -75,7 +75,6 @@
   padding: 0.625rem 0.75rem;
   border-radius: 0.625rem;
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
-  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
   transition: background 240ms, box-shadow 240ms;
 
   &--filled {
@@ -160,7 +159,6 @@
   border-radius: 0.75rem;
   border: 0;
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
-  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
   color: var(--color-foreground);
   font-family: var(--font-body, inherit);
   font-size: 0.9375rem;

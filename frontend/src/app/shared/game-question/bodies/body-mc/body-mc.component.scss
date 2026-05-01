@@ -6,7 +6,6 @@
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
   border-radius: 1rem;
   padding: 1.125rem 1.125rem;
-  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
   margin-bottom: 0.875rem;
 }
 
@@ -38,7 +37,6 @@
   text-align: left;
   background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
   color: var(--color-foreground);
-  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
   transition: background 180ms, box-shadow 180ms, transform 120ms;
   font: inherit;
 
