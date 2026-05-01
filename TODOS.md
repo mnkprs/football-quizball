@@ -201,3 +201,25 @@ Read these before reopening to understand what was removed and why.
 ### Depends on
 - Production telemetry on logo duel retention by hour-of-day
 - 4+ weeks of widget data
+
+---
+
+## [PENDING] Top-5 turn_state lost-update race in submitTop5Guess
+
+**Source:** `/review` 2026-05-01 (surfaced while reviewing the proximity-filter fix that touched this same function)
+**Trigger:** Any user-reported "lost a wrong-guess" or "wrongCount disagreed with the chip list" support ticket; or before any feature that lets two clients write `top5Progress` concurrently (e.g. shared spectator input, mid-question observer-to-player promotion).
+
+### What
+`backend/src/online-game/online-game.service.ts:761-769` writes `turn_state.top5Progress` back to Postgres without any optimistic-lock guard. Compare to the answer-submission CAS at line 645 (`.eq('current_player_index', myIndex)`) — that one is protected. Two concurrent guesses from the same user (double-tap, network retry, lost ack) read the same `progress` snapshot, both compute their fill/wrong-guess append, and the second write silently overwrites the first.
+
+### Why
+Pre-existing pattern, not introduced by the proximity-filter PR — but the diff modified this exact function so it's now in the line of sight. Same-user double-submit is the realistic failure mode (concurrent writes from different users are blocked by `assertMyTurn`). Symptom: a wrong guess that should have counted toward the 2-strike limit gets dropped, or a correct fill is silently overwritten by a later wrong guess.
+
+### Recommended fix
+Add `.eq('updated_at', row.updated_at)` to the `update().eq('id', gameId)` chain at line 761-769, then on `error || !data` retry by re-fetching the row and re-applying the matcher. The matcher is pure — re-running it against the updated `filledSlots` produces the right answer (the new skip-filled fallback handles the "Inter Milan was just filled by my own previous request" case correctly).
+
+### Why not now
+Out-of-scope for the game-question component refactor branch. Race window is narrow (single user, request retry collision). Fixing requires retry-loop scaffolding the matcher itself doesn't need.
+
+### Depends on
+- Nothing structural. Can ship anytime.
