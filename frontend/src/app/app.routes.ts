@@ -14,7 +14,7 @@ const fullRoutes: Routes = [
       { path: 'mayhem', loadComponent: () => import('./features/mayhem-mode/mayhem-mode').then(m => m.MayhemModeComponent) },
       { path: 'solo', loadComponent: () => import('./features/solo/solo').then(m => m.SoloComponent) },
       { path: 'blitz', loadComponent: () => import('./features/blitz/blitz').then(m => m.BlitzComponent) },
-      { path: 'logo-quiz', loadComponent: () => import('./features/logo-quiz/logo-quiz').then(m => m.LogoQuizComponent), canActivate: [authGuard] },
+      { path: 'logo-quiz', loadComponent: () => import('./features/logo-quiz/logo-quiz').then(m => m.LogoQuizComponent) },
       { path: 'daily', loadComponent: () => import('./features/daily/daily').then(m => m.DailyComponent) },
       { path: 'leaderboard', loadComponent: () => import('./features/leaderboard/leaderboard').then(m => m.LeaderboardComponent) },
       { path: 'notifications', loadComponent: () => import('./features/notifications/notifications').then(m => m.NotificationsComponent), canActivate: [authGuard] },
@@ -24,16 +24,18 @@ const fullRoutes: Routes = [
       { path: 'profile/achievements', loadComponent: () => import('./features/profile-achievements/profile-achievements').then(m => m.ProfileAchievementsComponent), canActivate: [authGuard] },
       { path: 'profile/history', loadComponent: () => import('./features/profile-history/profile-history').then(m => m.ProfileHistoryComponent), canActivate: [authGuard] },
       { path: 'profile/:userId', loadComponent: () => import('./features/profile/profile').then(m => m.ProfileComponent), canActivate: [authGuard] },
-      { path: 'duel', loadComponent: () => import('./features/duel/duel-lobby').then(m => m.DuelLobbyComponent), canActivate: [authGuard] },
-      { path: 'battle-royale', canActivate: [authGuard], loadComponent: () => import('./features/battle-royale/battle-royale-lobby').then(m => m.BattleRoyaleLobbyComponent) },
+      { path: 'duel', loadComponent: () => import('./features/duel/duel-lobby').then(m => m.DuelLobbyComponent) },
+      { path: 'battle-royale', loadComponent: () => import('./features/battle-royale/battle-royale-lobby').then(m => m.BattleRoyaleLobbyComponent) },
       { path: 'analytics', canActivate: [authGuard], loadComponent: () => import('./features/analytics/analytics').then(m => m.AnalyticsComponent) },
       // /game lives inside the shell so the lobby (setup phase) gets bottom-nav.
       // GameComponent's own effect() toggles hideBottomNav + showTopNavBar based
       // on phase — chrome shows during setup, hides during loading/board/question/result/finished.
       { path: 'game', loadComponent: () => import('./features/game/game').then(m => m.GameComponent) },
+      // Online 1v1 lobby lives inside the shell so it gets the top-nav + bottom-nav chrome
+      // (matches duel/battle-royale lobbies). The actual play route sits outside the shell.
+      { path: 'online-game', loadComponent: () => import('./features/online-game/online-lobby').then(m => m.OnlineLobbyComponent) },
     ],
   },
-  { path: 'online-game', canActivate: [authGuard], loadComponent: () => import('./features/online-game/online-lobby').then(m => m.OnlineLobbyComponent) },
   { path: 'online-game/:id', canActivate: [authGuard], loadComponent: () => import('./features/online-game/online-play').then(m => m.OnlinePlayComponent) },
   { path: 'join/:code', loadComponent: () => import('./features/online-game/join-invite').then(m => m.JoinInviteComponent) },
   { path: 'duel/:id', canActivate: [authGuard], loadComponent: () => import('./features/duel/duel-play').then(m => m.DuelPlayComponent) },

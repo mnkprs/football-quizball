@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, signal, effect, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Injector, OnInit, OnDestroy, signal, effect, afterNextRender, ChangeDetectionStrategy } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
@@ -21,11 +21,14 @@ import { ForceUpdateBannerComponent } from './shared/force-update-banner/force-u
 import { LevelUpOverlayComponent } from './shared/level-up-overlay/level-up-overlay';
 import { TierPromotionOverlayComponent } from './shared/tier-promotion-overlay/tier-promotion-overlay';
 import { OfflineBannerComponent } from './shared/offline-banner/offline-banner';
+import { VerifyEmailBannerComponent } from './shared/verify-email-banner/verify-email-banner';
 import { App as CapacitorApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { PlatformService } from './core/platform.service';
 import { CrashlyticsService } from './core/crashlytics.service';
 import { ParticleBurstService } from './core/particle-burst.service';
+import { BackButtonService } from './core/back-button.service';
+import { KeyboardLayoutService } from './core/keyboard-layout.service';
 
 @Component({
   selector: 'app-root',
@@ -33,7 +36,7 @@ import { ParticleBurstService } from './core/particle-burst.service';
   // NOTE: Modal/overlay components below are referenced inside @defer blocks in
   // app.html. Angular's compiler detects @defer-only usage and code-splits them
   // out of the initial bundle automatically — they must remain in `imports:`.
-  imports: [RouterOutlet, DonateModalComponent, AuthModalComponent, UsernameModalComponent, AchievementUnlockModalComponent, ToastComponent, NgOptimizedImage, ForceUpdateBannerComponent, LevelUpOverlayComponent, TierPromotionOverlayComponent, OfflineBannerComponent],
+  imports: [RouterOutlet, DonateModalComponent, AuthModalComponent, UsernameModalComponent, AchievementUnlockModalComponent, ToastComponent, NgOptimizedImage, ForceUpdateBannerComponent, LevelUpOverlayComponent, TierPromotionOverlayComponent, OfflineBannerComponent, VerifyEmailBannerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +57,9 @@ export class App implements OnInit, OnDestroy {
   private platform = inject(PlatformService);
   private crashlytics = inject(CrashlyticsService);
   private particles = inject(ParticleBurstService);
+  private backButton = inject(BackButtonService);
+  private keyboardLayout = inject(KeyboardLayoutService);
+  private injector = inject(Injector);
   isAdminRoute = signal(false);
   private lastUsernameCheckUserId: string | null = null;
 
@@ -112,6 +118,7 @@ export class App implements OnInit, OnDestroy {
     void this.adService.initialize();
     void this.updateService.check();
     this.registerDeepLinkListener();
+    void this.backButton.register();
     this.isAdminRoute.set(this.router.url.startsWith('/admin'));
     this.navSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
@@ -130,6 +137,7 @@ export class App implements OnInit, OnDestroy {
     this.initSplash();
     this.scheduleIdlePrewarm();
     this.configureNativeKeyboard();
+    this.keyboardLayout.init();
   }
 
   /**
@@ -223,6 +231,13 @@ export class App implements OnInit, OnDestroy {
 
   private splashHidden = false;
   private splashBackstopTimer?: ReturnType<typeof setTimeout>;
+  private splashMinDisplayTimer?: ReturnType<typeof setTimeout>;
+  private splashFirstRendered = false;
+  /** Minimum time the native splash stays visible after launch so it's
+   *  actually perceptible to the user (a flash <300ms reads as "no splash"). */
+  private static readonly NATIVE_SPLASH_MIN_MS = 1200;
+  private readonly splashStartedAt = Date.now();
+
   private hideNativeSplashOnce(): void {
     if (this.splashHidden) return;
     this.splashHidden = true;
@@ -230,17 +245,41 @@ export class App implements OnInit, OnDestroy {
       clearTimeout(this.splashBackstopTimer);
       this.splashBackstopTimer = undefined;
     }
+    if (this.splashMinDisplayTimer !== undefined) {
+      clearTimeout(this.splashMinDisplayTimer);
+      this.splashMinDisplayTimer = undefined;
+    }
     SplashScreen.hide({ fadeOutDuration: 400 }).catch(() => {
       // Plugin not registered (e.g. early dev build) — no-op.
     });
+  }
+
+  /** Hide once both first-render has happened AND the minimum display
+   *  window has elapsed. Either condition arriving last triggers the hide. */
+  private maybeHideNativeSplash(): void {
+    if (!this.splashFirstRendered) return;
+    const elapsed = Date.now() - this.splashStartedAt;
+    const remaining = App.NATIVE_SPLASH_MIN_MS - elapsed;
+    if (remaining <= 0) {
+      this.hideNativeSplashOnce();
+      return;
+    }
+    if (this.splashMinDisplayTimer !== undefined) return;
+    this.splashMinDisplayTimer = setTimeout(() => {
+      this.splashMinDisplayTimer = undefined;
+      this.hideNativeSplashOnce();
+    }, remaining);
   }
 
   /**
    * Splash handoff strategy:
    * - Native (iOS/Android): Capacitor's SplashScreen plugin covers the launch
    *   through first paint. We hide the web CSS splash immediately (would only
-   *   duplicate the native splash) and hide the Capacitor splash on the next
-   *   tick, once Angular has rendered the root view.
+   *   duplicate the native splash) and hide the Capacitor splash only after
+   *   BOTH (a) Angular's first render has flushed (afterNextRender) AND
+   *   (b) a minimum display window has elapsed so the splash is actually
+   *   perceptible. Without the min-display gate the splash flashes away
+   *   in <100ms on warm starts and reads as "no splash shown".
    *   `launchAutoHide` is `false` in capacitor.config.ts so the native splash
    *   stays up until we explicitly hide it — avoiding a white flash on cold
    *   starts that exceed launchShowDuration. A 4s backstop hides it anyway
@@ -251,9 +290,13 @@ export class App implements OnInit, OnDestroy {
   private initSplash(): void {
     if (this.platform.isNative) {
       this.showSplash.set(false);
-      // Defer to the next tick so the first Angular render happens before
-      // the native splash fades out — avoids a white flash.
-      queueMicrotask(() => this.hideNativeSplashOnce());
+      // Hide only after Angular has actually painted. afterNextRender fires
+      // after the next change-detection + browser paint, so the WebView has
+      // real pixels behind the splash before we fade it out.
+      afterNextRender(() => {
+        this.splashFirstRendered = true;
+        this.maybeHideNativeSplash();
+      }, { injector: this.injector });
       // Backstop: force-hide after 4s in case first render never completes
       // (matches launchShowDuration in capacitor.config.ts). Cleared by
       // hideNativeSplashOnce on the success path and by ngOnDestroy if the
@@ -280,9 +323,14 @@ export class App implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    void this.backButton.unregister();
     if (this.splashBackstopTimer !== undefined) {
       clearTimeout(this.splashBackstopTimer);
       this.splashBackstopTimer = undefined;
+    }
+    if (this.splashMinDisplayTimer !== undefined) {
+      clearTimeout(this.splashMinDisplayTimer);
+      this.splashMinDisplayTimer = undefined;
     }
     this.firstGestureCleanup?.();
     this.firstGestureCleanup = undefined;

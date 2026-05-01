@@ -3,6 +3,12 @@
   max-width: var(--app-max-width);
   margin: 0 auto;
   background: var(--mat-sys-surface);
+  /* When the soft keyboard is up, KeyboardLayoutService writes the keyboard
+     height into --app-kb-height. Padding the container by that amount makes
+     the page taller than the visible viewport, so users can scroll down to
+     reveal anything the keyboard now overlaps (the native iOS pattern). */
+  padding-bottom: var(--app-kb-height, 0px);
+  transition: padding-bottom 0.2s ease-out;
 }
 .app-container--full {
   max-width: none;

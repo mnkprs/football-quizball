@@ -29,6 +29,7 @@
     [class.shell-main--no-top-pad]="isHome() || shellUi.showTopNavBar()"
     [class.shell-main--no-bottom-pad]="shellUi.hideBottomNav()"
     soPullToRefresh
+    soTabSwipe
   >
     <router-outlet />
   </main>
@@ -45,7 +46,7 @@
           <span class="bottom-nav__label">{{ lang.t()[tab.labelKey] }}</span>
         </a>
       }
-      @if (!pro.isPro()) {
+      @if (auth.isLoggedIn() && !pro.isPro()) {
         <button
           class="bottom-nav__coffee pressable"
           aria-label="Upgrade to Pro"

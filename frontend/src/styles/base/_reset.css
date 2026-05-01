@@ -6,6 +6,17 @@
   box-sizing: border-box;
 }
 
+/* iOS double-tap-to-zoom prevention.
+   Without this, double-tapping non-interactive areas (e.g. the empty strip
+   below the bottom-nav, around the home indicator) triggers WKWebView's
+   double-tap zoom. The visual viewport then stays offset/scaled after the
+   user navigates to another route — header + safe-area + pull-to-refresh
+   indicator visibly slide into view from the top. `manipulation` disables
+   double-tap zoom while preserving pinch-to-zoom (user-scalable=yes). */
+html, body {
+  touch-action: manipulation;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

@@ -12,6 +12,7 @@ import { RefreshService } from '../../core/refresh.service';
 import { QueueStateService } from '../../core/queue-state.service';
 import { PushNotificationsService } from '../../core/push-notifications.service';
 import { SoPullToRefreshDirective } from '../../shared/directives/so-pull-to-refresh.directive';
+import { SoTabSwipeDirective } from '../../shared/directives/so-tab-swipe.directive';
 
 export interface NavTab {
   labelKey: 'navHome' | 'navCasual' | 'navInvite' | 'navLeaderboard' | 'navRank' | 'navProfile';
@@ -31,6 +32,7 @@ export interface NavTab {
     TopNavComponent,
     SoQueueWidgetComponent,
     SoPullToRefreshDirective,
+    SoTabSwipeDirective,
   ],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
@@ -38,7 +40,7 @@ export interface NavTab {
 })
 export class ShellComponent implements OnInit, OnDestroy {
   private router = inject(Router);
-  private auth = inject(AuthService);
+  auth = inject(AuthService);
   lang = inject(LanguageService);
   pro = inject(ProService);
   shellUi = inject(ShellUiService);

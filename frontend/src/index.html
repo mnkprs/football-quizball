@@ -21,6 +21,10 @@
   <meta name="twitter:image" content="https://football-quizball.vercel.app/stepover-logo-white-bg.png">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="stepover-logo-white-bg.png">
+  <!-- Preload the 2-Player game stadium backdrop so cold-install game entry
+       doesn't flash the dark fallback color. fetchpriority=low keeps it from
+       competing with home-screen LCP. -->
+  <link rel="preload" as="image" type="image/webp" href="game-bg.webp" fetchpriority="low">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=JetBrains+Mono:wght@400;600&amp;family=Lexend:wght@400;500;600;700&amp;family=Space+Grotesk:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&amp;display=swap" rel="stylesheet">
@@ -33,6 +37,81 @@
   <link rel="manifest" href="manifest.webmanifest">
   <!-- iOS Safari smart-banner. Placeholder app-id="XXXXXXXX" renders as a no-op; replace with real App Store ID (matching environment.stores.appStoreId) on launch day. -->
   <meta name="apple-itunes-app" content="app-id=XXXXXXXX">
+  <!--
+    Structured data (schema.org / JSON-LD).
+    StepOver is a native iOS/Android app; the web surface is a marketing landing page only.
+    LAUNCH-DAY TODOs (search for "TODO-LAUNCH"):
+      - Replace iOS App Store ID placeholder (XXXXXXXX) — must match environment.stores.appStoreId and the apple-itunes-app meta above.
+      - Replace Android Play Store package placeholder (com.stepover.app) with the real package name.
+      - Add real social profile URLs to Organization.sameAs once accounts exist.
+      - Once you have store reviews, add aggregateRating to each MobileApplication node (do NOT fabricate).
+  -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://football-quizball.vercel.app/#organization",
+        "name": "StepOver",
+        "url": "https://football-quizball.vercel.app",
+        "logo": "https://football-quizball.vercel.app/stepover-logo-white-bg.png",
+        "email": "support@stepover.app",
+        "sameAs": []
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://football-quizball.vercel.app/#website",
+        "url": "https://football-quizball.vercel.app",
+        "name": "StepOver",
+        "description": "Football trivia, head-to-head. Duel friends, climb ELO, master the badges.",
+        "publisher": { "@id": "https://football-quizball.vercel.app/#organization" }
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://football-quizball.vercel.app/#app-ios",
+        "name": "StepOver — Football Trivia",
+        "operatingSystem": "iOS",
+        "applicationCategory": "GameApplication",
+        "applicationSubCategory": "TriviaGame",
+        "description": "Test your football knowledge with StepOver — solo ranked, blitz, daily challenges, and multiplayer trivia modes. Climb the ELO leaderboard.",
+        "image": "https://football-quizball.vercel.app/stepover-logo-white-bg.png",
+        "url": "https://football-quizball.vercel.app",
+        "installUrl": "https://apps.apple.com/app/idXXXXXXXX",
+        "publisher": { "@id": "https://football-quizball.vercel.app/#organization" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "sameAs": [
+          "https://football-quizball.vercel.app/#app-android"
+        ]
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://football-quizball.vercel.app/#app-android",
+        "name": "StepOver — Football Trivia",
+        "operatingSystem": "Android",
+        "applicationCategory": "GameApplication",
+        "applicationSubCategory": "TriviaGame",
+        "description": "Test your football knowledge with StepOver — solo ranked, blitz, daily challenges, and multiplayer trivia modes. Climb the ELO leaderboard.",
+        "image": "https://football-quizball.vercel.app/stepover-logo-white-bg.png",
+        "url": "https://football-quizball.vercel.app",
+        "installUrl": "https://play.google.com/store/apps/details?id=com.stepover.app",
+        "publisher": { "@id": "https://football-quizball.vercel.app/#organization" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "sameAs": [
+          "https://football-quizball.vercel.app/#app-ios"
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <app-root></app-root>
