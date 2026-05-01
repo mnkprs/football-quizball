@@ -1,44 +1,82 @@
 <div class="gq" [class]="'gq--' + mode()" [class.gq--transitioning]="transitioning()" [class.gq--entering]="entering()" [style.--mode-color]="modeColor()">
 
-  <!-- Header bar: mode badge, difficulty, points, optional timer -->
-  <div class="gq__header">
-    <div class="gq__header-left">
-      <span class="gq__mode-badge">{{ modeBadgeLabel() }}</span>
-      @if (question()?.difficulty) {
-        <span class="gq__difficulty" [class]="difficultyClass()">
-          {{ question()?.difficulty }}
-        </span>
-      }
-    </div>
-    <div class="gq__header-right">
-      @if (showPoints() && question()?.points) {
-        <span class="gq__points">{{ question()?.points }}<small>pts</small></span>
-      }
-      @if (timeLeft() !== null && timeLeft()! >= 0) {
-        <div class="gq__timer" [class.gq__timer--low]="timeLeft()! <= 10" [class.gq__timer--critical]="timeLeft()! <= 5">
-          <span class="gq__timer-value">{{ timeLeft() }}s</span>
-          <div class="gq__timer-bar">
-            <div class="gq__timer-fill" [style.--progress]="timerPercent() / 100"></div>
-          </div>
+  <!-- Mode-specific chrome dispatcher.
+       solo/duel/2p mount the canvas-aligned chrome components; mayhem,
+       news, blitz (and any 2p/duel call site that hasn't wired the
+       `opponent` input yet) fall through to the legacy inline chrome. -->
+  @switch (chromeMode()) {
+    @case ('solo') {
+      <gq-chrome-solo
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 0"
+        [streak]="streak()"
+        [eloChange]="eloChange()"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        [difficulty]="question()?.difficulty ?? null"
+        (closed)="onClosed()" />
+    }
+    @case ('duel') {
+      <gq-chrome-duel
+        [you]="currentPlayer()!"
+        [opponent]="opponent()!"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 10"
+        [opponentFlash]="opponentFlash()"
+        (closed)="onClosed()" />
+    }
+    @case ('2p') {
+      <gq-chrome-2p
+        [currentPlayer]="currentPlayer()!"
+        [opponent]="opponent()!"
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 10"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        (closed)="onClosed()" />
+    }
+    @default {
+      <!-- Legacy inline chrome — mayhem / news / blitz / unwired 2p -->
+      <div class="gq__header">
+        <div class="gq__header-left">
+          <span class="gq__mode-badge">{{ modeBadgeLabel() }}</span>
+          @if (question()?.difficulty) {
+            <span class="gq__difficulty" [class]="difficultyClass()">
+              {{ question()?.difficulty }}
+            </span>
+          }
+        </div>
+        <div class="gq__header-right">
+          @if (showPoints() && question()?.points) {
+            <span class="gq__points">{{ question()?.points }}<small>pts</small></span>
+          }
+          @if (timeLeft() !== null && timeLeft()! >= 0) {
+            <div class="gq__timer" [class.gq__timer--low]="timeLeft()! <= 10" [class.gq__timer--critical]="timeLeft()! <= 5">
+              <span class="gq__timer-value">{{ timeLeft() }}s</span>
+              <div class="gq__timer-bar">
+                <div class="gq__timer-fill" [style.--progress]="timerPercent() / 100"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (currentPlayer() && is2Player()) {
+        <div class="gq__player-indicator">
+          <span class="gq__player-dot" [class]="'gq__player-dot--p' + (currentPlayer()!.index + 1)"></span>
+          <span class="gq__player-name">{{ currentPlayer()!.name }}</span>
+          <span class="gq__player-turn">{{ lang.t().yourTurn }}</span>
         </div>
       }
-    </div>
-  </div>
 
-  <!-- Player turn indicator (multiplayer only) -->
-  @if (currentPlayer() && is2Player()) {
-    <div class="gq__player-indicator">
-      <span class="gq__player-dot" [class]="'gq__player-dot--p' + (currentPlayer()!.index + 1)"></span>
-      <span class="gq__player-name">{{ currentPlayer()!.name }}</span>
-      <span class="gq__player-turn">{{ lang.t().yourTurn }}</span>
-    </div>
-  }
-
-  <!-- Progress bar -->
-  @if (progressPercent() !== null) {
-    <div class="gq__progress" role="progressbar" aria-label="Question progress" aria-valuemin="0" [attr.aria-valuenow]="progressPercent()" [attr.aria-valuemax]="100">
-      <div class="gq__progress-fill" [style.--progress]="progressPercent()! / 100"></div>
-    </div>
+      @if (progressPercent() !== null) {
+        <div class="gq__progress" role="progressbar" aria-label="Question progress" aria-valuemin="0" [attr.aria-valuenow]="progressPercent()" [attr.aria-valuemax]="100">
+          <div class="gq__progress-fill" [style.--progress]="progressPercent()! / 100"></div>
+        </div>
+      }
+    }
   }
 
   <!-- Question content - category-specific rendering -->
@@ -69,18 +107,16 @@
     }
   </div>
 
-  <!-- 2x Armed indicator -->
+  <!-- 2× armed banner — extracted into <gq-armed-banner> -->
   @if (doubleArmed()) {
-    <div class="gq__double-armed">
-      <span>2x ARMED</span>
-    </div>
+    <gq-armed-banner />
   }
 
-  <!-- 50-50 lifeline -->
+  <!-- 50-50 lifeline CTA — extracted into <gq-fifty-fifty-cta>.
+       The picker (showing the two reduced options) stays inline below
+       since it has bespoke wiring against fiftyFiftyOptions(). -->
   @if (showLifeline() && !fiftyFiftyOptions()) {
-    <button class="gq__lifeline-btn" (click)="onUseLifeline()">
-      Use 50-50 (reduces to 1 pt)
-    </button>
+    <gq-fifty-fifty-cta [disabled]="submitting()" (used)="onUseLifeline()" />
   }
   @if (fiftyFiftyOptions()?.length) {
     <div class="gq__fifty-fifty">
@@ -93,11 +129,11 @@
     </div>
   }
 
-  <!-- Report problem button -->
+  <!-- Report footer — extracted into <gq-report-footer>; the legacy
+       boolean `reportDisabled` is bridged through the `reportState`
+       computed (idle | cooldown). -->
   @if (showReportButton()) {
-    <button class="gq__report-btn" (click)="onReport()" [disabled]="reportDisabled()">
-      {{ reportDisabled() ? lang.t().reportCooldown : lang.t().reportProblem }}
-    </button>
+    <gq-report-footer [state]="reportState()" (reported)="onReport()" />
   }
 </div>
 

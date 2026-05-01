@@ -103,11 +103,13 @@
         [reportDisabled]="reportDisabled()"
         [reveal]="revealing()"
         [revealResult]="revealResultData()"
+        [streak]="currentStreak()"
         (answerSubmitted)="submitAnswer($event)"
         (optionSelected)="submitAnswer($event)"
         (holAnswered)="submitAnswer($event)"
         (reportClicked)="reportQuestion()"
         (nextClicked)="nextQuestion()"
+        (closeClicked)="endSession()"
       />
       @if (revealing()) {
         <app-primary-btn

@@ -1,0 +1,60 @@
+:host { display: block; }
+
+.gq-ff {
+  margin: 0 1rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 0 0 1px var(--color-border, rgba(255, 255, 255, 0.06));
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.gq-ff__badge {
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: 0.8125rem;
+  color: var(--gq-accent, var(--color-accent));
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--gq-accent, var(--color-accent)) 15%, transparent);
+  letter-spacing: 0.04em;
+}
+
+.gq-ff__copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.gq-ff__line {
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  line-height: 1.35;
+}
+
+.gq-ff__cost {
+  font-size: 0.6875rem;
+  color: var(--color-foreground-muted, #6b7a8d);
+}
+
+.gq-ff__btn {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 0;
+  background: var(--gq-accent, var(--color-accent));
+  color: #fff;
+  font-family: var(--font-display, inherit);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: filter var(--duration-normal, 180ms);
+
+  &:hover:not(:disabled) { filter: brightness(1.08); }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
