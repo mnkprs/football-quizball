@@ -23,6 +23,35 @@ Top-5 now accepts qualifier-word inputs the single-answer matcher always support
 ### Changed — Tightened PLAYER_ID fuzzy guard on short last names
 
 The PLAYER_ID matcher previously matched fuzzy on last names of any length, so `"Lo"` matched `"Mo Li"`. The unified engine now requires last-name length > 4 for the fuzzy-last tier, eliminating a class of false positives. Existing fuzzy matches on real players (`"Mesdi"` → `"Lionel Messi"`, etc.) unaffected.
+## [0.10.0.38] - 2026-05-01
+
+### Added — Canvas-aligned `<app-game-question>` shell
+
+The question screen is now a single component with a chrome dispatcher and per-category bodies. Mode-specific chrome (solo / duel / 2P) mounts based on `mode()` + presence of `currentPlayer` / `opponent`; legacy modes (mayhem / news / blitz) keep working through a fallback chrome. New per-category bodies — `body-mc`, `body-classic`, `body-logo`, `body-hol`, `body-player-id`, `body-guess-score`, `body-top-5` — own their own input state and reveal UI. Extras (`gq-armed-banner`, `gq-fifty-fifty-cta`, `gq-report-footer`, `gq-loading-body`) wire in independently. The `/game` 2P phase board now consumes the same shell.
+
+### Added — `scoringMode` input on solo chrome
+
+`<gq-chrome-solo>` accepts `[scoringMode]` ('elo' | 'points'). Suffix on the per-question delta now switches between `ELO +12` and `PTS +12`. The shell derives it from `mode()` automatically — `2p-*` and `mayhem` get `'points'`, everything else stays `'elo'`. Default preserves the historical "ELO" rendering for callers that don't pass it.
+
+### Changed — Question-screen design tokens + No-Line Rule
+
+Every body component now renders typography, mode tints, and surfaces from the unified `--gq-*` token set instead of inline hardcoded values. Applied DESIGN.md's No-Line Rule across the shell + bodies (no decorative dividers; hierarchy comes from spacing + scale). Question-text typography unified across categories so HIGHER_OR_LOWER, 50-50, and TOP_5 read with the same weight + scale. The 50-50 CTA copy and HOL fallback strings are now consistent.
+
+### Changed — body-player-id + chrome-solo polish
+
+`body-player-id` now renders `question.image_url` when present. Chrome-solo's EXPERT difficulty maps to the `--hard` tier so the visual escalation matches the difficulty band.
+
+### Fixed — body-top-5 wrong-guess tracking
+
+`@for` over `wrongGuesses` now tracks by `$index` instead of `w.name`. Duplicate wrong guesses no longer dedupe in the DOM, so the visible chip count matches `livesLeft`.
+
+### Removed — Dead CSS + unused imports
+
+Trimmed dead styles in `game-question.css` and dropped imports that the canvas-aligned refactor made unreachable.
+
+### Documentation — Question screen tokens
+
+Document the new `--gq-*` design tokens (typography, mode tints, surfaces) under a dedicated DESIGN.md section so every body component speaks the same vocabulary.
 
 ## [0.10.0.37] - 2026-04-28
 

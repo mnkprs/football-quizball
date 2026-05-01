@@ -1,0 +1,133 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { QuestionRevealComponent } from '../../../question-reveal/question-reveal';
+import type { QuestionData, RevealResult } from '../../game-question.types';
+
+type RevealMark = 'correct' | 'wrong' | 'correct-revealed' | null;
+
+/**
+ * <so-body-mc> — multiple-choice body.
+ *
+ *   <so-body-mc
+ *     [question]="q"
+ *     [reveal]="reveal()"
+ *     [revealResult]="result()"
+ *     [submitting]="submitting()"
+ *     [blitzMode]="false"
+ *     [hiddenOptions]="fiftyFiftyHidden()"
+ *     (optionTapped)="pick($event)"
+ *     (nextClicked)="next()"
+ *   />
+ *
+ * Question card · 2–4 lettered option buttons · post-answer reveal block.
+ *
+ * Reveal labels match the canvas exactly:
+ *   • correct pick           → "CORRECT"
+ *   • wrong pick             → "YOUR PICK"
+ *   • un-picked correct      → "ANSWER"
+ *
+ * `hiddenOptions` removes options consumed by 50/50 — the shell passes
+ * the two wrong options it cleared so this body stays category-pure.
+ */
+@Component({
+  selector: 'so-body-mc',
+  standalone: true,
+  imports: [QuestionRevealComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
+  template: `
+    <div class="so-bm__card">
+      <h2 class="so-bm__text">{{ question().question_text }}</h2>
+    </div>
+
+    <div class="so-bm__options" role="radiogroup">
+      @for (option of visibleOptions(); track option; let i = $index) {
+        <button type="button"
+                class="so-bm__option"
+                [class]="optionClass(option)"
+                (click)="selectOption(option)"
+                [disabled]="submitting() || reveal()"
+                [attr.aria-label]="'Option ' + letter(i) + ': ' + option"
+                role="radio"
+                [attr.aria-checked]="selected() === option">
+          <span class="so-bm__letter">{{ letter(i) }}</span>
+          <span class="so-bm__label">{{ option }}</span>
+
+          @switch (revealMark(option)) {
+            @case ('correct') {
+              <span class="so-bm__chip so-bm__chip--correct">CORRECT</span>
+            }
+            @case ('wrong') {
+              <span class="so-bm__chip so-bm__chip--wrong">YOUR PICK</span>
+            }
+            @case ('correct-revealed') {
+              <span class="so-bm__chip so-bm__chip--answer">ANSWER</span>
+            }
+          }
+        </button>
+      }
+    </div>
+
+    @if (reveal() && revealResult(); as r) {
+      <app-question-reveal
+        renderMode="options"
+        [correct]="r.correct"
+        [correctAnswer]="r.correct_answer"
+        [explanation]="r.explanation"
+        [eloChange]="r.score_change ?? r.elo_change"
+        (nextClicked)="nextClicked.emit()"/>
+    }
+  `,
+  styleUrl: './body-mc.component.scss',
+})
+export class BodyMcComponent {
+  readonly question = input.required<QuestionData>();
+  readonly reveal = input<boolean>(false);
+  readonly revealResult = input<RevealResult | null>(null);
+  readonly submitting = input<boolean>(false);
+  /** Tap fires upward immediately without a local "selected" pending state. */
+  readonly blitzMode = input<boolean>(false);
+  /** Options removed by 50/50 — filtered out before render. */
+  readonly hiddenOptions = input<string[]>([]);
+
+  readonly optionTapped = output<string>();
+  readonly nextClicked = output<void>();
+
+  readonly selected = signal<string | null>(null);
+
+  readonly visibleOptions = computed<string[]>(() => {
+    const all = this.question().options ?? [];
+    const hidden = new Set(this.hiddenOptions());
+    return all.filter(o => !hidden.has(o));
+  });
+
+  letter(i: number): string { return 'ABCD'[i] ?? String(i + 1); }
+
+  revealMark(option: string): RevealMark {
+    if (!this.reveal()) return null;
+    const r = this.revealResult();
+    if (!r) return null;
+    const isCorrectAnswer = option === r.correct_answer;
+    const isUserChoice = option === (r.user_answer ?? this.selected());
+    if (r.correct && isCorrectAnswer) return 'correct';
+    if (!r.correct && isUserChoice) return 'wrong';
+    if (!r.correct && isCorrectAnswer) return 'correct-revealed';
+    return null;
+  }
+
+  optionClass(option: string): string {
+    const mark = this.revealMark(option);
+    if (mark === 'correct')          return 'so-bm__option--correct';
+    if (mark === 'wrong')            return 'so-bm__option--wrong';
+    if (mark === 'correct-revealed') return 'so-bm__option--answer';
+    if (this.reveal())                return 'so-bm__option--dimmed';
+    return this.selected() === option ? 'so-bm__option--selected' : '';
+  }
+
+  selectOption(option: string): void {
+    if (this.reveal() || this.submitting()) return;
+    if (!this.blitzMode()) this.selected.set(option);
+    this.optionTapped.emit(option);
+  }
+
+  resetSelection(): void { this.selected.set(null); }
+}

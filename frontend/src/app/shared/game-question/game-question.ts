@@ -1,87 +1,94 @@
-import { Component, ChangeDetectionStrategy, input, output, computed, signal, effect, HostListener, ElementRef } from '@angular/core';
-import { CommonModule, NgOptimizedImage } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  input,
+  output,
+  computed,
+  signal,
+  effect,
+  ElementRef,
+  inject,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { LanguageService } from '../../core/language.service';
 import { ParticleBurstService } from '../../core/particle-burst.service';
 import { FeedbackService } from '../../core/feedback.service';
-import { QuestionRevealComponent } from '../question-reveal/question-reveal';
-// FeedbackService is retained only for the no-op tap* haptic stubs called below.
-import { inject } from '@angular/core';
+// QuestionRevealComponent is mounted by individual bodies, not the shell —
+// each body's template imports it directly so the reveal renders inline
+// alongside the body's own input/state.
 
-export type GameMode = 'solo' | '2p-local' | '2p-online' | 'mayhem' | 'news' | 'blitz';
+import { GqChromeSoloComponent } from './chrome/gq-chrome-solo.component';
+import { GqChromeDuelComponent } from './chrome/gq-chrome-duel.component';
+import { GqChrome2pComponent } from './chrome/gq-chrome-2p.component';
+import { GqFiftyFiftyCtaComponent } from './extras/gq-fifty-fifty-cta.component';
+import { GqArmedBannerComponent } from './extras/gq-armed-banner.component';
+import { GqReportFooterComponent } from './extras/gq-report-footer.component';
+// gq-loading-body is shipped via the barrel for host-side use; the shell
+// template doesn't render a full-screen loading body itself (per-body
+// inline `submitting` states cover between-question disabling).
 
-export type InteractionMode = 'standard' | 'blitz';
+import { BodyMcComponent } from './bodies/body-mc/body-mc.component';
+import { BodyClassicComponent } from './bodies/body-classic/body-classic.component';
+import { BodyLogoComponent } from './bodies/body-logo/body-logo.component';
+import { BodyHolComponent } from './bodies/body-hol/body-hol.component';
+import { BodyPlayerIdComponent } from './bodies/body-player-id/body-player-id.component';
+import { BodyGuessScoreComponent } from './bodies/body-guess-score/body-guess-score.component';
+import { BodyTop5Component } from './bodies/body-top-5/body-top-5.component';
 
-export interface RevealResult {
-  correct: boolean;
-  correct_answer: string;
-  user_answer?: string;
-  elo_change?: number;
-  elo_after?: number;
-  explanation?: string;
-  timed_out?: boolean;
-  original_image_url?: string;
-}
+import type {
+  CareerEntry,
+  GameMode,
+  HolMeta,
+  InteractionMode,
+  MatchMeta,
+  PlayerInfo,
+  QuestionCategory,
+  QuestionData,
+  QuestionDifficulty,
+  ReportState,
+  RevealResult,
+  ScoreAnswer,
+  ScoringMode,
+  Top5State,
+} from './game-question.types';
 
-export type QuestionCategory =
-  | 'CLASSIC'
-  | 'PLAYER_ID'
-  | 'LOGO_QUIZ'
-  | 'WHO_AM_I'
-  | 'HIGHER_OR_LOWER'
-  | 'TOP_5'
-  | 'GUESS_SCORE'
-  | string;
-
-export type QuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD' | string;
-
-export interface CareerEntry {
-  club: string;
-  from: string;
-  to: string;
-  is_loan?: boolean;
-}
-
-export interface MatchMeta {
-  competition: string;
-  date: string;
-  home_team: string;
-  away_team: string;
-}
-
-export interface Top5State {
-  filledCount: number;
-  wrongCount: number;
-  filledSlots: Array<{ name: string; stat: string } | null>;
-  wrongGuesses: Array<{ name: string }>;
-  complete: boolean;
-  won: boolean;
-}
-
-export interface PlayerInfo {
-  name: string;
-  index: number;
-}
-
-export interface QuestionData {
-  question_id?: string;
-  id?: string;
-  category?: QuestionCategory;
-  difficulty?: QuestionDifficulty;
-  question_text: string;
-  image_url?: string;
-  options?: string[];
-  career_path?: CareerEntry[];
-  match_meta?: MatchMeta;
-  points?: number;
-  fifty_fifty_hint?: string;
-  source_url?: string;
-}
+// Re-export so existing call sites importing types from this module keep working.
+export type {
+  CareerEntry,
+  GameMode,
+  HolMeta,
+  InteractionMode,
+  MatchMeta,
+  PlayerInfo,
+  QuestionCategory,
+  QuestionData,
+  QuestionDifficulty,
+  ReportState,
+  RevealResult,
+  ScoreAnswer,
+  ScoringMode,
+  Top5State,
+} from './game-question.types';
 
 @Component({
   selector: 'app-game-question',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgOptimizedImage, QuestionRevealComponent],
+  imports: [
+    CommonModule,
+    GqChromeSoloComponent,
+    GqChromeDuelComponent,
+    GqChrome2pComponent,
+    GqFiftyFiftyCtaComponent,
+    GqArmedBannerComponent,
+    GqReportFooterComponent,
+    BodyMcComponent,
+    BodyClassicComponent,
+    BodyLogoComponent,
+    BodyHolComponent,
+    BodyPlayerIdComponent,
+    BodyGuessScoreComponent,
+    BodyTop5Component,
+  ],
   templateUrl: './game-question.html',
   styleUrl: './game-question.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,11 +100,9 @@ export class GameQuestionComponent {
   private elRef = inject(ElementRef);
 
   // Fire particles on correct reveal, vignette on wrong.
-  // Side-effects are deferred via rAF so the option's --correct/--wrong-chosen
-  // class change paints on the next frame BEFORE we run heavy work (canvas
-  // alloc, large box-shadow vignette).
-  // First-reveal cold-start is the slowest path; on subsequent reveals the cost
-  // is negligible but the deferral is still correct.
+  // Side-effects deferred via rAF so the option's --correct/--wrong-chosen
+  // class change paints on the next frame BEFORE we run heavy work
+  // (canvas alloc, large box-shadow vignette).
   private revealEffect = effect(() => {
     const revealing = this.reveal();
     const result = this.revealResult();
@@ -105,7 +110,9 @@ export class GameQuestionComponent {
     const correct = result.correct;
     requestAnimationFrame(() => {
       if (correct) {
-        const el = this.elRef.nativeElement.querySelector('.gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct');
+        const el = this.elRef.nativeElement.querySelector(
+          '.so-bm__option--correct, .so-bc__input--correct, .gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct',
+        );
         this.particles.burst(el ?? undefined);
       } else {
         this.flashVignette();
@@ -126,7 +133,7 @@ export class GameQuestionComponent {
     setTimeout(() => v.remove(), 600);
   }
 
-  // ─── INPUTS ───────────────────────────────────────────────────
+  // ─── INPUTS (public API — unchanged from prior shell) ────────
   mode = input.required<GameMode>();
   question = input.required<QuestionData | null>();
   currentPlayer = input<PlayerInfo | null>(null);
@@ -143,8 +150,17 @@ export class GameQuestionComponent {
   interactionMode = input<InteractionMode>('standard');
   reveal = input<boolean>(false);
   revealResult = input<RevealResult | null>(null);
+  /** Team names for LOGO_QUIZ searchable select. */
+  teamNames = input<string[]>([]);
 
-  // ─── OUTPUTS ──────────────────────────────────────────────────
+  // Chrome-dispatch inputs (all optional).
+  opponent = input<PlayerInfo | null>(null);
+  qIndex = input<number | null>(null);
+  qTotal = input<number | null>(null);
+  streak = input<number>(0);
+  opponentFlash = input<boolean>(false);
+
+  // ─── OUTPUTS (public API — unchanged) ─────────────────────────
   answerSubmitted = output<string>();
   optionSelected = output<string>();
   nextClicked = output<void>();
@@ -154,14 +170,13 @@ export class GameQuestionComponent {
   lifelineUsed = output<void>();
   fiftyFiftySelected = output<string>();
   reportClicked = output<void>();
-
-  /** Team names for LOGO_QUIZ searchable select. */
-  teamNames = input<string[]>([]);
+  /** ✕/← button on the new chrome — host can show a confirm dialog or pop. */
+  closeClicked = output<void>();
 
   // ─── LOCAL STATE ──────────────────────────────────────────────
-  textAnswer = '';
-  top5Answer = '';
-  selectedOption = signal<string | null>(null);
+  // Body components own their own input state; the shell only tracks
+  // search-query state (so we can filter `teamNames` for body-logo's
+  // [suggestions] / [showSuggestions] inputs).
   transitioning = signal(false);
   entering = signal(false);
   logoSearchQuery = signal('');
@@ -172,24 +187,94 @@ export class GameQuestionComponent {
     const query = this.logoSearchQuery().toLowerCase().trim();
     const names = this.teamNames();
     if (!query || query.length < 2) return [];
-    return names.filter(n => n.toLowerCase().includes(query)).slice(0, 8);
+    return names.filter((n) => n.toLowerCase().includes(query)).slice(0, 8);
   });
 
   // ─── COMPUTED ─────────────────────────────────────────────────
   questionCategory = computed(() => this.question()?.category ?? 'CLASSIC');
 
-  is2Player = computed(() => this.mode() === '2p-local' || this.mode() === '2p-online');
+  is2Player = computed(
+    () => this.mode() === '2p-local' || this.mode() === '2p-online',
+  );
 
+  /**
+   * Mode-specific chrome dispatcher. Returns the canvas-aligned chrome
+   * variant to mount, or null when we should fall back to the inline
+   * legacy chrome (mayhem/news/blitz, or any 2p/duel call site that
+   * hasn't wired the `opponent` input yet).
+   */
+  chromeMode = computed<'solo' | 'duel' | '2p' | null>(() => {
+    const m = this.mode();
+    if (m === 'solo') return 'solo';
+    if (m === 'duel') {
+      return this.currentPlayer() && this.opponent() ? 'duel' : null;
+    }
+    if (m === '2p-local' || m === '2p-online') {
+      return this.currentPlayer() && this.opponent() ? '2p' : null;
+    }
+    return null;
+  });
+
+  /** Bridge legacy `elo_change` → new `score_change` for chrome's eloChange display. */
+  eloChange = computed<number | null>(() => {
+    const r = this.revealResult();
+    if (!r) return null;
+    return r.score_change ?? r.elo_change ?? null;
+  });
+
+  /**
+   * Derived scoring suffix for the chrome's per-question delta label.
+   * `2p-local` / `2p-online` / `mayhem` award POINTS, not ELO; everything
+   * else (solo / duel / news / blitz / fallback) is ELO. Chrome variants
+   * that don't render a per-question delta (chrome-duel, chrome-2p) ignore
+   * this — only chrome-solo currently consumes it.
+   */
+  scoringMode = computed<ScoringMode>(() => {
+    const m = this.mode();
+    return m === '2p-local' || m === '2p-online' || m === 'mayhem'
+      ? 'points'
+      : 'elo';
+  });
+
+  /** Bridge legacy `reportDisabled` boolean → ReportState machine for the new footer. */
+  reportState = computed<ReportState>(() =>
+    this.reportDisabled() ? 'cooldown' : 'idle',
+  );
+
+  /**
+   * Options to gray out in body-mc for 50/50 lifeline integration.
+   * Currently always empty — the legacy inline 50-50 picker handles
+   * lifeline selection. Once host call sites migrate to the new pattern
+   * (host computes the 2 wrong options and passes them here), the inline
+   * picker can be removed.
+   */
+  hiddenOptions = computed<string[]>(() => []);
+
+  /** Top-5 "stop early & bank" button shows when 4/5 are filled and not complete. */
+  top5CanBank = computed<boolean>(() => {
+    const s = this.top5State();
+    return !!s && !s.complete && s.filledCount === 4;
+  });
+
+  /**
+   * Mode-tinted accent surfaced as `--mode-color` on the shell root.
+   * Returns CSS var() expressions so ops can override the per-mode tints
+   * via tokens.css (e.g. `--gq-mode-color-default: var(--color-accent)`)
+   * without a code change. Hex fallbacks preserve the canvas-mock visuals
+   * when the override tokens are absent — see PRODUCT.md for the planned
+   * shift to iOS Blue (#007AFF) as the single brand accent.
+   */
   modeColor = computed(() => {
     switch (this.mode()) {
-      case 'mayhem': return '#ff6b2b';
-      default: return '#ccff00';
+      case 'mayhem': return 'var(--gq-mode-color-mayhem, #ff6b2b)';
+      default: return 'var(--gq-mode-color-default, #ccff00)';
     }
   });
 
   modeBadgeLabel = computed(() => {
     switch (this.mode()) {
       case 'solo': return 'SOLO';
+      case 'duel': return 'DUEL';
       case 'mayhem': return 'MAYHEM';
       case 'news': return 'NEWS';
       case '2p-local': return '2P LOCAL';
@@ -211,104 +296,63 @@ export class GameQuestionComponent {
     return (left / total) * 100;
   });
 
-  needsEnglishHint = computed(() => {
-    const cat = this.questionCategory();
-    return ['PLAYER_ID', 'LOGO_QUIZ', 'TOP_5', 'GUESS_SCORE'].includes(cat);
-  });
-
   showReportButton = computed(() => {
     return !!this.question() && this.mode() !== 'mayhem' && this.mode() !== 'news';
   });
 
-  // ─── COMPUTED (reveal) ────────────────────────────────────────
-  optionClass = (option: string): string => {
-    const base = 'gq__option-btn';
-    const revealing = this.reveal();
-    const result = this.revealResult();
-    const selected = this.selectedOption();
-
-    if (!revealing || !result) {
-      if (selected === option) return `${base} gq__option-btn--selected`;
-      return base;
-    }
-
-    const isCorrectAnswer = option === result.correct_answer;
-    const isUserChoice = option === (result.user_answer ?? selected);
-
-    if (result.correct && isCorrectAnswer) return `${base} gq__option-btn--correct`;
-    if (!result.correct && isUserChoice) return `${base} gq__option-btn--wrong-chosen`;
-    if (!result.correct && isCorrectAnswer) return `${base} gq__option-btn--correct-revealed`;
-    if (revealing) return `${base} gq__option-btn--dimmed`;
-    return base;
-  };
-
   // ─── METHODS ──────────────────────────────────────────────────
-  submitTextAnswer(): void {
-    const answer = this.textAnswer.trim();
-    if (!answer) return;
-    this.answerSubmitted.emit(answer);
-    // Don't clear textAnswer — keep it visible for reveal
-  }
+  // Body components emit their own local state changes; the shell forwards
+  // category-specific events upward, applying minimal adapter logic where
+  // the body's API differs from the shell's public output shape.
 
-  selectOption(option: string): void {
+  /** body-mc's `(optionTapped)` — re-emit as `optionSelected`. */
+  onOptionTapped(option: string): void {
     if (this.reveal()) return;
     this.feedback.tapLight();
-    if (this.interactionMode() === 'blitz') {
-      this.optionSelected.emit(option);
-      return;
-    }
-    this.selectedOption.set(option);
     this.optionSelected.emit(option);
+  }
+
+  /** body-{classic, logo, player-id}'s `(submit)` — re-emit as `answerSubmitted`. */
+  onTextSubmit(value: string): void {
+    this.answerSubmitted.emit(value);
+  }
+
+  /**
+   * body-guess-score's `(submit)` emits a structured ScoreAnswer
+   * `{home, away}`. Backwards-compat with the existing string-based
+   * `answerSubmitted`: serialize as "H-A" so call sites that haven't
+   * migrated still work.
+   */
+  onGuessScoreSubmit(score: ScoreAnswer): void {
+    this.answerSubmitted.emit(`${score.home}-${score.away}`);
+  }
+
+  /** body-top-5's `(bank)` — re-emit as `top5StopEarly`. */
+  onTop5Bank(): void {
+    this.top5StopEarly.emit();
+  }
+
+  /** body-hol's `(pick)` — re-emit as `holAnswered`. */
+  onHolPick(direction: 'higher' | 'lower'): void {
+    this.holAnswered.emit(direction);
+  }
+
+  /** body-{logo, player-id}'s `(queryChange)` — drives the suggestion filter. */
+  onLogoSearchInput(value: string): void {
+    this.logoSearchQuery.set(value);
+    this.logoDropdownOpen.set(value.trim().length >= 2);
   }
 
   onNextClicked(): void {
     this.transitioning.set(true);
     setTimeout(() => {
-      this.selectedOption.set(null);
-      this.textAnswer = '';
       this.logoSearchQuery.set('');
       this.logoDropdownOpen.set(false);
       this.transitioning.set(false);
       this.entering.set(true);
       this.nextClicked.emit();
-      // Clear entering class after animation completes
       setTimeout(() => this.entering.set(false), 300);
     }, 150);
-  }
-
-  onLogoSearchInput(value: string): void {
-    this.textAnswer = value;
-    this.logoSearchQuery.set(value);
-    this.logoDropdownOpen.set(value.trim().length >= 2);
-  }
-
-  selectTeam(team: string): void {
-    this.textAnswer = team;
-    this.logoSearchQuery.set(team);
-    this.logoDropdownOpen.set(false);
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement;
-    if (!target.closest('.gq__logo-select-wrap')) {
-      this.logoDropdownOpen.set(false);
-    }
-  }
-
-  submitHol(choice: 'higher' | 'lower'): void {
-    this.holAnswered.emit(choice);
-  }
-
-  submitTop5Guess(): void {
-    const guess = this.top5Answer.trim();
-    if (!guess) return;
-    this.top5Guessed.emit(guess);
-    this.top5Answer = '';
-  }
-
-  onStopTop5Early(): void {
-    this.top5StopEarly.emit();
   }
 
   onUseLifeline(): void {
@@ -321,5 +365,9 @@ export class GameQuestionComponent {
 
   onReport(): void {
     this.reportClicked.emit();
+  }
+
+  onClosed(): void {
+    this.closeClicked.emit();
   }
 }

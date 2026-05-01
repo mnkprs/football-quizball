@@ -1,87 +1,181 @@
 <div class="gq" [class]="'gq--' + mode()" [class.gq--transitioning]="transitioning()" [class.gq--entering]="entering()" [style.--mode-color]="modeColor()">
 
-  <!-- Header bar: mode badge, difficulty, points, optional timer -->
-  <div class="gq__header">
-    <div class="gq__header-left">
-      <span class="gq__mode-badge">{{ modeBadgeLabel() }}</span>
-      @if (question()?.difficulty) {
-        <span class="gq__difficulty" [class]="difficultyClass()">
-          {{ question()?.difficulty }}
-        </span>
-      }
-    </div>
-    <div class="gq__header-right">
-      @if (showPoints() && question()?.points) {
-        <span class="gq__points">{{ question()?.points }}<small>pts</small></span>
-      }
-      @if (timeLeft() !== null && timeLeft()! >= 0) {
-        <div class="gq__timer" [class.gq__timer--low]="timeLeft()! <= 10" [class.gq__timer--critical]="timeLeft()! <= 5">
-          <span class="gq__timer-value">{{ timeLeft() }}s</span>
-          <div class="gq__timer-bar">
-            <div class="gq__timer-fill" [style.--progress]="timerPercent() / 100"></div>
-          </div>
+  <!-- Mode-specific chrome dispatcher.
+       solo/duel/2p mount the canvas-aligned chrome components; mayhem,
+       news, blitz (and any 2p/duel call site that hasn't wired the
+       `opponent` input yet) fall through to the legacy inline chrome. -->
+  @switch (chromeMode()) {
+    @case ('solo') {
+      <gq-chrome-solo
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 0"
+        [streak]="streak()"
+        [eloChange]="eloChange()"
+        [scoringMode]="scoringMode()"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        [difficulty]="question()?.difficulty ?? null"
+        (closed)="onClosed()" />
+    }
+    @case ('duel') {
+      <gq-chrome-duel
+        [you]="currentPlayer()!"
+        [opponent]="opponent()!"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 10"
+        [opponentFlash]="opponentFlash()"
+        (closed)="onClosed()" />
+    }
+    @case ('2p') {
+      <gq-chrome-2p
+        [currentPlayer]="currentPlayer()!"
+        [opponent]="opponent()!"
+        [qIndex]="qIndex() ?? 1"
+        [qTotal]="qTotal() ?? 10"
+        [timer]="timeLeft()"
+        [totalTime]="totalTime()"
+        (closed)="onClosed()" />
+    }
+    @default {
+      <!-- Legacy inline chrome — mayhem / news / blitz / unwired 2p -->
+      <div class="gq__header">
+        <div class="gq__header-left">
+          <span class="gq__mode-badge">{{ modeBadgeLabel() }}</span>
+          @if (question()?.difficulty) {
+            <span class="gq__difficulty" [class]="difficultyClass()">
+              {{ question()?.difficulty }}
+            </span>
+          }
+        </div>
+        <div class="gq__header-right">
+          @if (showPoints() && question()?.points) {
+            <span class="gq__points">{{ question()?.points }}<small>pts</small></span>
+          }
+          @if (timeLeft() !== null && timeLeft()! >= 0) {
+            <div class="gq__timer" [class.gq__timer--low]="timeLeft()! <= 10" [class.gq__timer--critical]="timeLeft()! <= 5">
+              <span class="gq__timer-value">{{ timeLeft() }}s</span>
+              <div class="gq__timer-bar">
+                <div class="gq__timer-fill" [style.--progress]="timerPercent() / 100"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (currentPlayer() && is2Player()) {
+        <div class="gq__player-indicator">
+          <span class="gq__player-dot" [class]="'gq__player-dot--p' + (currentPlayer()!.index + 1)"></span>
+          <span class="gq__player-name">{{ currentPlayer()!.name }}</span>
+          <span class="gq__player-turn">{{ lang.t().yourTurn }}</span>
         </div>
       }
-    </div>
-  </div>
 
-  <!-- Player turn indicator (multiplayer only) -->
-  @if (currentPlayer() && is2Player()) {
-    <div class="gq__player-indicator">
-      <span class="gq__player-dot" [class]="'gq__player-dot--p' + (currentPlayer()!.index + 1)"></span>
-      <span class="gq__player-name">{{ currentPlayer()!.name }}</span>
-      <span class="gq__player-turn">{{ lang.t().yourTurn }}</span>
-    </div>
+      @if (progressPercent() !== null) {
+        <div class="gq__progress" role="progressbar" aria-label="Question progress" aria-valuemin="0" [attr.aria-valuenow]="progressPercent()" [attr.aria-valuemax]="100">
+          <div class="gq__progress-fill" [style.--progress]="progressPercent()! / 100"></div>
+        </div>
+      }
+    }
   }
 
-  <!-- Progress bar -->
-  @if (progressPercent() !== null) {
-    <div class="gq__progress" role="progressbar" aria-label="Question progress" aria-valuemin="0" [attr.aria-valuenow]="progressPercent()" [attr.aria-valuemax]="100">
-      <div class="gq__progress-fill" [style.--progress]="progressPercent()! / 100"></div>
-    </div>
-  }
-
-  <!-- Question content - category-specific rendering -->
+  <!-- Body slot — dispatches per category to the per-category body
+       components. Each body owns its own input state, reveal UI, and
+       autocomplete-pick handling; the shell only adapts events back to
+       its existing public outputs. -->
   <div class="gq__body">
-    @switch (questionCategory()) {
-      @case ('HIGHER_OR_LOWER') {
-        <ng-container *ngTemplateOutlet="holTemplate"></ng-container>
-      }
-      @case ('LOGO_QUIZ') {
-        <ng-container *ngTemplateOutlet="logoTemplate"></ng-container>
-      }
-      @case ('PLAYER_ID') {
-        <ng-container *ngTemplateOutlet="playerIdTemplate"></ng-container>
-      }
-      @case ('GUESS_SCORE') {
-        <ng-container *ngTemplateOutlet="guessScoreTemplate"></ng-container>
-      }
-      @case ('TOP_5') {
-        <ng-container *ngTemplateOutlet="top5Template"></ng-container>
-      }
-      @default {
-        @if (question()?.options?.length) {
-          <ng-container *ngTemplateOutlet="multipleChoiceTemplate"></ng-container>
-        } @else {
-          <ng-container *ngTemplateOutlet="textInputTemplate"></ng-container>
+    @if (question(); as q) {
+      @switch (questionCategory()) {
+        @case ('HIGHER_OR_LOWER') {
+          <so-body-hol
+            [question]="q"
+            [reveal]="reveal()"
+            [revealResult]="revealResult()"
+            [submitting]="submitting()"
+            (pick)="onHolPick($event)"
+            (nextClicked)="onNextClicked()" />
+        }
+        @case ('LOGO_QUIZ') {
+          <so-body-logo
+            [question]="q"
+            [reveal]="reveal()"
+            [revealResult]="revealResult()"
+            [submitting]="submitting()"
+            [suggestions]="filteredTeams()"
+            [showSuggestions]="logoDropdownOpen()"
+            (queryChange)="onLogoSearchInput($event)"
+            (submit)="onTextSubmit($event)"
+            (nextClicked)="onNextClicked()" />
+        }
+        @case ('PLAYER_ID') {
+          <so-body-player-id
+            [question]="q"
+            [reveal]="reveal()"
+            [revealResult]="revealResult()"
+            [submitting]="submitting()"
+            (submit)="onTextSubmit($event)"
+            (nextClicked)="onNextClicked()" />
+        }
+        @case ('GUESS_SCORE') {
+          <so-body-guess-score
+            [question]="q"
+            [reveal]="reveal()"
+            [revealResult]="revealResult()"
+            [submitting]="submitting()"
+            (submit)="onGuessScoreSubmit($event)"
+            (nextClicked)="onNextClicked()" />
+        }
+        @case ('TOP_5') {
+          <so-body-top-5
+            [question]="q"
+            [reveal]="reveal()"
+            [revealResult]="revealResult()"
+            [submitting]="submitting()"
+            [state]="top5State()!"
+            [canBank]="top5CanBank()"
+            (guess)="top5Guessed.emit($event)"
+            (bank)="onTop5Bank()"
+            (nextClicked)="onNextClicked()" />
+        }
+        @default {
+          @if (q.options?.length) {
+            <so-body-mc
+              [question]="q"
+              [reveal]="reveal()"
+              [revealResult]="revealResult()"
+              [submitting]="submitting()"
+              [blitzMode]="interactionMode() === 'blitz'"
+              [hiddenOptions]="hiddenOptions()"
+              (optionTapped)="onOptionTapped($event)"
+              (nextClicked)="onNextClicked()" />
+          } @else {
+            <so-body-classic
+              [question]="q"
+              [reveal]="reveal()"
+              [revealResult]="revealResult()"
+              [submitting]="submitting()"
+              (submit)="onTextSubmit($event)"
+              (nextClicked)="onNextClicked()" />
+          }
         }
       }
     }
   </div>
 
-  <!-- 2x Armed indicator -->
+  <!-- 2× armed banner -->
   @if (doubleArmed()) {
-    <div class="gq__double-armed">
-      <span>2x ARMED</span>
-    </div>
+    <gq-armed-banner />
   }
 
-  <!-- 50-50 lifeline -->
+  <!-- 50-50 lifeline CTA — pre-commit pill -->
   @if (showLifeline() && !fiftyFiftyOptions()) {
-    <button class="gq__lifeline-btn" (click)="onUseLifeline()">
-      Use 50-50 (reduces to 1 pt)
-    </button>
+    <gq-fifty-fifty-cta [disabled]="submitting()" (used)="onUseLifeline()" />
   }
+
+  <!-- 50-50 picker (post-commit, kept for back-compat with hosts that
+       drive the 2-option pick via fiftyFiftyOptions). Future PR can
+       migrate to body-mc's [hiddenOptions] integration. -->
   @if (fiftyFiftyOptions()?.length) {
     <div class="gq__fifty-fifty">
       <div class="gq__fifty-fifty-label">50-50 - Pick one (1 pt if correct)</div>
@@ -93,346 +187,9 @@
     </div>
   }
 
-  <!-- Report problem button -->
+  <!-- Report footer — bridges legacy reportDisabled into the new
+       ReportState machine so the footer's idle/cooldown styling kicks in. -->
   @if (showReportButton()) {
-    <button class="gq__report-btn" (click)="onReport()" [disabled]="reportDisabled()">
-      {{ reportDisabled() ? lang.t().reportCooldown : lang.t().reportProblem }}
-    </button>
+    <gq-report-footer [state]="reportState()" (reported)="onReport()" />
   }
 </div>
-
-<!-- ─── TEMPLATES ─────────────────────────────────────────────── -->
-
-<!-- Text input (default for CLASSIC without options) -->
-<ng-template #textInputTemplate>
-  <div class="gq__question-card">
-    <p class="gq__question-text">{{ question()?.question_text }}</p>
-  </div>
-  @if (!reveal() && !fiftyFiftyOptions()?.length) {
-    <div class="gq__input-stack">
-      <div class="gq__input-wrap">
-        <input
-          type="text"
-          class="gq__input"
-          [(ngModel)]="textAnswer"
-          (keydown.enter)="submitTextAnswer()"
-          [placeholder]="lang.t().typeAnswer"
-          aria-label="Type your answer"
-        />
-      </div>
-      <button class="gq__submit-btn gq__submit-btn--full" (click)="submitTextAnswer()" [disabled]="!textAnswer.trim() || submitting()">
-        {{ lang.t().submit }}
-      </button>
-    </div>
-  }
-  @if (reveal() && revealResult()) {
-    <app-question-reveal
-      renderMode="text"
-      [correct]="revealResult()!.correct"
-      [userAnswer]="revealResult()!.user_answer ?? textAnswer"
-      [correctAnswer]="revealResult()!.correct_answer"
-      [explanation]="revealResult()!.explanation"
-      [eloChange]="revealResult()!.elo_change"
-      (nextClicked)="onNextClicked()" />
-  }
-</ng-template>
-
-<!-- Multiple choice -->
-<ng-template #multipleChoiceTemplate>
-  <div class="gq__question-card">
-    <p class="gq__question-text">{{ question()?.question_text }}</p>
-  </div>
-  <div class="gq__options">
-    @for (option of question()?.options; track $index; let i = $index) {
-      <button
-        [class]="optionClass(option)"
-        (click)="selectOption(option)"
-        [disabled]="submitting() || reveal()"
-        [attr.aria-label]="'Option ' + 'ABCD'[i] + ': ' + option"
-      >
-        <span class="gq__option-label">{{ 'ABCD'[i] }}</span>
-        <span class="gq__option-text">{{ option }}</span>
-        @if (reveal() && revealResult()) {
-          @if (option === revealResult()!.correct_answer && revealResult()!.correct) {
-            <span class="gq__option-tag gq__option-tag--correct">CORRECT</span>
-            <span class="gq__option-icon gq__option-icon--correct">&#10003;</span>
-          }
-          @if (option === (revealResult()!.user_answer ?? selectedOption()) && !revealResult()!.correct) {
-            <span class="gq__option-tag gq__option-tag--wrong">YOUR CHOICE</span>
-            <span class="gq__option-icon gq__option-icon--wrong">&#10007;</span>
-          }
-          @if (option === revealResult()!.correct_answer && !revealResult()!.correct) {
-            <span class="gq__option-tag gq__option-tag--correct-revealed">CORRECT ANSWER</span>
-            <span class="gq__option-icon gq__option-icon--correct-revealed">&#10003;</span>
-          }
-        }
-      </button>
-    }
-  </div>
-  @if (reveal() && revealResult()) {
-    <app-question-reveal
-      renderMode="options"
-      [correct]="revealResult()!.correct"
-      [correctAnswer]="revealResult()!.correct_answer"
-      [explanation]="revealResult()!.explanation"
-      [eloChange]="revealResult()!.elo_change"
-      (nextClicked)="onNextClicked()" />
-  }
-</ng-template>
-
-<!-- Higher or Lower -->
-<ng-template #holTemplate>
-  <div class="gq__question-card gq__question-card--centered">
-    <p class="gq__question-text">{{ question()?.question_text }}</p>
-  </div>
-  <div class="gq__hol-buttons">
-    <button class="gq__hol-btn gq__hol-btn--higher" (click)="submitHol('higher')">
-      <svg class="gq__hol-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"/></svg>
-      {{ lang.t().higher }}
-    </button>
-    <button class="gq__hol-btn gq__hol-btn--lower" (click)="submitHol('lower')">
-      <svg class="gq__hol-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-      {{ lang.t().lower }}
-    </button>
-  </div>
-</ng-template>
-
-<!-- Logo Quiz -->
-<ng-template #logoTemplate>
-  <div class="gq__logo-stage">
-    <!-- Mode-colored glow halo behind the crest -->
-    <div class="gq__logo-glow" aria-hidden="true"></div>
-
-    <!-- The crest itself — hero image, large -->
-    <div class="gq__logo-frame">
-      @if (reveal() && revealResult()?.original_image_url) {
-        <img [ngSrc]="revealResult()!.original_image_url!"
-             alt="Original club logo"
-             class="gq__logo-hero"
-             width="256" height="256" />
-        <span class="gq__logo-reveal-tag">ORIGINAL</span>
-      } @else if (question()?.image_url) {
-        <img [ngSrc]="question()!.image_url!"
-             alt="Modified club logo"
-             class="gq__logo-hero"
-             width="256" height="256" />
-      }
-    </div>
-
-    <p class="gq__logo-prompt">{{ question()?.question_text }}</p>
-  </div>
-
-  @if (!reveal()) {
-    <div class="gq__logo-input">
-      <div class="gq__logo-select-wrap">
-        @if (logoDropdownOpen() && filteredTeams().length) {
-          <div class="gq__logo-dropdown gq__logo-dropdown--above" role="listbox" aria-label="Search results">
-            @for (team of filteredTeams(); track team) {
-              <button type="button" class="gq__logo-dropdown-item" role="option" (click)="selectTeam(team)">
-                {{ team }}
-              </button>
-            }
-          </div>
-        }
-        <input
-          type="text"
-          class="gq__input gq__input--logo"
-          [value]="textAnswer"
-          (input)="onLogoSearchInput($any($event.target).value)"
-          (keydown.enter)="submitTextAnswer()"
-          [placeholder]="lang.t().clubName"
-          autocomplete="off"
-          aria-label="Type the club name"
-        />
-      </div>
-      <button class="gq__submit-btn gq__submit-btn--full" (click)="submitTextAnswer()" [disabled]="!textAnswer.trim() || submitting()">
-        {{ lang.t().submit }}
-      </button>
-    </div>
-  }
-
-  @if (reveal() && revealResult()) {
-    <app-question-reveal
-      renderMode="text"
-      [correct]="revealResult()!.correct"
-      [userAnswer]="revealResult()!.user_answer ?? textAnswer"
-      [correctAnswer]="revealResult()!.correct_answer"
-      [explanation]="revealResult()!.explanation"
-      [eloChange]="revealResult()!.elo_change"
-      (nextClicked)="onNextClicked()" />
-  }
-</ng-template>
-
-<!-- Player ID (career path) -->
-<ng-template #playerIdTemplate>
-  <div class="gq__question-card">
-    @if (question()?.career_path?.length) {
-      <div class="gq__career-path">
-        @for (entry of question()?.career_path; track $index; let last = $last) {
-          <div class="gq__career-entry">
-            <div class="gq__career-dot"></div>
-            <span class="gq__career-club">{{ entry.club }}</span>
-            @if (entry.is_loan) {
-              <span class="gq__career-loan">{{ lang.t().loanSpell }}</span>
-            }
-            <span class="gq__career-years">{{ entry.from }} - {{ entry.to }}</span>
-          </div>
-          @if (!last) {
-            <div class="gq__career-line"></div>
-          }
-        }
-      </div>
-    }
-  </div>
-  @if (!reveal() && !fiftyFiftyOptions()?.length) {
-    <div class="gq__input-stack">
-      <input
-        type="text"
-        class="gq__input"
-        [(ngModel)]="textAnswer"
-        (keydown.enter)="submitTextAnswer()"
-        [placeholder]="lang.t().playerName"
-        aria-label="Type player name"
-      />
-      <button class="gq__submit-btn gq__submit-btn--full" (click)="submitTextAnswer()" [disabled]="!textAnswer.trim() || submitting()">
-        {{ lang.t().submit }}
-      </button>
-    </div>
-  }
-  @if (reveal() && revealResult()) {
-    <app-question-reveal
-      renderMode="text"
-      [correct]="revealResult()!.correct"
-      [userAnswer]="revealResult()!.user_answer ?? textAnswer"
-      [correctAnswer]="revealResult()!.correct_answer"
-      [explanation]="revealResult()!.explanation"
-      [eloChange]="revealResult()!.elo_change"
-      (nextClicked)="onNextClicked()" />
-  }
-</ng-template>
-
-<!-- Guess Score -->
-<ng-template #guessScoreTemplate>
-  <div class="gq__question-card">
-    @if (question()?.match_meta) {
-      <div class="gq__match-meta">
-        <div class="gq__match-competition">{{ question()?.match_meta?.competition }} - {{ question()?.match_meta?.date }}</div>
-        <div class="gq__match-teams">
-          <div class="gq__match-team">
-            <span class="gq__match-team-name">{{ question()?.match_meta?.home_team }}</span>
-            <span class="gq__match-team-label">{{ lang.t().home }}</span>
-          </div>
-          <span class="gq__match-vs">vs</span>
-          <div class="gq__match-team">
-            <span class="gq__match-team-name">{{ question()?.match_meta?.away_team }}</span>
-            <span class="gq__match-team-label">{{ lang.t().away }}</span>
-          </div>
-        </div>
-      </div>
-    } @else {
-      <p class="gq__question-text">{{ question()?.question_text }}</p>
-    }
-  </div>
-  @if (!reveal() && !fiftyFiftyOptions()?.length) {
-    <div class="gq__input-stack">
-      <input
-        type="text"
-        class="gq__input"
-        [(ngModel)]="textAnswer"
-        (keydown.enter)="submitTextAnswer()"
-        [placeholder]="lang.t().scorePlaceholder"
-        aria-label="Type your score guess"
-      />
-      <button class="gq__submit-btn gq__submit-btn--full" (click)="submitTextAnswer()" [disabled]="!textAnswer.trim() || submitting()">
-        {{ lang.t().submit }}
-      </button>
-    </div>
-  }
-  @if (reveal() && revealResult()) {
-    <app-question-reveal
-      renderMode="text"
-      [correct]="revealResult()!.correct"
-      [userAnswer]="revealResult()!.user_answer ?? textAnswer"
-      [correctAnswer]="revealResult()!.correct_answer"
-      [explanation]="revealResult()!.explanation"
-      [eloChange]="revealResult()!.elo_change"
-      (nextClicked)="onNextClicked()" />
-  }
-</ng-template>
-
-<!-- Top 5 -->
-<ng-template #top5Template>
-  <div class="gq__question-card">
-    <p class="gq__question-text">{{ question()?.question_text }}</p>
-  </div>
-
-  @if (top5State()) {
-    <!-- Lives -->
-    <div class="gq__top5-lives">
-      <span>{{ top5State()!.filledCount }}{{ lang.t().found }}</span>
-      <div class="gq__top5-hearts">
-        <span>{{ lang.t().lives }}</span>
-        @for (i of [0, 1]; track i) {
-          <span class="gq__top5-heart" [class.gq__top5-heart--lost]="top5State()!.wrongCount > i">&#10084;</span>
-        }
-      </div>
-    </div>
-
-    <!-- Slots -->
-    <div class="gq__top5-slots">
-      @for (slot of top5State()!.filledSlots; track $index) {
-        <div class="gq__top5-slot" [class.gq__top5-slot--filled]="slot">
-          <span class="gq__top5-rank">{{ $index + 1 }}</span>
-          @if (slot) {
-            <span class="gq__top5-name">{{ slot.name }}</span>
-            <span class="gq__top5-stat">({{ slot.stat }})</span>
-          } @else {
-            <span class="gq__top5-empty">???</span>
-          }
-        </div>
-      }
-    </div>
-
-    <!-- Wrong guesses -->
-    @if (top5State()!.wrongGuesses.length) {
-      <div class="gq__top5-wrong">
-        <span class="gq__top5-wrong-label">{{ lang.t().notInTop5Label }}</span>
-        @for (wrong of top5State()!.wrongGuesses; track $index) {
-          <div class="gq__top5-wrong-item">
-            <span>{{ wrong.name }}</span>
-            <span>{{ lang.t().notInTop5 }}</span>
-          </div>
-        }
-      </div>
-    }
-
-    <!-- Stop early button (4/5) -->
-    @if (!top5State()!.complete && top5State()!.filledCount === 4) {
-      <button class="gq__top5-stop-btn" (click)="onStopTop5Early()">{{ lang.t().stopEarly }}</button>
-    }
-
-    <!-- Input or complete state -->
-    @if (!top5State()!.complete) {
-      <div class="gq__input-row">
-        <input
-          type="text"
-          class="gq__input"
-          [(ngModel)]="top5Answer"
-          (keydown.enter)="submitTop5Guess()"
-          [placeholder]="lang.t().typePlayer"
-          aria-label="Type your answer"
-        />
-        <button class="gq__submit-btn" (click)="submitTop5Guess()" [disabled]="!top5Answer.trim()">
-          {{ lang.t().guess }}
-        </button>
-      </div>
-      @if (top5State()!.wrongCount === 1) {
-        <p class="gq__top5-warning">{{ lang.t().oneWrong }}</p>
-      }
-    } @else {
-      <div class="gq__top5-result" [class.gq__top5-result--won]="top5State()!.won">
-        <p>{{ top5State()!.filledCount === 5 ? lang.t().allFound : top5State()!.won ? lang.t().stoppedEarly : lang.t().questionLost }}</p>
-      </div>
-    }
-  }
-</ng-template>
