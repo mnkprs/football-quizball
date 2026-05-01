@@ -1072,6 +1072,7 @@ export class DuelService {
                 icon: ach.icon || '🏅',
                 route: '/profile',
                 metadata: { achievementId: ach.id, achievementName: ach.name },
+                skipPush: true,
               });
             }
           }
@@ -1125,6 +1126,7 @@ export class DuelService {
         icon,
         route,
         metadata: { opponentName, myScore, theirScore, won, draw },
+        skipPush: true,
       });
     }
   }

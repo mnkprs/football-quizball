@@ -425,6 +425,76 @@ export class LogoQuizService {
     }
   }
 
+  private static readonly ANON_POOL_CACHE_KEY = 'logo:anon_pool';
+  private static readonly ANON_POOL_CACHE_TTL = 3600; // 1 hour
+
+  /**
+   * Public free-tier pool for signed-out solo play. Returns the same set of
+   * logos the free-tier ELO cutoff exposes to authenticated free users
+   * (FREE_LOGO_POOL_SIZE). Includes correct_answer + image URLs so the client
+   * can validate answers and reveal the original logo entirely offline — no
+   * ELO is tracked for anon users, so leaking answers carries no game-integrity
+   * risk (there's nothing to cheat against). Cached in Redis for 1 hour.
+   */
+  async getAnonPool(): Promise<Array<{
+    id: string;
+    difficulty: Difficulty;
+    correct_answer: string;
+    image_url: string;
+    hard_image_url: string;
+    original_image_url: string;
+    league: string;
+    country: string;
+    slug: string;
+  }>> {
+    const cached = await this.cacheService.get<any[]>(LogoQuizService.ANON_POOL_CACHE_KEY);
+    if (cached) return cached as any;
+
+    const cutoff = await this.getFreePoolCutoff();
+    const client = this.supabaseService.client;
+
+    let query = client
+      .from('question_pool')
+      .select('id, question_elo, image_url, difficulty, correct_answer:question->correct_answer, meta:question->meta')
+      .eq('category', 'LOGO_QUIZ')
+      .order('question_elo', { ascending: true })
+      .limit(LogoQuizService.FREE_LOGO_POOL_SIZE);
+    if (cutoff !== null) query = query.lte('question_elo', cutoff);
+
+    const { data, error } = await query;
+    if (error || !data) return [];
+
+    const seenSlugs = new Set<string>();
+    const pool = (data as any[])
+      .map((row) => {
+        const meta = (row.meta ?? {}) as Record<string, any>;
+        const topImg = (row.image_url as string) ?? '';
+        const easyImg = (meta.easy_image_url as string) ?? topImg;
+        const hardImg = (meta.hard_image_url as string) ?? topImg;
+        const originalImg = (meta.original_image_url as string) ?? topImg;
+        return {
+          id: row.id as string,
+          difficulty: ((row.difficulty as string) ?? 'EASY') as Difficulty,
+          correct_answer: (row.correct_answer as string) ?? '',
+          image_url: easyImg,
+          hard_image_url: hardImg,
+          original_image_url: originalImg,
+          league: (meta.league as string) ?? '',
+          country: (meta.country as string) ?? '',
+          slug: (meta.slug as string) ?? '',
+        };
+      })
+      .filter((row) => {
+        if (!row.correct_answer || !row.image_url) return false;
+        if (row.slug && seenSlugs.has(row.slug)) return false;
+        if (row.slug) seenSlugs.add(row.slug);
+        return true;
+      });
+
+    await this.cacheService.set(LogoQuizService.ANON_POOL_CACHE_KEY, pool, LogoQuizService.ANON_POOL_CACHE_TTL);
+    return pool;
+  }
+
   private static readonly TEAM_NAMES_CACHE_KEY = 'logo:team_names';
   private static readonly TEAM_NAMES_CACHE_TTL = 3600; // 1 hour
 
@@ -469,6 +539,7 @@ export class LogoQuizService {
    */
   async invalidateTeamNamesCache(): Promise<void> {
     await this.cacheService.del(LogoQuizService.TEAM_NAMES_CACHE_KEY);
+    await this.cacheService.del(LogoQuizService.ANON_POOL_CACHE_KEY);
   }
 
   /**

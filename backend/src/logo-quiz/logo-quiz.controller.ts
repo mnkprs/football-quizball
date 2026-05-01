@@ -74,6 +74,19 @@ export class LogoQuizController {
   }
 
   /**
+   * GET /api/logo-quiz/anon-pool
+   * Public endpoint — returns the 100 free-tier logos (with answers + image
+   * URLs) so signed-out users can play solo entirely client-side. No ELO,
+   * leaderboard, or achievements are tracked for anon sessions, so exposing
+   * the answer set carries no game-integrity risk.
+   */
+  @Get('anon-pool')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async getAnonPool() {
+    return this.logoQuizService.getAnonPool();
+  }
+
+  /**
    * GET /api/logo-quiz/teams
    * Returns all team names for the searchable select field.
    * Public endpoint — no auth required (names are not sensitive).

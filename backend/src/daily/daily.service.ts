@@ -35,7 +35,7 @@ export class DailyService implements OnModuleInit {
     }
 
     this.logger.debug(`[getTodaysQuestions] No questions for ${today}, generating...`);
-    const generated = await this.todayGenerator.generateForDate(
+    const { headline, questions: generated } = await this.todayGenerator.generateForDate(
       new Date().getDate(),
       new Date().getMonth() + 1,
     );
@@ -44,7 +44,7 @@ export class DailyService implements OnModuleInit {
       return [];
     }
 
-    await this.saveForDate(today, generated);
+    await this.saveForDate(today, generated, headline);
     return this.buildQuestionRefs(generated);
   }
 
@@ -69,39 +69,40 @@ export class DailyService implements OnModuleInit {
     }
 
     this.logger.debug(`[pregenerateToday] generating for ${today}`);
-    const generated = await this.todayGenerator.generateForDate(
+    const { headline, questions: generated } = await this.todayGenerator.generateForDate(
       new Date().getDate(),
       new Date().getMonth() + 1,
     );
 
     if (generated.length > 0) {
-      await this.saveForDate(today, generated);
+      await this.saveForDate(today, generated, headline);
       this.logger.debug(`[pregenerateToday] saved ${generated.length} questions for ${today}`);
     }
   }
 
   /**
-   * Returns metadata for today's daily challenge (count, next reset time).
-   * Does not trigger generation — returns 0 if not yet created.
+   * Returns metadata for today's daily challenge (count, next reset time, lobby headline).
+   * Does not trigger generation — returns 0 / empty headline if not yet created.
    */
-  async getMetadata(): Promise<{ count: number; resetsAt: string; publishedAt: string | null }> {
+  async getMetadata(): Promise<{ count: number; resetsAt: string; publishedAt: string | null; headline: string | null }> {
     const today = this.getTodayDateStr();
 
     const { data } = await this.supabaseService.client
       .from('daily_questions')
-      .select('questions, created_at')
+      .select('questions, created_at, headline')
       .eq('question_date', today)
       .maybeSingle();
 
     const raw = (data?.questions ?? []) as Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>;
     const count = raw.length;
     const publishedAt = count > 0 ? ((data?.created_at as string) ?? null) : null;
+    const headline = (data?.headline as string | null | undefined) ?? null;
 
     const now = new Date();
     const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
     const resetsAt = tomorrow.toISOString();
 
-    return { count, resetsAt, publishedAt };
+    return { count, resetsAt, publishedAt, headline };
   }
 
   private getTodayDateStr(): string {
@@ -145,10 +146,14 @@ export class DailyService implements OnModuleInit {
   private async saveForDate(
     dateStr: string,
     questions: Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>,
+    headline?: string,
   ): Promise<void> {
     const { error } = await this.supabaseService.client
       .from('daily_questions')
-      .upsert({ question_date: dateStr, questions }, { onConflict: 'question_date' });
+      .upsert(
+        { question_date: dateStr, questions, headline: headline?.trim() || null },
+        { onConflict: 'question_date' },
+      );
 
     if (error) {
       this.logger.error(`[saveForDate] Insert error: ${error.message}`);

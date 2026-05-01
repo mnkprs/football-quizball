@@ -1008,14 +1008,26 @@ export class OnlineGameService {
       const myRole: 'host' | 'guest' = row.host_id === userId ? 'host' : 'guest';
       const myIndex = myRole === 'host' ? 0 : 1;
       const opponentIndex = myRole === 'host' ? 1 : 0;
+      const status = row.status as OnlineGameSummary['status'];
+      const turnDeadline =
+        status === 'active' && row.turn_started_at
+          ? new Date(
+              new Date(row.turn_started_at).getTime() +
+                OnlineGameService.TURN_TIMEOUT_SECONDS * 1000,
+            ).toISOString()
+          : null;
       return {
         id: row.id,
-        status: row.status as OnlineGameSummary['status'],
+        status,
         inviteCode: row.invite_code,
         myRole,
         isMyTurn: row.current_player_index === myIndex,
-        myScore: row.players?.[myIndex]?.score ?? 0,
+        playerScores: {
+          host: row.players?.[0]?.score ?? 0,
+          guest: row.players?.[1]?.score ?? 0,
+        },
         opponentUsername: row.players?.[opponentIndex]?.name ?? null,
+        turnDeadline,
         updatedAt: row.updated_at,
       };
     });
@@ -1023,6 +1035,9 @@ export class OnlineGameService {
 
   /** Free-tier cap on concurrent active online games. Pro users are uncapped. */
   static readonly FREE_TIER_MAX_ACTIVE_GAMES = 2;
+
+  /** Seconds a player has to answer their turn before it auto-times-out. */
+  static readonly TURN_TIMEOUT_SECONDS = 120;
 
   async getGameCount(userId: string): Promise<{ count: number; isPro: boolean; max: number }> {
     const [{ count }, proStatus] = await Promise.all([
@@ -1219,8 +1234,9 @@ export class OnlineGameService {
     if (!acquired) return;
 
     try {
-      const TIMEOUT_SECONDS = 120; // 2 minutes per turn
-      const cutoff = new Date(Date.now() - TIMEOUT_SECONDS * 1000).toISOString();
+      const cutoff = new Date(
+        Date.now() - OnlineGameService.TURN_TIMEOUT_SECONDS * 1000,
+      ).toISOString();
 
       const { data: expired } = await this.supabaseService.client
         .from('online_games')

@@ -10,9 +10,10 @@ export class TodayGenerator {
   constructor(private readonly llmService: LlmService) {}
 
   /**
-   * Generates 8-10 trivia questions about events that happened on this day in football history.
+   * Generates 8-10 trivia questions about events that happened on this day in football history,
+   * plus a one-line editorial headline summarising the day's most notable event for the lobby.
    */
-  async generateForDate(day: number, month: number): Promise<DailyQuestion[]> {
+  async generateForDate(day: number, month: number): Promise<{ headline: string; questions: DailyQuestion[] }> {
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December',
@@ -26,9 +27,11 @@ Rules:
 - Answer must be SHORT: a name, team, year, score, or number (1-5 words).
 - Generate exactly 8 questions. Each must have 2 plausible wrong choices.
 - Vary the years (different decades) and topics.
+- Also produce a single short editorial "headline" (max 70 characters) that teases the most iconic event from this date — written like a sports newspaper deck. Do not include the year. Keep it punchy. Example: "The night Maradona's hand stunned England."
 ${getCompactQuestionInstruction()}
 Return ONLY a valid JSON object:
 {
+  "headline": "The night Maradona's hand stunned England.",
   "questions": [
     {
       "question_text": "On ${dateStr} in 2019, which club did Eden Hazard join from Chelsea?",
@@ -39,20 +42,22 @@ Return ONLY a valid JSON object:
   ]
 }`;
 
-    const userPrompt = `Generate 8 football trivia questions about events on ${dateStr}. Return JSON with "questions" array only.`;
+    const userPrompt = `Generate 8 football trivia questions about events on ${dateStr}, plus one short editorial headline. Return JSON with "headline" string and "questions" array only.`;
 
     try {
       const result = await this.llmService.generateStructuredJson<{
+        headline?: string;
         questions: DailyQuestion[];
       }>(systemPrompt, userPrompt);
 
       const questions = result?.questions ?? [];
+      const headline = (result?.headline ?? '').trim().slice(0, 120);
       if (!Array.isArray(questions) || questions.length === 0) {
         this.logger.warn('[TodayGenerator] No questions in LLM response');
-        return [];
+        return { headline, questions: [] };
       }
 
-      return questions
+      const cleaned = questions
         .filter((q) => q.question_text?.trim() && q.correct_answer?.trim())
         .map((q) => ({
           question_text: q.question_text.trim(),
@@ -64,9 +69,11 @@ Return ONLY a valid JSON object:
         }))
         .filter((q) => q.wrong_choices.length >= 2)
         .slice(0, 10);
+
+      return { headline, questions: cleaned };
     } catch (err) {
       this.logger.error(`[TodayGenerator] Failed: ${(err as Error).message}`);
-      return [];
+      return { headline: '', questions: [] };
     }
   }
 }

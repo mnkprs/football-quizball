@@ -179,8 +179,9 @@ export interface OnlineGameSummary {
   inviteCode: string | null;
   myRole: 'host' | 'guest';
   isMyTurn: boolean;
-  myScore: number;
+  playerScores: { host: number; guest: number };
   opponentUsername: string | null;
+  turnDeadline: string | null;
   updatedAt: string;
 }
 

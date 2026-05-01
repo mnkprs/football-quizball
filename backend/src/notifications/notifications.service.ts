@@ -46,6 +46,12 @@ export class NotificationsService {
       return;
     }
 
+    // Skip push for events that fire while the user is actively in the app
+    // (e.g., achievement unlocks mid-game, duel results on the result screen).
+    // The in-app notification row above is still written so the bell badge
+    // and notifications feed reflect the event.
+    if (dto.skipPush) return;
+
     // Fire-and-forget push delivery. PushService is fail-open: if FCM isn't
     // configured (FIREBASE_SERVICE_ACCOUNT_JSON missing), this is a silent
     // no-op and the in-app notification still works.

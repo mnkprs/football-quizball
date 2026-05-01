@@ -108,6 +108,41 @@ describe('NotificationsService', () => {
 
       expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('DB error'));
     });
+
+    it('dispatches push by default', async () => {
+      const chain = buildChain();
+      chain.insert.mockResolvedValueOnce({ error: null });
+      const pushService = { sendPush: jest.fn() };
+      const service = new NotificationsService(buildMockSupabase(chain) as any, pushService as any);
+
+      await service.create({ userId: 'u1', type: 't', title: 'T', body: 'B' });
+
+      expect(pushService.sendPush).toHaveBeenCalledWith('u1', expect.objectContaining({ title: 'T', body: 'B' }));
+    });
+
+    it('skips push delivery but still writes the row when skipPush=true', async () => {
+      const chain = buildChain();
+      chain.insert.mockResolvedValueOnce({ error: null });
+      const pushService = { sendPush: jest.fn() };
+      const service = new NotificationsService(buildMockSupabase(chain) as any, pushService as any);
+
+      await service.create({ userId: 'u1', type: 'achievement_unlocked', title: 'T', body: 'B', skipPush: true });
+
+      expect(chain.insert).toHaveBeenCalled();
+      expect(pushService.sendPush).not.toHaveBeenCalled();
+    });
+
+    it('does not dispatch push when DB insert fails (even without skipPush)', async () => {
+      const chain = buildChain();
+      chain.insert.mockResolvedValueOnce({ error: { message: 'DB error' } });
+      const pushService = { sendPush: jest.fn() };
+      const service = new NotificationsService(buildMockSupabase(chain) as any, pushService as any);
+      jest.spyOn((service as any).logger, 'error').mockImplementation(() => {});
+
+      await service.create({ userId: 'u1', type: 't', title: 'T', body: 'B' });
+
+      expect(pushService.sendPush).not.toHaveBeenCalled();
+    });
   });
 
   describe('getForUser', () => {

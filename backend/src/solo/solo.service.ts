@@ -353,6 +353,7 @@ export class SoloService {
             icon: ach.icon || '🏅',
             route: '/profile',
             metadata: { achievementId: ach.id, achievementName: ach.name },
+            skipPush: true,
           }).catch((err) =>
             this.logger.warn(`[endSession] achievement notification failed: ${err?.message}`),
           );
