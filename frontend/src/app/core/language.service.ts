@@ -143,11 +143,12 @@ const TRANSLATIONS = {
     dailyChallenge: 'Daily Challenge',
     // Nav
     navHome: 'Home',
-    navCasual: 'Casual',
+    navDaily: 'Daily',
     navInvite: 'Invite',
-    navLeaderboard: 'Leaderboard',
-    navRank: 'Rank',
-    navProfile: 'Profile',
+    navLeaderboard: 'Board',
+    navProfile: 'Me',
+    navPro: 'Pro',
+    navProUpgradeAria: 'Upgrade to Pro',
     // Daily
     dailyTitle: 'On this day in football.',
     dailySubtitle: 'Real moments, real dates. Pick the ones you remember.',

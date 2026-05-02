@@ -15,7 +15,7 @@ import { SoPullToRefreshDirective } from '../../shared/directives/so-pull-to-ref
 import { SoTabSwipeDirective } from '../../shared/directives/so-tab-swipe.directive';
 
 export interface NavTab {
-  labelKey: 'navHome' | 'navCasual' | 'navInvite' | 'navLeaderboard' | 'navRank' | 'navProfile';
+  labelKey: 'navHome' | 'navDaily' | 'navInvite' | 'navLeaderboard' | 'navProfile';
   icon: string;
   href: string;
   match: string;
@@ -94,11 +94,11 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   readonly leftTabs: NavTab[] = [
     { labelKey: 'navHome', icon: 'home', href: '/', match: '/' },
-    { labelKey: 'navCasual', icon: 'today', href: '/today', match: '/today' },
+    { labelKey: 'navDaily', icon: 'today', href: '/today', match: '/today' },
   ];
 
   readonly rightTabs: NavTab[] = [
-    { labelKey: 'navRank', icon: 'leaderboard', href: '/leaderboard', match: '/leaderboard' },
+    { labelKey: 'navLeaderboard', icon: 'leaderboard', href: '/leaderboard', match: '/leaderboard' },
     { labelKey: 'navProfile', icon: 'person', href: '/profile', match: '/profile' },
   ];
 
@@ -106,5 +106,14 @@ export class ShellComponent implements OnInit, OnDestroy {
     const url = this.router.url.split('?')[0];
     if (tab.match === '/') return url === '/';
     return url.startsWith(tab.match);
+  }
+
+  /** Resolve a tab's translated label. Lives on the component (not in the
+   *  template as `lang.t()[tab.labelKey]`) because Angular's strict template
+   *  type-checker rejects computed-key indexing into `as const`-typed
+   *  TRANSLATIONS even when the union is a subset of its keys (TS7053).
+   *  In a TS method body the `keyof` check resolves correctly. */
+  labelFor(tab: NavTab): string {
+    return this.lang.t()[tab.labelKey];
   }
 }
