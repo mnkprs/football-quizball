@@ -11,12 +11,16 @@ import {
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
 import { DuelStore } from './duel.store';
 import { AdService } from '../../core/ad.service';
 import { ProService } from '../../core/pro.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShareService } from '../../core/share.service';
+import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
 import { AnswerFlashComponent } from '../../shared/answer-flash/answer-flash';
+import { BodyLogoComponent } from '../../shared/game-question/bodies/body-logo/body-logo.component';
 
 /** Seconds to wait before a bot is guaranteed to be matched. */
 const BOT_MATCH_THRESHOLD = 30;
@@ -36,7 +40,7 @@ const RESUME_REFRESH_DEBOUNCE_MS = 500;
 @Component({
   selector: 'app-duel-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgOptimizedImage, AnswerFlashComponent],
+  imports: [CommonModule, FormsModule, NgOptimizedImage, AnswerFlashComponent, BodyLogoComponent],
   providers: [DuelStore],
   templateUrl: './duel-play.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,12 +53,30 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   private proService = inject(ProService);
   private analytics = inject(AnalyticsService);
   private shareService = inject(ShareService);
+  private logoApi = inject(LogoQuizApiService);
+  private destroyRef = inject(DestroyRef);
 
   answer = signal('');
   copied = signal(false);
   wrongFeedback = signal(false);
   opponentFlash = signal(false);
   myFlash = signal(false);
+
+  // ── Logo-quiz autocomplete state (parity with solo logo-quiz) ─────────────
+  // Owned here so we can hand `[suggestions]` + `[showSuggestions]` to the
+  // shared <so-body-logo> component. The dictionary is loaded lazily on the
+  // first logo question we encounter — non-logo duels skip the fetch.
+  teamNames = signal<string[]>([]);
+  private teamNamesRequested = false;
+  logoSearchQuery = signal('');
+  logoDropdownOpen = signal(false);
+  filteredTeams = computed<string[]>(() => {
+    const query = this.logoSearchQuery().toLowerCase().trim();
+    if (query.length < 2) return [];
+    return this.teamNames()
+      .filter((n) => n.toLowerCase().includes(query))
+      .slice(0, 8);
+  });
 
   // ── Server-authoritative countdown ─────────────────────────────────────────
   // The displayed timer is DERIVED from `questionStartedAt + questionTimeMs`
@@ -189,6 +211,27 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
         void this.store.timeoutQuestion(qIndex);
       }
     });
+
+    // Lazy-load the team-name dictionary the first time we encounter a logo
+    // duel. Non-logo duels never trigger the fetch.
+    effect(() => {
+      const view = this.store.gameView();
+      if (view?.gameType === 'logo' && !this.teamNamesRequested) {
+        this.teamNamesRequested = true;
+        this.logoApi
+          .getTeamNames()
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((names) => this.teamNames.set(names));
+      }
+    });
+
+    // Reset the search state whenever the question changes so suggestions
+    // from the previous question don't bleed into the next.
+    effect(() => {
+      this.store.currentQuestionIndex();
+      this.logoSearchQuery.set('');
+      this.logoDropdownOpen.set(false);
+    });
   }
 
   ngOnInit(): void {
@@ -263,7 +306,22 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   }
 
   async submitAnswer(): Promise<void> {
-    const text = this.answer().trim();
+    await this.submitAnswerWithText(this.answer().trim());
+  }
+
+  /** Body-logo emits the trimmed value via its `(submit)` output. */
+  async onLogoSubmit(value: string): Promise<void> {
+    this.answer.set(value);
+    await this.submitAnswerWithText(value.trim());
+  }
+
+  /** Body-logo emits the live query on every keystroke. */
+  onLogoSearchInput(value: string): void {
+    this.logoSearchQuery.set(value);
+    this.logoDropdownOpen.set(value.trim().length >= 2);
+  }
+
+  private async submitAnswerWithText(text: string): Promise<void> {
     if (!text || this.store.submitting()) return;
 
     const result = await this.store.submitAnswer(text);

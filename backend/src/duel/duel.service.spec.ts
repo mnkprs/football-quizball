@@ -7,6 +7,7 @@ import { LogoQuizService } from '../logo-quiz/logo-quiz.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
+import { RedisService } from '../redis/redis.service';
 
 /**
  * Scoped to `finalizeDuelGame` — the shared finalize pipeline extracted
@@ -73,6 +74,13 @@ describe('DuelService.finalizeDuelGame', () => {
         { provide: AchievementsService, useValue: achievements },
         { provide: NotificationsService, useValue: notifications },
         { provide: XpService, useValue: xp },
+        {
+          provide: RedisService,
+          useValue: {
+            acquireLock: jest.fn().mockResolvedValue(true),
+            releaseLock: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
     service = module.get<DuelService>(DuelService);

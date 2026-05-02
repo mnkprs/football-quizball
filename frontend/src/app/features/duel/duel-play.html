@@ -170,46 +170,58 @@
             <span [class]="difficultyColor(q.difficulty)" class="text-xs font-bold uppercase">{{ q.difficulty }}</span>
           </div>
           @if (q.image_url) {
-            <div class="flex justify-center my-2">
-              <img [ngSrc]="q.image_url!" alt="Identify this club logo" class="w-40 h-40 object-contain rounded-xl" width="160" height="160" />
-            </div>
-            <p class="text-muted-foreground text-sm text-center mt-1">Name this football club</p>
+            <!-- Logo quiz: render the same hero + autocomplete UI as solo logo-quiz.
+                 $any() — DuelPublicQuestion types `category`/`difficulty` as bare
+                 strings; QuestionData uses the typed enums. Shapes overlap at
+                 runtime; the cast keeps the template strict-template-friendly. -->
+            <so-body-logo
+              [question]="$any(q)"
+              [reveal]="false"
+              [revealResult]="null"
+              [submitting]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
+              [suggestions]="filteredTeams()"
+              [showSuggestions]="logoDropdownOpen()"
+              (queryChange)="onLogoSearchInput($event)"
+              (submit)="onLogoSubmit($event)" />
           } @else {
             <p class="text-foreground text-base font-semibold leading-snug">{{ q.question_text }}</p>
           }
         </div>
 
-        <!-- Answer input -->
-        <div class="flex flex-col gap-2">
-          <div class="flex gap-2">
-            <input
-              [ngModel]="answer()"
-              (ngModelChange)="answer.set($event)"
-              [disabled]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
-              placeholder="Type your answer..."
-              class="flex-1 px-4 py-3 rounded-xl bg-card border text-foreground placeholder:text-muted-foreground focus:outline-none transition"
-              [class]="wrongFeedback() ? 'border-red-400 focus:border-red-400 animate-wrong-shake' : 'border-border focus:border-accent'"
-              (keyup.enter)="submitAnswer()"
-            />
-            <button
-              (click)="submitAnswer()"
-              [disabled]="!answer().trim() || store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
-              class="px-5 py-3 rounded-xl bg-accent text-accent-foreground font-bold hover:bg-accent-light transition disabled:opacity-40"
-            >
-              {{ store.submitting() ? '...' : '→' }}
-            </button>
+        @if (!q.image_url) {
+          <!-- Bare-input answer composer (non-logo duels) -->
+          <div class="flex flex-col gap-2">
+            <div class="flex gap-2">
+              <input
+                [ngModel]="answer()"
+                (ngModelChange)="answer.set($event)"
+                [disabled]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
+                placeholder="Type your answer..."
+                class="flex-1 px-4 py-3 rounded-xl bg-card border text-foreground placeholder:text-muted-foreground focus:outline-none transition"
+                [class]="wrongFeedback() ? 'border-red-400 focus:border-red-400 animate-wrong-shake' : 'border-border focus:border-accent'"
+                (keyup.enter)="submitAnswer()"
+              />
+              <button
+                (click)="submitAnswer()"
+                [disabled]="!answer().trim() || store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
+                class="px-5 py-3 rounded-xl bg-accent text-accent-foreground font-bold hover:bg-accent-light transition disabled:opacity-40"
+              >
+                {{ store.submitting() ? '...' : '→' }}
+              </button>
+            </div>
           </div>
-          <div role="status" aria-live="polite" aria-atomic="true">
-            @if (timeLeft() === 0 && store.phase() === 'active') {
-              <p class="text-red-400 text-xs font-bold text-center">⏰ Time's up! Skipping question...</p>
-            }
-            @if (wrongFeedback()) {
-              <p class="text-red-400 text-xs font-bold text-center">✗ Wrong answer — try again!</p>
-            }
-            @if (store.lastAnswerResult()?.lostRace) {
-              <p class="text-yellow-400 text-xs font-bold text-center">✓ Correct — but opponent was faster!</p>
-            }
-          </div>
+        }
+
+        <div role="status" aria-live="polite" aria-atomic="true">
+          @if (timeLeft() === 0 && store.phase() === 'active') {
+            <p class="text-red-400 text-xs font-bold text-center">⏰ Time's up! Skipping question...</p>
+          }
+          @if (wrongFeedback()) {
+            <p class="text-red-400 text-xs font-bold text-center">✗ Wrong answer — try again!</p>
+          }
+          @if (store.lastAnswerResult()?.lostRace) {
+            <p class="text-yellow-400 text-xs font-bold text-center">✓ Correct — but opponent was faster!</p>
+          }
         </div>
       } @else {
         <div class="text-center text-muted-foreground py-8">
