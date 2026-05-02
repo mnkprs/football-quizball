@@ -2,6 +2,38 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.46] - 2026-05-03
+
+### Changed — Bottom-nav: real Pro tab replaces "coffee" upgrade badge
+
+The free-tier upgrade button rendered as a circular gold "coffee" badge with no label, sitting awkwardly between the bottom-nav tabs. It now renders as a proper bottom-nav tab — `workspace_premium` icon + "Pro" label, full tap-target, with a spinner replacing the icon while a purchase is in flight (`data-loading` attr + `aria-label` driven by translations). Aria-hidden state added on the nav itself when `shellUi.hideBottomNav()` is true so screen readers don't announce a hidden bar.
+
+### Changed — Nav label rename: Casual → Daily, Rank → Board, Profile → Me
+
+`navCasual` is now `navDaily` (matches the `/today` route purpose), `navRank` is now `navLeaderboard` rendered as "Board" (route + label aligned), `navProfile` shortens to "Me" for tap-target visual balance. New keys `navPro` and `navProUpgradeAria` added for the Pro tab. `today.html` H1 updated to consume `navDaily` so the page title and nav tab stay in sync. `ShellComponent.NavTab.labelKey` union narrowed to the surviving keys; `labelFor()` helper introduced because Angular's strict template type-checker rejects computed-key indexing into `as const`-typed `TRANSLATIONS` (TS7053) — moving the lookup into a TS method body lets the `keyof` check resolve.
+
+### Docs — Top-nav Quiet Utility design spec + PRODUCT.md committed
+
+The full top-nav Quiet Utility design spec (`docs/superpowers/specs/2026-05-02-top-nav-quiet-utility-design.md`), bottom-nav active-states mockup (`docs/mockups/bottom-nav-active-states.html`), and `PRODUCT.md` strategic doc are now tracked. The actual top-nav component refactor (avatar pill, STEPOVR. watermark, 56px height) is **not** in this PR — only the bottom-nav Pro tab + nav label rename. The top-nav refactor remains TBD on a follow-up branch. Two related TODOs captured in `TODOS.md`: H1 audit on detail routes (post top-nav refactor) and tier-promotion body-side celebration screen.
+
+## [0.10.0.45] - 2026-05-02
+
+### Fixed — Duel "Random Opponent" no longer leaves both players stuck on the searching screen (#144)
+
+Two players hitting the random-opponent button within ~50ms of each other both saw an empty queue, both inserted `waiting` rows, and both got stranded on the "Searching for opponent" screen because `joinQueue` only pairs when one user finds an existing waiting row — there was no background sweep to merge two simultaneous hosts. Hitting back from that screen left scores at 0–0, which the frontend's `gameWinner` computed renders as `'draw'`, surfacing the "draw on a match that never happened" complaint in the bug report. Wrapped the search-then-create critical section in a Redis distributed lock keyed by `gameType` (`duel:queue:{type}`, 5s TTL, ~3s wait window with 50ms polling). Concurrent joiners now serialise: first one creates the waiting row, second one sees it and joins. Lock holds only for the candidate scan + insert, not the slow question-draw or push fan-out, so steady-state throughput is unaffected. Falls through gracefully if Redis is unavailable.
+
+### Fixed — Server-side enforcement of the free-tier active-online-games cap (#51)
+
+`MAX_ONLINE_GAMES_REACHED` was enforced only client-side. The frontend's `online-lobby.ts` mapped the error code, but a `grep` of `backend/src` for the string returned zero hits — a curl/Postman call to `POST /api/online-games`, `/queue`, or `/join` could create unlimited active games and bypass the Pro upsell entirely. Added `OnlineGameService.assertUnderCap(userId)` which calls the existing `getGameCount()` and throws `BadRequestException({ message: 'MAX_ONLINE_GAMES_REACHED' })` when a free user is at the cap. Wired into `createGame`, `joinByCode`, and `joinQueue` before the insert so all three entry points respect the same gate. The error code matches what the frontend already maps, so the existing "limit reached" toast surfaces unchanged. Race window between the count check and the insert is acceptable for a soft revenue gate; a unique partial index is the proper next step if the race surfaces in production.
+
+### Changed — Logo Quiz Duel reuses the same crest hero + autocomplete input as solo logo quiz (#143)
+
+Logo Quiz Duel rendered a bare `<input type="text" placeholder="Type your answer...">` with an arrow `→` submit button — no team-name dropdown, no crest hero, no parity with the solo logo quiz which uses the shared `<so-body-logo>` component (12.5rem crest with halo + "Club name" autocomplete that opens upward on mobile). When the active duel question has an `image_url` (the logo-quiz signal), `duel-play.html` now mounts `<so-body-logo>` with the same `[suggestions]` / `[showSuggestions]` wiring solo uses; non-logo duels keep the bare-input composer. Team-name dictionary is fetched lazily on the first logo question via `LogoQuizApiService.getTeamNames()` so non-logo duels skip the round trip. Status messages (timeout, wrong-answer shake, lost-race notice) move outside the question card so both branches render them.
+
+### Deferred — Online-game `/online-game` board UI consistency with `/game` (#142)
+
+The fix requires non-trivial work: `OnlineGameStore` is missing `boardState`, `doubleArmed`, `currentStreak`, `accuracy`, `totalAnswered`, and `currentPlayerIndex` signals that `BoardComponent` reads, and `OnlineBoardCell` and `BoardCell` shapes diverge (different category-label / difficulty fields). Either `BoardComponent` needs to render conditionally without per-player stats, or `OnlineGameStore` needs to grow the missing computed signals — both touch hot multiplayer paths and warrant a focused PR with manual cross-mode QA. Tracking in the issue.
+
 ## [0.10.0.44] - 2026-05-02
 
 ### Fixed — Pro entitlement no longer goes stale after a successful IAP purchase

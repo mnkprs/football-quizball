@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bottom-nav active state — variant comparison</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+  rel="stylesheet"
+/>
+<link
+  href="https://fonts.googleapis.com/icon?family=Material+Icons"
+  rel="stylesheet"
+/>
+<style>
+  :root {
+    /* DESIGN.md tokens (Floodlit Arena) */
+    --color-bg:              #131313;
+    --color-surface-lowest:  #0e0e0e;
+    --color-surface-low:     #1c1b1b;
+    --color-surface:         #201f1f;
+    --color-fg:              #e5e2e1;
+    --color-fg-variant:      #a8b3c4;
+    --color-fg-muted:        #6b7a8d;
+    --color-accent:          #007AFF;
+    --color-pro:             #e6a800;
+    --color-pro-bg:          rgba(230, 168, 0, 0.08);
+    --glass-bg:              rgba(58, 57, 57, 0.40);
+    --glass-blur:            blur(20px);
+    --glass-border-strong:   rgba(255, 255, 255, 0.12);
+    --font-headline:         'Lexend', ui-sans-serif, system-ui, sans-serif;
+    --font-body:             'Inter', ui-sans-serif, system-ui, sans-serif;
+    --ease-out-quart:        cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  body {
+    /* Atmospheric stadium gradient — stand-in for the actual bg image so the
+       glass treatment has something to blur over. */
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0, 122, 255, 0.18), transparent 70%),
+      radial-gradient(ellipse 80% 50% at 50% 100%, rgba(230, 168, 0, 0.06), transparent 70%),
+      linear-gradient(180deg, #0e0e0e 0%, #131313 50%, #1a1a1a 100%);
+    background-attachment: fixed;
+    padding: 3rem 1.5rem 6rem;
+  }
+
+  .page-header {
+    max-width: 720px;
+    margin: 0 auto 2.5rem;
+  }
+
+  .page-eyebrow {
+    font-family: var(--font-headline);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--color-accent);
+    margin: 0 0 0.5rem;
+  }
+
+  .page-title {
+    font-family: var(--font-headline);
+    font-size: clamp(1.75rem, 1rem + 3vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin: 0 0 0.75rem;
+  }
+
+  .page-subtitle {
+    color: var(--color-fg-variant);
+    font-size: 1rem;
+    line-height: 1.55;
+    max-width: 56ch;
+    margin: 0;
+  }
+
+  .grid {
+    display: grid;
+    gap: 2.25rem;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .variant {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .variant-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .variant-label {
+    font-family: var(--font-headline);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-fg-muted);
+  }
+
+  .variant-name {
+    font-family: var(--font-headline);
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--color-fg);
+    margin: 0;
+  }
+
+  .variant-tagline {
+    color: var(--color-fg-variant);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    max-width: 52ch;
+    margin: 0;
+  }
+
+  /* Phone-frame stand-in. Matches --app-max-width = 480px. */
+  .phone {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    aspect-ratio: 9 / 11;
+    margin: 0 auto;
+    background:
+      linear-gradient(180deg,
+        rgba(14, 14, 14, 0.45) 0%,
+        rgba(19, 19, 19, 0.95) 100%),
+      url('https://lh3.googleusercontent.com/aida-public/AB6AXuBeVRVY5jax1tLOVFqUNOfYZXG7SVastrcWb9hzkUqOKxw24f33boRjNBiMiUSnTZl4CfWZnFCJ1r_773z7iiL3FRiYZkOJMb6LhJ1qhyBtHLEGbuiECXM_FPRl37yG_A0AVHYaagNKr-aPInVAmEKngoHdv02O4hUw7s6oKKHFqCvYbrb5k6pU8bfLossV049wi6KHPuMU5QKJ_LO366XaRZOP9qkC2wiTohf3Bc2s2KYtM_7npmGiuDIhTn6ZSgmxzX01Rx5Jyvnr')
+      center / cover no-repeat;
+    border-radius: 1.75rem;
+    overflow: hidden;
+    box-shadow:
+      0 24px 60px -20px rgba(0, 0, 0, 0.75),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  }
+
+  .phone-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .phone-headline {
+    font-family: var(--font-headline);
+    font-weight: 700;
+    font-size: 1.875rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: var(--color-fg);
+  }
+
+  .phone-eyebrow {
+    font-family: var(--font-headline);
+    font-size: 0.625rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--color-accent);
+    margin: 0;
+  }
+
+  .phone-body {
+    color: var(--color-fg-variant);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    margin: 0;
+    max-width: 32ch;
+  }
+
+  /* === Bottom-nav (shared across all variants) === */
+  .bottom-nav {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 0px);
+    padding: 0.5rem 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .bottom-nav__pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border-strong);
+    border-radius: 2rem;
+    padding: 0.5rem 0.25rem;
+  }
+
+  .bottom-nav__tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    color: rgba(255, 255, 255, 0.7);
+    text-decoration: none;
+    background: transparent;
+    border: 0;
+    border-radius: 1rem;
+    cursor: pointer;
+    transition: color 0.2s, background-color 0.2s, box-shadow 0.2s;
+    position: relative;
+    font-family: inherit;
+  }
+
+  .bottom-nav__tab .material-icons {
+    font-size: 1.5rem;
+  }
+
+  .bottom-nav__label {
+    font-family: var(--font-headline);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  /* Pro slot — shared, calmed-down version. */
+  .bottom-nav__tab--pro { color: var(--color-pro); }
+  .bottom-nav__tab--pro:hover { background: var(--color-pro-bg); }
+
+  /* === Variant: CURRENT (capsule fill + inset stroke) === */
+  .v-current .bottom-nav__tab--active {
+    color: var(--color-accent);
+    background: rgba(0, 122, 255, 0.18);
+    box-shadow: inset 0 0 0 1.5px rgba(0, 122, 255, 0.32);
+  }
+  .v-current .bottom-nav__tab--active .material-icons {
+    font-variation-settings: 'FILL' 1, 'wght' 500;
+  }
+
+  /* === Variant A: Strip back (iOS-native) === */
+  .v-a .bottom-nav__tab--active {
+    color: var(--color-accent);
+    background: transparent;
+  }
+  .v-a .bottom-nav__tab--active .material-icons {
+    font-variation-settings: 'FILL' 1, 'wght' 500;
+  }
+
+  /* === Variant B: Underline accent === */
+  .v-b .bottom-nav__tab--active {
+    color: var(--color-accent);
+    background: transparent;
+    box-shadow: inset 0 -2px 0 0 var(--color-accent);
+  }
+  .v-b .bottom-nav__tab--active .material-icons {
+    font-variation-settings: 'FILL' 1, 'wght' 500;
+  }
+
+  /* === Variant C: Dot below icon (floodlight) === */
+  .v-c .bottom-nav__tab--active {
+    color: var(--color-accent);
+    background: transparent;
+  }
+  .v-c .bottom-nav__tab--active::after {
+    content: '';
+    position: absolute;
+    bottom: 0.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    box-shadow: 0 0 8px rgba(0, 122, 255, 0.65);
+  }
+  .v-c .bottom-nav__tab--active .material-icons {
+    font-variation-settings: 'FILL' 1, 'wght' 500;
+  }
+
+  /* === Variant D: Soft halo only === */
+  .v-d .bottom-nav__tab--active {
+    color: var(--color-accent);
+    background: transparent;
+    box-shadow: 0 -1px 18px -4px rgba(0, 122, 255, 0.55);
+  }
+  .v-d .bottom-nav__tab--active .material-icons {
+    font-variation-settings: 'FILL' 1, 'wght' 500;
+  }
+
+  /* Side-by-side annotation row */
+  .legend {
+    margin-top: 4rem;
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 1.25rem 1.5rem;
+    background: rgba(255, 255, 255, 0.025);
+    border-radius: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .legend-title {
+    font-family: var(--font-headline);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: var(--color-fg-muted);
+    margin: 0 0 0.75rem;
+  }
+
+  .legend-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.5rem;
+    color: var(--color-fg-variant);
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .legend-list strong {
+    color: var(--color-fg);
+    font-weight: 600;
+  }
+
+  @media (max-width: 720px) {
+    body { padding: 2rem 1rem 4rem; }
+    .grid { gap: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <p class="page-eyebrow">StepOver · Floodlit Arena</p>
+  <h1 class="page-title">Bottom-nav active state · variants</h1>
+  <p class="page-subtitle">
+    Five rendered options for how the active tab announces "you are here."
+    Same pill, same tabs, same Pro slot. Only the active-state treatment changes.
+    Active route in each: <strong>HOME</strong>.
+  </p>
+</header>
+
+<main class="grid">
+
+  <!-- CURRENT -->
+  <section class="variant v-current">
+    <div class="variant-meta">
+      <span class="variant-label">Current</span>
+      <h2 class="variant-name">Capsule fill + inset stroke</h2>
+    </div>
+    <p class="variant-tagline">
+      What's shipping today. 18% blue fill plus a 1.5px inset accent stroke. Strong, but the
+      doubled signal can read as a "boxed-in" tab.
+    </p>
+    <div class="phone">
+      <div class="phone-content">
+        <p class="phone-eyebrow">Today's match</p>
+        <h3 class="phone-headline">Floodlit<br/>Arena</h3>
+        <p class="phone-body">Compete on football trivia. ELO-rated duels, daily streaks, leaderboard climbs.</p>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav__pill">
+          <button class="bottom-nav__tab bottom-nav__tab--active">
+            <span class="material-icons">home</span>
+            <span class="bottom-nav__label">Home</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">today</span>
+            <span class="bottom-nav__label">Daily</span>
+          </button>
+          <button class="bottom-nav__tab bottom-nav__tab--pro">
+            <span class="material-icons">workspace_premium</span>
+            <span class="bottom-nav__label">Pro</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">leaderboard</span>
+            <span class="bottom-nav__label">Board</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">person</span>
+            <span class="bottom-nav__label">Me</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- OPTION A -->
+  <section class="variant v-a">
+    <div class="variant-meta">
+      <span class="variant-label">Option A</span>
+      <h2 class="variant-name">Strip back · iOS-native</h2>
+    </div>
+    <p class="variant-tagline">
+      No fill, no stroke. Color + filled icon + brighter label do all the work. Quietest possible
+      answer; matches "deliberate silence" from PRODUCT.md.
+    </p>
+    <div class="phone">
+      <div class="phone-content">
+        <p class="phone-eyebrow">Today's match</p>
+        <h3 class="phone-headline">Floodlit<br/>Arena</h3>
+        <p class="phone-body">Compete on football trivia. ELO-rated duels, daily streaks, leaderboard climbs.</p>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav__pill">
+          <button class="bottom-nav__tab bottom-nav__tab--active">
+            <span class="material-icons">home</span>
+            <span class="bottom-nav__label">Home</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">today</span>
+            <span class="bottom-nav__label">Daily</span>
+          </button>
+          <button class="bottom-nav__tab bottom-nav__tab--pro">
+            <span class="material-icons">workspace_premium</span>
+            <span class="bottom-nav__label">Pro</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">leaderboard</span>
+            <span class="bottom-nav__label">Board</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">person</span>
+            <span class="bottom-nav__label">Me</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- OPTION B -->
+  <section class="variant v-b">
+    <div class="variant-meta">
+      <span class="variant-label">Option B</span>
+      <h2 class="variant-name">Underline accent</h2>
+    </div>
+    <p class="variant-tagline">
+      Drop the capsule. 2px accent line under the tab content. Familiar tab-indicator pattern,
+      strong directional signal without enclosing the tab.
+    </p>
+    <div class="phone">
+      <div class="phone-content">
+        <p class="phone-eyebrow">Today's match</p>
+        <h3 class="phone-headline">Floodlit<br/>Arena</h3>
+        <p class="phone-body">Compete on football trivia. ELO-rated duels, daily streaks, leaderboard climbs.</p>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav__pill">
+          <button class="bottom-nav__tab bottom-nav__tab--active">
+            <span class="material-icons">home</span>
+            <span class="bottom-nav__label">Home</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">today</span>
+            <span class="bottom-nav__label">Daily</span>
+          </button>
+          <button class="bottom-nav__tab bottom-nav__tab--pro">
+            <span class="material-icons">workspace_premium</span>
+            <span class="bottom-nav__label">Pro</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">leaderboard</span>
+            <span class="bottom-nav__label">Board</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">person</span>
+            <span class="bottom-nav__label">Me</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- OPTION C -->
+  <section class="variant v-c">
+    <div class="variant-meta">
+      <span class="variant-label">Option C</span>
+      <h2 class="variant-name">Floodlight dot</h2>
+    </div>
+    <p class="variant-tagline">
+      A small accent dot below the icon, with a soft halo. The indicator IS the floodlight.
+      Most distinctive option, most on-brief with "Floodlit Arena."
+    </p>
+    <div class="phone">
+      <div class="phone-content">
+        <p class="phone-eyebrow">Today's match</p>
+        <h3 class="phone-headline">Floodlit<br/>Arena</h3>
+        <p class="phone-body">Compete on football trivia. ELO-rated duels, daily streaks, leaderboard climbs.</p>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav__pill">
+          <button class="bottom-nav__tab bottom-nav__tab--active">
+            <span class="material-icons">home</span>
+            <span class="bottom-nav__label">Home</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">today</span>
+            <span class="bottom-nav__label">Daily</span>
+          </button>
+          <button class="bottom-nav__tab bottom-nav__tab--pro">
+            <span class="material-icons">workspace_premium</span>
+            <span class="bottom-nav__label">Pro</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">leaderboard</span>
+            <span class="bottom-nav__label">Board</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">person</span>
+            <span class="bottom-nav__label">Me</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+  <!-- OPTION D -->
+  <section class="variant v-d">
+    <div class="variant-meta">
+      <span class="variant-label">Option D</span>
+      <h2 class="variant-name">Soft halo only</h2>
+    </div>
+    <p class="variant-tagline">
+      No capsule, no stroke. A diffuse blue glow rises from beneath the active tab into the
+      glass. Atmospheric. Floodlight metaphor at full bleed.
+    </p>
+    <div class="phone">
+      <div class="phone-content">
+        <p class="phone-eyebrow">Today's match</p>
+        <h3 class="phone-headline">Floodlit<br/>Arena</h3>
+        <p class="phone-body">Compete on football trivia. ELO-rated duels, daily streaks, leaderboard climbs.</p>
+      </div>
+      <nav class="bottom-nav">
+        <div class="bottom-nav__pill">
+          <button class="bottom-nav__tab bottom-nav__tab--active">
+            <span class="material-icons">home</span>
+            <span class="bottom-nav__label">Home</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">today</span>
+            <span class="bottom-nav__label">Daily</span>
+          </button>
+          <button class="bottom-nav__tab bottom-nav__tab--pro">
+            <span class="material-icons">workspace_premium</span>
+            <span class="bottom-nav__label">Pro</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">leaderboard</span>
+            <span class="bottom-nav__label">Board</span>
+          </button>
+          <button class="bottom-nav__tab">
+            <span class="material-icons">person</span>
+            <span class="bottom-nav__label">Me</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </section>
+
+</main>
+
+<aside class="legend">
+  <p class="legend-title">How to read this</p>
+  <ul class="legend-list">
+    <li><strong>Active tab in every variant:</strong> Home (leftmost). The "you are here" signal differs by variant; everything else (glass, labels, Pro tint, icons) is identical.</li>
+    <li><strong>Background:</strong> Stadium photo with atmospheric overlay, the same treatment your home screen uses, so the glass blur and active state behave the way they will in the live app.</li>
+    <li><strong>Best test:</strong> squint at each row. The strongest active state survives blur; the weakest disappears.</li>
+    <li><strong>Decision rule:</strong> the active state should be findable without competing with the Pro tint or the active-route content above. Anything that fights either is too loud.</li>
+  </ul>
+</aside>
+
+</body>
+</html>

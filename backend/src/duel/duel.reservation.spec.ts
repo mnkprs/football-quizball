@@ -8,6 +8,7 @@ import { LogoQuizService } from '../logo-quiz/logo-quiz.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
+import { RedisService } from '../redis/redis.service';
 
 /**
  * Focused tests for the reservation system added in v0.10.0.19 (Day 2).
@@ -78,6 +79,13 @@ describe('DuelService — reservation system', () => {
         { provide: AchievementsService, useValue: {} },
         { provide: NotificationsService, useValue: notifications },
         { provide: XpService, useValue: {} },
+        {
+          provide: RedisService,
+          useValue: {
+            acquireLock: jest.fn().mockResolvedValue(true),
+            releaseLock: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
     service = module.get<DuelService>(DuelService);
