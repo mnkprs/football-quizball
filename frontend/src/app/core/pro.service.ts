@@ -28,6 +28,10 @@ export class ProService {
   private base = `${environment.apiUrl}/api/subscription`;
 
   readonly isPro = signal(false);
+  /** True only between the very first doLoadStatus() call and its completion.
+   *  Foreground refreshes (loadedForUserId already non-null) do NOT re-trigger
+   *  this so Pro users don't see their gold crown flicker on every app resume. */
+  readonly statusLoading = signal(false);
   readonly trialBattleRoyaleUsed = signal(0);
   readonly showUpgradeModal = signal(false);
   /** How the user purchased Pro: subscription, lifetime, or null (not pro). */
@@ -71,6 +75,7 @@ export class ProService {
     this.trialBattleRoyaleUsed.set(0);
     this.purchaseType.set(null);
     this.subscriptionExpiresAt.set(null);
+    this.statusLoading.set(false);
     this.duelQuota.reset();
     this.inflight = null;
     this.loadedForUserId = null;
@@ -102,7 +107,9 @@ export class ProService {
   private async doLoadStatus(): Promise<void> {
     const userId = this.auth.user()?.id;
     if (!userId) return;
+    const isFirstLoad = this.loadedForUserId === null;
     this.loadedForUserId = userId;
+    if (isFirstLoad) this.statusLoading.set(true);
     try {
       const status = await firstValueFrom(
         this.http.get<{
@@ -126,6 +133,7 @@ export class ProService {
       // app activation, which covers transient network blips.
     } finally {
       this.inflight = null;
+      if (isFirstLoad) this.statusLoading.set(false);
     }
   }
 

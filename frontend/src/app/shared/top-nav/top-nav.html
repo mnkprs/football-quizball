@@ -2,45 +2,48 @@
      re-mount flicker (avatar/XP fades, focus loss) on every route change. -->
 <header class="top-nav"
         [class.top-nav--hidden]="!showBar"
-        [style.--tier-color]="tierColor()">
+        [style.--tier-color]="tierColor()"
+        [style.--tier-glow]="tierGlow()">
   @if (auth.isLoggedIn()) {
-    <!-- Logged in: Avatar + identity (name / level) + utilities -->
-    <div class="top-nav__left">
-      <a routerLink="/profile" class="top-nav__avatar pressable" aria-label="Profile"
-         [style.border-color]="tierColor()"
-         [style.box-shadow]="'0 0 10px ' + tierGlow() + '40'">
+    <!-- Left: avatar pill — single tap target → /profile -->
+    <a routerLink="/profile" class="top-nav__pill pressable"
+       [attr.aria-label]="'Profile, level ' + level() + (pro.isPro() ? ', Pro member' : '')">
+      <span class="top-nav__pill-avatar"
+            [style.border-color]="tierColor()"
+            [style.box-shadow]="'0 0 8px ' + tierGlow()">
         @if (avatarUrl() && !avatarFailed()) {
-          <img [src]="avatarUrl()" referrerpolicy="no-referrer" class="top-nav__avatar-img" (error)="avatarFailed.set(true)" />
+          <img [src]="avatarUrl()" referrerpolicy="no-referrer"
+               class="top-nav__pill-avatar-img" (error)="avatarFailed.set(true)" />
         } @else {
           <span class="top-nav__avatar-initials">{{ initials() }}</span>
         }
-        @if (pro.isPro()) {
-          <span class="top-nav__pro-crown" aria-label="Pro member">
-            <span class="material-icons">workspace_premium</span>
-          </span>
-        }
-      </a>
-      <div class="top-nav__identity">
-        @if (username()) {
-          <a routerLink="/profile" class="top-nav__username">{{ username() }}</a>
-        }
-        @if (statsLoading()) {
-          <span class="top-nav__skeleton top-nav__level-skeleton"></span>
-        } @else {
-          <a routerLink="/profile" class="top-nav__level"
-             [attr.aria-label]="'Level ' + level()">Lv {{ level() }}</a>
-        }
-      </div>
-    </div>
+      </span>
+      <span class="top-nav__pill-lvl">
+        <span class="top-nav__pill-lvl-label">LV</span>
+        <span class="top-nav__pill-lvl-num">{{ level() }}</span>
+      </span>
+      @if (pro.isPro()) {
+        <span class="top-nav__pill-pro" aria-hidden="true">
+          <span class="material-icons">workspace_premium</span>
+        </span>
+      } @else if (proPending()) {
+        <span class="top-nav__pill-pro top-nav__pill-pro--pending" aria-hidden="true"></span>
+      }
+    </a>
 
+    <!-- Center: STEPOVR. watermark — always on, absolute-positioned -->
+    <a routerLink="/" class="top-nav__watermark" aria-label="Home" tabindex="-1">STEPOVR<span class="top-nav__watermark-dot">.</span></a>
+
+    <!-- Right: bell + cog -->
     <div class="top-nav__right">
-      <button class="top-nav__bell-btn pressable" aria-label="Notifications" title="Notifications" routerLink="/notifications">
+      <button class="top-nav__icon-btn pressable" routerLink="/notifications"
+              [attr.aria-label]="notificationsApi.unreadCount() > 0 ? 'Notifications, unread' : 'Notifications'">
         <span class="material-icons">notifications</span>
         @if (notificationsApi.unreadCount() > 0) {
-          <span class="top-nav__bell-badge">{{ notificationsApi.unreadCount() > 9 ? '9+' : notificationsApi.unreadCount() }}</span>
+          <span class="top-nav__bell-dot" aria-hidden="true"></span>
         }
       </button>
-      <button type="button" class="top-nav__bell-btn pressable"
+      <button type="button" class="top-nav__icon-btn pressable"
               [attr.aria-label]="lang.t().settingsOpen"
               [title]="lang.t().settingsOpen"
               (click)="openSettings()">

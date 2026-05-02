@@ -56,8 +56,7 @@ export class TopNavComponent implements OnInit {
   tierColor = computed(() => this.store.tier().color);
   tierGlow = computed(() => this.store.tier().glow);
   level = computed(() => this.store.level());
-  statsLoading = computed(() => this.store.loading());
-  username = computed(() => this.store.profile()?.username ?? '');
+  proPending = computed(() => this.pro.statusLoading());
 
   avatarUrl = computed(() => {
     const u = this.auth.user();
