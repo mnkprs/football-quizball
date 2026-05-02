@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../core/auth.service';
 import { ProService } from '../../core/pro.service';
+import { DuelQuotaService } from '../../core/duel-quota.service';
 import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
@@ -32,6 +33,7 @@ export class HomeComponent implements OnInit {
   auth = inject(AuthService);
   lang = inject(LanguageService);
   pro = inject(ProService);
+  private duelQuota = inject(DuelQuotaService);
   store = inject(ProfileStore);
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
@@ -61,7 +63,7 @@ export class HomeComponent implements OnInit {
   duelHint = computed(() => {
     if (!this.auth.isLoggedIn()) return '1v1 · Login required';
     if (this.pro.isPro()) return '1v1 · Unlimited';
-    const left = this.pro.dailyDuelsRemaining();
+    const left = this.duelQuota.dailyDuelsRemaining();
     return left > 0 ? `1v1 · ${left} free today` : '1v1 · Come back tomorrow';
   });
 

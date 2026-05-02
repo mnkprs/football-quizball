@@ -35,6 +35,7 @@ import { createGameTimer } from '../../core/game-timer';
 import { createReportCooldown } from '../../core/report-cooldown';
 import { AdService } from '../../core/ad.service';
 import { ProService } from '../../core/pro.service';
+import { DuelQuotaService } from '../../core/duel-quota.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
@@ -82,6 +83,7 @@ export class LogoQuizComponent implements OnDestroy {
   private destroyRef = inject(DestroyRef);
   private adService = inject(AdService);
   protected proService = inject(ProService);
+  protected duelQuota = inject(DuelQuotaService);
   private analytics = inject(AnalyticsService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
@@ -104,7 +106,7 @@ export class LogoQuizComponent implements OnDestroy {
    */
   async onFindDuel(): Promise<void> {
     if (this.findingDuel()) return;
-    if (this.proService.isDuelQueueBlocked()) return;
+    if (this.duelQuota.isDuelQueueBlocked()) return;
     this.findingDuel.set(true);
     try {
       await this.queueState.startQueue('logo');
