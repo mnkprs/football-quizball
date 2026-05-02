@@ -223,3 +223,111 @@ Out-of-scope for the game-question component refactor branch. Race window is nar
 
 ### Depends on
 - Nothing structural. Can ship anytime.
+
+---
+
+## [PENDING] H1 audit on detail routes (post top-nav refactor)
+
+**Source:** `/plan-design-review` 2026-05-02 (top-nav Quiet Utility, Pass 1 + Pass 7 deferral)
+**Trigger:** Top-nav Quiet Utility refactor lands. Run during pre-launch QA, not before.
+
+### What
+Audit each detail/sub-route to confirm a strong, scannable H1 in the first viewport. Add or strengthen H1s where missing. Routes to verify:
+- `/match-detail`
+- `/profile-history`
+- `/profile-achievements`
+- `/notifications` (and `/notifications/:id` if it exists)
+- `/results`
+
+### Why
+The Quiet Utility top-nav drops route titles from chrome — the centered `STEPOVR.` watermark stays on every route, but no route name appears in the bar. The user chose this on the explicit understanding that page H1s carry orientation. This works as long as every detail route HAS a strong H1. `/match-detail` in particular is suspected to lack one (the match-score header is large but visually reads as a result, not an H1).
+
+### Pros
+- Restores orientation on detail routes without re-introducing chrome complexity
+- Improves SEO/accessibility for the companion web build (small but free win)
+- Forces a quick consistency pass across detail routes that probably need it anyway
+
+### Cons
+- Touches 5 unrelated route templates
+- Some "fix" may be just confirming the existing markup IS an H1 with the right semantic role
+
+### Context
+Variant C of the top-nav (chosen direction) replaces the previous identity cluster (avatar + username + Lv) with a single avatar pill, and adds a centered brand watermark. It does NOT add a route-title slot. The decision in Pass 1 (option B "Watermark always, no route title") was made on the explicit assumption that page H1s carry orientation. Verifying that assumption is this TODO.
+
+Tier color contrast on Diamond and Challenger tiers should also be sanity-checked at the same time (Pass 6 flagged Iron + Gold as confirmed AA, but didn't have time to verify the higher tiers).
+
+### Depends on
+- Top-nav Quiet Utility refactor merged to main
+- Pre-launch QA cycle
+
+---
+
+## [PENDING] Tier-promotion body-side celebration screen
+
+**Source:** `/plan-design-review` 2026-05-02 (top-nav Quiet Utility, Pass 3 decision: silent chrome)
+**Trigger:** Top-nav Quiet Utility refactor lands AND product-side confirmation that the existing post-result ELO card is insufficient signal for tier crossings (Iron→Bronze, Bronze→Silver, ..., Diamond→Challenger).
+
+### What
+Verify (and if missing, build) a fullscreen post-result celebration moment specifically for tier promotions, distinct from the routine ELO change card. Triggered when a user crosses a tier boundary (e.g. Gold III → Platinum I) at the end of a duel/solo/daily. Should feel like a tier-up moment in a competitive game — broadcast register, tier color bloom, single hero number.
+
+### Why
+The Quiet Utility top-nav explicitly chose silent chrome — no celebration in the bar when tier color swaps. The trade was: chrome stays calm, body owns peak moments. That trade only holds if a tier-promo celebration ACTUALLY exists in the body. PRODUCT.md's success criteria include "The user actually cares which ELO tier they're in" — which only happens if tier crossings are felt, not silently logged.
+
+### Pros
+- Honors the body-side commitment made in the top-nav design decision
+- Creates a peak emotional moment in a product whose entire purpose is competitive progression
+- Tier crossings are rare enough (once every N sessions) that the celebration won't fatigue
+- Reinforces the loop PRODUCT.md says drives the product
+
+### Cons
+- Requires design + implementation work in a NEW route or modal slot (not the existing `/results` page)
+- Risk of feeling out-of-place if the existing ELO card already does enough heavy lifting
+- Adds a session-end branch the QA matrix has to cover (regular game-end vs. tier-crossing game-end)
+
+### Context
+Today's post-result UX (verified during this review at the spec level, not the code level) shows an ELO change card with the new ELO number and a delta. Whether it differentiates tier crossings is unclear — first action on this TODO is a 30-min spelunk through `/results` and any duel-end/solo-end components to see what already fires when `tierBefore !== tierAfter`. If a tier-promo screen already exists, this TODO collapses to "verify it works and the user-test feels right". If it doesn't exist, this becomes a small design + build effort (~1-2 days).
+
+### Depends on
+- Top-nav Quiet Utility refactor merged (so the chrome-silent contract is in place)
+- Product confirmation that the current ELO card is insufficient for tier crossings (or a quick user-test that confirms it)
+
+---
+
+## [PENDING] Top-nav PR2 — showBar inversion + shell-routing refactor
+
+**Source:** `/plan-eng-review` 2026-05-02 (top-nav PR1 split decision, D1 + design-review Pass 7 deferred direction)
+**Trigger:** Top-nav Quiet Utility PR1 merged AND telemetry confirms the visual refactor caused no regression in chrome behavior (1 week of soak time).
+
+### What
+Invert the `shellUi.showTopNavBar` default from `signal(false)` to default-on, and refactor the ~10 callers that opt in/out today. Files to touch:
+- `frontend/src/app/core/shell-ui.service.ts` — flip default
+- `frontend/src/app/layout/shell/shell.ts` + `shell.html` — replace `[showBar]="isHome() || shellUi.showTopNavBar()"` with the new pattern (TBD: route-data, hardcoded hide-list, or hybrid)
+- 10 callers of `setShowTopNavBar`: `today.ts`, `blitz.ts` (out of scope per CLAUDE.md but still in code), `logo-quiz.ts`, `leaderboard.ts`, `game.ts`, `daily.ts`, `online-lobby.ts`, `battle-royale-lobby.ts` (out of scope)
+
+### Why
+The design review's Pass 7 chose to invert the default — every new route should get chrome by default, and only gameplay screens should opt out. PR1 deferred this because: (a) the eng review found that several "routes" toggle the bar based on internal lobby/play state, not URL alone (`game.ts:51` does `set(inLobby)`); and (b) bundling 10+ unrelated files into a visual refactor PR creates a 17-file diff that hides regressions. Splitting this to its own PR lets the architectural pattern get its own discovery without holding the visual win hostage.
+
+### Pros
+- Closes the maintainability concern: new routes get chrome by default, no per-route opt-in bookkeeping
+- Lets us pick the *right* pattern (Angular Route `data:` is the documented idiom)
+- Cleaner shell.ts; ~10 fewer `setShowTopNavBar(true)` calls scattered across the codebase
+
+### Cons
+- Touches `game.ts`, `daily.ts`, `logo-quiz.ts`, `online-lobby.ts` — feature components on a heavy-traffic surface; regression risk on chrome visibility during gameplay
+- Requires picking a pattern (route-data vs hardcoded const vs hybrid) before implementing — first 30-60 min is design discovery
+- Out-of-scope game-mode files (`blitz.ts`, `battle-royale-lobby.ts` per CLAUDE.md "Out of scope") still call `setShowTopNavBar`. Either refactor them too (touching out-of-scope code) or keep the API back-compat so they keep working
+
+### Context
+PR1's eng review (`/plan-eng-review` 2026-05-02) mapped the actual caller surface and found:
+- **Static routes** (today.ts, leaderboard.ts, online-lobby.ts) just call `set(true)` in `ngOnInit` and `set(false)` in `ngOnDestroy` — these would simplify to "default-on" and the calls disappear.
+- **Dynamic routes** (game.ts:51, blitz.ts:47, logo-quiz.ts:326, daily.ts:98) call `set(inLobby)` based on internal state — chrome shows in lobby, hides during active gameplay. These CANNOT use a URL-based hide-list; they need either dynamic toggling (today's pattern) or a more sophisticated route-data + computed approach.
+
+First action when picked up: 30-min spelunk through each caller to confirm which class they fall into. Then choose pattern. Likely outcome: hybrid — Angular route-data for static routes (gets default chrome via routing), service signal kept for dynamic in-lobby/in-play toggling.
+
+PR1 plan reference: `docs/superpowers/specs/2026-05-02-top-nav-quiet-utility-design.md` "Scope split" section.
+
+### Depends on
+- PR1 (`feat/top-nav-quiet-utility`) merged to main
+- 1 week of soak time on PR1 to confirm no chrome regressions
+- 30-min discovery to pick the right pattern (route-data vs hybrid)
+

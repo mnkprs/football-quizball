@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.46] - 2026-05-03
+
+### Changed — Bottom-nav: real Pro tab replaces "coffee" upgrade badge
+
+The free-tier upgrade button rendered as a circular gold "coffee" badge with no label, sitting awkwardly between the bottom-nav tabs. It now renders as a proper bottom-nav tab — `workspace_premium` icon + "Pro" label, full tap-target, with a spinner replacing the icon while a purchase is in flight (`data-loading` attr + `aria-label` driven by translations). Aria-hidden state added on the nav itself when `shellUi.hideBottomNav()` is true so screen readers don't announce a hidden bar.
+
+### Changed — Nav label rename: Casual → Daily, Rank → Board, Profile → Me
+
+`navCasual` is now `navDaily` (matches the `/today` route purpose), `navRank` is now `navLeaderboard` rendered as "Board" (route + label aligned), `navProfile` shortens to "Me" for tap-target visual balance. New keys `navPro` and `navProUpgradeAria` added for the Pro tab. `today.html` H1 updated to consume `navDaily` so the page title and nav tab stay in sync. `ShellComponent.NavTab.labelKey` union narrowed to the surviving keys; `labelFor()` helper introduced because Angular's strict template type-checker rejects computed-key indexing into `as const`-typed `TRANSLATIONS` (TS7053) — moving the lookup into a TS method body lets the `keyof` check resolve.
+
+### Docs — Top-nav Quiet Utility design spec + PRODUCT.md committed
+
+The full top-nav Quiet Utility design spec (`docs/superpowers/specs/2026-05-02-top-nav-quiet-utility-design.md`), bottom-nav active-states mockup (`docs/mockups/bottom-nav-active-states.html`), and `PRODUCT.md` strategic doc are now tracked. The actual top-nav component refactor (avatar pill, STEPOVR. watermark, 56px height) is **not** in this PR — only the bottom-nav Pro tab + nav label rename. The top-nav refactor remains TBD on a follow-up branch. Two related TODOs captured in `TODOS.md`: H1 audit on detail routes (post top-nav refactor) and tier-promotion body-side celebration screen.
+
 ## [0.10.0.45] - 2026-05-02
 
 ### Fixed — Duel "Random Opponent" no longer leaves both players stuck on the searching screen (#144)

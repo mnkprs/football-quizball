@@ -33,7 +33,12 @@
   >
     <router-outlet />
   </main>
-  <nav class="bottom-nav" [class.bottom-nav--hidden]="shellUi.hideBottomNav()" aria-label="Main navigation">
+  <nav
+    class="bottom-nav"
+    [class.bottom-nav--hidden]="shellUi.hideBottomNav()"
+    [attr.aria-hidden]="shellUi.hideBottomNav() ? 'true' : null"
+    aria-label="Main navigation"
+  >
     <div class="bottom-nav__pill">
       @for (tab of leftTabs; track tab.href) {
         <a
@@ -43,19 +48,23 @@
           class="bottom-nav__tab pressable"
         >
           <span class="material-icons">{{ tab.icon }}</span>
-          <span class="bottom-nav__label">{{ lang.t()[tab.labelKey] }}</span>
+          <span class="bottom-nav__label">{{ labelFor(tab) }}</span>
         </a>
       }
       @if (auth.isLoggedIn() && !pro.isPro()) {
         <button
-          class="bottom-nav__coffee pressable"
-          aria-label="Upgrade to Pro"
+          class="bottom-nav__tab bottom-nav__tab--pro pressable"
+          [attr.aria-label]="lang.t().navProUpgradeAria"
+          [attr.data-loading]="upgrading() ? '' : null"
           [disabled]="upgrading()"
           (click)="upgrade()"
         >
-          <span class="bottom-nav__coffee-badge bottom-nav__coffee-badge--pro">
-            <span class="material-icons bottom-nav__coffee-icon">workspace_premium</span>
-          </span>
+          @if (upgrading()) {
+            <span class="bottom-nav__pro-spinner" aria-hidden="true"></span>
+          } @else {
+            <span class="material-icons">workspace_premium</span>
+          }
+          <span class="bottom-nav__label">{{ lang.t().navPro }}</span>
         </button>
       }
       @for (tab of rightTabs; track tab.href) {
@@ -66,7 +75,7 @@
           class="bottom-nav__tab pressable"
         >
           <span class="material-icons">{{ tab.icon }}</span>
-          <span class="bottom-nav__label">{{ lang.t()[tab.labelKey] }}</span>
+          <span class="bottom-nav__label">{{ labelFor(tab) }}</span>
         </a>
       }
     </div>
