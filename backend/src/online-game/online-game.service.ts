@@ -236,6 +236,8 @@ export class OnlineGameService {
     userId: string,
     dto: CreateOnlineGameDto,
   ): Promise<OnlinePublicView> {
+    await this.assertUnderCap(userId);
+
     // Generate unique invite code
     let inviteCode = generateInviteCode();
     for (let i = 0; i < 5; i++) {
@@ -350,6 +352,8 @@ export class OnlineGameService {
     userId: string,
     dto: JoinByCodeDto,
   ): Promise<OnlinePublicView> {
+    await this.assertUnderCap(userId);
+
     const { data: row } = await this.supabaseService.client
       .from('online_games')
       .select('*')
@@ -1253,6 +1257,19 @@ export class OnlineGameService {
     };
   }
 
+  // Enforce free-tier active-game cap server-side. Frontend already gates the
+  // entry buttons, but a direct API call (curl/Postman) can bypass that.
+  // Race window between the count check and the insert is acceptable in
+  // practice — the cap is a soft revenue gate, not a security boundary, and
+  // 99% of the bypass surface is closed by this check. A unique partial index
+  // is the proper next step if the race ever shows up in production.
+  private async assertUnderCap(userId: string): Promise<void> {
+    const { count, isPro, max } = await this.getGameCount(userId);
+    if (!isPro && max > 0 && count >= max) {
+      throw new BadRequestException({ message: 'MAX_ONLINE_GAMES_REACHED' });
+    }
+  }
+
   /**
    * Returns the number of distinct players currently in a ranked online game
    * (status = 'active', updated within the last 5 minutes). Cached in Redis
@@ -1335,6 +1352,8 @@ export class OnlineGameService {
   }
 
   async joinQueue(userId: string): Promise<OnlinePublicView> {
+    await this.assertUnderCap(userId);
+
     // Look for a waiting game without a guest (not own game)
     const { data: existing } = await this.supabaseService.client
       .from('online_games')

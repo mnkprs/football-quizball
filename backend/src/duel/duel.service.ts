@@ -29,6 +29,7 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { XP_VALUES } from '../xp/xp.constants';
+import { RedisService } from '../redis/redis.service';
 
 /** First to WIN_TARGET correct answers wins the duel */
 const WIN_TARGET = 5;
@@ -69,6 +70,7 @@ export class DuelService {
     private readonly achievementsService: AchievementsService,
     private readonly notificationsService: NotificationsService,
     private readonly xpService: XpService,
+    private readonly redisService: RedisService,
   ) {}
 
   // ── Create / Join ─────────────────────────────────────────────────────────
@@ -218,93 +220,127 @@ export class DuelService {
       }
     }
 
-    // Look for an open waiting queue game (no invite code) OF THIS TYPE created by someone else
-    const { data: candidates } = await this.supabaseService.client
-      .from('duel_games')
-      .select('*')
-      .eq('status', 'waiting')
-      .eq('game_type', gameType)
-      .is('guest_id', null)
-      .is('invite_code', null)
-      .neq('host_id', userId)
-      .order('created_at', { ascending: true })
-      .limit(1);
+    // Serialise the search-then-create critical section per game-type. Without
+    // this, two players hitting "Random Opponent" within ~50ms both saw an
+    // empty queue, both inserted waiting rows, and both got stuck on the
+    // searching-for-opponent screen because nothing pairs two waiting hosts.
+    // Redis lock holds only for the candidate scan + insert, not the slow
+    // question-draw or push-notification fan-out — so steady-state throughput
+    // is unaffected.
+    const lockKey = `duel:queue:${gameType}`;
+    const lockTtlSeconds = 5;
+    const lockWaitMaxMs = 3000;
+    const lockPollIntervalMs = 50;
+    let gotLock = false;
+    const lockDeadline = Date.now() + lockWaitMaxMs;
+    while (Date.now() < lockDeadline) {
+      try {
+        gotLock = await this.redisService.acquireLock(lockKey, lockTtlSeconds);
+      } catch (e) {
+        this.logger.warn(`[joinQueue] lock acquire failed: ${(e as Error).message}`);
+        break;
+      }
+      if (gotLock) break;
+      await new Promise((r) => setTimeout(r, lockPollIntervalMs));
+    }
 
-    if (candidates && candidates.length > 0) {
-      const candidate = candidates[0] as DuelGameRow;
-      // CAS update: transition waiting → reserved AND set guest_id atomically.
-      // Old behavior just set guest_id; new behavior also flips status and
-      // stamps reserved_at so the 10s tap-to-enter window starts now.
-      const reservedAt = new Date().toISOString();
-      const { data: joined, error } = await this.supabaseService.client
+    try {
+      // Look for an open waiting queue game (no invite code) OF THIS TYPE created by someone else
+      const { data: candidates } = await this.supabaseService.client
         .from('duel_games')
-        .update({
-          guest_id: userId,
-          status: 'reserved',
-          reserved_at: reservedAt,
-          host_accepted_at: null,
-          guest_accepted_at: null,
-        })
-        .eq('id', candidate.id)
+        .select('*')
         .eq('status', 'waiting')
+        .eq('game_type', gameType)
         .is('guest_id', null)
+        .is('invite_code', null)
+        .neq('host_id', userId)
+        .order('created_at', { ascending: true })
+        .limit(1);
+
+      if (candidates && candidates.length > 0) {
+        const candidate = candidates[0] as DuelGameRow;
+        // CAS update: transition waiting → reserved AND set guest_id atomically.
+        // Old behavior just set guest_id; new behavior also flips status and
+        // stamps reserved_at so the 10s tap-to-enter window starts now.
+        const reservedAt = new Date().toISOString();
+        const { data: joined, error } = await this.supabaseService.client
+          .from('duel_games')
+          .update({
+            guest_id: userId,
+            status: 'reserved',
+            reserved_at: reservedAt,
+            host_accepted_at: null,
+            guest_accepted_at: null,
+          })
+          .eq('id', candidate.id)
+          .eq('status', 'waiting')
+          .is('guest_id', null)
+          .select('*')
+          .single();
+
+        if (!error && joined) {
+          const joinedRow = joined as DuelGameRow;
+          // Record questions in guest's history (board was drawn by host)
+          if (gameType === 'standard') {
+            const joinedPoolIds = (candidate.pool_question_ids ?? []);
+            void this.questionPoolService.recordBoardHistory(joinedPoolIds, [userId]).catch((err) =>
+              this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
+            );
+          }
+          // Schedule the in-memory forfeit timer. Cron sweep is the durable
+          // backup if this process dies before firing.
+          this.scheduleReservationTimeout(joinedRow.id);
+          // Fire push notifications to BOTH players so backgrounded users see
+          // the match-found prompt before the 10s window closes (plan OV3).
+          void this.sendReservationPush(joinedRow).catch((err) =>
+            this.logger.warn(`[joinQueue] reservation push failed: ${err?.message}`),
+          );
+          const [hostUsername, guestUsername] = await Promise.all([
+            this.getUsername(joinedRow.host_id),
+            this.getUsername(userId),
+          ]);
+          const freePoolCutoff = joinedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+          return this.toPublicView(joinedRow, userId, hostUsername, guestUsername, freePoolCutoff);
+        }
+        // Race condition — someone else grabbed it; fall through to create own
+      }
+
+      // No open games — create one without an invite code (queue marker)
+      const questions = await this.drawQuestionsForType(gameType, userId);
+      if (questions.length === 0) {
+        throw new BadRequestException('Question pool is empty. Please try again later.');
+      }
+      const { data, error } = await this.supabaseService.client
+        .from('duel_games')
+        .insert({
+          host_id: userId,
+          invite_code: null,
+          questions,
+          pool_question_ids: questions.map((q) => q.id),
+          status: 'waiting',
+          game_type: gameType,
+        })
         .select('*')
         .single();
 
-      if (!error && joined) {
-        const joinedRow = joined as DuelGameRow;
-        // Record questions in guest's history (board was drawn by host)
-        if (gameType === 'standard') {
-          const joinedPoolIds = (candidate.pool_question_ids ?? []);
-          void this.questionPoolService.recordBoardHistory(joinedPoolIds, [userId]).catch((err) =>
-            this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
-          );
-        }
-        // Schedule the in-memory forfeit timer. Cron sweep is the durable
-        // backup if this process dies before firing.
-        this.scheduleReservationTimeout(joinedRow.id);
-        // Fire push notifications to BOTH players so backgrounded users see
-        // the match-found prompt before the 10s window closes (plan OV3).
-        void this.sendReservationPush(joinedRow).catch((err) =>
-          this.logger.warn(`[joinQueue] reservation push failed: ${err?.message}`),
+      if (error || !data) throw new BadRequestException('Failed to join queue.');
+      if (gameType === 'standard') {
+        void this.questionPoolService.recordBoardHistory(questions.map((q) => q.id), [userId]).catch((err) =>
+          this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
         );
-        const [hostUsername, guestUsername] = await Promise.all([
-          this.getUsername(joinedRow.host_id),
-          this.getUsername(userId),
-        ]);
-        const freePoolCutoff = joinedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-        return this.toPublicView(joinedRow, userId, hostUsername, guestUsername, freePoolCutoff);
       }
-      // Race condition — someone else grabbed it; fall through to create own
+      const hostUsername = await this.getUsername(userId);
+      const freePoolCutoff = gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
+      return this.toPublicView(data as DuelGameRow, userId, hostUsername, null, freePoolCutoff);
+    } finally {
+      if (gotLock) {
+        try {
+          await this.redisService.releaseLock(lockKey);
+        } catch (e) {
+          this.logger.warn(`[joinQueue] lock release failed: ${(e as Error).message}`);
+        }
+      }
     }
-
-    // No open games — create one without an invite code (queue marker)
-    const questions = await this.drawQuestionsForType(gameType, userId);
-    if (questions.length === 0) {
-      throw new BadRequestException('Question pool is empty. Please try again later.');
-    }
-    const { data, error } = await this.supabaseService.client
-      .from('duel_games')
-      .insert({
-        host_id: userId,
-        invite_code: null,
-        questions,
-        pool_question_ids: questions.map((q) => q.id),
-        status: 'waiting',
-        game_type: gameType,
-      })
-      .select('*')
-      .single();
-
-    if (error || !data) throw new BadRequestException('Failed to join queue.');
-    if (gameType === 'standard') {
-      void this.questionPoolService.recordBoardHistory(questions.map((q) => q.id), [userId]).catch((err) =>
-        this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
-      );
-    }
-    const hostUsername = await this.getUsername(userId);
-    const freePoolCutoff = gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(data as DuelGameRow, userId, hostUsername, null, freePoolCutoff);
   }
 
   // ── Reservation acceptance (10s tap-to-enter window) ──────────────────────
