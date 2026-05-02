@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AuthService } from './auth.service';
+import { ProService } from './pro.service';
 
 /**
  * Wraps cordova-plugin-purchase for native IAP (Apple / Google).
@@ -31,7 +31,7 @@ const PRODUCT_LIFETIME = 'stepovr_pro_lifetime';
 @Injectable({ providedIn: 'root' })
 export class IapService {
   private http = inject(HttpClient);
-  private auth = inject(AuthService);
+  private pro = inject(ProService);
   private base = `${environment.apiUrl}/api/subscription`;
 
   readonly products = signal<IAPProduct[]>([]);
@@ -40,10 +40,8 @@ export class IapService {
 
   private store: any = null;
 
-  private headers(): HttpHeaders {
-    const token = this.auth.accessToken();
-    return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
-  }
+  // Auth header is attached by `auth-token.interceptor` for every request to
+  // `environment.apiUrl` — never build one manually here.
 
   /**
    * Register products and set up purchase listeners.
@@ -157,7 +155,10 @@ export class IapService {
 
   /**
    * Called when a purchase is approved by the native store.
-   * Sends the receipt to the backend for server-side validation.
+   * Sends the receipt to the backend for server-side validation, then
+   * forces a Pro-status refresh so `isPro` flips immediately — without
+   * this, the frontend cache stayed stale until the next sign-in and the
+   * user could pay successfully but still hit "Pro required" gates.
    */
   private async onApproved(transaction: any): Promise<void> {
     try {
@@ -169,15 +170,20 @@ export class IapService {
         this.http.post(
           `${this.base}/validate-receipt`,
           { platform, receipt, productId },
-          { headers: this.headers() },
         ),
       );
+
+      // Backend has flipped is_pro — pull the new status before the store
+      // finishes the transaction so the success UI sees Pro state.
+      await this.pro.refreshStatus();
 
       // Verification succeeded — tell the store to finish
       transaction.verify();
     } catch (err) {
       console.error('IapService: receipt validation failed', err);
-      // The transaction stays in approved state — will retry on next app open
+      // The transaction stays in approved state — will retry on next app
+      // open. ProService's foreground refresh also picks up the flip if
+      // refreshStatus() failed transiently here.
     }
   }
 

@@ -9,6 +9,7 @@ import { LanguageService } from '../../core/language.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { MatchHistoryApiService } from '../../core/match-history-api.service';
 import { ProService } from '../../core/pro.service';
+import { DuelQuotaService } from '../../core/duel-quota.service';
 import type { MatchHistoryEntry } from '../../core/match-history-api.service';
 
 const USER_ID = 'user-1';
@@ -45,6 +46,11 @@ function setupLobby(opts: { modeParam: 'logo' | null; history: MatchHistoryEntry
         provide: ProService,
         useValue: {
           ensureLoaded: () => Promise.resolve(),
+        },
+      },
+      {
+        provide: DuelQuotaService,
+        useValue: {
           isDuelQueueBlocked: signal(false),
           duelQueueRetryLabel: computed(() => null),
           applyDuelQueueBlockFromError: () => false,

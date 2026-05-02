@@ -162,13 +162,13 @@
                 variant="error"
                 size="lg"
                 [fullWidth]="true"
-                [disabled]="findingDuel() || proService.isDuelQueueBlocked() || !auth.isLoggedIn()"
+                [disabled]="findingDuel() || duelQuota.isDuelQueueBlocked() || !auth.isLoggedIn()"
                 (pressed)="onFindDuel()">
                 @if (!auth.isLoggedIn()) {
                   Sign Up/Log In to Play
-                } @else if (proService.isDuelQueueBlocked()) {
+                } @else if (duelQuota.isDuelQueueBlocked()) {
                   <span leading class="material-symbols-outlined" aria-hidden="true">lock_clock</span>
-                  RETRY IN {{ proService.duelQueueRetryLabel() }}
+                  RETRY IN {{ duelQuota.duelQueueRetryLabel() }}
                 } @else {
                   {{ findingDuel() ? 'Finding…' : 'Find Duel' }}
                 }

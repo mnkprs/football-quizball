@@ -103,20 +103,20 @@
       </button>
 
       <!-- Random Opponent -->
-      <button class="duel-sheet__option" (click)="joinQueue()" [disabled]="loading() || pro.isDuelQueueBlocked()">
+      <button class="duel-sheet__option" (click)="joinQueue()" [disabled]="loading() || duelQuota.isDuelQueueBlocked()">
         <div class="duel-sheet__option-icon-box">
-          <span class="material-symbols-outlined">{{ pro.isDuelQueueBlocked() ? 'lock_clock' : 'casino' }}</span>
+          <span class="material-symbols-outlined">{{ duelQuota.isDuelQueueBlocked() ? 'lock_clock' : 'casino' }}</span>
         </div>
         <div class="duel-sheet__option-text">
           <span class="duel-sheet__option-title">
-            @if (pro.isDuelQueueBlocked()) {
-              Retry in {{ pro.duelQueueRetryLabel() }}
+            @if (duelQuota.isDuelQueueBlocked()) {
+              Retry in {{ duelQuota.duelQueueRetryLabel() }}
             } @else {
               Random Opponent
             }
           </span>
           <span class="duel-sheet__option-desc">
-            {{ pro.isDuelQueueBlocked()
+            {{ duelQuota.isDuelQueueBlocked()
               ? 'Queue paused after 3 missed match-found prompts'
               : 'Match instantly' }}
           </span>

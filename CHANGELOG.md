@@ -2,6 +2,24 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.44] - 2026-05-02
+
+### Fixed — Pro entitlement no longer goes stale after a successful IAP purchase
+
+After a user completed a monthly or lifetime purchase, `IapService.onApproved` POSTed the receipt to `/api/subscription/validate-receipt` (which flipped `is_pro = true` server-side) but never told `ProService` to re-fetch. The `effect()` in `ProService` only reloads when `auth.user()?.id` changes, which doesn't happen on purchase — so `proService.isPro()` stayed `false` until the next sign-in or app restart, and any UI gate reading the signal lied for that entire window. `IapService` now injects `ProService` and awaits `proService.refreshStatus()` after receipt validation; the new `refreshStatus()` clears the inflight cache so the reload actually fires even if a previous load already completed for the same user.
+
+### Added — Foreground refresh for Pro state on Capacitor
+
+`ProService` now binds a Capacitor `appStateChange` listener and calls `refreshStatus()` whenever the app returns to the foreground (native only — web reload already rehydrates state). Belt-and-suspenders for two scenarios: (1) a subscription expires while the app is backgrounded — UI catches up immediately on next foreground; (2) the post-IAP `refreshStatus()` failed transiently — foregrounding recovers entitlement on next activation.
+
+### Changed — Extract `DuelQuotaService` from `ProService`
+
+Duel-queue cooldown (`isDuelQueueBlocked`, `duelQueueRetryLabel`, `applyDuelQueueBlock`, `applyDuelQueueBlockFromError`) and daily-quota state (`dailyDuelsRemaining`) moved to a new `DuelQuotaService` at `frontend/src/app/core/duel-quota.service.ts`. They lived on `ProService` only because they shared the `/api/subscription/status` HTTP envelope — but the cooldown applies to free *and* pro users, so the colocation was a domain miscategorisation. `ProService.loadStatus()` still owns the single fetch and dispatches the duel fields to `DuelQuotaService.applyStatus(...)`. Consumers updated: `home.ts`, `duel-lobby.ts/html`, `logo-quiz.ts/html`, `queue-state.service.ts`, plus the duel-lobby spec mocks split across both providers. ProService's surface shrinks to entitlement-only (`isPro`, `purchaseType`, `subscriptionExpiresAt`, `triggerContext`, `showUpgradeModal`).
+
+### Removed — Manual `Authorization: Bearer` headers in ProService and IapService
+
+`auth-token.interceptor.ts` already overwrites the `Authorization` header on every request to `environment.apiUrl` with a freshly-resolved JWT (via `auth.freshToken()`). The manual `headers()` helpers in `pro.service.ts` and `iap.service.ts` built a stale Bearer from the cached `accessToken` signal that the interceptor immediately discarded — pure noise plus a real risk of confusing future maintainers. Both helpers and their `AuthService` field dependencies removed; the interceptor remains the single source of truth for outbound auth.
+
 ## [0.10.0.41] - 2026-05-02
 
 ### Fixed — Daily metadata count stuck at 0 (missing prod migration)

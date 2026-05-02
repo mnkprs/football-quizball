@@ -10,6 +10,7 @@ import { LanguageService } from '../../core/language.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { MatchHistoryApiService } from '../../core/match-history-api.service';
 import { ProService } from '../../core/pro.service';
+import { DuelQuotaService } from '../../core/duel-quota.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
@@ -33,7 +34,8 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   private leaderboardApi = inject(LeaderboardApiService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
-  protected pro = inject(ProService);
+  protected duelQuota = inject(DuelQuotaService);
+  private pro = inject(ProService);
   private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   lang = inject(LanguageService);
@@ -157,7 +159,7 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   }
 
   async joinQueue(): Promise<void> {
-    if (this.pro.isDuelQueueBlocked()) return;
+    if (this.duelQuota.isDuelQueueBlocked()) return;
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -165,8 +167,8 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
       this.router.navigate(['/duel', game.id]);
     } catch (err) {
       // 429 with the queue cooldown — surface a contextual message and let
-      // ProService rehydrate the countdown so the button label updates.
-      if (this.pro.applyDuelQueueBlockFromError(err)) {
+      // DuelQuotaService rehydrate the countdown so the button label updates.
+      if (this.duelQuota.applyDuelQueueBlockFromError(err)) {
         this.error.set('Duel queue temporarily unavailable. Please wait for the cooldown to elapse.');
       } else {
         this.error.set('Failed to join queue. Please try again.');

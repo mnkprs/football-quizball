@@ -4,6 +4,7 @@ import { firstValueFrom, Subscription, filter } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import { ProService } from './pro.service';
+import { DuelQuotaService } from './duel-quota.service';
 import { ToastService } from './toast.service';
 import { DuelApiService, DuelGameType, DuelPublicView } from '../features/duel/duel-api.service';
 
@@ -45,6 +46,7 @@ export class QueueStateService {
   private router = inject(Router);
   private toast = inject(ToastService);
   private pro = inject(ProService);
+  private duelQuota = inject(DuelQuotaService);
 
   readonly activeQueue = signal<ActiveQueue | null>(null);
   readonly widgetState = signal<QueueWidgetState>('hidden');
@@ -169,10 +171,10 @@ export class QueueStateService {
       this.startPolling();
     } catch (err) {
       this.clearAll();
-      // 429 with retry_after = queue cooldown — sync ProService so the Find
-      // Duel button countdown rehydrates immediately without waiting for the
-      // next /status fetch.
-      this.pro.applyDuelQueueBlockFromError(err);
+      // 429 with retry_after = queue cooldown — sync DuelQuotaService so
+      // the Find Duel button countdown rehydrates immediately without
+      // waiting for the next /status fetch.
+      this.duelQuota.applyDuelQueueBlockFromError(err);
       throw err;
     }
   }
