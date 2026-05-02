@@ -3,7 +3,28 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { TodayGenerator } from './today.generator';
 import { RedisService } from '../redis/redis.service';
+import { XpService } from '../xp/xp.service';
 import type { DailyQuestionRef } from '../common/interfaces/daily.interface';
+
+type StoredDailyQuestion = {
+  question_text: string;
+  correct_answer: string;
+  wrong_choices: string[];
+  explanation: string;
+};
+
+export interface DailyAnswerResult {
+  correct: boolean;
+  correct_answer: string;
+  explanation: string;
+  xp?: {
+    xp_gained: number;
+    total_xp: number;
+    level: number;
+    leveled_up: boolean;
+    streak_bonus?: number;
+  };
+}
 
 @Injectable()
 export class DailyService implements OnModuleInit {
@@ -13,12 +34,15 @@ export class DailyService implements OnModuleInit {
     private readonly supabaseService: SupabaseService,
     private readonly todayGenerator: TodayGenerator,
     private readonly redisService: RedisService,
+    private readonly xpService: XpService,
   ) {}
 
   onModuleInit() {
-    this.logger.debug('[INIT] Daily: checking today\'s questions...');
+    this.logger.debug("[INIT] Daily: checking today's questions...");
     void this.pregenerateToday().catch((err) =>
-      this.logger.error(`[INIT] Daily pre-generate failed: ${(err as Error).message}`),
+      this.logger.error(
+        `[INIT] Daily pre-generate failed: ${(err as Error).message}`,
+      ),
     );
   }
 
@@ -34,11 +58,14 @@ export class DailyService implements OnModuleInit {
       return existing;
     }
 
-    this.logger.debug(`[getTodaysQuestions] No questions for ${today}, generating...`);
-    const { headline, questions: generated } = await this.todayGenerator.generateForDate(
-      new Date().getDate(),
-      new Date().getMonth() + 1,
+    this.logger.debug(
+      `[getTodaysQuestions] No questions for ${today}, generating...`,
     );
+    const { headline, questions: generated } =
+      await this.todayGenerator.generateForDate(
+        new Date().getDate(),
+        new Date().getMonth() + 1,
+      );
 
     if (generated.length === 0) {
       return [];
@@ -50,7 +77,10 @@ export class DailyService implements OnModuleInit {
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
   async pregenerateTodayCron() {
-    const acquired = await this.redisService.acquireLock('lock:cron:daily-pregenerate', 600);
+    const acquired = await this.redisService.acquireLock(
+      'lock:cron:daily-pregenerate',
+      600,
+    );
     if (!acquired) return;
     try {
       this.logger.debug('[CRON] Daily pre-generate (1AM): running...');
@@ -64,19 +94,24 @@ export class DailyService implements OnModuleInit {
     const today = this.getTodayDateStr();
     const existing = await this.fetchForDate(today);
     if (existing.length > 0) {
-      this.logger.debug(`[pregenerateToday] ${today} already has questions, skipping`);
+      this.logger.debug(
+        `[pregenerateToday] ${today} already has questions, skipping`,
+      );
       return;
     }
 
     this.logger.debug(`[pregenerateToday] generating for ${today}`);
-    const { headline, questions: generated } = await this.todayGenerator.generateForDate(
-      new Date().getDate(),
-      new Date().getMonth() + 1,
-    );
+    const { headline, questions: generated } =
+      await this.todayGenerator.generateForDate(
+        new Date().getDate(),
+        new Date().getMonth() + 1,
+      );
 
     if (generated.length > 0) {
       await this.saveForDate(today, generated, headline);
-      this.logger.debug(`[pregenerateToday] saved ${generated.length} questions for ${today}`);
+      this.logger.debug(
+        `[pregenerateToday] saved ${generated.length} questions for ${today}`,
+      );
     }
   }
 
@@ -84,7 +119,12 @@ export class DailyService implements OnModuleInit {
    * Returns metadata for today's daily challenge (count, next reset time, lobby headline).
    * Does not trigger generation — returns 0 / empty headline if not yet created.
    */
-  async getMetadata(): Promise<{ count: number; resetsAt: string; publishedAt: string | null; headline: string | null }> {
+  async getMetadata(): Promise<{
+    count: number;
+    resetsAt: string;
+    publishedAt: string | null;
+    headline: string | null;
+  }> {
     const today = this.getTodayDateStr();
 
     const { data } = await this.supabaseService.client
@@ -93,16 +133,145 @@ export class DailyService implements OnModuleInit {
       .eq('question_date', today)
       .maybeSingle();
 
-    const raw = (data?.questions ?? []) as Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>;
+    const raw = (data?.questions ?? []) as Array<{
+      question_text: string;
+      correct_answer: string;
+      wrong_choices: string[];
+      explanation: string;
+    }>;
     const count = raw.length;
-    const publishedAt = count > 0 ? ((data?.created_at as string) ?? null) : null;
+    const publishedAt =
+      count > 0 ? ((data?.created_at as string) ?? null) : null;
     const headline = (data?.headline as string | null | undefined) ?? null;
 
     const now = new Date();
-    const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+    const tomorrow = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+    );
     const resetsAt = tomorrow.toISOString();
 
     return { count, resetsAt, publishedAt, headline };
+  }
+
+  /**
+   * Validates one answer against today's saved row and awards XP exactly once
+   * per (user, question) via the user_daily_progress unique key. Subsequent
+   * submissions for the same question return the verdict but skip XP, so a
+   * page reload or replay attack cannot double-claim.
+   */
+  async checkAnswer(
+    userId: string,
+    questionIndex: number,
+    answer: string,
+  ): Promise<DailyAnswerResult | null> {
+    const today = this.getTodayDateStr();
+
+    const { data: row, error: rowError } = await this.supabaseService.client
+      .from('daily_questions')
+      .select('questions')
+      .eq('question_date', today)
+      .maybeSingle();
+
+    if (rowError || !row?.questions) {
+      this.logger.warn(
+        `[checkAnswer] No daily row for ${today}: ${rowError?.message ?? 'missing'}`,
+      );
+      return null;
+    }
+
+    const questions = row.questions as StoredDailyQuestion[];
+    const q = questions[questionIndex];
+    if (!q) return null;
+
+    const correct =
+      answer.trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
+
+    const { data: inserted, error: insertError } =
+      await this.supabaseService.client
+        .from('user_daily_progress')
+        .upsert(
+          {
+            user_id: userId,
+            question_date: today,
+            question_index: questionIndex,
+            correct,
+            answered_at: new Date().toISOString(),
+          },
+          {
+            onConflict: 'user_id,question_date,question_index',
+            ignoreDuplicates: true,
+          },
+        )
+        .select('correct');
+
+    // Duplicate (already answered) or insert error → still tell the client the
+    // verdict but skip XP. The first claim already paid out.
+    if (insertError || !inserted || inserted.length === 0) {
+      return {
+        correct,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation,
+      };
+    }
+
+    const xpResult = await this.xpService.awardForAnswer(
+      userId,
+      correct,
+      'daily',
+    );
+    let streakBonusAmount: number | undefined;
+    if (correct) {
+      const streak = await this.getDailyAnswerStreak(userId, today);
+      const streakResult = await this.xpService.awardStreakBonus(
+        userId,
+        streak,
+        'daily',
+      );
+      if (streakResult) {
+        streakBonusAmount = streakResult.xp_gained;
+        xpResult.total_xp = streakResult.total_xp;
+        xpResult.level = streakResult.level;
+        xpResult.leveled_up = xpResult.leveled_up || streakResult.leveled_up;
+      }
+    }
+
+    return {
+      correct,
+      correct_answer: q.correct_answer,
+      explanation: q.explanation,
+      xp: {
+        xp_gained: xpResult.xp_gained + (streakBonusAmount ?? 0),
+        total_xp: xpResult.total_xp,
+        level: xpResult.level,
+        leveled_up: xpResult.leveled_up,
+        ...(streakBonusAmount ? { streak_bonus: streakBonusAmount } : {}),
+      },
+    };
+  }
+
+  /**
+   * Counts consecutive correct answers for today, working backwards from the
+   * most recent insert. Solo uses an in-memory session counter; daily has no
+   * session, so we read it from user_daily_progress chronologically.
+   */
+  private async getDailyAnswerStreak(
+    userId: string,
+    dateStr: string,
+  ): Promise<number> {
+    const { data } = await this.supabaseService.client
+      .from('user_daily_progress')
+      .select('correct')
+      .eq('user_id', userId)
+      .eq('question_date', dateStr)
+      .order('answered_at', { ascending: false });
+
+    if (!data || data.length === 0) return 0;
+    let streak = 0;
+    for (const r of data as Array<{ correct: boolean }>) {
+      if (!r.correct) break;
+      streak++;
+    }
+    return streak;
   }
 
   private getTodayDateStr(): string {
@@ -111,7 +280,12 @@ export class DailyService implements OnModuleInit {
   }
 
   private buildQuestionRefs(
-    questions: Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>,
+    questions: Array<{
+      question_text: string;
+      correct_answer: string;
+      wrong_choices: string[];
+      explanation: string;
+    }>,
   ): DailyQuestionRef[] {
     return questions.map((q) => {
       const choices = [q.correct_answer, ...q.wrong_choices.slice(0, 2)];
@@ -139,19 +313,33 @@ export class DailyService implements OnModuleInit {
       return [];
     }
 
-    const raw = data.questions as Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>;
+    const raw = data.questions as Array<{
+      question_text: string;
+      correct_answer: string;
+      wrong_choices: string[];
+      explanation: string;
+    }>;
     return this.buildQuestionRefs(raw);
   }
 
   private async saveForDate(
     dateStr: string,
-    questions: Array<{ question_text: string; correct_answer: string; wrong_choices: string[]; explanation: string }>,
+    questions: Array<{
+      question_text: string;
+      correct_answer: string;
+      wrong_choices: string[];
+      explanation: string;
+    }>,
     headline?: string,
   ): Promise<void> {
     const { error } = await this.supabaseService.client
       .from('daily_questions')
       .upsert(
-        { question_date: dateStr, questions, headline: headline?.trim() || null },
+        {
+          question_date: dateStr,
+          questions,
+          headline: headline?.trim() || null,
+        },
         { onConflict: 'question_date' },
       );
 

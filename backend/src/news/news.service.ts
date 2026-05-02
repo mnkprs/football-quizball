@@ -9,6 +9,7 @@ import { AnswerValidator } from '../questions/validators/answer.validator';
 import { GeneratedQuestion } from '../questions/question.types';
 import { GENERATION_VERSION } from '../questions/config/generation-version.config';
 import { RedisService } from '../redis/redis.service';
+import { XpService } from '../xp/xp.service';
 
 const QUESTIONS_PER_ROUND = 10;
 const GRACE_PERIOD_MINUTES = 10;
@@ -27,6 +28,7 @@ export class NewsService {
     private readonly questionIntegrity: QuestionIntegrityService,
     private readonly answerValidator: AnswerValidator,
     private readonly redisService: RedisService,
+    private readonly xpService: XpService,
   ) {}
 
   /**
@@ -296,7 +298,12 @@ export class NewsService {
     userId: string,
     questionId: string,
     answer: string,
-  ): Promise<{ correct: boolean; correct_answer: string; explanation: string } | null> {
+  ): Promise<{
+    correct: boolean;
+    correct_answer: string;
+    explanation: string;
+    xp?: { xp_gained: number; total_xp: number; level: number; leveled_up: boolean; streak_bonus?: number };
+  } | null> {
     // Fetch question with grace period
     const graceTime = new Date(Date.now() - GRACE_PERIOD_MINUTES * 60 * 1000).toISOString();
     const { data, error } = await this.supabaseService.client
@@ -342,11 +349,57 @@ export class NewsService {
     // Check if round is complete and update streak
     await this.checkAndUpdateStreak(userId, roundId);
 
+    // Award XP — first claim only (the duplicate path above returns null before
+    // we get here, so each (user, question) pair earns at most once).
+    const xpResult = await this.xpService.awardForAnswer(userId, correct, 'news');
+    let streakBonusAmount: number | undefined;
+    if (correct) {
+      const streak = await this.getNewsAnswerStreak(userId, roundId);
+      const streakResult = await this.xpService.awardStreakBonus(userId, streak, 'news');
+      if (streakResult) {
+        streakBonusAmount = streakResult.xp_gained;
+        xpResult.total_xp = streakResult.total_xp;
+        xpResult.level = streakResult.level;
+        xpResult.leveled_up = xpResult.leveled_up || streakResult.leveled_up;
+      }
+    }
+
     return {
       correct,
       correct_answer: q['correct_answer'],
       explanation: q['explanation'] ?? '',
+      xp: {
+        xp_gained: xpResult.xp_gained + (streakBonusAmount ?? 0),
+        total_xp: xpResult.total_xp,
+        level: xpResult.level,
+        leveled_up: xpResult.leveled_up,
+        ...(streakBonusAmount ? { streak_bonus: streakBonusAmount } : {}),
+      },
     };
+  }
+
+  /**
+   * Counts consecutive correct answers in the active round, working backwards
+   * from the most recent insert. Mirrors the daily mode's per-session streak.
+   */
+  private async getNewsAnswerStreak(userId: string, roundId: string): Promise<number> {
+    const roundQuestionIds = await this.getRoundQuestionIds(roundId);
+    if (roundQuestionIds.length === 0) return 0;
+
+    const { data } = await this.supabaseService.client
+      .from('user_news_progress')
+      .select('correct')
+      .eq('user_id', userId)
+      .in('question_id', roundQuestionIds)
+      .order('answered_at', { ascending: false });
+
+    if (!data || data.length === 0) return 0;
+    let streak = 0;
+    for (const r of data as Array<{ correct: boolean }>) {
+      if (!r.correct) break;
+      streak++;
+    }
+    return streak;
   }
 
   // ── Private helpers ──────────────────────────────────────────────

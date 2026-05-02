@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { LanguageService } from '../../core/language.service';
 import { NewsApiService, NewsQuestion, NewsAnswerResponse } from '../../core/news-api.service';
+import { ProfileStore } from '../../core/profile-store.service';
 
 type NewsPhase = 'loading' | 'empty' | 'question' | 'result' | 'finished';
 
@@ -22,6 +23,7 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   lang = inject(LanguageService);
   private router = inject(Router);
   private newsApi = inject(NewsApiService);
+  private profileStore = inject(ProfileStore);
   auth = inject(AuthService);
 
   phase = signal<NewsPhase>('loading');
@@ -32,6 +34,9 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   submitting = signal(false);
   lastResult = signal<NewsAnswerResponse | null>(null);
   correctCount = signal(0);
+  /** Most recent XP award; the UI flashes it for ~1.5s. null when nothing to show. */
+  lastXpGain = signal<{ amount: number; streak?: number } | null>(null);
+  private xpGainTimeout: ReturnType<typeof setTimeout> | null = null;
 
   // Round metadata
   roundId = signal<string | null>(null);
@@ -62,6 +67,9 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.countdownInterval) {
       clearInterval(this.countdownInterval);
+    }
+    if (this.xpGainTimeout) {
+      clearTimeout(this.xpGainTimeout);
     }
   }
 
@@ -160,6 +168,13 @@ export class NewsModeComponent implements OnInit, OnDestroy {
       this.lastResult.set(result);
       this.phase.set('result');
       this.answer = '';
+      if (result.xp && result.xp.xp_gained > 0) {
+        this.lastXpGain.set({ amount: result.xp.xp_gained, streak: result.xp.streak_bonus });
+        if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
+        this.xpGainTimeout = setTimeout(() => this.lastXpGain.set(null), 1500);
+        // Refresh profile so the top-nav level/XP bar reflects the award.
+        void this.profileStore.loadProfile();
+      }
     } catch {
       this.lastResult.set({ correct: false, correct_answer: '...', explanation: 'Could not verify answer.' });
       this.phase.set('result');
