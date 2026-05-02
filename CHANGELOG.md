@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.47] - 2026-05-03
+
+### Fixed — Online game now reuses `<app-board>` for board + spectate phases (#142)
+
+`/online-game` rendered its own bespoke board grid instead of the Liquid-Glass `<app-board>` used by `/game` — same gameplay, two different UIs, ~100 lines of duplicate grid markup. `OnlinePlayComponent` now provides `GAME_STORE_TOKEN` aliased to its `OnlineGameStore` instance and renders `<app-board />` for both `board` and `spectate-board` phases. `OnlineGameStore` exposes the surface the shared `BoardComponent` expects (`boardState`, `players`, `currentPlayer`, `currentStreak`/`totalAnswered`/`accuracy` zeroed online, `disarmDouble`, `endGame`, `isLocalPlayer`); player order is normalized so the local user is always slot 0, preserving the "you on the left, opponent on the right" online convention. `GameStore.isLocalPlayer()` added (always `true` for hot-seat) so the same template gates uniformly. `BoardComponent` gates the 2× button (`isActivePlayer && isLocalPlayer`) and cell selection (`canPickCells()`) so spectators see a read-only board. The spectator "their turn" hint floats above the board's bottom edge with `bottom-0 + pb-safe` so it respects the iPhone home-indicator inset.
+
 ## [0.10.0.46] - 2026-05-03
 
 ### Changed — Bottom-nav: real Pro tab replaces "coffee" upgrade badge
