@@ -26,6 +26,13 @@ export interface NewsAnswerResponse {
   correct: boolean;
   correct_answer: string;
   explanation: string;
+  xp?: {
+    xp_gained: number;
+    total_xp: number;
+    level: number;
+    leveled_up: boolean;
+    streak_bonus?: number;
+  };
 }
 
 @Injectable({ providedIn: 'root' })

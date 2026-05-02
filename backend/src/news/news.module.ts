@@ -8,9 +8,10 @@ import { LlmModule } from '../llm/llm.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { QuestionsModule } from '../questions/questions.module';
 import { AuthModule } from '../auth/auth.module';
+import { XpModule } from '../xp/xp.module';
 
 @Module({
-  imports: [ConfigModule, LlmModule, SupabaseModule, QuestionsModule, AuthModule],
+  imports: [ConfigModule, LlmModule, SupabaseModule, QuestionsModule, AuthModule, XpModule],
   providers: [NewsFetcherService, NewsQuestionGenerator, NewsService],
   controllers: [NewsController],
   exports: [NewsService],

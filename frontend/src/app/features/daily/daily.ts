@@ -8,6 +8,7 @@ import { LanguageService } from '../../core/language.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { ShellUiService } from '../../core/shell-ui.service';
+import { AuthService } from '../../core/auth.service';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
 import { SoChipComponent } from '../../shared/ui/so-chip/so-chip';
 
@@ -29,6 +30,7 @@ export class DailyComponent implements OnDestroy {
   private analytics = inject(AnalyticsService);
   private profileStore = inject(ProfileStore);
   private shellUi = inject(ShellUiService);
+  private auth = inject(AuthService);
   lang = inject(LanguageService);
 
   phase = signal<DailyPhase>('idle');
@@ -113,6 +115,7 @@ export class DailyComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     if (this.advanceTimeout) clearTimeout(this.advanceTimeout);
+    if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
     if (this.clockInterval) clearInterval(this.clockInterval);
     this.shellUi.showTopNavBar.set(false);
   }
@@ -163,6 +166,9 @@ export class DailyComponent implements OnDestroy {
   flashCorrect = signal(false);
   flashAnswer = signal('');
   selectedChoice = signal<string | null>(null);
+  /** Most recent XP award; the UI flashes it for ~1.5s. null when nothing to show. */
+  lastXpGain = signal<{ amount: number; streak?: number } | null>(null);
+  private xpGainTimeout: ReturnType<typeof setTimeout> | null = null;
   private advanceTimeout: ReturnType<typeof setTimeout> | null = null;
 
   currentQuestion = computed(() => {
@@ -219,13 +225,46 @@ export class DailyComponent implements OnDestroy {
     this.selectedChoice.set(choice);
     this.showFlash.set(true);
 
-    const correct = choice.trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
-    this.flashCorrect.set(correct);
+    const localCorrect = choice.trim().toLowerCase() === q.correct_answer.trim().toLowerCase();
+    // Optimistic local verdict so the chip flashes instantly. The server reply
+    // either confirms it or (rarely, if the saved row drifts) corrects below.
+    this.flashCorrect.set(localCorrect);
     this.flashAnswer.set(q.correct_answer);
-
-    if (correct) {
+    if (localCorrect) {
       this.score.update((s) => s + 1);
       this.advanceTimeout = setTimeout(() => this.advanceQuestion(), 2000);
+    }
+
+    // Authoritative grade + XP. Anonymous users skip — the local verdict stands
+    // and they earn no XP (consistent with other anon-playable surfaces).
+    if (this.auth.isLoggedIn()) {
+      const idx = this.currentIndex();
+      void this.gradeAnswer(idx, choice, localCorrect);
+    }
+  }
+
+  private async gradeAnswer(questionIndex: number, answer: string, optimisticCorrect: boolean): Promise<void> {
+    try {
+      const result = await firstValueFrom(this.api.submitAnswer(questionIndex, answer));
+      if (!result) return;
+
+      // Reconcile with server verdict if it disagrees with the optimistic call.
+      if (result.correct !== optimisticCorrect) {
+        this.flashCorrect.set(result.correct);
+        this.flashAnswer.set(result.correct_answer);
+        if (result.correct && !optimisticCorrect) this.score.update((s) => s + 1);
+        if (!result.correct && optimisticCorrect) this.score.update((s) => Math.max(0, s - 1));
+      }
+
+      if (result.xp && result.xp.xp_gained > 0) {
+        this.lastXpGain.set({ amount: result.xp.xp_gained, streak: result.xp.streak_bonus });
+        if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
+        this.xpGainTimeout = setTimeout(() => this.lastXpGain.set(null), 1500);
+        // Refresh profile so the top-nav level/XP bar reflects the award.
+        void this.profileStore.loadProfile();
+      }
+    } catch {
+      // Network or 401 — keep the optimistic local verdict, no XP.
     }
   }
 

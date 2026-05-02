@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.41] - 2026-05-02
+
+### Fixed — Daily metadata count stuck at 0 (missing prod migration)
+
+Migration `20260619000000_daily_questions_headline.sql` had been committed to repo but never applied to prod. The `getMetadata()` SELECT and `saveForDate()` UPSERT both reference the missing `headline` column, so every read errored back to `count: 0` and every write silently failed — meaning the row was never persisted even after a user generated and played 8 questions. Applied the migration; future generations will save and the metadata count will populate.
+
+### Added — Server-side answer validation + XP for the Daily mode
+
+Daily previously had no answer-submission endpoint at all — `daily.controller.ts` exposed only `GET /questions` and `GET /metadata`, and the Angular component graded answers locally. So even after a perfect run the user earned 0 XP, in violation of the "every question in every mode awards XP" rule. Added `POST /api/daily/answer` (auth-required) which validates against the saved `daily_questions` row, inserts a `user_daily_progress` row gated by a `(user_id, question_date, question_index)` primary key (so reload/replay can't double-claim), and awards XP via `XpService.awardForAnswer(..., 'daily')` plus a streak bonus computed from chronologically consecutive correct answers in `user_daily_progress`. New migration `20260620000000_user_daily_progress.sql` provisions the table with RLS `(select auth.uid()) = user_id`. Frontend `daily.ts` now flashes optimistically locally for instant feedback, then submits to the server; if the server disagrees, the verdict and score are reconciled, otherwise the optimistic verdict stands. Anonymous users keep playing locally with no XP (consistent with other anon-playable surfaces).
+
+### Added — XP for the News mode
+
+`news.service.ts:checkNewsAnswer` previously tracked progress, mode stats, and round-completion streaks but never invoked `XpService` — same "every mode awards XP" gap as daily. Wired `XpService.awardForAnswer(..., 'news')` to fire after the `user_news_progress` upsert succeeds (the existing `ON CONFLICT DO NOTHING` path already gates double-claim by returning null on duplicate). Added `getNewsAnswerStreak` which counts chronologically consecutive correct answers in the active round and feeds `awardStreakBonus`. `NewsAnswerResponse` extended with the same optional `xp` shape used by daily/solo. Frontend `news-mode.ts` flashes `lastXpGain` for ~1.5s and calls `profileStore.loadProfile()` so the top-nav level/XP bar reflects the award.
+
 ## [0.10.0.40] - 2026-05-02
 
 ### Fixed — `/api/daily/metadata` and `/api/news/metadata` no longer fire duplicate calls at boot

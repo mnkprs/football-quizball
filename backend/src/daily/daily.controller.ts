@@ -1,5 +1,15 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '../auth/auth.guard';
 import { DailyService } from './daily.service';
+
+interface SubmitAnswerBody {
+  question_index: number;
+  answer: string;
+}
+
+interface AuthedRequest {
+  user: { id: string };
+}
 
 @Controller('api/daily')
 export class DailyController {
@@ -22,5 +32,23 @@ export class DailyController {
   @Get('metadata')
   async getMetadata() {
     return this.dailyService.getMetadata();
+  }
+
+  /**
+   * Validates one answer against today's saved questions and awards XP on the
+   * first claim per (user, question_index). Subsequent submissions for the same
+   * question return the verdict without awarding XP again.
+   */
+  @Post('answer')
+  @UseGuards(AuthGuard)
+  async submitAnswer(
+    @Req() req: AuthedRequest,
+    @Body() body: SubmitAnswerBody,
+  ) {
+    return this.dailyService.checkAnswer(
+      req.user.id,
+      body.question_index,
+      body.answer,
+    );
   }
 }

@@ -4,9 +4,11 @@ import { DailyService } from './daily.service';
 import { DailyController } from './daily.controller';
 import { LlmModule } from '../llm/llm.module';
 import { SupabaseModule } from '../supabase/supabase.module';
+import { XpModule } from '../xp/xp.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [LlmModule, SupabaseModule],
+  imports: [LlmModule, SupabaseModule, XpModule, AuthModule],
   providers: [TodayGenerator, DailyService],
   controllers: [DailyController],
   exports: [DailyService],
