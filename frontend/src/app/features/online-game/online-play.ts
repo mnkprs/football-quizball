@@ -4,12 +4,19 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { OnlineGameStore } from './online-game.store';
 import { ShareService } from '../../core/share.service';
+import { GAME_STORE_TOKEN } from '../../core/game-store.token';
+import { BoardComponent } from '../board/board';
 
 @Component({
   selector: 'app-online-play',
   standalone: true,
-  imports: [CommonModule, FormsModule],
-  providers: [OnlineGameStore],
+  imports: [CommonModule, FormsModule, BoardComponent],
+  providers: [
+    OnlineGameStore,
+    // Lets <app-board> (and other shared GAME_STORE_TOKEN consumers) read
+    // from this OnlinePlayComponent's OnlineGameStore instance.
+    { provide: GAME_STORE_TOKEN, useExisting: OnlineGameStore },
+  ],
   templateUrl: './online-play.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

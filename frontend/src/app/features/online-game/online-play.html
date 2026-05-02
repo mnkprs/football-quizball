@@ -74,109 +74,20 @@
 
     <!-- ═══ BOARD: my turn — pick a question ═══ -->
     @case ('board') {
-      <div class="flex flex-col min-h-screen">
-        <!-- Score bar -->
-        <div class="flex items-center justify-between p-4">
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.myPlayer()?.name }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.myPlayer()?.score }}</p>
-          </div>
-          <div class="text-lg font-black text-muted-foreground">VS</div>
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.opponentPlayer()?.name }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.opponentPlayer()?.score }}</p>
-          </div>
-        </div>
-
-        <p class="text-center text-xs text-accent font-bold mb-2">Your turn — pick a question!</p>
-
-        <!-- Board grid -->
-        @if (store.board(); as board) {
-          @for (row of board; track $index; let rowIdx = $index) {
-            <div class="flex items-center gap-2 px-3 py-1.5">
-              <div class="w-20 flex items-center gap-1.5">
-                <span class="text-sm">{{ categoryIcon(store.categories()[rowIdx]?.key) }}</span>
-                <span class="text-[10px] text-muted-foreground font-bold uppercase truncate">{{ store.categories()[rowIdx]?.label }}</span>
-              </div>
-              <div class="flex-1 flex gap-1.5">
-                @for (cell of row; track cell.question_id) {
-                  <button
-                    (click)="selectQuestion(cell.question_id)"
-                    [disabled]="cell.answered"
-                    class="flex-1 h-9 rounded-lg text-xs font-bold transition"
-                    [class]="cell.answered ? 'bg-muted/30 text-muted-foreground/40' : 'bg-accent/20 border border-accent/50 text-accent hover:bg-accent/30'"
-                  >
-                    {{ cell.answered ? '✓' : cell.points }}
-                  </button>
-                }
-              </div>
-            </div>
-          }
-        }
-
-        <!-- Double arm -->
-        @if (!store.myPlayer()?.doubleUsed) {
-          <div class="px-4 mt-4">
-            <button (click)="armDouble()" class="w-full py-3 rounded-xl border border-amber-500/50 text-amber-400 text-sm font-bold hover:bg-amber-500/10 transition"
-              [class]="store.doubleArmed() ? 'bg-amber-500/20 border-amber-400' : ''">
-              {{ store.doubleArmed() ? '⚡ Double Armed!' : '⚡ Arm Double (2x points)' }}
-            </button>
-          </div>
-        }
-
-        <!-- Abandon -->
-        <div class="mt-auto p-4">
-          <button (click)="abandon()" class="w-full py-2 text-xs text-muted-foreground hover:text-red-400 transition">Abandon game</button>
-        </div>
-      </div>
+      <app-board />
     }
 
     <!-- ═══ SPECTATE-BOARD: opponent's turn — watching board ═══ -->
     @case ('spectate-board') {
-      <div class="flex flex-col min-h-screen">
-        <!-- Score bar -->
-        <div class="flex items-center justify-between p-4">
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.myPlayer()?.name }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.myPlayer()?.score }}</p>
-          </div>
-          <div class="text-lg font-black text-muted-foreground">VS</div>
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.opponentPlayer()?.name }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.opponentPlayer()?.score }}</p>
-          </div>
-        </div>
-
-        <!-- Board grid (read-only) -->
-        @if (store.board(); as board) {
-          @for (row of board; track $index; let rowIdx = $index) {
-            <div class="flex items-center gap-2 px-3 py-1.5">
-              <div class="w-20 flex items-center gap-1.5">
-                <span class="text-sm">{{ categoryIcon(store.categories()[rowIdx]?.key) }}</span>
-                <span class="text-[10px] text-muted-foreground font-bold uppercase truncate">{{ store.categories()[rowIdx]?.label }}</span>
-              </div>
-              <div class="flex-1 flex gap-1.5">
-                @for (cell of row; track cell.question_id) {
-                  <button
-                    disabled
-                    class="flex-1 h-9 rounded-lg text-xs font-bold transition"
-                    [class]="cell.answered ? 'bg-muted/30 text-muted-foreground/40' : 'bg-card border border-border text-muted-foreground'"
-                  >
-                    {{ cell.answered ? '✓' : cell.points }}
-                  </button>
-                }
-              </div>
-            </div>
-          }
-        }
-
-        <!-- Spectate overlay -->
-        <div class="mt-4 mx-4 p-4 rounded-2xl bg-card/50 border border-border text-center">
-          <div class="flex items-center justify-center gap-2 mb-1">
+      <app-board />
+      <!-- "Their turn" hint floats above the board's bottom edge. The board
+           itself already disables cells via OnlineGameStore.isLocalPlayer. -->
+      <div class="fixed inset-x-0 bottom-safe px-4 pb-4 pointer-events-none">
+        <div class="max-w-md mx-auto p-3 rounded-2xl bg-card/80 border border-border text-center backdrop-blur-md">
+          <div class="flex items-center justify-center gap-2">
             <div class="w-2 h-2 rounded-full bg-accent animate-pulse"></div>
             <span class="text-sm text-foreground font-semibold">{{ store.opponentPlayer()?.name }}'s turn</span>
           </div>
-          <p class="text-xs text-muted-foreground">Waiting for them to pick a question...</p>
         </div>
       </div>
     }

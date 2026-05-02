@@ -23,7 +23,7 @@
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(0) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(0) && !players()[0]?.doubleUsed) {
+          @if (isActivePlayer(0) && isLocalPlayer(0) && !players()[0]?.doubleUsed) {
             @if (store.doubleArmed()) {
               <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
             } @else {
@@ -79,7 +79,7 @@
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(1) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(1) && !players()[1]?.doubleUsed) {
+          @if (isActivePlayer(1) && isLocalPlayer(1) && !players()[1]?.doubleUsed) {
             @if (store.doubleArmed()) {
               <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
             } @else {
@@ -126,7 +126,7 @@
             @for (cell of row.cells; track cell.question_id) {
               <button
                 (click)="selectQuestion(cell)"
-                [disabled]="cell.answered || !cell.question_id"
+                [disabled]="cell.answered || !cell.question_id || !canPickCells()"
                 class="board-question-circle"
                 [attr.aria-label]="row.label + ', ' + cell.points + ' ' + lang.t().points + ', ' + (cell.answered ? lang.t().answered : lang.t().unanswered)"
               >

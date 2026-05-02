@@ -53,30 +53,74 @@ function derivePhase(view: OnlinePublicView): OnlineGamePhase {
 export const OnlineGameStore = signalStore(
   { providedIn: 'root' },
   withState(initialState),
-  withComputed((store) => ({
-    isMyTurn: computed(() => {
-      const view = store.gameView();
-      if (!view) return false;
-      return view.currentPlayerIndex === view.myPlayerIndex;
-    }),
-    myPlayer: computed(() => {
+  withComputed((store) => {
+    const myPlayer = computed(() => {
       const view = store.gameView();
       if (!view) return null;
       return view.players[view.myPlayerIndex] ?? null;
-    }),
-    opponentPlayer: computed(() => {
+    });
+    const opponentPlayer = computed(() => {
       const view = store.gameView();
       if (!view) return null;
       const otherIndex: 0 | 1 = view.myPlayerIndex === 0 ? 1 : 0;
       return view.players[otherIndex] ?? null;
-    }),
-    board: computed(() => store.gameView()?.board ?? null),
-    categories: computed(() => store.gameView()?.categories ?? []),
-    turnState: computed(() => store.gameView()?.turnState ?? null),
-    lastResult: computed(() => store.gameView()?.lastResult ?? null),
-    inviteCode: computed(() => store.gameView()?.inviteCode ?? null),
-    players: computed(() => store.gameView()?.players ?? null),
-  })),
+    });
+    return {
+      isMyTurn: computed(() => {
+        const view = store.gameView();
+        if (!view) return false;
+        return view.currentPlayerIndex === view.myPlayerIndex;
+      }),
+      myPlayer,
+      opponentPlayer,
+      board: computed(() => store.gameView()?.board ?? null),
+      categories: computed(() => store.gameView()?.categories ?? []),
+      turnState: computed(() => store.gameView()?.turnState ?? null),
+      lastResult: computed(() => store.gameView()?.lastResult ?? null),
+      inviteCode: computed(() => store.gameView()?.inviteCode ?? null),
+
+      // ── BoardComponent adapter ────────────────────────────────────────────
+      // BoardComponent (in features/board) reads `boardState`, `players`,
+      // `currentPlayer`, `currentStreak`, `totalAnswered`, `accuracy` from
+      // the store via GAME_STORE_TOKEN. To reuse it here we expose the same
+      // shape, normalized so the local user is always at index 0 — keeping
+      // the existing online-play convention of "you on the left, opponent
+      // on the right".
+      players: computed(() => {
+        const me = myPlayer();
+        const opp = opponentPlayer();
+        if (!me || !opp) return [];
+        return [me, opp];
+      }),
+      currentPlayer: computed(() => {
+        const view = store.gameView();
+        if (!view) return null;
+        return view.currentPlayerIndex === view.myPlayerIndex ? myPlayer() : opponentPlayer();
+      }),
+      boardState: computed(() => {
+        const view = store.gameView();
+        if (!view) return null;
+        const me = myPlayer();
+        const opp = opponentPlayer();
+        if (!me || !opp) return null;
+        const status: 'ACTIVE' | 'FINISHED' =
+          view.status === 'finished' || view.status === 'abandoned' ? 'FINISHED' : 'ACTIVE';
+        return {
+          id: view.id,
+          status,
+          players: [me, opp],
+          currentPlayerIndex: (view.currentPlayerIndex === view.myPlayerIndex ? 0 : 1) as 0 | 1,
+          board: view.board,
+          categories: view.categories,
+        };
+      }),
+      // Online games don't track per-player streak/accuracy on the client;
+      // BoardComponent hides those rows when both values are 0.
+      currentStreak: computed(() => [0, 0] as [number, number]),
+      totalAnswered: computed(() => [0, 0] as [number, number]),
+      accuracy: computed(() => [0, 0] as [number, number]),
+    };
+  }),
   withMethods((store, api = inject(OnlineGameApiService), auth = inject(AuthService)) => {
     let channel: RealtimeChannel | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -258,6 +302,26 @@ export const OnlineGameStore = signalStore(
 
       armDouble(): void {
         patchState(store, { doubleArmed: true });
+      },
+
+      disarmDouble(): void {
+        patchState(store, { doubleArmed: false });
+      },
+
+      /**
+       * BoardComponent power-up controls and cell selection should only react
+       * to the local user's actions. Returns true when the player at
+       * `boardState.players[idx]` is the local user — and since the
+       * boardState adapter places the local user at index 0, this is simply
+       * `idx === 0`.
+       */
+      isLocalPlayer(idx: number): boolean {
+        return idx === 0;
+      },
+
+      /** BoardComponent's "end game" affordance — for online play we abandon. */
+      async endGame(): Promise<void> {
+        await this.abandonGame();
       },
 
       async abandonGame(): Promise<void> {
