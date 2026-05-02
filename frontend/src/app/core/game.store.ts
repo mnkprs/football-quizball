@@ -302,6 +302,14 @@ export const GameStore = signalStore(
       patchState(store, { doubleArmed: false });
     },
 
+    /**
+     * Mirrors the OnlineGameStore adapter: for the local hot-seat game both
+     * players share the device, so every player slot is "locally controlled".
+     */
+    isLocalPlayer(_idx: number): boolean {
+      return true;
+    },
+
     async useLifeline(): Promise<void> {
       const gameId = store.gameId();
       const questionId = store.currentQuestionId();

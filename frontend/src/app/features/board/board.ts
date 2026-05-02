@@ -64,6 +64,16 @@ export class BoardComponent {
     return this.store.boardState()?.currentPlayerIndex === idx;
   }
 
+  /** True when the slot at `idx` is controlled by the local user. */
+  isLocalPlayer(idx: number): boolean {
+    return this.store.isLocalPlayer?.(idx) ?? true;
+  }
+
+  /** Cells are only pickable when it's the local user's turn (always true for hot-seat). */
+  canPickCells(): boolean {
+    return this.isLocalPlayer(this.store.boardState()?.currentPlayerIndex ?? 0);
+  }
+
   armDouble(): void {
     this.store.armDouble();
   }
