@@ -12,8 +12,8 @@
   transform: translateX(-50%);
   width: 100%;
   max-width: var(--app-max-width);
-  /* Visible chrome height 56px per DESIGN.md; total grows by the safe-area inset. */
-  height: calc(56px + env(safe-area-inset-top, 0px));
+  /* Visible chrome height 60px per DESIGN.md; total grows by the safe-area inset. */
+  height: calc(60px + env(safe-area-inset-top, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -155,8 +155,8 @@
 .top-nav__watermark {
   position: absolute;
   left: 50%;
-  /* Center within the 56px visible chrome, below the safe-area band */
-  top: calc(env(safe-area-inset-top, 0px) + 28px);
+  /* Center within the 60px visible chrome, below the safe-area band */
+  top: calc(env(safe-area-inset-top, 0px) + 30px);
   transform: translate(-50%, -50%);
   font-family: var(--font-display);
   font-size: 13px;
