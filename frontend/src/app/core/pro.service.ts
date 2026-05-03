@@ -62,7 +62,9 @@ export class ProService {
       if (userId === this.loadedForUserId) return;
       this.resetState();
       if (userId) {
-        this.loadedForUserId = userId;
+        // doLoadStatus() owns the loadedForUserId assignment so the
+        // statusLoading first-load invariant (loadedForUserId === null at
+        // entry) holds. Setting it here would make isFirstLoad always false.
         void this.loadStatus();
       }
     }, { injector: this.injector });

@@ -23,9 +23,7 @@
         <span class="top-nav__pill-lvl-num">{{ level() }}</span>
       </span>
       @if (pro.isPro()) {
-        <span class="top-nav__pill-pro" aria-hidden="true">
-          <span class="material-icons">workspace_premium</span>
-        </span>
+        <span class="top-nav__pill-pro" aria-hidden="true"></span>
       } @else if (proPending()) {
         <span class="top-nav__pill-pro top-nav__pill-pro--pending" aria-hidden="true"></span>
       }
@@ -37,6 +35,7 @@
     <!-- Right: bell + cog -->
     <div class="top-nav__right">
       <button class="top-nav__icon-btn pressable" routerLink="/notifications"
+              title="Notifications"
               [attr.aria-label]="notificationsApi.unreadCount() > 0 ? 'Notifications, unread' : 'Notifications'">
         <span class="material-icons">notifications</span>
         @if (notificationsApi.unreadCount() > 0) {
