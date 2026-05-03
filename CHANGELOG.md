@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.51] - 2026-05-03
+
+### Fixed — iOS: double-tap below bottom-nav no longer zooms / displaces fixed chrome
+
+Double-tapping the home-indicator strip just under the bottom-nav (or the safe-area band above the top-nav at the notch / Dynamic Island) was triggering WKWebView's double-tap-to-zoom. The page would scroll/zoom to "fit" the tapped chrome element, and the misalignment of the visual viewport against `position: fixed` ancestors persisted across route changes — the top-nav appeared lower and the bottom-nav slid below the visible viewport, while the routed content rendered correctly. The existing `html, body { touch-action: manipulation }` rule in `_reset.css` is shipped but WebKit doesn't reliably propagate ancestor `touch-action` to `position: fixed` descendants for double-tap-zoom suppression — the value must live on the touched element itself. Added `touch-action: manipulation` directly to `.bottom-nav`, `.bottom-nav__pill`, and `.top-nav`. Pinch-to-zoom remains enabled (per the deliberate accessibility choice documented in the existing reset comment).
+
 ## [0.10.0.49] - 2026-05-03
 
 ### Fixed — iOS launch splash: replace placeholder Capacitor glyph with branded "Floodlit Arena" image
