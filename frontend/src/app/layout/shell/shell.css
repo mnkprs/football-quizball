@@ -103,6 +103,14 @@
   padding: 0.5rem 1rem;
   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   transition: transform 250ms var(--ease-out-quart), opacity 200ms var(--ease-out-quart);
+  /* iOS double-tap-zoom suppression for the home-indicator padding strip.
+     Ancestor `touch-action: manipulation` on body (see _reset.css) is not
+     reliably honored by WebKit for position:fixed descendants — the value
+     must live on the touched element itself. Without this, double-tapping
+     the safe-area padding below the visible pill triggers WKWebView's
+     zoom-then-fit, leaving the fixed top-nav and bottom-nav misaligned
+     across subsequent route changes. `manipulation` preserves pinch-zoom. */
+  touch-action: manipulation;
 }
 
 /* Hide via transform + opacity, not display:none, so the bar can animate
@@ -125,6 +133,9 @@
   border: 1px solid var(--glass-border-strong);
   border-radius: 2rem;
   padding: 0.5rem 0.25rem;
+  /* Belt-and-suspenders for the inter-tab padding strip — same WebKit
+     ancestor-chain limitation as .bottom-nav above. */
+  touch-action: manipulation;
 }
 
 .bottom-nav__tab {

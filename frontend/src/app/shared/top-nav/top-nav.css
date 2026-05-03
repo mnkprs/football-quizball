@@ -29,6 +29,11 @@
      lifted card. */
   border-bottom: 1px solid var(--glass-border);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  /* iOS double-tap-zoom suppression for the safe-area padding band above
+     interactive children (notch / Dynamic Island region). WebKit doesn't
+     reliably propagate ancestor `touch-action: manipulation` (set on body
+     in _reset.css) to position:fixed descendants — must live here too. */
+  touch-action: manipulation;
 }
 
 /* Left: avatar pill (single tap target → /profile) */
