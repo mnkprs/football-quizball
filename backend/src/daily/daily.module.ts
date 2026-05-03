@@ -6,9 +6,10 @@ import { LlmModule } from '../llm/llm.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { XpModule } from '../xp/xp.module';
 import { AuthModule } from '../auth/auth.module';
+import { QuestionsModule } from '../questions/questions.module';
 
 @Module({
-  imports: [LlmModule, SupabaseModule, XpModule, AuthModule],
+  imports: [LlmModule, SupabaseModule, XpModule, AuthModule, QuestionsModule],
   providers: [TodayGenerator, DailyService],
   controllers: [DailyController],
   exports: [DailyService],

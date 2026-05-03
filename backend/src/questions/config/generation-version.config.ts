@@ -3,6 +3,11 @@
  * Bump when difficulty scoring, diversity, prompts, or answer-type modifiers change.
  *
  * Version history (from git commit dates):
+ * - 3.2.0 (2026-05-03): Integrity verifier prompt now performs constraint-mismatch check
+ *   (rejects/corrects "Italian club X" + Spanish answer Y, etc.) and rejects circular framing
+ *   ("which team beat Fiorentina?" → "Fiorentina"). Today-in-Football generation now
+ *   grounded via Google Search and gated by QuestionIntegrityService — same pipeline as
+ *   pool-seed and news.
  * - 3.0.0 (2026-03-20): Bug fixes (double date-weight, NEWS throw), unified FAMOUS_PLAYERS_TO_AVOID,
  *   GOSSIP year clamp to last 2 years, RELATIVE_CONTEXTS wired into batch relativity,
  *   GUESS_SCORE/TOP_5 Path A/B diversity anchors, Greek locale gate removed
@@ -18,4 +23,4 @@
  *
  * Legacy backfill: migration 20260326120000 maps created_at to versions using these commit dates.
  */
-export const GENERATION_VERSION = '3.1.0';
+export const GENERATION_VERSION = '3.2.0';
