@@ -2,6 +2,23 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.50] - 2026-05-03
+
+### Fixed — Today-in-Football generator gated by integrity verifier; pool prompt catches "Italian club" / Spanish-answer constraint mismatches
+
+Two related bugs surfaced today: (1) pool question `7af257e6` ("Which Italian club did Steaua București defeat in the 1986 European Cup Final?" → `Barcelona`) — the answer is factually correct but Barcelona is Spanish, not Italian. The integrity verifier had run and approved it because each individual fact was true; the prompt never asked whether the answer satisfied the question's *constraints*. (2) Today's `daily_questions` row contained a circular "On May 3, 1961, which team won the UEFA Cup Winners' Cup, beating Fiorentina?" → `Fiorentina`, plus two date hallucinations — because `today.generator.ts` called the LLM without web-search grounding *and* skipped `QuestionIntegrityService.verify()` entirely (DailyModule never imported QuestionsModule).
+
+Fixes:
+
+- **`question-integrity.service.ts`** — Added a CONSTRAINT-MISMATCH CHECK to the system prompt. The verifier now flags adjective/nationality/era/role mismatches and either rewrites the question text (`correctedQuestionText`) or rejects when no minimal edit makes it coherent. Also explicitly rejects circular framings (correct_answer appearing as a constraint inside the question).
+- **`today.generator.ts`** — Switched from `generateStructuredJson` to `generateStructuredJsonWithWebSearch` (Vertex AI Gemini + Google Search grounding) so the LLM looks up real "on this date" events instead of hallucinating from training memory. Then runs each generated question through `QuestionIntegrityService.verify()` and applies corrections or drops invalid ones. A cheap regex pre-flight catches the most obvious circular questions before paying for verifier tokens.
+- **`daily.module.ts`** — Imports `QuestionsModule` so `TodayGenerator` can resolve `QuestionIntegrityService` via DI.
+- **`daily.service.ts`** — `onModuleInit` now logs whether `ENABLE_INTEGRITY_VERIFICATION` is on at boot (not just during the 1AM cron). Makes post-deploy verification a one-grep operation in Railway logs.
+- **`generation-version.config.ts`** — Bumped `GENERATION_VERSION` to `3.2.0` so questions vetted by the stricter prompt are distinguishable from the looser-prompt 3.0.x cohort.
+- **`scripts/test-integrity-verifier.ts`** — New one-shot diagnostic. Loads any pool question by id and runs the live verifier against it. Empirically confirmed against `7af257e6`: the patched verifier returns `correctedQuestionText: "Which Spanish club did Steaua București defeat in the 1986 European Cup Final?"` — exactly the minimal-edit behaviour the prompt asks for.
+
+Today's broken `daily_questions` row for 2026-05-03 is intentionally left untouched — tomorrow's 1AM cron will pre-generate a clean v3.2.0 row. Optional follow-up: run `pool:verify-integrity --version 3.0.1 --apply` to flush the 230 HISTORY questions at 3.0.1 through the patched verifier (~55min Vertex AI calls). Not in this PR.
+
 ## [0.10.0.49] - 2026-05-03
 
 ### Fixed — iOS launch splash: replace placeholder Capacitor glyph with branded "Floodlit Arena" image

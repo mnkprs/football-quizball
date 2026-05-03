@@ -4,6 +4,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { TodayGenerator } from './today.generator';
 import { RedisService } from '../redis/redis.service';
 import { XpService } from '../xp/xp.service';
+import { QuestionIntegrityService } from '../questions/validators/question-integrity.service';
 import type { DailyQuestionRef } from '../common/interfaces/daily.interface';
 
 type StoredDailyQuestion = {
@@ -35,10 +36,20 @@ export class DailyService implements OnModuleInit {
     private readonly todayGenerator: TodayGenerator,
     private readonly redisService: RedisService,
     private readonly xpService: XpService,
+    private readonly questionIntegrity: QuestionIntegrityService,
   ) {}
 
   onModuleInit() {
     this.logger.debug("[INIT] Daily: checking today's questions...");
+    if (this.questionIntegrity.isEnabled) {
+      this.logger.debug(
+        '[INIT] Daily: ENABLE_INTEGRITY_VERIFICATION=true — today-in-football generation is gated by the integrity verifier.',
+      );
+    } else {
+      this.logger.warn(
+        '[INIT] Daily: ENABLE_INTEGRITY_VERIFICATION is NOT set — today-in-football questions will ship UNVERIFIED. Set it in Railway to gate them.',
+      );
+    }
     void this.pregenerateToday().catch((err) =>
       this.logger.error(
         `[INIT] Daily pre-generate failed: ${(err as Error).message}`,
