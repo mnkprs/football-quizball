@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.49] - 2026-05-03
+
+### Fixed — iOS launch splash: replace placeholder Capacitor glyph with branded "Floodlit Arena" image
+
+The iOS LaunchScreen and Capacitor native splash were both rendering the default Capacitor scaffold placeholder (small cyan `✕` on white) — which read as "no splash, just the default icon" to users. Both layers reference `Splash.imageset/splash-2732x2732.png`, which was never replaced after the March 25 scaffold. Replaced all three @1x/@2x/@3x slots with a 2732×2732 PNG: a dark "Floodlit Arena" backdrop generated via Vertex Imagen (`imagen-3.0-generate-002`) — deep matte black with a soft floodlight glow from above and a subtle iOS-blue rim — composited with the canonical StepOver brand mark (`stepover-logo-master.png`) inverted to white at the 28% center. New re-runnable generator at `backend/scripts/generate-ios-splash.ts` uses the existing Vertex AI service-account auth pattern from `generate-app-logo.ts` (no Gemini API key path); preview output goes to a gitignored `_splash-output/` sibling of `_logo-output/`. No code changes needed — the launch storyboard already references `image="Splash"`. `npx cap sync ios` was run so Pods + project references are current.
+
 ## [0.10.0.48] - 2026-05-03
 
 ### Changed — Top-nav: Quiet Utility pill chrome (Variant C)
