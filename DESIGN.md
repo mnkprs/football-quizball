@@ -492,7 +492,7 @@ height: calc(64px + env(safe-area-inset-bottom));
 ### Mobile (primary: 375–430px)
 
 - **Max content width:** 100% full-bleed, 16px side padding
-- **Top nav:** Fixed, 56px, glass surface
+- **Top nav:** Fixed, 60px, glass surface
 - **Bottom nav:** Fixed, 64px + safe area, glass surface, 5 items
 - **Section spacing:** 24px between sections
 - **Card gutter:** 12–16px

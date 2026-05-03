@@ -2,6 +2,12 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.48] - 2026-05-03
+
+### Changed — Top-nav: Quiet Utility pill chrome (Variant C)
+
+Redesigns the persistent top-nav chrome for logged-in users. Three-target identity cluster (avatar + username + Lv) collapses into one 44px avatar pill (left slot) — a single `<a routerLink="/profile">` containing a 36px avatar with 2px tier-color ring, stacked LV label + number, and a 12px solid gold Pro dot using `var(--color-pro)` (fixes previous hardcoded `#f59e0b` amber on the old crown badge). Persistent `STEPOVR.` watermark centered absolutely in the 60px chrome (Alfa Slab One 13px via `--font-display`, `--color-fg-muted`, accent period) — hidden below 360px to prevent pill collision. Bell notification badge replaced with an 8×8 dot (count moves to `/notifications`). Cog button adopts the same `.top-nav__icon-btn` shape as the bell. Avatar pill gets `:focus-visible` and hover styles. `ProService.statusLoading` signal added (first-load-only — foreground refreshes do not re-trigger) to drive a pending shimmer on the Pro dot. Chrome stays at 60px per the updated DESIGN.md mobile spec. Logged-out chrome and Edit Profile modal untouched.
+
 ## [0.10.0.47] - 2026-05-03
 
 ### Fixed — Online game now reuses `<app-board>` for board + spectate phases (#142)
