@@ -35,7 +35,11 @@ export class NewsService {
    * Fetches headlines, generates questions, and creates a new daily round.
    * Skips if an active round already exists.
    */
-  async ingestNews(): Promise<{ added: number; skipped: number; roundId: string | null }> {
+  async ingestNews(): Promise<{
+    added: number;
+    skipped: number;
+    roundId: string | null;
+  }> {
     if (this.isIngesting) {
       this.logger.warn('[ingestNews] Already ingesting, skipping');
       return { added: 0, skipped: 0, roundId: null };
@@ -44,7 +48,9 @@ export class NewsService {
     // Check for active round
     const activeRound = await this.getActiveRound();
     if (activeRound) {
-      this.logger.debug(`[ingestNews] Active round ${activeRound.id} exists, skipping`);
+      this.logger.debug(
+        `[ingestNews] Active round ${activeRound.id} exists, skipping`,
+      );
       return { added: 0, skipped: 0, roundId: activeRound.id };
     }
 
@@ -70,7 +76,8 @@ export class NewsService {
       }
       this.logger.debug(`[ingestNews] ${headlines.length} new headlines`);
 
-      const questions = await this.newsGenerator.generateFromHeadlines(headlines);
+      const questions =
+        await this.newsGenerator.generateFromHeadlines(headlines);
       const existingKeys = await this.getExistingQuestionKeys();
 
       let validQuestions = questions.filter((q) => {
@@ -85,13 +92,20 @@ export class NewsService {
 
       if (this.questionIntegrity.isEnabled) {
         const integrityResults = await Promise.all(
-          validQuestions.map(async (q) => ({ q, result: await this.questionIntegrity.verify(q) })),
+          validQuestions.map(async (q) => ({
+            q,
+            result: await this.questionIntegrity.verify(q),
+          })),
         );
-        validQuestions = integrityResults.filter((r) => r.result.valid).map((r) => r.q);
+        validQuestions = integrityResults
+          .filter((r) => r.result.valid)
+          .map((r) => r.q);
         const rejected = integrityResults.filter((r) => !r.result.valid);
         if (rejected.length > 0) {
           skipped += rejected.length;
-          this.logger.debug(`[ingestNews] Integrity rejected ${rejected.length} questions`);
+          this.logger.debug(
+            `[ingestNews] Integrity rejected ${rejected.length} questions`,
+          );
         }
       }
 
@@ -115,19 +129,27 @@ export class NewsService {
       }
 
       if (roundQuestions.length < 5) {
-        this.logger.warn(`[ingestNews] Only ${roundQuestions.length} questions, below minimum threshold`);
+        this.logger.warn(
+          `[ingestNews] Only ${roundQuestions.length} questions, below minimum threshold`,
+        );
       }
 
       // Create the round
       const expiresAt = this.getEndOfUtcDay();
-      const { data: roundData, error: roundError } = await this.supabaseService.client
-        .from('news_rounds')
-        .insert({ expires_at: expiresAt, question_count: roundQuestions.length })
-        .select('id')
-        .single();
+      const { data: roundData, error: roundError } =
+        await this.supabaseService.client
+          .from('news_rounds')
+          .insert({
+            expires_at: expiresAt,
+            question_count: roundQuestions.length,
+          })
+          .select('id')
+          .single();
 
       if (roundError || !roundData) {
-        this.logger.error(`[ingestNews] Round insert error: ${roundError?.message}`);
+        this.logger.error(
+          `[ingestNews] Round insert error: ${roundError?.message}`,
+        );
         return { added: 0, skipped, roundId: null };
       }
 
@@ -147,12 +169,16 @@ export class NewsService {
         .insert(rows);
 
       if (insertError) {
-        this.logger.error(`[ingestNews] Question insert error: ${insertError.message}`);
+        this.logger.error(
+          `[ingestNews] Question insert error: ${insertError.message}`,
+        );
         return { added: 0, skipped, roundId };
       }
 
       added = rows.length;
-      this.logger.debug(`[ingestNews] Round ${roundId}: ${added} questions (${skipped} skipped)`);
+      this.logger.debug(
+        `[ingestNews] Round ${roundId}: ${added} questions (${skipped} skipped)`,
+      );
     } finally {
       this.isIngesting = false;
     }
@@ -162,10 +188,15 @@ export class NewsService {
 
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async scheduledIngest() {
-    const acquired = await this.redisService.acquireLock('lock:cron:news-ingest', 600);
+    const acquired = await this.redisService.acquireLock(
+      'lock:cron:news-ingest',
+      600,
+    );
     if (!acquired) return;
     try {
-      this.logger.debug('[CRON] Daily news ingest: expiring old, then ingesting...');
+      this.logger.debug(
+        '[CRON] Daily news ingest: expiring old, then ingesting...',
+      );
       await this.expireOldNews();
       await this.ingestNews();
     } finally {
@@ -175,14 +206,18 @@ export class NewsService {
 
   /** Deletes expired NEWS questions and empty rounds. */
   async expireOldNews(): Promise<number> {
-    const { data, error } = await this.supabaseService.client.rpc('expire_news_questions');
+    const { data, error } = await this.supabaseService.client.rpc(
+      'expire_news_questions',
+    );
     if (error) {
       this.logger.error(`[expireOldNews] Error: ${error.message}`);
       return 0;
     }
     const deleted = (data as number) ?? 0;
     if (deleted > 0) {
-      this.logger.debug(`[expireOldNews] Deleted ${deleted} expired NEWS questions`);
+      this.logger.debug(
+        `[expireOldNews] Deleted ${deleted} expired NEWS questions`,
+      );
     }
     return deleted;
   }
@@ -214,7 +249,8 @@ export class NewsService {
     }
 
     let questionsRemaining = round.question_count;
-    let streakInfo: { current_streak: number; max_streak: number } | null = null;
+    let streakInfo: { current_streak: number; max_streak: number } | null =
+      null;
 
     if (userId) {
       const roundQuestionIds = await this.getRoundQuestionIds(round.id);
@@ -247,13 +283,15 @@ export class NewsService {
   /**
    * Returns unanswered questions from the current active round.
    */
-  async getNewsQuestions(userId: string): Promise<Array<{
-    id: string;
-    question_text: string;
-    fifty_fifty_hint: string | null;
-    wrong_choices: string[] | null;
-    source_url: string | null;
-  }>> {
+  async getNewsQuestions(userId: string): Promise<
+    Array<{
+      id: string;
+      question_text: string;
+      fifty_fifty_hint: string | null;
+      wrong_choices: string[] | null;
+      source_url: string | null;
+    }>
+  > {
     const round = await this.getActiveRound();
     if (!round) return [];
 
@@ -265,7 +303,9 @@ export class NewsService {
       .eq('user_id', userId)
       .in('question_id', roundQuestionIds);
 
-    const answeredIds = new Set((answered ?? []).map((r: { question_id: string }) => r.question_id));
+    const answeredIds = new Set(
+      (answered ?? []).map((r: { question_id: string }) => r.question_id),
+    );
 
     // Fetch unanswered questions
     const unansweredIds = roundQuestionIds.filter((id) => !answeredIds.has(id));
@@ -281,13 +321,16 @@ export class NewsService {
       return [];
     }
 
-    return (data ?? []).map((r: { id: string; question: Record<string, unknown> }) => ({
-      id: r.id,
-      question_text: r.question['question_text'] as string,
-      fifty_fifty_hint: (r.question['fifty_fifty_hint'] as string | null) ?? null,
-      wrong_choices: (r.question['wrong_choices'] as string[] | null) ?? null,
-      source_url: (r.question['source_url'] as string | null) ?? null,
-    }));
+    return (data ?? []).map(
+      (r: { id: string; question: Record<string, unknown> }) => ({
+        id: r.id,
+        question_text: r.question['question_text'] as string,
+        fifty_fifty_hint:
+          (r.question['fifty_fifty_hint'] as string | null) ?? null,
+        wrong_choices: (r.question['wrong_choices'] as string[] | null) ?? null,
+        source_url: (r.question['source_url'] as string | null) ?? null,
+      }),
+    );
   }
 
   /**
@@ -302,10 +345,18 @@ export class NewsService {
     correct: boolean;
     correct_answer: string;
     explanation: string;
-    xp?: { xp_gained: number; total_xp: number; level: number; leveled_up: boolean; streak_bonus?: number };
+    xp?: {
+      xp_gained: number;
+      total_xp: number;
+      level: number;
+      leveled_up: boolean;
+      streak_bonus?: number;
+    };
   } | null> {
     // Fetch question with grace period
-    const graceTime = new Date(Date.now() - GRACE_PERIOD_MINUTES * 60 * 1000).toISOString();
+    const graceTime = new Date(
+      Date.now() - GRACE_PERIOD_MINUTES * 60 * 1000,
+    ).toISOString();
     const { data, error } = await this.supabaseService.client
       .from('news_questions')
       .select('question, round_id')
@@ -315,7 +366,8 @@ export class NewsService {
 
     if (error || !data) return null;
 
-    const q = (data as { question: Record<string, string>; round_id: string }).question;
+    const q = (data as { question: Record<string, string>; round_id: string })
+      .question;
     const roundId = (data as { round_id: string }).round_id;
 
     const mockQuestion = {
@@ -327,15 +379,19 @@ export class NewsService {
     const correct = this.answerValidator.validate(mockQuestion, answer);
 
     // Record answer with ON CONFLICT DO NOTHING (prevents duplicate via unique constraint)
-    const { data: inserted, error: insertError } = await this.supabaseService.client
-      .from('user_news_progress')
-      .upsert({
-        user_id: userId,
-        question_id: questionId,
-        answered_at: new Date().toISOString(),
-        correct,
-      }, { onConflict: 'user_id,question_id', ignoreDuplicates: true })
-      .select('question_id');
+    const { data: inserted, error: insertError } =
+      await this.supabaseService.client
+        .from('user_news_progress')
+        .upsert(
+          {
+            user_id: userId,
+            question_id: questionId,
+            answered_at: new Date().toISOString(),
+            correct,
+          },
+          { onConflict: 'user_id,question_id', ignoreDuplicates: true },
+        )
+        .select('question_id');
 
     // If no row was inserted (duplicate), return null
     if (insertError || !inserted || inserted.length === 0) return null;
@@ -351,11 +407,19 @@ export class NewsService {
 
     // Award XP — first claim only (the duplicate path above returns null before
     // we get here, so each (user, question) pair earns at most once).
-    const xpResult = await this.xpService.awardForAnswer(userId, correct, 'news');
+    const xpResult = await this.xpService.awardForAnswer(
+      userId,
+      correct,
+      'news',
+    );
     let streakBonusAmount: number | undefined;
     if (correct) {
       const streak = await this.getNewsAnswerStreak(userId, roundId);
-      const streakResult = await this.xpService.awardStreakBonus(userId, streak, 'news');
+      const streakResult = await this.xpService.awardStreakBonus(
+        userId,
+        streak,
+        'news',
+      );
       if (streakResult) {
         streakBonusAmount = streakResult.xp_gained;
         xpResult.total_xp = streakResult.total_xp;
@@ -382,7 +446,10 @@ export class NewsService {
    * Counts consecutive correct answers in the active round, working backwards
    * from the most recent insert. Mirrors the daily mode's per-session streak.
    */
-  private async getNewsAnswerStreak(userId: string, roundId: string): Promise<number> {
+  private async getNewsAnswerStreak(
+    userId: string,
+    roundId: string,
+  ): Promise<number> {
     const roundQuestionIds = await this.getRoundQuestionIds(roundId);
     if (roundQuestionIds.length === 0) return 0;
 
@@ -404,7 +471,12 @@ export class NewsService {
 
   // ── Private helpers ──────────────────────────────────────────────
 
-  private async getActiveRound(): Promise<{ id: string; expires_at: string; question_count: number; created_at: string } | null> {
+  private async getActiveRound(): Promise<{
+    id: string;
+    expires_at: string;
+    question_count: number;
+    created_at: string;
+  } | null> {
     const { data, error } = await this.supabaseService.client
       .from('news_rounds')
       .select('id, expires_at, question_count, created_at')
@@ -414,7 +486,12 @@ export class NewsService {
       .maybeSingle();
 
     if (error || !data) return null;
-    return data as { id: string; expires_at: string; question_count: number; created_at: string };
+    return data as {
+      id: string;
+      expires_at: string;
+      question_count: number;
+      created_at: string;
+    };
   }
 
   private async getRoundQuestionIds(roundId: string): Promise<string[]> {
@@ -426,7 +503,9 @@ export class NewsService {
     return (data ?? []).map((r: { id: string }) => r.id);
   }
 
-  private async getStreakInfo(userId: string): Promise<{ current_streak: number; max_streak: number } | null> {
+  private async getStreakInfo(
+    userId: string,
+  ): Promise<{ current_streak: number; max_streak: number } | null> {
     const { data } = await this.supabaseService.client
       .from('user_news_streaks')
       .select('current_streak, max_streak')
@@ -436,7 +515,10 @@ export class NewsService {
     return data as { current_streak: number; max_streak: number } | null;
   }
 
-  private async checkAndUpdateStreak(userId: string, roundId: string): Promise<void> {
+  private async checkAndUpdateStreak(
+    userId: string,
+    roundId: string,
+  ): Promise<void> {
     // Check if user has answered at least 1 question in this round
     const roundQuestionIds = await this.getRoundQuestionIds(roundId);
     if (roundQuestionIds.length === 0) return;
@@ -475,7 +557,9 @@ export class NewsService {
       .eq('user_id', userId)
       .in('question_id', roundQuestionIds);
 
-    const roundCorrect = (answers ?? []).filter((a: { correct: boolean }) => a.correct).length;
+    const roundCorrect = (answers ?? []).filter(
+      (a: { correct: boolean }) => a.correct,
+    ).length;
     const roundAnswered = (answers ?? []).length;
 
     // Determine if streak continues
@@ -489,8 +573,12 @@ export class NewsService {
         .maybeSingle();
 
       if (lastRound) {
-        const lastDate = new Date(lastRound.created_at).toISOString().slice(0, 10);
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        const lastDate = new Date(lastRound.created_at)
+          .toISOString()
+          .slice(0, 10);
+        const yesterday = new Date(Date.now() - 86400000)
+          .toISOString()
+          .slice(0, 10);
         if (lastDate === yesterday) {
           newStreak = currentStreak.current_streak + 1;
         }
@@ -499,9 +587,8 @@ export class NewsService {
 
     const newMax = Math.max(newStreak, currentStreak?.max_streak ?? 0);
 
-    await this.supabaseService.client
-      .from('user_news_streaks')
-      .upsert({
+    await this.supabaseService.client.from('user_news_streaks').upsert(
+      {
         user_id: userId,
         current_streak: newStreak,
         max_streak: newMax,
@@ -510,15 +597,23 @@ export class NewsService {
         total_correct: (currentStreak?.total_correct ?? 0) + roundCorrect,
         total_answered: (currentStreak?.total_answered ?? 0) + roundAnswered,
         updated_at: new Date().toISOString(),
-      }, { onConflict: 'user_id' });
+      },
+      { onConflict: 'user_id' },
+    );
   }
 
-  private async upsertModeStats(userId: string, correct: boolean): Promise<void> {
+  private async upsertModeStats(
+    userId: string,
+    correct: boolean,
+  ): Promise<void> {
     // Atomic upsert with increment via RPC
-    const { error } = await this.supabaseService.client.rpc('upsert_news_mode_stats', {
-      p_user_id: userId,
-      p_correct: correct ? 1 : 0,
-    });
+    const { error } = await this.supabaseService.client.rpc(
+      'upsert_news_mode_stats',
+      {
+        p_user_id: userId,
+        p_correct: correct ? 1 : 0,
+      },
+    );
 
     if (error) {
       // Fallback: read-modify-write
@@ -529,26 +624,36 @@ export class NewsService {
         .eq('mode', 'news')
         .maybeSingle();
 
-      await this.supabaseService.client
-        .from('user_mode_stats')
-        .upsert({
+      await this.supabaseService.client.from('user_mode_stats').upsert(
+        {
           user_id: userId,
           mode: 'news',
-          questions_answered: ((current as { questions_answered: number } | null)?.questions_answered ?? 0) + 1,
-          correct_answers: ((current as { correct_answers: number } | null)?.correct_answers ?? 0) + (correct ? 1 : 0),
-          games_played: (current as { games_played: number } | null)?.games_played ?? 0,
+          questions_answered:
+            ((current as { questions_answered: number } | null)
+              ?.questions_answered ?? 0) + 1,
+          correct_answers:
+            ((current as { correct_answers: number } | null)?.correct_answers ??
+              0) + (correct ? 1 : 0),
+          games_played:
+            (current as { games_played: number } | null)?.games_played ?? 0,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,mode' });
+        },
+        { onConflict: 'user_id,mode' },
+      );
     }
   }
 
-  private async fetchHeadlinesWithRetry(): Promise<import('../common/interfaces/news.interface').NewsHeadline[]> {
+  private async fetchHeadlinesWithRetry(): Promise<
+    import('../common/interfaces/news.interface').NewsHeadline[]
+  > {
     for (let attempt = 1; attempt <= MAX_RSS_RETRIES; attempt++) {
       const headlines = await this.newsFetcher.fetchHeadlines();
       if (headlines.length > 0) return headlines;
       if (attempt < MAX_RSS_RETRIES) {
         const delay = Math.pow(2, attempt) * 1000;
-        this.logger.warn(`[fetchHeadlinesWithRetry] Attempt ${attempt} failed, retrying in ${delay}ms`);
+        this.logger.warn(
+          `[fetchHeadlinesWithRetry] Attempt ${attempt} failed, retrying in ${delay}ms`,
+        );
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
@@ -558,12 +663,17 @@ export class NewsService {
 
   private getEndOfUtcDay(): string {
     const now = new Date();
-    const endOfDay = new Date(Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      23, 59, 59, 999,
-    ));
+    const endOfDay = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate(),
+        23,
+        59,
+        59,
+        999,
+      ),
+    );
     return endOfDay.toISOString();
   }
 
@@ -594,9 +704,18 @@ export class NewsService {
     }
 
     return new Set(
-      (data as Array<{ question: { question_text?: string; correct_answer?: string } }>)
+      (
+        data as Array<{
+          question: { question_text?: string; correct_answer?: string };
+        }>
+      )
         .filter((r) => r.question?.question_text && r.question?.correct_answer)
-        .map((r) => this.normalizeKey(r.question.question_text!, r.question.correct_answer!)),
+        .map((r) =>
+          this.normalizeKey(
+            r.question.question_text!,
+            r.question.correct_answer!,
+          ),
+        ),
     );
   }
 
@@ -618,9 +737,13 @@ export class NewsService {
 
   private normalizeKey(questionText: string, correctAnswer: string): string {
     const norm = (s: string) =>
-      s.toLowerCase()
+      s
+        .toLowerCase()
         .replace(/[''""?.,!:;]/g, '')
-        .replace(/\b(a|an|the|which|who|what|in|for|of|to|did|was|is|has|had)\b/g, '')
+        .replace(
+          /\b(a|an|the|which|who|what|in|for|of|to|did|was|is|has|had)\b/g,
+          '',
+        )
         .replace(/\s+/g, ' ')
         .trim();
     return `${norm(questionText)}|||${norm(correctAnswer)}`;

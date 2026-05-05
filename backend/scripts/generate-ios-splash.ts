@@ -22,8 +22,15 @@ const MODEL = 'imagen-3.0-generate-002';
 
 const REPO = path.resolve(__dirname, '..', '..');
 const LOGO_PATH = path.join(REPO, 'frontend/public/stepover-logo-master.png');
-const SPLASH_DIR = path.join(REPO, 'frontend/ios/App/App/Assets.xcassets/Splash.imageset');
-const PREVIEW_DIR = path.join(__dirname, '_splash-output', new Date().toISOString().replace(/[:.]/g, '-'));
+const SPLASH_DIR = path.join(
+  REPO,
+  'frontend/ios/App/App/Assets.xcassets/Splash.imageset',
+);
+const PREVIEW_DIR = path.join(
+  __dirname,
+  '_splash-output',
+  new Date().toISOString().replace(/[:.]/g, '-'),
+);
 
 const CANVAS = 2732;
 const LOGO_SIZE = 760; // ~28% of canvas — readable at small launch sizes too
@@ -33,7 +40,8 @@ const PROMPT = `
 Premium app splash screen background for an iOS sports app. Dark moody nighttime football stadium atmosphere from a low cinematic angle, deep matte black gradient that softens into very dark indigo at the top edges. Soft volumetric floodlight glow from the upper-center fading down, single subtle iOS blue (#007AFF) rim light kissing the upper edge, faint atmospheric haze and lens depth. Clean, generous blank center area with no objects. Photographic, editorial, premium, cinematic. Inspired by the loading screens of Apple's premium first-party sports content.
 `.trim();
 
-const NEGATIVE_PROMPT = 'green pitch, players, soccer ball, crowd, jerseys, goalpost, text, letters, words, numbers, typography, logo, watermark, signature, neon signs, cartoon, low quality, bright daylight, lime green, yellow, rainbow, pride flag';
+const NEGATIVE_PROMPT =
+  'green pitch, players, soccer ball, crowd, jerseys, goalpost, text, letters, words, numbers, typography, logo, watermark, signature, neon signs, cartoon, low quality, bright daylight, lime green, yellow, rainbow, pride flag';
 
 interface ImagenImage {
   imageBytes?: string;
@@ -63,7 +71,9 @@ async function buildBackground(ai: GoogleGenAI): Promise<Buffer> {
   const images = (response?.generatedImages ?? []) as ImagenImage[];
   const b64 = images[0] ? extractBytes(images[0]) : null;
   if (!b64) {
-    throw new Error('Vertex returned no image bytes — check quota and prompt safety.');
+    throw new Error(
+      'Vertex returned no image bytes — check quota and prompt safety.',
+    );
   }
 
   // Resize to canvas, slight darken multiply so the white logo always reads.
@@ -84,7 +94,10 @@ async function buildBackground(ai: GoogleGenAI): Promise<Buffer> {
  */
 async function buildWhiteLogo(): Promise<Buffer> {
   const alpha = await sharp(LOGO_PATH)
-    .resize(LOGO_SIZE, LOGO_SIZE, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .resize(LOGO_SIZE, LOGO_SIZE, {
+      fit: 'contain',
+      background: { r: 255, g: 255, b: 255, alpha: 1 },
+    })
     .flatten({ background: { r: 255, g: 255, b: 255 } })
     .greyscale()
     .negate()
@@ -92,16 +105,25 @@ async function buildWhiteLogo(): Promise<Buffer> {
     .toBuffer();
 
   return sharp({
-    create: { width: LOGO_SIZE, height: LOGO_SIZE, channels: 3, background: { r: 255, g: 255, b: 255 } },
+    create: {
+      width: LOGO_SIZE,
+      height: LOGO_SIZE,
+      channels: 3,
+      background: { r: 255, g: 255, b: 255 },
+    },
   })
-    .joinChannel(alpha, { raw: { width: LOGO_SIZE, height: LOGO_SIZE, channels: 1 } })
+    .joinChannel(alpha, {
+      raw: { width: LOGO_SIZE, height: LOGO_SIZE, channels: 1 },
+    })
     .png()
     .toBuffer();
 }
 
 async function main(): Promise<void> {
   if (!API_KEY && !PROJECT) {
-    throw new Error('Set VERTEX_AI_KEY or GOOGLE_CLOUD_PROJECT in backend/.env');
+    throw new Error(
+      'Set VERTEX_AI_KEY or GOOGLE_CLOUD_PROJECT in backend/.env',
+    );
   }
   if (!fs.existsSync(LOGO_PATH)) {
     throw new Error(`Brand mark missing: ${LOGO_PATH}`);
@@ -124,11 +146,18 @@ async function main(): Promise<void> {
   // Preview copy for the diff/review trail.
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
   fs.writeFileSync(path.join(PREVIEW_DIR, 'splash.png'), splash);
-  fs.writeFileSync(path.join(PREVIEW_DIR, 'prompt.txt'), `${PROMPT}\n\n--- NEGATIVE ---\n${NEGATIVE_PROMPT}`);
+  fs.writeFileSync(
+    path.join(PREVIEW_DIR, 'prompt.txt'),
+    `${PROMPT}\n\n--- NEGATIVE ---\n${NEGATIVE_PROMPT}`,
+  );
 
   // Splash.imageset declares three @1x/@2x/@3x slots — Capacitor scaleAspectFills
   // a single 2732² source for all of them; writing the same bytes is fine.
-  for (const name of ['splash-2732x2732.png', 'splash-2732x2732-1.png', 'splash-2732x2732-2.png']) {
+  for (const name of [
+    'splash-2732x2732.png',
+    'splash-2732x2732-1.png',
+    'splash-2732x2732-2.png',
+  ]) {
     fs.writeFileSync(path.join(SPLASH_DIR, name), splash);
     console.log(`  ✓ wrote ${name}`);
   }

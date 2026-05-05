@@ -156,23 +156,6 @@
   }
 }
 
-/* Center: STEPOVR. watermark — absolute, always on */
-.top-nav__watermark {
-  position: absolute;
-  left: 50%;
-  /* Center within the 60px visible chrome, below the safe-area band */
-  top: calc(env(safe-area-inset-top, 0px) + 30px);
-  transform: translate(-50%, -50%);
-  font-family: var(--font-display);
-  font-size: 13px;
-  letter-spacing: 0.05em;
-  color: var(--color-fg-muted, #6b7a8d);
-  text-decoration: none;
-  white-space: nowrap;
-  pointer-events: auto;
-  user-select: none;
-}
-
 .top-nav__watermark-dot {
   color: var(--color-accent);
 }

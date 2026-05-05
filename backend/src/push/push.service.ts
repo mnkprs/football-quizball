@@ -35,9 +35,12 @@ export class PushService implements OnModuleInit {
     }
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     if (!raw) {
-      this.logger.warn(
+      // Logged at error level so it surfaces on Railway, where LOG_LEVEL
+      // defaults to 'error' and would otherwise hide a degraded push state.
+      // This is a misconfiguration worth alerting on, not a quiet warn.
+      this.logger.error(
         '[PushService] FIREBASE_SERVICE_ACCOUNT_JSON not set — push delivery disabled. ' +
-        'In-app notifications still work; backgrounded users will not receive pushes.',
+          'In-app notifications still work; backgrounded users will not receive pushes.',
       );
       return;
     }
@@ -45,11 +48,14 @@ export class PushService implements OnModuleInit {
       const credentials = JSON.parse(raw);
       admin.initializeApp({ credential: admin.credential.cert(credentials) });
       this.fcmReady = true;
-      this.logger.log('[PushService] Firebase Admin SDK initialized');
+      // Logged at error level (despite being a success) so the boot-state
+      // line is always visible on Railway under the default LOG_LEVEL=error.
+      // Lets us answer "did push come up cleanly?" without bouncing log level.
+      this.logger.error('[PushService] Firebase Admin SDK initialized');
     } catch (err) {
       this.logger.error(
         `[PushService] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON: ${(err as Error).message}. ` +
-        'Push delivery disabled.',
+          'Push delivery disabled.',
       );
     }
   }
@@ -58,11 +64,20 @@ export class PushService implements OnModuleInit {
    * Upsert a device token. If the token already exists (different user logged
    * in on the same device), it is reassigned to the new user.
    */
-  async registerToken(userId: string, token: string, platform: string): Promise<void> {
+  async registerToken(
+    userId: string,
+    token: string,
+    platform: string,
+  ): Promise<void> {
     const { error } = await this.supabaseService.client
       .from('device_tokens')
       .upsert(
-        { user_id: userId, token, platform, updated_at: new Date().toISOString() },
+        {
+          user_id: userId,
+          token,
+          platform,
+          updated_at: new Date().toISOString(),
+        },
         { onConflict: 'token' },
       );
 
@@ -86,7 +101,9 @@ export class PushService implements OnModuleInit {
   }
 
   /** Get all tokens for a user (for sending push notifications). */
-  async getTokensForUser(userId: string): Promise<{ token: string; platform: string }[]> {
+  async getTokensForUser(
+    userId: string,
+  ): Promise<{ token: string; platform: string }[]> {
     const { data, error } = await this.supabaseService.client
       .from('device_tokens')
       .select('token, platform')
@@ -127,7 +144,7 @@ export class PushService implements OnModuleInit {
     }
 
     const message: admin.messaging.MulticastMessage = {
-      tokens: tokens.map(t => t.token),
+      tokens: tokens.map((t) => t.token),
       notification: { title: payload.title, body: payload.body },
       data,
       apns: {
@@ -158,12 +175,18 @@ export class PushService implements OnModuleInit {
         ]);
         const stale: string[] = [];
         response.responses.forEach((resp, idx) => {
-          if (!resp.success && resp.error && invalidErrors.has(resp.error.code)) {
+          if (
+            !resp.success &&
+            resp.error &&
+            invalidErrors.has(resp.error.code)
+          ) {
             stale.push(tokens[idx].token);
           }
         });
         if (stale.length > 0) {
-          this.logger.warn(`[PushService] cleaning up ${stale.length} invalid tokens for user ${userId}`);
+          this.logger.warn(
+            `[PushService] cleaning up ${stale.length} invalid tokens for user ${userId}`,
+          );
           await this.supabaseService.client
             .from('device_tokens')
             .delete()
@@ -172,7 +195,9 @@ export class PushService implements OnModuleInit {
       }
     } catch (err) {
       // Don't throw — DB notification already succeeded; push is best-effort.
-      this.logger.warn(`[PushService] sendPush failed for user ${userId}: ${(err as Error).message}`);
+      this.logger.warn(
+        `[PushService] sendPush failed for user ${userId}: ${(err as Error).message}`,
+      );
     }
   }
 }

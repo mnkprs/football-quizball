@@ -54,8 +54,12 @@ async function buildGenerator(opts: {
   return { gen, llm, integrity };
 }
 
-const validQ = (overrides: Partial<{ q: string; a: string; w: string[]; e: string }> = {}) => ({
-  question_text: overrides.q ?? 'On May 3, 2019, which club did Eden Hazard join from Chelsea?',
+const validQ = (
+  overrides: Partial<{ q: string; a: string; w: string[]; e: string }> = {},
+) => ({
+  question_text:
+    overrides.q ??
+    'On May 3, 2019, which club did Eden Hazard join from Chelsea?',
   correct_answer: overrides.a ?? 'Real Madrid',
   wrong_choices: overrides.w ?? ['Barcelona', 'Bayern Munich'],
   explanation: overrides.e ?? 'Eden Hazard joined Real Madrid on May 3, 2019.',
@@ -67,7 +71,10 @@ describe('TodayGenerator', () => {
       const { gen } = await buildGenerator({
         llmResponse: {
           headline: 'A historic May 3 in football.',
-          questions: [validQ(), validQ({ q: 'Different question?', a: 'Different answer' })],
+          questions: [
+            validQ(),
+            validQ({ q: 'Different question?', a: 'Different answer' }),
+          ],
         },
       });
 
@@ -78,7 +85,9 @@ describe('TodayGenerator', () => {
     });
 
     it('returns empty payload when the grounded LLM call throws', async () => {
-      const { gen } = await buildGenerator({ llmThrows: new Error('Vertex 503') });
+      const { gen } = await buildGenerator({
+        llmThrows: new Error('Vertex 503'),
+      });
 
       const result = await gen.generateForDate(3, 5);
 
@@ -114,8 +123,18 @@ describe('TodayGenerator', () => {
           headline: 'h',
           questions: [
             validQ(),
-            { question_text: '', correct_answer: 'X', wrong_choices: ['a', 'b'], explanation: '' },
-            { question_text: 'Q', correct_answer: '', wrong_choices: ['a', 'b'], explanation: '' },
+            {
+              question_text: '',
+              correct_answer: 'X',
+              wrong_choices: ['a', 'b'],
+              explanation: '',
+            },
+            {
+              question_text: 'Q',
+              correct_answer: '',
+              wrong_choices: ['a', 'b'],
+              explanation: '',
+            },
           ],
         },
       });
@@ -174,7 +193,10 @@ describe('TodayGenerator', () => {
 
       expect(result.questions[0].question_text).toBe('spaces');
       expect(result.questions[0].correct_answer).toBe('Real Madrid');
-      expect(result.questions[0].wrong_choices).toEqual(['Barcelona', 'Juventus']);
+      expect(result.questions[0].wrong_choices).toEqual([
+        'Barcelona',
+        'Juventus',
+      ]);
     });
   });
 
@@ -185,7 +207,8 @@ describe('TodayGenerator', () => {
           headline: 'h',
           questions: [
             {
-              question_text: "On May 3, 1961, which team won the Cup Winners' Cup, beating Fiorentina?",
+              question_text:
+                "On May 3, 1961, which team won the Cup Winners' Cup, beating Fiorentina?",
               correct_answer: 'Fiorentina',
               wrong_choices: ['Tottenham', 'Atlético'],
               explanation: '',
@@ -259,7 +282,10 @@ describe('TodayGenerator', () => {
     it('drops a question the verifier rejects', async () => {
       const { gen, integrity } = await buildGenerator({
         integrityEnabled: true,
-        llmResponse: { headline: 'h', questions: [validQ(), validQ({ q: 'Bad q?' })] },
+        llmResponse: {
+          headline: 'h',
+          questions: [validQ(), validQ({ q: 'Bad q?' })],
+        },
         verifyImpls: [
           { valid: true },
           { valid: false, reason: 'hallucinated event' },
@@ -289,8 +315,10 @@ describe('TodayGenerator', () => {
         verifyImpls: [
           {
             valid: true,
-            correctedQuestionText: 'Which Spanish club did Steaua defeat in 1986?',
-            correctedExplanation: 'Steaua beat Spanish club Barcelona on penalties.',
+            correctedQuestionText:
+              'Which Spanish club did Steaua defeat in 1986?',
+            correctedExplanation:
+              'Steaua beat Spanish club Barcelona on penalties.',
           },
         ],
       });
@@ -298,9 +326,13 @@ describe('TodayGenerator', () => {
       const result = await gen.generateForDate(3, 5);
 
       expect(result.questions).toHaveLength(1);
-      expect(result.questions[0].question_text).toBe('Which Spanish club did Steaua defeat in 1986?');
+      expect(result.questions[0].question_text).toBe(
+        'Which Spanish club did Steaua defeat in 1986?',
+      );
       expect(result.questions[0].correct_answer).toBe('Barcelona');
-      expect(result.questions[0].explanation).toBe('Steaua beat Spanish club Barcelona on penalties.');
+      expect(result.questions[0].explanation).toBe(
+        'Steaua beat Spanish club Barcelona on penalties.',
+      );
     });
 
     it('drops a question if a corrected answer collides with the question text (still circular)', async () => {
@@ -317,9 +349,7 @@ describe('TodayGenerator', () => {
             },
           ],
         },
-        verifyImpls: [
-          { valid: true, correctedAnswer: 'Roma' },
-        ],
+        verifyImpls: [{ valid: true, correctedAnswer: 'Roma' }],
       });
 
       const result = await gen.generateForDate(3, 5);
@@ -330,7 +360,10 @@ describe('TodayGenerator', () => {
     it('drops a question when verifier itself throws', async () => {
       const { gen } = await buildGenerator({
         integrityEnabled: true,
-        llmResponse: { headline: 'h', questions: [validQ(), validQ({ q: 'q2' })] },
+        llmResponse: {
+          headline: 'h',
+          questions: [validQ(), validQ({ q: 'q2' })],
+        },
         verifyImpls: [new Error('Vertex timeout'), { valid: true }],
       });
 
