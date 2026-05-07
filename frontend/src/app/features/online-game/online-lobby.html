@@ -87,12 +87,14 @@
 @if (showPlaySheet()) {
   <div class="online-sheet-backdrop" (click)="closePlaySheet()" aria-hidden="true"></div>
   <div
+    #sheetEl
     class="online-sheet"
     role="dialog"
     aria-modal="true"
     aria-labelledby="online-sheet-title"
+    tabindex="-1"
     cdkTrapFocus
-    cdkTrapFocusAutoCapture
+    (click)="dismissKeyboardOnSheetTap($event)"
   >
     <div class="online-sheet__handle"></div>
     <h2 class="online-sheet__title" id="online-sheet-title">How do you want to play?</h2>

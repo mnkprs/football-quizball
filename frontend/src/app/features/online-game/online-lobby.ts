@@ -72,6 +72,9 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
 
   /** Sheet trigger — used to restore focus when sheet closes. */
   playButton = viewChild<ElementRef<HTMLButtonElement>>('playButton');
+  /** Sheet container — focused on open so iOS doesn't pop the soft keyboard
+   *  by routing focus into the invite-code input. */
+  sheetEl = viewChild<ElementRef<HTMLElement>>('sheetEl');
 
   /** Template helper: any action in flight. */
   loading = (): boolean => this.pendingAction() !== null;
@@ -151,15 +154,45 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
 
   openPlaySheet(): void {
     this.error.set(null);
+    // Blur whatever is currently focused (e.g. a prior input that left the
+    // soft keyboard up) BEFORE the sheet renders, so iOS doesn't carry that
+    // keyboard into the new dialog.
+    this.blurActiveInput();
     this.showPlaySheet.set(true);
+    // Move focus to the dialog container itself (not the first tabbable
+    // input — that's what `cdkTrapFocusAutoCapture` was doing and it's why
+    // the keyboard popped up on iOS). The container is `tabindex="-1"`.
+    queueMicrotask(() => this.sheetEl()?.nativeElement.focus({ preventScroll: true }));
   }
 
   closePlaySheet(): void {
     this.showPlaySheet.set(false);
     this.error.set(null);
+    // Backdrop tap / programmatic close should also drop the soft keyboard
+    // if the user had focused the invite-code input.
+    this.blurActiveInput();
     if (this.navigating) return;
     // Restore focus to the trigger only when the component is still active.
     queueMicrotask(() => this.playButton()?.nativeElement.focus());
+  }
+
+  /** Tap-anywhere-to-dismiss-keyboard inside the sheet. Mirrors the
+   *  auth-modal pattern: taps that hit a non-input element blur the
+   *  current focus, which collapses the iOS soft keyboard. Taps on
+   *  inputs/buttons/links pass through untouched. */
+  dismissKeyboardOnSheetTap(ev: MouseEvent): void {
+    const target = ev.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest('input, textarea, select, button, a, label, [contenteditable="true"]')) return;
+    this.blurActiveInput();
+  }
+
+  private blurActiveInput(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && typeof active.blur === 'function' &&
+        active.matches('input, textarea, [contenteditable="true"]')) {
+      active.blur();
+    }
   }
 
   @HostListener('document:keydown.escape')
