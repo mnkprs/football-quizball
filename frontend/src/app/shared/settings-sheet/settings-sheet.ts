@@ -19,6 +19,7 @@ import { LanguageService } from '../../core/language.service';
 import { SettingsSheetService } from '../../core/settings-sheet.service';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal';
 import { environment } from '../../../environments/environment';
+import { BUILD_INFO } from '../../core/build-info';
 
 /**
  * Full-screen settings sheet — canonical home for account-level actions.
@@ -65,6 +66,14 @@ export class SettingsSheetComponent implements OnInit {
   // Export state
   readonly exporting = signal(false);
   readonly exportError = signal<string | null>(null);
+
+  // Build info — public version (`environment.appVersion`, store-facing) and
+  // internal build number (root /VERSION, regenerated each prebuild via
+  // scripts/sync-build-info.js). `production: false` surfaces dev/TestFlight
+  // builds in the footer so support tickets can be triaged at a glance.
+  readonly appVersion = environment.appVersion;
+  readonly buildNumber = BUILD_INFO.buildNumber;
+  readonly isProduction = environment.production;
 
   ngOnInit(): void {
     // React to global open requests. Skip the initial 0 emission.
