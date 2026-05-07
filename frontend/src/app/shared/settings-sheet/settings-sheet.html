@@ -113,8 +113,19 @@
             <span class="ss-spinner ss-spinner--danger" aria-hidden="true"></span>
           }
         </button>
-        v2.2.2
       </div>
+
+      <!-- Build footer: public store version + internal build (auto-synced
+           from /VERSION on prebuild). Last thing in the sheet so it never
+           competes with actions; muted styling makes it findable, not loud. -->
+      <footer class="ss-build" aria-label="Build information">
+        <span class="ss-build__version">v{{ appVersion }}</span>
+        <span class="ss-build__sep" aria-hidden="true">·</span>
+        <span class="ss-build__build">build {{ buildNumber }}</span>
+        @if (!isProduction) {
+          <span class="ss-build__env">DEV</span>
+        }
+      </footer>
     </div>
   </div>
 

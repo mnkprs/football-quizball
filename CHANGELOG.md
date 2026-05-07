@@ -1,6 +1,17 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.57] - 2026-05-07
+
+### Added — Settings sheet build footer with auto-synced internal build number
+
+Replaced the bare `v2.2.2` text at the bottom of `<app-settings-sheet>` with a compact, monospaced footer surfacing the public store version and the internal build at a glance — useful for support triage from a single screenshot.
+
+- **`frontend/src/environments/environment.ts` + `environment.prod.ts`** — bumped `appVersion` from `'1.0.0-dev'` / `'1.0.0'` to `'2.2.2'` so the public store version has a single source of truth.
+- **`frontend/scripts/sync-build-info.js`** (new) — reads the repo-root `VERSION` file and writes `frontend/src/app/core/build-info.ts` with a `BUILD_INFO.buildNumber` constant. Idempotent (skips the write when already in sync) so dev rebuilds don't dirty the working tree. Wired as `prestart` / `prebuild` / `prewatch` in `frontend/package.json`, and prepended to `cap:sync` so native iOS/Android builds always embed the current build number (npm script lifecycle hooks don't fire for the bare `ng build` invocation in `cap:sync`).
+- **`frontend/src/app/shared/settings-sheet/settings-sheet.{ts,html,css}`** — imports `BUILD_INFO` and exposes `appVersion`, `buildNumber`, `isProduction` signals to the template. Footer renders `v{appVersion} · build {buildNumber}` in JetBrains Mono (DESIGN.md "debug" register), with an amber `DEV` chip when `environment.production` is `false` so TestFlight/dev builds are obvious from a screenshot.
+
+
 ## [0.10.0.56] - 2026-05-07
 
 ### Changed — Top-nav refactor: avatar XP progress ring, inline tier/XP, streak chip, primary Sign In CTA
