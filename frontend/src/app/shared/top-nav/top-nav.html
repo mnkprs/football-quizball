@@ -5,38 +5,69 @@
         [style.--tier-color]="tierColor()"
         [style.--tier-glow]="tierGlow()">
   @if (auth.isLoggedIn()) {
-    <!-- Left: avatar pill — single tap target → /profile -->
+    <!-- Left: avatar (XP ring) + tier + xp progress text — single tap target → /profile -->
     <a routerLink="/profile" class="top-nav__pill pressable"
-       [attr.aria-label]="'Profile, level ' + level() + (pro.isPro() ? ', Pro member' : '')">
-      <span class="top-nav__pill-avatar"
-            [style.border-color]="tierColor()"
-            [style.box-shadow]="'0 0 8px ' + tierGlow()">
-        @if (avatarUrl() && !avatarFailed()) {
-          <img [src]="avatarUrl()" referrerpolicy="no-referrer"
-               class="top-nav__pill-avatar-img" (error)="avatarFailed.set(true)" />
-        } @else {
-          <span class="top-nav__avatar-initials">{{ initials() }}</span>
-        }
+       [attr.aria-label]="'Profile, ' + tierName() + ', level ' + level() + ', ' + xp() + ' of ' + nextLevelXp() + ' XP' + (pro.isPro() ? ', Pro member' : '')">
+      <span class="top-nav__ring-wrap">
+        <!-- SVG progress ring; circumference 113.097 (2π·18). Stroke offset
+             animates 0 → 100% as xpProgressPct climbs. -->
+        <svg class="top-nav__ring" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="18" fill="none"
+                  stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
+          <circle cx="20" cy="20" r="18" fill="none"
+                  [attr.stroke]="tierColor()" stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-dasharray="113.097"
+                  [attr.stroke-dashoffset]="ringOffset()"
+                  [style.filter]="'drop-shadow(0 0 4px ' + tierGlow() + ')'" />
+        </svg>
+        <span class="top-nav__avatar">
+          @if (avatarUrl() && !avatarFailed()) {
+            <img [src]="avatarUrl()" referrerpolicy="no-referrer"
+                 class="top-nav__avatar-img" (error)="avatarFailed.set(true)" />
+          } @else {
+            <span class="top-nav__avatar-initials">{{ initials() }}</span>
+          }
+        </span>
+        <span class="top-nav__lvl-badge"
+              [style.border-color]="tierColor()">{{ level() }}</span>
       </span>
-      <span class="top-nav__pill-lvl">
-        <span class="top-nav__pill-lvl-label">LV</span>
-        <span class="top-nav__pill-lvl-num">{{ level() }}</span>
+      <span class="top-nav__progress">
+        <span class="top-nav__tier" [style.color]="tierColor()">
+          {{ tierName() }}
+          @if (pro.isPro()) {
+            <span class="top-nav__pro-tag" aria-hidden="true">· PRO</span>
+          } @else if (proPending()) {
+            <span class="top-nav__pro-tag top-nav__pro-tag--pending" aria-hidden="true">· …</span>
+          }
+        </span>
+        <span class="top-nav__xp-row">
+          <span class="top-nav__xp-num">{{ xp() | number }}</span>
+          <span class="top-nav__xp-target">/ {{ nextLevelXp() | number }} XP</span>
+        </span>
       </span>
-      @if (pro.isPro()) {
-        <span class="top-nav__pill-pro" aria-hidden="true"></span>
-      } @else if (proPending()) {
-        <span class="top-nav__pill-pro top-nav__pill-pro--pending" aria-hidden="true"></span>
-      }
     </a>
 
-    <!-- Right: bell + cog -->
+    <!-- Right: streak chip (when active) + bell + cog -->
     <div class="top-nav__right">
+      @if (streak() > 0) {
+        <a routerLink="/daily" class="top-nav__streak pressable"
+           [attr.aria-label]="streak() + '-day streak'"
+           [title]="streak() + '-day streak'">
+          <span class="material-icons">local_fire_department</span>
+          <span class="top-nav__streak-num">{{ streak() }}</span>
+        </a>
+      }
       <button class="top-nav__icon-btn pressable" routerLink="/notifications"
               title="Notifications"
               [attr.aria-label]="notificationsApi.unreadCount() > 0 ? 'Notifications, unread' : 'Notifications'">
         <span class="material-icons">notifications</span>
-        @if (notificationsApi.unreadCount() > 0) {
+        @if (notificationsApi.unreadCount() === 1) {
           <span class="top-nav__bell-dot" aria-hidden="true"></span>
+        } @else if (notificationsApi.unreadCount() > 1) {
+          <span class="top-nav__bell-count" aria-hidden="true">
+            {{ notificationsApi.unreadCount() > 99 ? '99+' : notificationsApi.unreadCount() }}
+          </span>
         }
       </button>
       <button type="button" class="top-nav__icon-btn pressable"
@@ -47,7 +78,7 @@
       </button>
     </div>
   } @else {
-    <!-- Logged out: Logo + Brand + Sign In -->
+    <!-- Logged out: Logo + Brand + primary Sign In CTA -->
     <div class="top-nav__left">
       <a routerLink="/" class="top-nav__logo-icon" aria-label="Home">
         <img ngSrc="/stepover-logo-master.png" alt="StepOver" class="top-nav__logo-img" width="28" height="28" priority />

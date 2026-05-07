@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, computed, signal, effect, HostListener, OnInit, Injector, Input } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { NgOptimizedImage, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -13,12 +13,24 @@ import { ProfileStore } from '../../core/profile-store.service';
 import { ProfileEditService } from '../../core/profile-edit.service';
 import { SettingsSheetService } from '../../core/settings-sheet.service';
 import { SettingsSheetComponent } from '../settings-sheet/settings-sheet';
+import { xpForLevel } from '../../core/elo-tier';
 import { environment } from '../../../environments/environment';
 
+/**
+ * Refactored top nav (V2 direction):
+ *   - Avatar wrapped in a tier-colored circular XP progress ring
+ *   - LV badge tucked at bottom-right corner of the avatar
+ *   - Inline tier name (e.g. ELITE) + xp / nextLevelXp progress text
+ *   - Streak chip (right cluster) when user has an active correct-answer streak
+ *   - Logged-out: primary blue Sign In CTA (was a ghost button)
+ *
+ * Behavioural surface is identical to the previous top-nav: same Edit Profile
+ * modal, same SettingsSheetService, same routing — drop-in replacement.
+ */
 @Component({
   selector: 'app-top-nav',
   standalone: true,
-  imports: [RouterLink, NgOptimizedImage, A11yModule, SettingsSheetComponent],
+  imports: [RouterLink, NgOptimizedImage, A11yModule, SettingsSheetComponent, DecimalPipe],
   templateUrl: './top-nav.html',
   styleUrl: './top-nav.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,9 +65,27 @@ export class TopNavComponent implements OnInit {
   editSuccess = signal<string | null>(null);
   resetSending = signal(false);
 
+  // ── Tier / XP / level surface ───────────────────────────
   tierColor = computed(() => this.store.tier().color);
   tierGlow = computed(() => this.store.tier().glow);
+  /** Uppercased tier display name (e.g. "STARTING XI"). Falls back to "ROOKIE". */
+  tierName = computed(() => (this.store.tier().label ?? 'ROOKIE').toUpperCase());
   level = computed(() => this.store.level());
+  xp = computed(() => this.store.xp());
+  /** Total XP threshold for the *next* level — what we render after the slash. */
+  nextLevelXp = computed(() => xpForLevel(this.level() + 1));
+  /** SVG circle circumference is 2π·18 ≈ 113.097.
+   *  stroke-dashoffset = circumference × (1 − progress). */
+  ringOffset = computed(() => {
+    const pct = Math.max(0, Math.min(100, this.store.xpProgressPct()));
+    return 113.097 * (1 - pct / 100);
+  });
+
+  // ── Streak ──────────────────────────────────────────────
+  /** Correct-answer streak surfaced from ProfileStore. Hidden when 0. */
+  streak = computed(() => this.store.correctStreak());
+
+  // ── Pro state ──────────────────────────────────────────
   proPending = computed(() => this.pro.statusLoading());
 
   avatarUrl = computed(() => {
@@ -84,11 +114,6 @@ export class TopNavComponent implements OnInit {
         this.pro.ensureLoaded();
       }
     }, { injector: this.injector });
-
-    // Unread count is initialized by NotificationsApiService's constructor
-    // effect on auth.user() — calling refreshUnreadCount() here would fire a
-    // second buildFrontendNotifications() (duplicate /api/daily/metadata and
-    // /api/news/metadata calls) at boot.
 
     // Other surfaces (profile page hero pencil, profile Account section)
     // request edit via the service. Fire on every *increment* of openTrigger.
