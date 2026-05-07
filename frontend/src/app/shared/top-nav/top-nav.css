@@ -1,6 +1,5 @@
 /* Specificity bumped to .top-nav.top-nav--hidden (0,2,0) so it wins
-   over .top-nav { display: flex } regardless of source order. Without
-   this, the hidden class was applied but display:flex still won. */
+   over .top-nav { display: flex } regardless of source order. */
 .top-nav.top-nav--hidden { display: none; }
 
 .top-nav {
@@ -17,16 +16,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Inset padding pushes interactive children below the notch while the
-     background continues to fill the safe-area band above. */
   padding: env(safe-area-inset-top, 0px) var(--space-4) 0;
   z-index: 50;
-  background: var(--glass-bg-default);
-  backdrop-filter: blur(var(--glass-blur-lg));
-  -webkit-backdrop-filter: blur(var(--glass-blur-lg));
-  /* Tonal hairline + tight ambient occlusion under the bar instead of a
-     wide flat drop shadow. Reads as glass resting on the page, not a
-     lifted card. */
+  background: linear-gradient(180deg, rgba(14,14,14,0.78) 0%, rgba(14,14,14,0.55) 100%);
+  backdrop-filter: blur(var(--glass-blur-lg, 16px));
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg, 16px));
   border-bottom: 1px solid var(--glass-border);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
   /* iOS double-tap-zoom suppression for the safe-area padding band above
@@ -36,46 +30,62 @@
   touch-action: manipulation;
 }
 
-/* Left: avatar pill (single tap target → /profile) */
+/* ─── Left: avatar XP-ring pill (single tap target → /profile) ─── */
 .top-nav__pill {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   height: 44px;
-  padding: 0 10px 0 4px;
-  border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 4px;
   text-decoration: none;
+  color: inherit;
   flex-shrink: 0;
   min-width: 0;
   outline: none;
-  transition: background 0.15s, border-color 0.15s;
+  border-radius: var(--radius-md);
+  transition: background 0.15s;
 }
 
-.top-nav__pill:hover {
-  background: var(--glass-bg-ultra-subtle);
-}
-
+.top-nav__pill:hover { background: rgba(255, 255, 255, 0.04); }
 .top-nav__pill:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
-.top-nav__pill-avatar {
+/* Avatar + ring composite */
+.top-nav__ring-wrap {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 2px solid var(--tier-color, var(--color-accent));
-  overflow: hidden;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
 }
 
-.top-nav__pill-avatar-img {
+.top-nav__ring {
+  position: absolute;
+  inset: 0;
+  width: 40px;
+  height: 40px;
+  transform: rotate(-90deg);
+  /* Animates fill on XP gain — avoid jumps when /api/profile re-fetches. */
+  transition: stroke-dashoffset 400ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+.top-nav__ring circle {
+  transition: stroke-dashoffset 400ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+.top-nav__avatar {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #2a3544, #1a1f2a);
+}
+
+.top-nav__avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -83,94 +93,143 @@
 }
 
 .top-nav__avatar-initials {
-  font-size: var(--text-sm);
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 700;
-  color: var(--color-accent);
-  background: rgba(0, 122, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  text-transform: uppercase;
   width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-transform: uppercase;
-  border-radius: 50%;
 }
 
-.top-nav__pill-lvl {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1;
-  gap: 1px;
-}
-
-.top-nav__pill-lvl-label {
-  font-family: var(--font-numeric);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tier-color, var(--color-accent));
-}
-
-.top-nav__pill-lvl-num {
-  font-family: var(--font-numeric);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-fg);
-  line-height: 1;
-}
-
-/* Pro dot inside pill */
-.top-nav__pill-pro {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--color-pro, #e6a800);
-  box-shadow: 0 0 4px rgba(230, 168, 0, 0.5);
-  display: flex;
+.top-nav__lvl-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--color-bg);
+  /* Border color is bound to tier color via [style.border-color] in template */
+  border: 1.5px solid var(--color-accent);
+  border-radius: 9px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  font-family: var(--font-numeric);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
 }
 
-/* Pending shimmer — first-load only, not on foreground refresh */
-.top-nav__pill-pro--pending {
-  width: 8px;
-  height: 8px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.08) 25%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 75%);
-  background-size: 200% 100%;
+/* Tier label + XP progress (stacked text block right of ring) */
+.top-nav__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1;
+}
+
+.top-nav__tier {
+  font-family: var(--font-numeric);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  /* Color set inline via [style.color]="tierColor()" */
+  line-height: 1;
+}
+
+.top-nav__pro-tag {
+  color: var(--color-pro, #e6a800);
+  letter-spacing: 0.08em;
+  margin-left: 2px;
+}
+
+.top-nav__pro-tag--pending {
+  color: var(--color-fg-muted);
   animation: tn-pro-shimmer 1.4s ease infinite;
-  box-shadow: none;
 }
 
 @keyframes tn-pro-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .top-nav__pill-pro--pending {
-    animation: none;
-    background: var(--color-fg-muted, #6b7a8d);
-  }
+  .top-nav__pro-tag--pending { animation: none; opacity: 0.7; }
+  .top-nav__ring,
+  .top-nav__ring circle { transition: none; }
 }
 
-.top-nav__watermark-dot {
-  color: var(--color-accent);
+.top-nav__xp-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
 }
 
-/* Hide watermark on very narrow viewports to prevent pill/watermark collision */
-@media (max-width: 359px) {
-  .top-nav__watermark { display: none; }
+.top-nav__xp-num {
+  font-family: var(--font-numeric);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
 }
 
-/* Right: bell + cog */
+.top-nav__xp-target {
+  font-family: var(--font-numeric);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ─── Right cluster: streak + bell + cog ─── */
 .top-nav__right {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   flex-shrink: 0;
+}
+
+/* Streak chip — warm amber. Uses --color-warning hue but at low intensity
+   so it doesn't compete with the in-game timer's pure orange. */
+.top-nav__streak {
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 149, 0, 0.12);
+  border: 1px solid rgba(255, 149, 0, 0.22);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  color: #ffb84a;
+  margin-right: 2px;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.top-nav__streak:hover {
+  background: rgba(255, 149, 0, 0.18);
+  border-color: rgba(255, 149, 0, 0.35);
+}
+
+.top-nav__streak:active { transform: scale(0.96); }
+
+.top-nav__streak .material-icons {
+  font-size: 16px;
+  color: #ff9500;
+}
+
+.top-nav__streak-num {
+  font-family: var(--font-numeric);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* Bell + cog icon buttons (shared shape) */
@@ -179,8 +238,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: none;
   background: transparent;
   color: var(--color-fg-variant);
@@ -190,29 +249,54 @@
   flex-shrink: 0;
 }
 
-.top-nav__icon-btn .material-icons {
-  font-size: 1.25rem;
-}
+.top-nav__icon-btn .material-icons { font-size: 1.25rem; }
 
 .top-nav__icon-btn:hover,
 .top-nav__icon-btn:focus-visible {
   color: var(--color-fg);
-  background: var(--glass-bg-ultra-subtle);
+  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.06));
 }
 
-/* 8×8 unread dot — count moves to /notifications page */
+/* Single unread → tiny dot. >1 unread → pill count (caps at 99+). */
 .top-nav__bell-dot {
   position: absolute;
   top: 8px;
   right: 8px;
   width: 8px;
   height: 8px;
-  background: var(--color-error-text);
+  background: #ff453a;
   border-radius: 50%;
   border: 1.5px solid var(--color-bg);
 }
 
-/* Logo (logged out) */
+.top-nav__bell-count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: #ff453a;
+  border: 1.5px solid var(--color-bg);
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-numeric);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
+}
+
+/* ─── Logged out: logo + brand + sign-in ─── */
+.top-nav__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
 .top-nav__logo-icon {
   display: flex;
   align-items: center;
@@ -221,58 +305,56 @@
 }
 
 .top-nav__logo-img {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   object-fit: contain;
   filter: invert(1);
 }
 
-/* Brand wordmark — shared `.brand-text` class (styles.scss) carries the
-   typography + treatment. This rule only adds the size used in the bar. */
 .top-nav__brand {
-  font-size: 2em;
+  font-size: 1.5rem;
   text-decoration: none;
   cursor: pointer;
 }
 
-/* Sign in button (logged out) */
+/* Primary blue Sign In CTA (V2 direction). The accent glow is reserved for
+   primary CTAs per DESIGN.md, and the unauth bar is the most important
+   moment for converting a guest. */
 .top-nav__sign-in {
-  padding: 0.625rem 1rem;
-  border-radius: var(--radius-full);
-  /* Was a 2px opaque white border — replaced with a tonal glass border
-     per DESIGN.md ("No opaque borders — use tonal steps"). */
-  border: 1px solid var(--glass-border);
-  min-height: 2.75rem;
-  background: var(--glass-bg-ultra-subtle);
-  color: var(--color-fg);
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  border: 0;
+  color: var(--color-accent-fg, #fff);
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  box-shadow: 0 0 18px rgba(0, 122, 255, 0.35);
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
 }
 
-.top-nav__sign-in:hover,
-.top-nav__sign-in:focus-visible {
-  background: var(--glass-bg-subtle);
-  border-color: var(--color-accent);
+.top-nav__sign-in:hover {
+  background: var(--color-accent-light, #3395ff);
+  box-shadow: 0 0 22px rgba(0, 122, 255, 0.45);
 }
 
-.top-nav__sign-in:active {
-  transform: scale(0.97);
-}
+.top-nav__sign-in:active { transform: scale(0.97); }
 
-/* Settings button */
-/* removed — cog menu folded into /profile Account section */
+/* Hide brand wordmark on very narrow viewports to prevent collision with
+   the primary CTA. */
+@media (max-width: 359px) {
+  .top-nav__brand { display: none; }
+}
 
 /* ============================================
-   Settings panel — removed (folded into /profile Account section)
+   Edit Profile modal — centered dialog (the only overlay this component
+   still owns; other account actions live on /profile).
    ============================================ */
 
-/* Edit-modal header — uses the shared .tsp__header rule directly; the
-   centered modal doesn't need safe-area inset padding. */
 .tsp__header {
   display: flex;
   align-items: center;
@@ -296,7 +378,7 @@
   height: 2.75rem;
   border: none;
   background: transparent;
-  color: rgba(255,255,255,0.6);
+  color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
   border-radius: var(--radius-md);
   transition: color 0.15s, background 0.15s;
@@ -304,17 +386,11 @@
 
 .tsp__close:hover {
   color: #fff;
-  background: rgba(255,255,255,0.08);
+  background: rgba(255, 255, 255, 0.08);
 }
 
-@keyframes tn-fade {
-  from { opacity: 0; } to { opacity: 1; }
-}
+@keyframes tn-fade { from { opacity: 0; } to { opacity: 1; } }
 
-/* ============================================
-   Edit Profile modal — centered dialog (the only overlay this component
-   still owns; other account actions live on /profile).
-   ============================================ */
 .tsp-edit__backdrop {
   position: fixed;
   inset: 0;
@@ -340,6 +416,8 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* Spring-ish ease-out (overshoot-free). DESIGN.md: spring curves for
+     bottom sheets / dialog reveals. Avoids the linear "ease" feel. */
   animation: tsp-edit-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -349,13 +427,9 @@
 }
 
 @keyframes tsp-edit-in {
-  /* Spring-ish ease-out (overshoot-free). DESIGN.md: spring curves for
-     bottom sheets / dialog reveals. Avoids the linear "ease" feel. */
   from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
   to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
-
-/* ── Edit Profile Panel ───────────────── */
 
 .tsp__error {
   font-size: var(--text-sm);
@@ -392,7 +466,7 @@
 
 .tsp__field-label {
   font-family: var(--font-numeric);
-  font-size: var(--text-2xs);
+  font-size: var(--text-2xs, 0.625rem);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -402,7 +476,7 @@
 .tsp__field-input {
   padding: 0.625rem 0.75rem;
   border-radius: 0.5rem;
-  background: var(--glass-bg-default);
+  background: var(--glass-bg-default, rgba(255, 255, 255, 0.04));
   border: 1px solid var(--glass-border);
   color: var(--color-fg);
   font-size: var(--text-base);
@@ -411,27 +485,12 @@
   transition: border-color 0.2s;
 }
 
-.tsp__field-input:focus {
-  border-color: var(--color-accent);
-}
+.tsp__field-input:focus { border-color: var(--color-accent); }
+.tsp__field-input--short { max-width: 5rem; }
+.tsp__field-input--upper { text-transform: uppercase; }
 
-.tsp__field-input--short {
-  max-width: 5rem;
-}
-
-.tsp__field-input--upper {
-  text-transform: uppercase;
-}
-
-.tsp__field-hint {
-  font-size: 0.625rem;
-  color: var(--color-fg-dim);
-  display: block;
-}
-
-.tsp__field-hint--center {
-  text-align: center;
-}
+.tsp__field-hint { font-size: 0.625rem; color: var(--color-fg-dim); display: block; }
+.tsp__field-hint--center { text-align: center; }
 
 .tsp__save-btn {
   width: 100%;
@@ -451,11 +510,7 @@
 .tsp__save-btn:active:not(:disabled) { transform: scale(0.97); }
 .tsp__save-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.tsp__divider {
-  height: 1px;
-  background: var(--glass-border);
-  margin: 0.25rem 0;
-}
+.tsp__divider { height: 1px; background: var(--glass-border); margin: 0.25rem 0; }
 
 .tsp__reset-pw-btn {
   display: flex;
@@ -473,13 +528,6 @@
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s;
 }
-.tsp__reset-pw-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-fg);
-}
+.tsp__reset-pw-btn:hover { border-color: var(--color-accent); color: var(--color-fg); }
 .tsp__reset-pw-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.tsp__reset-pw-icon {
-  font-size: 1rem;
-}
-
+.tsp__reset-pw-icon { font-size: 1rem; }

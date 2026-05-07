@@ -1,6 +1,22 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.56] - 2026-05-07
+
+### Changed — Top-nav refactor: avatar XP progress ring, inline tier/XP, streak chip, primary Sign In CTA
+
+Drop-in replacement for `frontend/src/app/shared/top-nav/`. Implements the V2 direction from the design canvas while keeping the same selector, `@Input() showBar`, and embedded `<app-settings-sheet />` so `shell.html` is untouched.
+
+- **Avatar XP ring**: avatar is now wrapped in a 40×40 SVG progress ring (`stroke-dasharray="113.097"` = 2π·18); ring stroke is `tierColor()` with a tier-glow drop-shadow, animates `stroke-dashoffset` over 400ms as `xpProgressPct` climbs.
+- **LV badge**: tucked at the bottom-right of the avatar (`.top-nav__lvl-badge`), border-color bound to tier — replaces the old vertical `LV / 12` stack.
+- **Inline tier + XP progress**: right of the ring, an uppercased `tierName()` row plus `xp() / nextLevelXp() XP` (uses new `DecimalPipe`). `nextLevelXp` derived from `xpForLevel(level()+1)`.
+- **Streak chip**: when `store.correctStreak() > 0`, a low-intensity amber chip appears in the right cluster with `local_fire_department` icon and the streak count; tapping routes to `/daily`. Amber is intentionally pulled back from the in-game timer's pure orange (reserved for the final 5s panic state).
+- **Bell unread treatment**: 1 unread → 8px dot, >1 → numeric pill capped at `99+` (was: any unread → dot only).
+- **Logged-out Sign In**: now a primary blue CTA with the reserved accent glow (was a ghost button) — converts more guests on the most important moment.
+
+New computed signals on the component: `tierName`, `xp`, `nextLevelXp`, `ringOffset`, `streak`. New imports: `DecimalPipe`, `xpForLevel` from `core/elo-tier`. All other behaviour (Edit Profile modal, `SettingsSheetService`, `ProfileEditService` trigger effect, ESC-to-close) is unchanged. Tier display uses the existing `EloTier.label` field (e.g. "Starting XI" → "STARTING XI"); falls back to "ROOKIE" if missing.
+
+
 ## [0.10.0.55] - 2026-05-07
 
 ### Added — Duel end screen now shows session XP, leaderboard rank delta, and W/D/L change (issue #153)
