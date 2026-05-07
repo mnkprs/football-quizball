@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.54] - 2026-05-07
+
+### Changed — Standard Duel queue now uses the floating queue widget (issue #152)
+
+Tapping Find Duel in the standard-duel sheet was directly creating a duel and navigating into the in-page queue UI on `/duel/:id`. That diverged from Logo Duel, which already hands off to `QueueStateService.startQueue(...)` so the floating glass widget owns the searching/reserved state. `DuelLobbyComponent.joinQueue()` now delegates to the same service for both `'standard'` and `'logo'` game types: closes the play sheet, starts the queue, and lets the widget drive the rest of the flow (including the navigate-on-active step). The 429 cooldown path stays accurate because `startQueue` already calls `applyDuelQueueBlockFromError` internally; backend errors surface via toast (mirrors `logo-quiz.onFindDuel`) instead of the now-closed sheet's inline `error()` text.
+
+
 ## [0.10.0.53] - 2026-05-07
 
 ### Added — Bottom-nav Daily tab now shows a pending-questions dot (issue #154)

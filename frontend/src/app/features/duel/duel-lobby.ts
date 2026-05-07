@@ -13,6 +13,8 @@ import { ProService } from '../../core/pro.service';
 import { DuelQuotaService } from '../../core/duel-quota.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
+import { QueueStateService } from '../../core/queue-state.service';
+import { ToastService } from '../../core/toast.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 
@@ -34,6 +36,8 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   private leaderboardApi = inject(LeaderboardApiService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
+  private queueState = inject(QueueStateService);
+  private toast = inject(ToastService);
   protected duelQuota = inject(DuelQuotaService);
   private pro = inject(ProService);
   private destroyRef = inject(DestroyRef);
@@ -163,15 +167,21 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const game = await firstValueFrom(this.api.joinQueue(this.gameType()));
-      this.router.navigate(['/duel', game.id]);
-    } catch (err) {
-      // 429 with the queue cooldown — surface a contextual message and let
-      // DuelQuotaService rehydrate the countdown so the button label updates.
-      if (this.duelQuota.applyDuelQueueBlockFromError(err)) {
-        this.error.set('Duel queue temporarily unavailable. Please wait for the cooldown to elapse.');
+      // Hand off to QueueStateService so the floating queue widget owns the
+      // searching / reserved UI (matches Logo Duel behaviour). startQueue
+      // already calls applyDuelQueueBlockFromError on 429, so the cooldown
+      // countdown stays accurate without an extra catch here.
+      await this.queueState.startQueue(this.gameType());
+      this.closePlaySheet();
+    } catch (err: unknown) {
+      const msg = (err as { error?: { message?: string } })?.error?.message ?? '';
+      if (this.duelQuota.isDuelQueueBlocked()) {
+        this.toast.show(
+          'Duel queue temporarily unavailable. Please wait for the cooldown to elapse.',
+          'error',
+        );
       } else {
-        this.error.set('Failed to join queue. Please try again.');
+        this.toast.show(msg || 'Failed to join queue. Please try again.', 'error');
       }
     } finally {
       this.loading.set(false);
