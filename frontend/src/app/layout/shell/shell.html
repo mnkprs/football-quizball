@@ -47,7 +47,12 @@
           [routerLinkActiveOptions]="{ exact: tab.match === '/' }"
           class="bottom-nav__tab pressable"
         >
-          <span class="material-icons">{{ tab.icon }}</span>
+          <span class="bottom-nav__icon-wrap">
+            <span class="material-icons">{{ tab.icon }}</span>
+            @if (tab.href === '/today' && dailyIndicator.hasPending()) {
+              <span class="bottom-nav__dot" aria-label="Pending daily questions" role="status"></span>
+            }
+          </span>
           <span class="bottom-nav__label">{{ labelFor(tab) }}</span>
         </a>
       }

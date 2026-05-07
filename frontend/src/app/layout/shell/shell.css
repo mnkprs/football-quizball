@@ -182,6 +182,32 @@
   font-variation-settings: 'FILL' 1, 'wght' 500;
 }
 
+/* Icon wrapper — positioning anchor for the pending-questions dot on the
+   Daily tab (issue #154). inline-flex so it doesn't disturb the existing
+   icon-over-label vertical stack the .bottom-nav__tab flex-column already
+   establishes. */
+.bottom-nav__icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 8×8 unread dot on the Daily tab when there are unplayed today-in-football
+   or news questions. Matches `.top-nav__bell-dot` proportions and palette so
+   the two indicators read as the same visual primitive across chrome. */
+.bottom-nav__dot {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 8px;
+  height: 8px;
+  background: var(--color-error-text);
+  border-radius: 50%;
+  border: 1.5px solid var(--color-bg);
+  pointer-events: none;
+}
+
 .bottom-nav__label {
   font-family: var(--font-headline);
   font-size: 0.6875rem;

@@ -11,6 +11,7 @@ import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { QueueStateService } from '../../core/queue-state.service';
 import { PushNotificationsService } from '../../core/push-notifications.service';
+import { DailyIndicatorService } from '../../core/daily-indicator.service';
 import { SoPullToRefreshDirective } from '../../shared/directives/so-pull-to-refresh.directive';
 import { SoTabSwipeDirective } from '../../shared/directives/so-tab-swipe.directive';
 
@@ -47,6 +48,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   refresh = inject(RefreshService);
   private queueState = inject(QueueStateService);
   private pushNotifications = inject(PushNotificationsService);
+  dailyIndicator = inject(DailyIndicatorService);
   upgrading = signal(false);
   isHome = signal(true);
   scrollContainer = viewChild<ElementRef<HTMLElement>>('scrollContainer');
@@ -72,15 +74,27 @@ export class ShellComponent implements OnInit, OnDestroy {
     // reservation push triggers in DuelService.joinQueue → NotificationsService
     // → PushService.sendPush → device tap deep-links to /duel/:gameId.
     void this.pushNotifications.init();
+    // Daily-tab pending dot (issue #154) — needs an authenticated session,
+    // so wait for sessionReady before the first fetch. The service is a
+    // no-op when logged out.
+    this.auth.sessionReady.then(() => void this.dailyIndicator.refresh());
     this.isHome.set(this.router.url.split('?')[0] === '/');
     this.routeSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(e => {
-        this.isHome.set(e.urlAfterRedirects.split('?')[0] === '/');
+        const path = e.urlAfterRedirects.split('?')[0];
+        this.isHome.set(path === '/');
         // Reset scroll on our custom scroll container; Angular's default
         // scrollPositionRestoration only resets window scroll.
         const el = this.scrollContainer()?.nativeElement;
         if (el) el.scrollTop = 0;
+        // Refresh the daily-tab pending dot whenever the user lands on a
+        // surface where the dot is visible — covers the "user just finished
+        // /daily or /news, now back on /today or /" case without needing a
+        // cross-feature event bus.
+        if (path === '/' || path === '/today') {
+          void this.dailyIndicator.refresh();
+        }
       });
   }
 
