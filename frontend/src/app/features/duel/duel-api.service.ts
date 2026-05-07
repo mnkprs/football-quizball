@@ -73,6 +73,15 @@ export interface DuelAnswerResult {
   scores?: { host: number; guest: number };
   gameFinished?: boolean;
   gameWinner?: 'host' | 'guest' | 'draw';
+  /** Per-answer XP award. Backend returns this on submitAnswer (correct,
+   *  wrong, and race-loss paths). Optional to match older callers; consumers
+   *  should fall back to 0. */
+  xp?: {
+    xp_gained: number;
+    total_xp: number;
+    level: number;
+    leveled_up: boolean;
+  };
 }
 
 export interface DuelGameSummary {

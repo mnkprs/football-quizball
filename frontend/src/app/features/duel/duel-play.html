@@ -235,6 +235,14 @@
   @if (store.phase() === 'finished') {
     <div class="p-4 flex flex-col gap-4">
       <div class="flex items-center gap-3 mb-2">
+        <button
+          type="button"
+          (click)="goBack()"
+          class="-ml-2 px-2 py-2 rounded-lg text-muted-foreground hover:text-foreground active:scale-95 transition"
+          aria-label="Back"
+        >
+          <span class="material-icons text-2xl">arrow_back</span>
+        </button>
         <h1 class="text-xl font-black text-foreground">Duel Over</h1>
       </div>
 
@@ -258,6 +266,35 @@
           <p class="text-muted-foreground text-sm mt-1">{{ store.myScore() }} – {{ store.opponentScore() }}</p>
         </div>
       }
+
+      <!-- Result stats: XP, leaderboard rank delta, W/D/L delta (issue #153) -->
+      <div class="grid grid-cols-3 gap-2">
+        <div class="p-3 rounded-xl bg-card border border-border text-center">
+          <p class="text-xs text-muted-foreground uppercase tracking-wider mb-1">XP</p>
+          <p class="text-lg font-black text-foreground">+{{ store.sessionXpGained() }}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-card border border-border text-center">
+          <p class="text-xs text-muted-foreground uppercase tracking-wider mb-1">Rank</p>
+          @if (rankDelta() !== null) {
+            @if (rankDelta()! > 0) {
+              <p class="text-lg font-black text-green-400">+{{ rankDelta() }}</p>
+            } @else if (rankDelta()! < 0) {
+              <p class="text-lg font-black text-red-400">{{ rankDelta() }}</p>
+            } @else {
+              <p class="text-lg font-black text-muted-foreground">±0</p>
+            }
+            @if (rankAfter() !== null) {
+              <p class="text-[10px] text-muted-foreground mt-0.5">#{{ rankAfter() }}</p>
+            }
+          } @else {
+            <p class="text-lg font-black text-muted-foreground">—</p>
+          }
+        </div>
+        <div class="p-3 rounded-xl bg-card border border-border text-center">
+          <p class="text-xs text-muted-foreground uppercase tracking-wider mb-1">Record</p>
+          <p [class]="'text-lg font-black ' + wdlDeltaClass()">{{ wdlDeltaLabel() }}</p>
+        </div>
+      </div>
 
       <!-- Question-by-question breakdown -->
       @if (store.questionResults().length > 0) {

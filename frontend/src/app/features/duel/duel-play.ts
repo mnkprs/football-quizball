@@ -13,12 +13,15 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { DuelStore } from './duel.store';
 import { AdService } from '../../core/ad.service';
 import { ProService } from '../../core/pro.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShareService } from '../../core/share.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { LeaderboardApiService } from '../../core/leaderboard-api.service';
+import { AuthService } from '../../core/auth.service';
 import { AnswerFlashComponent } from '../../shared/answer-flash/answer-flash';
 import { BodyLogoComponent } from '../../shared/game-question/bodies/body-logo/body-logo.component';
 
@@ -54,6 +57,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   private analytics = inject(AnalyticsService);
   private shareService = inject(ShareService);
   private logoApi = inject(LogoQuizApiService);
+  private leaderboardApi = inject(LeaderboardApiService);
+  private auth = inject(AuthService);
   private destroyRef = inject(DestroyRef);
 
   answer = signal('');
@@ -122,6 +127,37 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     return view.questionResults.some(r => r.is_pro_logo);
   });
 
+  // ── End-screen stats (issue #153) ─────────────────────────────────────────
+  // Snapshot the user's leaderboard rank for the duel's mode at component
+  // mount, then re-fetch when the game finishes — `rankDelta` shows the
+  // climbed/dropped positions on the result card. `wdlDeltaLabel` shows the
+  // single-game W/D/L change so the user sees the immediate effect on their
+  // duel record (the lobby reflects the cumulative count next time they
+  // open it). `sessionXpGained` lives on the store; reads pass through.
+  rankBefore = signal<number | null>(null);
+  rankAfter = signal<number | null>(null);
+  /** Positive = climbed up the ladder, negative = dropped, null = unknown. */
+  rankDelta = computed<number | null>(() => {
+    const before = this.rankBefore();
+    const after = this.rankAfter();
+    if (before === null || after === null) return null;
+    return before - after;
+  });
+  wdlDeltaLabel = computed<string>(() => {
+    const w = this.store.gameWinner();
+    if (w === 'me') return '+1 W';
+    if (w === 'opponent') return '+1 L';
+    return '+1 D';
+  });
+  /** Class hint for color-coding the W/D/L badge — matches existing
+   *  green/red/muted palette used by the result banner above. */
+  wdlDeltaClass = computed<string>(() => {
+    const w = this.store.gameWinner();
+    if (w === 'me') return 'text-green-400';
+    if (w === 'opponent') return 'text-red-400';
+    return 'text-muted-foreground';
+  });
+
   private opponentFlashTimer: ReturnType<typeof setTimeout> | null = null;
   private myFlashTimer: ReturnType<typeof setTimeout> | null = null;
   private wrongFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -158,6 +194,12 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
         });
         void this.adService.onGameEnd();
         this.adService.markFirstSessionComplete();
+        // Re-fetch rank so the end-screen delta reflects the win bonus that
+        // finalizeDuelGame just applied. There's a small race with the
+        // server-side fire-and-forget rank update, but a single best-effort
+        // read on phase=finished is correct in the steady state and the UI
+        // doesn't suffer if the value is unchanged.
+        void this.snapshotRank('after');
       }
     });
 
@@ -239,12 +281,36 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
       if (this.inQueueMode()) this.startQueueTimer();
+      // Snapshot the user's rank at mount time so the end screen can show
+      // a delta. We do this AFTER loadGame so we know the gameType. Logged
+      // out users skip this entirely (the end-screen stats hide too).
+      void this.snapshotRank('before');
     });
     // Refresh state when the user returns to the app — backgrounded clients
     // may have missed Realtime events while suspended.
     document.addEventListener('visibilitychange', this.visibilityHandler);
     window.addEventListener('focus', this.focusHandler);
     window.addEventListener('online', this.onlineHandler);
+  }
+
+  /**
+   * Read the user's rank for THIS duel's mode (logo vs standard) and store
+   * it as either the pre-match snapshot or the post-match value. The two
+   * combine into `rankDelta`. Failures are non-fatal — the end screen falls
+   * back to "—" when either snapshot is missing.
+   */
+  private async snapshotRank(slot: 'before' | 'after'): Promise<void> {
+    if (!this.auth.isLoggedIn()) return;
+    try {
+      const res = await firstValueFrom(this.leaderboardApi.getMyLeaderboardEntries());
+      const isLogo = this.store.gameView()?.gameType === 'logo';
+      const entry = isLogo ? res.logoDuelMe : res.duelMe;
+      const rank = entry?.rank ?? null;
+      if (slot === 'before') this.rankBefore.set(rank);
+      else this.rankAfter.set(rank);
+    } catch {
+      // ignore — the end-screen template falls back gracefully
+    }
   }
 
   ngOnDestroy(): void {

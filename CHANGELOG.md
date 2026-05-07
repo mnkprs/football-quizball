@@ -1,6 +1,21 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.55] - 2026-05-07
+
+### Added — Duel end screen now shows session XP, leaderboard rank delta, and W/D/L change (issue #153)
+
+The duel "Duel Over" screen previously showed only a result banner (Win/Loss/Draw + score) and a question breakdown. The user can't tell at a glance how the match affected their stats. Added a 3-column stats card between the result banner and the question breakdown, plus a Back button on the header (alongside the existing "Play Again"). Duel mode is win-ratio-based (no ELO), so the stats are tuned to that:
+
+- **XP**: running total of per-answer `xp.xp_gained` accumulated by `DuelStore` across the match. Note this excludes the post-finalize duel-win bonus (awarded server-side fire-and-forget and not surfaced via the per-question response — comment in `duel.store.ts` documents the under-estimate).
+- **Rank**: leaderboard position delta computed from a pre-game snapshot vs a post-game snapshot. `DuelPlayComponent.ngOnInit` snapshots the rank for the duel's mode (`duelMe` or `logoDuelMe`); the existing finished-effect re-fetches and the template renders the diff (climbed = green +N, dropped = red -N, equal = ±0). Falls back to `—` for logged-out users or when either snapshot fails.
+- **Record**: +1 W / +1 D / +1 L derived from `gameWinner()` — color-coded to match the existing result banner palette.
+
+Also extended `DuelAnswerResult` to include the optional `xp` shape the backend already returns (matches `DuelService.submitAnswer` response — additive type change, no breaking effect on existing consumers).
+
+The Back button reuses the existing `goBack()` method which already handles all phases (forfeit during active, abandon during pre-game, navigate-to-lobby on finished).
+
+
 ## [0.10.0.54] - 2026-05-07
 
 ### Changed — Standard Duel queue now uses the floating queue widget (issue #152)

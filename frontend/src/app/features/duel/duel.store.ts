@@ -28,6 +28,13 @@ export interface DuelState {
   submitting: boolean;
   loading: boolean;
   error: string | null;
+  /** Running total of XP gained by the current player across this duel.
+   *  Sum of per-answer `result.xp.xp_gained` from each `submitAnswer` call.
+   *  Drives the "+X XP" line on the end screen (issue #153). Does NOT include
+   *  the post-finalize duel-win bonus, which is awarded server-side fire-and
+   *  -forget and not surfaced via the per-question response — that bonus
+   *  shows up in the user's profile total_xp instead. */
+  sessionXpGained: number;
 }
 
 const initialState: DuelState = {
@@ -39,6 +46,7 @@ const initialState: DuelState = {
   submitting: false,
   loading: false,
   error: null,
+  sessionXpGained: 0,
 };
 
 function derivePhase(view: DuelPublicView): DuelPhase {
@@ -237,7 +245,17 @@ export const DuelStore = signalStore(
         patchState(store, { submitting: true, error: null });
         try {
           const result = await firstValueFrom(api.submitAnswer(gameId, answer, qIndex));
-          patchState(store, { submitting: false, lastAnswerResult: result });
+          // Accumulate XP for the end-screen "+X XP" line. Backend returns
+          // xp on every answer (correct, wrong, race-loss). Win bonus is
+          // awarded server-side post-finalize and not surfaced here, so the
+          // total stays an under-estimate by exactly XP_VALUES.DUEL_WIN on a
+          // win — accepted trade-off until a duel summary endpoint exists.
+          const xpDelta = result.xp?.xp_gained ?? 0;
+          patchState(store, {
+            submitting: false,
+            lastAnswerResult: result,
+            sessionXpGained: store.sessionXpGained() + xpDelta,
+          });
 
           if (result.correct && !result.lostRace) {
             // I won the question — transition to answered; Realtime will bring next question
