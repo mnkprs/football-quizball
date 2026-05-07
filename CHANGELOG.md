@@ -1,6 +1,23 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.53] - 2026-05-07
+
+### Added — Bottom-nav Daily tab now shows a pending-questions dot (issue #154)
+
+Each day at 1AM a fresh batch of Today-in-Football daily questions and a new News round are generated. There was no signal in the chrome that those were waiting to be played, so users had to remember to open the Daily tab. The bottom-nav Daily tab now shows the same 8×8 unread dot the top-nav bell already uses (`.top-nav__bell-dot` → `.bottom-nav__dot`), drawn whenever EITHER:
+
+- today-in-football has questions (`daily.getMetadata().count > 0`) AND the local completion marker (`daily:completed:YYYY-MM-DD`, set by `DailyComponent`) is absent for today, OR
+- the user has any news questions remaining for the day (`news.getMetadata().questions_remaining > 0`).
+
+Implementation:
+
+- **`frontend/src/app/core/daily-indicator.service.ts`** (new) — `providedIn: 'root'` service exposing a `hasPending` signal. Combines daily metadata (server-side count + local completion flag) with news metadata (server-side per-user remaining). Refreshes via the existing `DailyApiService` / `NewsApiService` shareReplay caches, so concurrent callers collapse to one network round-trip. `notifyLocalCompletionChanged()` lets a future caller drop the dot instantly without a network hit.
+- **`shell.ts`** — injects the service. Calls `refresh()` once after `auth.sessionReady`, and again on every NavigationEnd to `/` or `/today` so the dot reflects fresh state when the user returns from playing.
+- **`shell.html`** — wraps the tab icon in `.bottom-nav__icon-wrap` and renders a conditional `.bottom-nav__dot` only on the `/today` tab when `dailyIndicator.hasPending()`.
+- **`shell.css`** — adds the two new classes; dot styling mirrors `.top-nav__bell-dot` for visual consistency.
+
+
 ## [0.10.0.52] - 2026-05-07
 
 ### Fixed — Online lobby play sheet no longer pops the soft keyboard on iOS (issue #155)
