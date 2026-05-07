@@ -1,6 +1,18 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.52] - 2026-05-07
+
+### Fixed — Online lobby play sheet no longer pops the soft keyboard on iOS (issue #155)
+
+Tapping PLAY in the Online 1v1 lobby was opening the bottom sheet AND the iOS soft keyboard, with focus falling somewhere outside the dialog so a tap on the neutral sheet area didn't dismiss the keyboard either. The dialog used `cdkTrapFocusAutoCapture`, which auto-focuses the first tabbable element inside the trap; on the same user-gesture window as the PLAY tap, iOS WKWebView treated that as user-initiated focus on the invite-code `<input>` and inflated the keyboard. The auth-modal already solves the equivalent problem with explicit blur + tap-to-dismiss; the play sheet now mirrors that pattern.
+
+- Removed `cdkTrapFocusAutoCapture` (kept plain `cdkTrapFocus` for tab cycling). The dialog container itself gets `tabindex="-1"` and is focused programmatically on open via `queueMicrotask` so the trap boundary applies without yanking focus into a text input.
+- `openPlaySheet()` blurs any active `<input>` / `<textarea>` / `[contenteditable]` BEFORE rendering the sheet so a stale keyboard from a previous screen doesn't carry across.
+- `closePlaySheet()` blurs the active input before restoring focus to the trigger button — backdrop tap and ESC both go through this path, so the keyboard collapses on close.
+- Added `dismissKeyboardOnSheetTap($event)` bound to the sheet container: taps on non-interactive sheet space (anything that's not an input/button/link) blur the active input. Direct port of `auth-modal.dismissKeyboardOnTap`.
+
+
 ## [0.10.0.51] - 2026-05-03
 
 ### Fixed — iOS: double-tap below bottom-nav no longer zooms / displaces fixed chrome
