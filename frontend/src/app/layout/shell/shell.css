@@ -22,8 +22,12 @@
      top-nav is visible) opts out of this padding. */
   padding-top: env(safe-area-inset-top, 0px);
   /* Bottom-nav reservation lives in --bottom-nav-reserve (tokens.css).
-     Single source of truth — feature screens must NOT add their own. */
-  padding-bottom: var(--bottom-nav-reserve);
+     Single source of truth — feature screens must NOT add their own.
+     --app-kb-height is written by KeyboardLayoutService; adding it here
+     extends the scroll container (this is the element with overflow-y:auto,
+     not .app-container) so any input the keyboard would overlap can be
+     brought into view by scrolling — matches native iOS contentInset. */
+  padding-bottom: calc(var(--bottom-nav-reserve) + var(--app-kb-height, 0px));
 }
 
 .shell-main--no-top-pad {
@@ -31,7 +35,9 @@
 }
 
 .shell-main--no-bottom-pad {
-  padding-bottom: 0;
+  /* Bottom-nav is hidden, but keep the keyboard reservation so any visible
+     input still gets scroll room when the soft keyboard inflates. */
+  padding-bottom: var(--app-kb-height, 0px);
 }
 
 /* Page entrance animation for routed components */
