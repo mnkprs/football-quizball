@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.62] - 2026-05-09
+
+### Fixed — Logo Quiz cross-bucket duplicates (Santos FC, PSG, +9 others)
+
+11 teams existed twice in `footy-logos.json` — once under their actual league bucket (e.g. `santos-fc` / brasileirao-serie-a) and once under a generic country-clubs bucket (e.g. `santos` / brazil-clubs) with a different slug. Both forms had been seeded into `question_pool`, producing 22 redundant rows and inflated logo-pack pools. Kept the league-bucket slug as canonical (preserves the real competition tag) and removed the country-clubs orphan.
+
+- **`footy-logos.json`** — removed 11 orphan entries (1661 → 1650). Patched `team_name` casing on 7 kept entries so the canonical answer reads cleanly: `Santos FC`, `Paris Saint-Germain (PSG)`, `Amiens SC`, `Cesena FC`, `Le Mans FC`, `Pau FC`, `SC Bastia`. Already-clean kept slugs: `frosinone-calcio`, `hellas-verona`, `nancy-lorraine`, `o-higgins`.
+- **DB (`question_pool`, prod)** — deleted 22 orphan logo-quiz rows for slugs `santos`, `paris-saint-germain`, `amiens`, `cesena`, `frosinone`, `verona`, `le-mans`, `nancy`, `ohiggins`, `pau`, `bastia` (3294 → 3272 rows; 1647 → 1636 distinct slugs). Updated `correct_answer` + `explanation` on the 14 retained rows (7 slugs × EASY/MEDIUM) to the cleaned name.
+- **Storage (`logo-quiz` bucket)** — removed 33 orphaned `.webp` objects: 11 `originals/<slug>.webp` + 22 `erasures/<slug>/{easy,hard}.webp`.
+- **`backend/scripts/delete-cross-bucket-orphan-logos.ts`** — one-shot cleanup script (kept for reference / re-runs if seed ever reintroduces the orphans).
+
+Play stats impact: 2 plays total touched the orphan rows (1 wrong on `paris-saint-germain`); negligible.
+
 ## [0.10.0.61] - 2026-05-08
 
 ### Redesigned — Upgrade Modal: hero photo + stacked plans (Direction D)
