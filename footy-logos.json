@@ -1506,7 +1506,7 @@
         "league_popularity": 0.33
       },
       {
-        "team_name": "Santos Fc",
+        "team_name": "Santos FC",
         "slug": "santos-fc",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/santos-fc.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/santos-fc/easy.webp",
@@ -3115,18 +3115,6 @@
         "league": "Copa Libertadores",
         "country": "Chile",
         "team_popularity": 0.4701388888888889,
-        "league_popularity": 0.33
-      },
-      {
-        "team_name": "Ohiggins",
-        "slug": "ohiggins",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/ohiggins.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/ohiggins/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/ohiggins/hard.webp",
-        "difficulty": null,
-        "league": "Copa Libertadores",
-        "country": "South America",
-        "team_popularity": 0.7,
         "league_popularity": 0.33
       },
       {
@@ -9220,7 +9208,7 @@
         "league_popularity": 0
       },
       {
-        "team_name": "Paris Saint Germain Psg",
+        "team_name": "Paris Saint-Germain (PSG)",
         "slug": "paris-saint-germain-psg",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/paris-saint-germain-psg.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/paris-saint-germain-psg/easy.webp",
@@ -9270,7 +9258,7 @@
     ],
     "ligue-2": [
       {
-        "team_name": "Sc Bastia",
+        "team_name": "SC Bastia",
         "slug": "sc-bastia",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/sc-bastia.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/sc-bastia/easy.webp",
@@ -9366,7 +9354,7 @@
         "league_popularity": 0.33
       },
       {
-        "team_name": "Amiens Sc",
+        "team_name": "Amiens SC",
         "slug": "amiens-sc",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/amiens-sc.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/amiens-sc/easy.webp",
@@ -9390,7 +9378,7 @@
         "league_popularity": 0.33
       },
       {
-        "team_name": "Le Mans Fc",
+        "team_name": "Le Mans FC",
         "slug": "le-mans-fc",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/le-mans-fc.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/le-mans-fc/easy.webp",
@@ -9426,7 +9414,7 @@
         "league_popularity": 0.33
       },
       {
-        "team_name": "Pau Fc",
+        "team_name": "Pau FC",
         "slug": "pau-fc",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/pau-fc.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/pau-fc/easy.webp",
@@ -11572,7 +11560,7 @@
         "league_popularity": 0.33
       },
       {
-        "team_name": "Cesena Fc",
+        "team_name": "Cesena FC",
         "slug": "cesena-fc",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/cesena-fc.webp",
         "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/cesena-fc/easy.webp",
@@ -17318,18 +17306,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Santos FC",
-        "slug": "santos",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/santos.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/santos/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/santos/hard.webp",
-        "difficulty": null,
-        "league": "Brazil clubs",
-        "country": "Brazil",
-        "team_popularity": 0.06388888888888888,
-        "league_popularity": 1
-      },
-      {
         "team_name": "São Bernardo",
         "slug": "sao-bernardo",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/sao-bernardo.webp",
@@ -17512,18 +17488,6 @@
     ],
     "france-clubs": [
       {
-        "team_name": "Paris Saint-Germain (PSG)",
-        "slug": "paris-saint-germain",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/paris-saint-germain.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/paris-saint-germain/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/paris-saint-germain/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.008333333333333333,
-        "league_popularity": 1
-      },
-      {
         "team_name": "AC Ajaccio",
         "slug": "ajaccio",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/ajaccio.webp",
@@ -17533,18 +17497,6 @@
         "league": "France clubs",
         "country": "France",
         "team_popularity": 0.5173611111111112,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Amiens SC",
-        "slug": "amiens",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/amiens.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/amiens/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/amiens/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.5659722222222222,
         "league_popularity": 1
       },
       {
@@ -17584,18 +17536,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "SC Bastia",
-        "slug": "bastia",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/bastia.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/bastia/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/bastia/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.525,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Bordeaux",
         "slug": "bordeaux",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/bordeaux.webp",
@@ -17632,18 +17572,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Le Mans FC",
-        "slug": "le-mans",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/le-mans.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/le-mans/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/le-mans/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.5902777777777778,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Marseille",
         "slug": "marseille",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/marseille.webp",
@@ -17653,18 +17581,6 @@
         "league": "France clubs",
         "country": "France",
         "team_popularity": 0.043055555555555555,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Nancy Lorraine",
-        "slug": "nancy",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/nancy.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/nancy/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/nancy/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 1,
         "league_popularity": 1
       },
       {
@@ -17701,18 +17617,6 @@
         "league": "France clubs",
         "country": "France",
         "team_popularity": 0.7291666666666666,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Pau FC",
-        "slug": "pau",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/pau.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/pau/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/pau/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.5923611111111111,
         "league_popularity": 1
       },
       {
@@ -17982,18 +17886,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Cesena FC",
-        "slug": "cesena",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/cesena.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/cesena/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/cesena/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 0.5347222222222222,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Feralpisalò",
         "slug": "feralpisalo",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/feralpisalo.webp",
@@ -18003,18 +17895,6 @@
         "league": "Italy clubs",
         "country": "Italy",
         "team_popularity": 0.80625,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Frosinone Calcio",
-        "slug": "frosinone",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/frosinone.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/frosinone/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/frosinone/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 0.5486111111111112,
         "league_popularity": 1
       },
       {
@@ -18231,18 +18111,6 @@
         "league": "Italy clubs",
         "country": "Italy",
         "team_popularity": 0.3875,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Hellas Verona",
-        "slug": "verona",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/verona.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/verona/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/verona/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 0.23194444444444445,
         "league_popularity": 1
       },
       {
