@@ -3,7 +3,7 @@ import { DecimalPipe, NgOptimizedImage, UpperCasePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LanguageService } from '../../core/language.service';
-import { MayhemApiService, MayhemQuestion, MayhemAnswerResponse, MayhemSessionResponse } from '../../core/mayhem-api.service';
+import { MayhemApiService, MayhemQuestion, MayhemAnswerResponse, MayhemSessionResponse } from './mayhem-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AuthService } from '../../core/auth.service';
 import { getEloTier, type EloTier } from '../../core/elo-tier';

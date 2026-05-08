@@ -3,7 +3,7 @@ import { Router, NavigationEnd } from '@angular/router';
 import { firstValueFrom, filter } from 'rxjs';
 import { AuthService } from './auth.service';
 import { SoloApiService, LeaderboardEntry } from './solo-api.service';
-import { BlitzApiService } from './blitz-api.service';
+import { BlitzApiService } from '../_legacy/blitz/blitz-api.service';
 import { getEloTier, tierProgress, nextTierThreshold, xpProgressPct, xpToNextLevel } from './elo-tier';
 
 @Injectable({ providedIn: 'root' })
