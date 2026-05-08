@@ -1,6 +1,22 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.59] - 2026-05-08
+
+### Fixed — Logo Quiz difficulty calibration: data-driven popularity + lower ELO floor
+
+Testers at the 500 ELO floor were seeing logos that were too hard. Two root causes — the team-popularity dictionary was hand-curated with only ~135 named slugs (everyone outside got a punishing default), and the formula intercept (600) sat above the player ELO floor (500), so the lookup window at 500 ELO was effectively empty.
+
+- **Team popularity is now data-driven**, derived from trailing-12-month English Wikipedia pageviews per team via Wikidata Q-ID resolution. 1,441 of 1,661 teams (87%) have empirical scores; the remaining 220 fall back to a league-tier default. Pipeline lives in `backend/scripts/`:
+  - `map-teams-to-wikidata.ts` — resolves each team's slug to a Wikidata Q-ID + EN Wikipedia article title with disambiguation against women's/youth/season variants.
+  - `fetch-team-pageviews.ts` — pulls 12-month pageview totals via the Wikimedia REST API.
+  - `compute-team-popularity.ts` — rank-percentile normalization to [0, 1] (0 = most popular).
+  - `seed-logo-composite-difficulty.ts` — reads `team-popularity.json`, populates `question_pool.question_elo` for all logo questions.
+- **Formula intercept dropped 600 → 400** so the most globally-iconic teams (Real Madrid, Barça, Man Utd) sit at ELO 400-500 — squarely inside the lookup window of a 500-ELO player.
+- **Mapped vs unmapped formulas** — when a team has empirical popularity, league weight drops from 35% → 6% (popularity already encodes league fame; reduces noise from data quirks like Real Madrid living in `spain-clubs` instead of `laliga`). Unmapped teams keep the original 35/50 weighting as a fallback signal.
+- **Production state** — re-seeded all 3,294 logo questions with `question_elo` populated (was 0). 343 questions now in the 500-ELO matchable window (was 0). A 500-ELO player draws Real Madrid, Flamengo, Real Sociedad, Olympique Lyonnais, RB Leipzig, Valencia CF, Scotland NT — all globally recognizable.
+- **Forward seam** — when in-app accuracy data accumulates (≥20 attempts/team), it can replace the Wikipedia signal via Bayesian shrinkage, with Wikipedia remaining the cold-start prior. Documented inline in the seed script.
+
 ## [0.10.0.58] - 2026-05-08
 
 ### Refactor — Quarantine legacy modes (mayhem / blitz / battle-royale) under `frontend/src/app/_legacy/`

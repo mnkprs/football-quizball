@@ -1,14 +1,21 @@
 /**
  * Seed Logo Quiz questions with COMPOSITE difficulty scoring.
  *
- * Formula: question_elo = 600 + (240 * erasure) + (560 * league_score) + (800 * team_score)
+ * Formula: question_elo = 400 + (240 * erasure) + (560 * league_score) + (800 * team_score)
  *
  * Three factors:
  *   1. Erasure level (15% weight): how much of the logo is hidden
  *   2. League popularity (35% weight): how famous the competition is
  *   3. Team popularity (50% weight): how recognizable the team is
  *
- * Creates 3 questions per team (easy/medium/hard erasure), each with a unique question_elo.
+ * Team popularity is data-driven: derived from trailing-12-month English
+ * Wikipedia pageviews via _logo-output/team-popularity.json. Falls back to a
+ * league-tier-based default when a team has no popularity data (cold start
+ * for newly-mapped teams).
+ *
+ * Intercept is 400 (not 600) so the most globally-iconic teams sit at ~400-450
+ * ELO. Player ELO floor is 500, so a fresh player draws from a healthy band
+ * of easy questions instead of an empty range.
  *
  * Usage: npx ts-node scripts/seed-logo-composite-difficulty.ts [--dry-run]
  */
@@ -23,6 +30,7 @@ dotenv.config({ path: path.join(__dirname, '..', '.env') });
 const SUPABASE_URL = process.env.SUPABASE_URL!;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const LOGOS_JSON = path.join(__dirname, '..', '..', 'footy-logos.json');
+const POPULARITY_FILE = path.join(__dirname, '_logo-output', 'team-popularity.json');
 
 // ─── League Tiers (4 tiers for better granularity) ───────────────
 const LEAGUE_TIERS: Record<string, number> = {
@@ -99,108 +107,80 @@ function getLeagueScore(competition: string): number {
 }
 
 // ─── Team Popularity Lookup ──────────────────────────────────────
-// FAMOUS (0.0): Globally iconic — any casual fan recognizes these
-const FAMOUS_TEAMS = new Set([
-  // Premier League
-  'manchester-united', 'liverpool-fc', 'manchester-city', 'chelsea', 'arsenal',
-  'tottenham-hotspur', 'tottenham',
-  // La Liga
-  'fc-barcelona', 'atletico-madrid',
-  // Serie A
-  'juventus', 'ac-milan', 'inter-milan', 'napoli', 'as-roma',
-  // Bundesliga
-  'bayern-munich', 'borussia-dortmund',
-  // Ligue 1
-  'paris-saint-germain-psg',
-  // Eredivisie
-  'ajax',
-  // Portugal
-  'sl-benfica', 'benfica',
-  // Turkey
-  'galatasaray',
-  // Scotland
-  'celtic',
-  // South America
-  'boca-juniors', 'flamengo', 'palmeiras', 'corinthians',
-  // Champions League aliases
-  'psg', 'dortmund',
-  // National teams
-  'brazil-national-team', 'argentina-national-team', 'france-national-team',
-  'germany-national-team', 'england-national-team', 'spain-national-team',
-  'portugal-national-team', 'netherlands-national-team-dutch', 'netherlands',
-  'italy-national-team',
-]);
+// Data-driven: read from _logo-output/team-popularity.json (built by
+// fetch-team-pageviews.ts + compute-team-popularity.ts). Score is in [0, 1]
+// where 0 = most popular (smallest question_elo).
+//
+// Future seam: when in-app accuracy data accumulates (≥20 attempts/team), blend
+// it with the Wikipedia-derived score using Bayesian shrinkage. Wikipedia
+// remains the cold-start prior for new teams.
 
-// KNOWN (0.4): Football fans know these, casual fans might not
-const KNOWN_TEAMS = new Set([
-  // Premier League
-  'wolverhampton-wanderers', 'everton', 'newcastle-united', 'aston-villa',
-  'west-ham-united', 'west-ham', 'crystal-palace', 'leicester-city',
-  'fulham', 'brighton-and-hove-albion', 'brighton-hove-albion', 'brentford',
-  'afc-bournemouth', 'leeds-united', 'sunderland', 'burnley',
-  // La Liga
-  'sevilla-fc', 'real-sociedad', 'villarreal-cf', 'athletic-club-bilbao',
-  'athletic-bilbao', 'real-betis', 'valencia-cf',
-  // Serie A
-  'lazio', 'fiorentina', 'atalanta', 'torino', 'genoa',
-  // Bundesliga
-  'rb-leipzig', 'bayer-leverkusen', 'eintracht-frankfurt', 'vfl-wolfsburg',
-  'borussia-monchengladbach', 'vfb-stuttgart', 'werder-bremen',
-  'sc-freiburg', 'hamburger-sv', 'hamburger',
-  // Ligue 1
-  'olympique-de-marseille-om', 'olympique-de-marseille', 'lyon-ol',
-  'as-monaco', 'monaco', 'lille-losc', 'stade-rennais', 'rennes', 'rc-lens',
-  // Eredivisie
-  'psv-eindhoven', 'psv', 'feyenoord', 'az-alkmaar',
-  // Portugal
-  'sporting-cp', 'sporting', 'fc-porto', 'porto',
-  // Turkey
-  'besiktas', 'fenerbahce', 'trabzonspor',
-  // Scotland
-  'rangers',
-  // Belgium
-  'club-brugge', 'anderlecht',
-  // South America
-  'santos-fc', 'gremio', 'sc-internacional', 'sao-paulo-fc',
-  'fluminense', 'botafogo', 'atletico-mineiro', 'cruzeiro',
-  'river-plate', 'penarol', 'nacional', 'nacional-uruguay',
-  // National teams
-  'belgium-national-team', 'croatia-national-team', 'uruguay-national-team',
-  'colombia-national-team', 'mexico-national-team', 'usa-national-team',
-  'japan-national-team', 'south-korea-national-team', 'morocco-national-team',
-  'senegal-national-team', 'switzerland-national-team', 'swizterland',
-  'austria-national-team', 'scotland-national-team', 'norway-national-team',
-  // Champions League aliases
-  'marseille', 'copenhagen', 'bodo-glimt',
-]);
+interface PopularityEntry {
+  qid: string;
+  title: string;
+  pageviews_12m: number;
+  popularity_score: number;
+  rank: number;
+  total_ranked: number;
+}
 
-function getTeamScore(slug: string, leagueScore: number): number {
-  if (FAMOUS_TEAMS.has(slug)) return 0.0;
-  if (KNOWN_TEAMS.has(slug)) return 0.4;
+function loadPopularity(): Record<string, PopularityEntry> {
+  if (!fs.existsSync(POPULARITY_FILE)) {
+    console.warn(`  ⚠ Popularity file missing: ${POPULARITY_FILE}`);
+    console.warn('  ⚠ All teams will fall back to league-based defaults.');
+    console.warn('  ⚠ Run map-teams-to-wikidata.ts → fetch-team-pageviews.ts → compute-team-popularity.ts first.\n');
+    return {};
+  }
+  return JSON.parse(fs.readFileSync(POPULARITY_FILE, 'utf-8'));
+}
 
-  // Default based on league tier
-  if (leagueScore === 0.0) return 0.5;   // Unknown team in top league
-  if (leagueScore === 0.33) return 0.7;  // Unknown team in tier 2
-  if (leagueScore === 0.67) return 0.85; // Unknown team in tier 3
-  return 1.0;                             // Unknown team in tier 4
+function getTeamScore(
+  slug: string,
+  leagueScore: number,
+  popularity: Record<string, PopularityEntry>,
+): { score: number; source: 'data' | 'fallback' } {
+  const entry = popularity[slug];
+  if (entry) return { score: entry.popularity_score, source: 'data' };
+
+  // Fallback: league-tier default for teams without popularity data
+  if (leagueScore === 0.0)  return { score: 0.5,  source: 'fallback' };
+  if (leagueScore === 0.33) return { score: 0.7,  source: 'fallback' };
+  if (leagueScore === 0.67) return { score: 0.85, source: 'fallback' };
+  return { score: 1.0, source: 'fallback' };
 }
 
 // ─── Erasure levels ──────────────────────────────────────────────
+// Production data only ships easy + hard variants (no medium asset exists).
 const ERASURE_LEVELS = [
   { key: 'easy', field: 'image_url', score: 0.0 },
-  { key: 'medium', field: 'medium_image_url', score: 0.5 },
   { key: 'hard', field: 'hard_image_url', score: 1.0 },
 ] as const;
 
 // ─── Formula ─────────────────────────────────────────────────────
-/// Weights: erasure 15%, league 35%, team 50% (team familiarity is the strongest factor)
-function computeQuestionElo(erasure: number, leagueScore: number, teamScore: number): number {
-  return Math.round(600 + (240 * erasure) + (560 * leagueScore) + (800 * teamScore));
+/// Two formulas — mapped vs unmapped — to handle a quirk in footy-logos.json
+/// where some top teams (e.g. Real Madrid) live in country-clubs buckets
+/// instead of their proper league. When we have empirical popularity, trust it
+/// and downweight league. When we don't, lean on league as the proxy.
+///
+/// Mapped:   erasure 15%, league 6%, team 79%   (team is decisive)
+/// Unmapped: erasure 15%, league 35%, team 50%  (original weighting kept as fallback)
+/// Range: 400 (Real Madrid easy) → 2000 (Tier-4 obscure hard).
+function computeQuestionElo(
+  erasure: number,
+  leagueScore: number,
+  teamScore: number,
+  hasPopularityData: boolean,
+): number {
+  if (hasPopularityData) {
+    return Math.round(400 + 240 * erasure + 100 * leagueScore + 1260 * teamScore);
+  }
+  return Math.round(400 + 240 * erasure + 560 * leagueScore + 800 * teamScore);
 }
 
+// Buckets shifted down by 200 to match the new intercept (was 600, now 400).
 function elotoDifficulty(elo: number): 'EASY' | 'MEDIUM' | 'HARD' {
-  if (elo < 1000) return 'EASY';
-  if (elo < 1500) return 'MEDIUM';
+  if (elo < 800) return 'EASY';
+  if (elo < 1300) return 'MEDIUM';
   return 'HARD';
 }
 
@@ -225,6 +205,9 @@ async function main() {
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
   const data = JSON.parse(fs.readFileSync(LOGOS_JSON, 'utf-8'));
+  const popularity = loadPopularity();
+  const popularityCount = Object.keys(popularity).length;
+  console.log(`  Loaded popularity for ${popularityCount} teams from ${POPULARITY_FILE}\n`);
 
   // Step 1: Delete existing LOGO_QUIZ questions
   if (!dryRun) {
@@ -248,7 +231,7 @@ async function main() {
   // Dedup: if same slug in multiple competitions, keep the most popular version
   const allRows: any[] = [];
   const seenSlugs = new Map<string, { leagueScore: number; indices: number[] }>();
-  const stats = { total: 0, easy: 0, medium: 0, hard: 0, skipped: 0, deduped: 0 };
+  const stats = { total: 0, easy: 0, medium: 0, hard: 0, skipped: 0, deduped: 0, fromData: 0, fromFallback: 0 };
   const eloDistribution: number[] = [];
 
   for (const [comp, teams] of Object.entries(data.by_competition)) {
@@ -274,7 +257,10 @@ async function main() {
         continue;
       }
 
-      const teamScore = getTeamScore(team.slug, leagueScore);
+      const teamScoreResult = getTeamScore(team.slug, leagueScore, popularity);
+      const teamScore = teamScoreResult.score;
+      if (teamScoreResult.source === 'data') stats.fromData++;
+      else stats.fromFallback++;
 
       // Dedup: keep version from most popular competition
       const existing = seenSlugs.get(team.slug);
@@ -295,7 +281,12 @@ async function main() {
         const imageUrl = (team as any)[erasure.field];
         if (!imageUrl || !imageUrl.includes('supabase.co')) continue;
 
-        const questionElo = computeQuestionElo(erasure.score, leagueScore, teamScore);
+        const questionElo = computeQuestionElo(
+          erasure.score,
+          leagueScore,
+          teamScore,
+          teamScoreResult.source === 'data',
+        );
         const difficulty = elotoDifficulty(questionElo);
         eloDistribution.push(questionElo);
 
@@ -354,11 +345,12 @@ async function main() {
   const p90 = eloDistribution[Math.floor(eloDistribution.length * 0.9)];
 
   console.log(`\n  Questions to seed: ${finalRows.length}`);
-  console.log(`    EASY  (< 1000):  ${stats.easy}`);
-  console.log(`    MEDIUM (1000-1499): ${stats.medium}`);
-  console.log(`    HARD  (>= 1500): ${stats.hard}`);
+  console.log(`    EASY  (< 800):  ${stats.easy}`);
+  console.log(`    MEDIUM (800-1299): ${stats.medium}`);
+  console.log(`    HARD  (>= 1300): ${stats.hard}`);
   console.log(`    Skipped: ${stats.skipped}`);
   console.log(`    Deduped: ${stats.deduped}`);
+  console.log(`    Popularity from data: ${stats.fromData}, from league fallback: ${stats.fromFallback}`);
   console.log(`\n  ELO Distribution:`);
   console.log(`    Min: ${eloDistribution[0]}  Max: ${eloDistribution[eloDistribution.length - 1]}`);
   console.log(`    P10: ${p10}  P25: ${p25}  P50: ${p50}  P75: ${p75}  P90: ${p90}`);
@@ -410,17 +402,19 @@ async function main() {
 
   // Step 4: Write back popularity scores to footy-logos.json
   let updated = 0;
+  let fromData = 0;
   for (const [comp, teams] of Object.entries(data.by_competition)) {
     const leagueScore = getLeagueScore(comp);
     for (const team of teams as any[]) {
-      const teamScore = getTeamScore(team.slug, leagueScore);
-      team.team_popularity = teamScore;
+      const result = getTeamScore(team.slug, leagueScore, popularity);
+      team.team_popularity = result.score;
       team.league_popularity = leagueScore;
+      if (result.source === 'data') fromData++;
       updated++;
     }
   }
   fs.writeFileSync(LOGOS_JSON, JSON.stringify(data, null, 2) + '\n');
-  console.log(`  Updated ${updated} entries in footy-logos.json with popularity scores\n`);
+  console.log(`  Updated ${updated} entries in footy-logos.json (${fromData} from data, ${updated - fromData} from league fallback)\n`);
 }
 
 main().catch((e) => {
