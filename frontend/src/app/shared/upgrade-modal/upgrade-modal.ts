@@ -1,4 +1,5 @@
-import { Component, inject, signal, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, signal, OnInit, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { Router } from '@angular/router';
 import { ProService } from '../../core/pro.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
@@ -9,6 +10,7 @@ import { AuthModalService } from '../../core/auth-modal.service';
 @Component({
   selector: 'app-upgrade-modal',
   standalone: true,
+  imports: [A11yModule],
   templateUrl: './upgrade-modal.html',
   styleUrl: './upgrade-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -136,19 +138,11 @@ export class UpgradeModalComponent implements OnInit {
     }
   }
 
-  /** Context-aware supporting hook line under the title. */
-  get modalHook(): string {
-    switch (this.pro.triggerContext()) {
-      case 'duel': return 'Unlimited duels, premium logos and every mode.';
-      case 'battle-royale': return 'Battle Royale, unlimited duels and no ads.';
-      default: return 'No limits, no ads and every future mode.';
-    }
-  }
-
   /**
-   * Context-aware feature list. Capped at 4 items so the user can scan and
-   * decide without working-memory overload — full benefits live in the
-   * post-purchase success state.
+   * Context-aware feature rail. The default context surfaces concrete
+   * free-vs-pro limits (100-match history, unlimited online games) for
+   * loss-aversion framing. Duel and battle-royale contexts stay at 4 items
+   * to keep the CTA above the fold; default expands to 6 (2×3 grid).
    */
   get contextFeatures(): { label: string; gold?: boolean }[] {
     switch (this.pro.triggerContext()) {
@@ -157,19 +151,21 @@ export class UpgradeModalComponent implements OnInit {
           { label: 'Unlimited Duels' },
           { label: '1000+ Premium Logos', gold: true },
           { label: 'Post-match question review' },
-          { label: 'Personal Performance Analytics' },
+          { label: '100-match history (vs 10)' },
         ];
       case 'battle-royale':
         return [
           { label: 'Battle Royale access' },
           { label: 'Unlimited Duels' },
           { label: '1000+ Premium Logos', gold: true },
-          { label: 'Ad-free experience' },
+          { label: '100-match history (vs 10)' },
         ];
       default:
         return [
           { label: '1000+ Premium Logos', gold: true },
           { label: 'Unlimited Duels & Battle Royale' },
+          { label: '100-match history (vs 10)' },
+          { label: 'Unlimited online games (vs 2)' },
           { label: 'Post-match review + Analytics' },
           { label: 'Ad-free, all future modes' },
         ];
@@ -209,6 +205,13 @@ export class UpgradeModalComponent implements OnInit {
 
   /** Block backdrop dismiss while purchasing. */
   onBackdropClick(): void {
+    if (this.state() === 'purchasing') return;
+    this.close();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.pro.showUpgradeModal()) return;
     if (this.state() === 'purchasing') return;
     this.close();
   }

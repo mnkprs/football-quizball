@@ -1,6 +1,8 @@
 @if (pro.showUpgradeModal()) {
-  <div class="modal-backdrop" (click)="onBackdropClick()" (keydown.escape)="onBackdropClick()">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop" (click)="onBackdropClick()">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         (click)="$event.stopPropagation()">
 
       <!-- SUCCESS STATE -->
       @if (state() === 'success') {
@@ -13,6 +15,7 @@
             <li class="success-feature"><span class="check-icon">&#10003;</span> Unlimited Duels</li>
             <li class="success-feature"><span class="check-icon">&#10003;</span> Battle Royale</li>
             <li class="success-feature"><span class="check-icon">&#10003;</span> 100-match history (vs 10)</li>
+            <li class="success-feature"><span class="check-icon">&#10003;</span> Unlimited online games (vs 2)</li>
             <li class="success-feature"><span class="check-icon">&#10003;</span> Post-match question review</li>
             <li class="success-feature"><span class="check-icon">&#10003;</span> Personal Performance Analytics</li>
             <li class="success-feature"><span class="check-icon">&#10003;</span> Ad-free experience</li>
@@ -22,97 +25,129 @@
           <button class="btn-dismiss" (click)="close()">Close</button>
         </div>
       } @else {
-        <!-- PRICING STATE (idle / loading / purchasing / error) -->
-        <div class="modal-header">
-          <h2 class="modal-title" id="upgrade-title">
-            <span class="modal-eyebrow type-label-md">STEPOVR PRO</span>
-            <span class="modal-title__benefit">{{ modalTitle }}</span>
-          </h2>
-          <p class="modal-hook">{{ modalHook }}</p>
+        <!-- PRICING STATE -->
+
+        <!-- Hero photo header -->
+        <div class="hero">
+          <div class="hero__overlay"></div>
+          <div class="hero__grabber"></div>
+          <div class="hero__content">
+            <div class="hero__eyebrow">
+              <span class="hero__eyebrow-dot"></span>
+              STEPOVR PRO
+            </div>
+            <h2 class="hero__title" id="upgrade-title">{{ modalTitle }}</h2>
+          </div>
         </div>
 
-        <!-- Pricing cards -->
-        <div class="pricing-cards" role="radiogroup" aria-label="Choose a plan">
-          <!-- Monthly -->
-          <button class="pricing-card"
-            role="radio"
-            [attr.aria-checked]="selectedPlan() === 'monthly'"
-            [class.pricing-card--selected]="selectedPlan() === 'monthly'"
-            (click)="selectPlan('monthly')"
-            aria-label="Monthly plan">
-            @if (state() === 'loading') {
-              <span class="price-skeleton"></span>
-              <span class="label-skeleton"></span>
+        <div class="modal-body">
+          <!-- Feature rail — 2-column grid, 4 items in duel/BR contexts, 6 items in default -->
+          <ul class="feature-rail">
+            @for (f of contextFeatures; track f.label) {
+              <li class="feature" [class.feature--gold]="f.gold">
+                <svg class="feature__check" [class.feature__check--gold]="f.gold" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                {{ f.label }}
+              </li>
+            }
+          </ul>
+
+          <!-- Stacked plan rows -->
+          <div class="plans" role="radiogroup" aria-label="Choose a plan">
+            <!-- Lifetime (default / featured) -->
+            <button class="plan"
+              role="radio"
+              [attr.aria-checked]="selectedPlan() === 'lifetime'"
+              [class.plan--selected]="selectedPlan() === 'lifetime'"
+              (click)="selectPlan('lifetime')"
+              aria-label="Lifetime plan, best value, one-time purchase">
+              <span class="plan__radio" aria-hidden="true">
+                @if (selectedPlan() === 'lifetime') {
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                    <path d="M3 8.5L6.5 12L13 4.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                }
+              </span>
+              <span class="plan__main">
+                <span class="plan__title-row">
+                  <span class="plan__title">Lifetime</span>
+                  <span class="plan__badge">BEST VALUE</span>
+                </span>
+                <span class="plan__sub">One-time · keep forever</span>
+              </span>
+              @if (state() === 'loading') {
+                <span class="plan__price-skeleton"></span>
+              } @else {
+                <span class="plan__price-block">
+                  <span class="plan__price">{{ lifetimeProduct()?.price ?? '$14.99' }}</span>
+                </span>
+              }
+            </button>
+
+            <!-- Monthly -->
+            <button class="plan"
+              role="radio"
+              [attr.aria-checked]="selectedPlan() === 'monthly'"
+              [class.plan--selected]="selectedPlan() === 'monthly'"
+              (click)="selectPlan('monthly')"
+              aria-label="Monthly plan with 3 day free trial">
+              <span class="plan__radio" aria-hidden="true">
+                @if (selectedPlan() === 'monthly') {
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                    <path d="M3 8.5L6.5 12L13 4.5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                }
+              </span>
+              <span class="plan__main">
+                <span class="plan__title-row">
+                  <span class="plan__title">Monthly</span>
+                </span>
+                <span class="plan__sub">3 days free, then auto-renews</span>
+              </span>
+              @if (state() === 'loading') {
+                <span class="plan__price-skeleton"></span>
+              } @else {
+                <span class="plan__price-block">
+                  <span class="plan__price">{{ monthlyProduct()?.price ?? '$3.99' }}</span>
+                  <span class="plan__period">/mo</span>
+                </span>
+              }
+            </button>
+          </div>
+
+          <!-- Error message -->
+          @if (state() === 'error' && errorMessage()) {
+            <p class="error-message" role="alert">{{ errorMessage() }}</p>
+          }
+          @if (state() === 'idle' && errorMessage()) {
+            <p class="info-message" role="status">{{ errorMessage() }}</p>
+          }
+
+          <!-- CTA -->
+          <button
+            class="btn-cta"
+            [disabled]="state() === 'purchasing' || state() === 'loading'"
+            (click)="subscribe()"
+          >
+            @if (state() === 'purchasing') {
+              <span class="spinner"></span> Processing...
             } @else {
-              <span class="pricing-card__price">{{ monthlyProduct()?.price ?? '$3.99' }}</span>
-              <span class="pricing-card__label">/ month</span>
-              <span class="pricing-card__trial">3-day free trial</span>
+              {{ selectedCtaLabel }}
             }
           </button>
 
-          <!-- Lifetime (featured) -->
-          <button class="pricing-card pricing-card--featured"
-            role="radio"
-            [attr.aria-checked]="selectedPlan() === 'lifetime'"
-            [class.pricing-card--selected]="selectedPlan() === 'lifetime'"
-            (click)="selectPlan('lifetime')"
-            aria-label="Lifetime plan, best value, one-time purchase">
-            <span class="best-value-pill">BEST VALUE</span>
-            @if (state() === 'loading') {
-              <span class="price-skeleton"></span>
-              <span class="label-skeleton"></span>
-            } @else {
-              <span class="pricing-card__price">{{ lifetimeProduct()?.price ?? '$14.99' }}</span>
-              <span class="pricing-card__label">forever</span>
-            }
-          </button>
+          <!-- Footer links -->
+          <div class="footer-links">
+            <button class="link-btn" (click)="restore()" [disabled]="state() === 'purchasing'">
+              Restore Purchase
+            </button>
+            <span class="link-dot" aria-hidden="true"></span>
+            <button class="link-btn" (click)="close()" [disabled]="state() === 'purchasing'">
+              Maybe later
+            </button>
+          </div>
         </div>
-
-        <!-- Feature list — context-driven, capped at 4 -->
-        <ul class="feature-list">
-          @for (f of contextFeatures; track f.label) {
-            <li class="feature-item" [class.feature-item--gold]="f.gold">
-              <span class="check-icon" [class.check-icon--gold]="f.gold">&#10003;</span>
-              {{ f.label }}
-            </li>
-          }
-        </ul>
-
-        <!-- Error message -->
-        @if (state() === 'error' && errorMessage()) {
-          <p class="error-message" role="alert">{{ errorMessage() }}</p>
-        }
-        <!-- Restore "no purchases" message (shown in idle state) -->
-        @if (state() === 'idle' && errorMessage()) {
-          <p class="info-message" role="status">{{ errorMessage() }}</p>
-        }
-
-        <!-- CTA -->
-        <button
-          class="btn-cta"
-          [disabled]="state() === 'purchasing' || state() === 'loading'"
-          (click)="subscribe()"
-        >
-          @if (state() === 'purchasing') {
-            <span class="spinner"></span> Processing...
-          } @else {
-            {{ selectedCtaLabel }}
-          }
-        </button>
-
-        <!-- Restore -->
-        <button class="btn-restore" (click)="restore()" [disabled]="state() === 'purchasing'">
-          <svg class="restore-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M1 4v6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          Restore Purchase
-        </button>
-
-        <!-- Dismiss -->
-        <button class="btn-dismiss" (click)="close()" [disabled]="state() === 'purchasing'">
-          Maybe later
-        </button>
       }
     </div>
   </div>

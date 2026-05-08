@@ -1,6 +1,22 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+
+## [0.10.0.61] - 2026-05-08
+
+### Redesigned — Upgrade Modal: hero photo + stacked plans (Direction D)
+
+Replaced the upgrade modal's template and stylesheet with the Direction D design from the StepOver design system.
+
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.html`** — hero photo header (`/logo-quiz.png` with floodlit gradient overlay), gold "STEPOVR PRO" eyebrow with neon dot, italic Space Grotesk title, 2×2 feature rail, stacked plan rows with **Lifetime first** (default-selected, BEST VALUE badge) and Monthly below, accent-blue radio dots, restore + dismiss footer.
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.css`** — single-accent `#007AFF` selection state, gold `#e6a800` for Pro/premium-only emphasis on the hero eyebrow + gold-flagged features, staggered reveal animation (`fade-scale-in`, `stagger-in`) gated by `prefers-reduced-motion`, success state preserved verbatim.
+- **`upgrade-modal.ts`** — `contextFeatures` updated to surface concrete free-vs-pro limits ("100-match history vs 10", "Unlimited online games vs 2") that were previously absent from the buying moment. Quantitative framing makes the loss-aversion pitch sharper than vague "premium" claims. Default context expands from 4 → 6 items (2×3 rail); duel and battle-royale contexts swap one slot for "100-match history vs 10". All other public API (`pro.showUpgradeModal()`, `state()`, `selectedPlan()`, `selectPlan()`, `monthlyProduct()`, `lifetimeProduct()`, `modalTitle`, `selectedCtaLabel`, `subscribe()`, `restore()`, `close()`, `onBackdropClick()`, `onSuccessCta()`, `successCtaLabel`, `errorMessage()`) unchanged.
+- **Success state** — added "Unlimited online games (vs 2)" between "100-match history" and "Post-match question review". CSS stagger extended with `nth-child(9) { animation-delay: 0.74s; }` to cover the new row.
+- All design tokens (`--color-pro`, `--color-accent-light`, `--color-surface-low`, `--ease-out-quart`, `--font-body`, etc.) already exist in `styles/tokens.css` — no token changes.
+- **Accessibility hardening (caught in /review)** — added `cdkTrapFocus [cdkTrapFocusAutoCapture]="true"` from `@angular/cdk/a11y` to the modal card so initial focus lands inside the modal and Tab stays trapped. Replaced the dead `(keydown.escape)` handler on the non-focusable backdrop div with `@HostListener('document:keydown.escape')` so Esc dismisses the modal regardless of where focus sits. Matches the pattern already used in `settings-sheet.ts`.
+- **Token-only CSS (caught in /review)** — removed all literal-color fallbacks from `var(--token, fallback)` declarations. The fallbacks (`#131313`, `#fff`, `rgba(255,255,255,0.55)`, etc.) didn't match the canonical token values in `styles/tokens.css` (`--color-surface=#201f1f`, `--color-foreground=#e5e2e1`, `--color-muted-foreground=#a8b3c4`), so if the tokens ever failed to load the modal would render with subtly off-brand colors. Hero gradient overlay now uses `color-mix(in srgb, var(--color-surface) X%, transparent)` so the bottom edge fades cleanly into the actual surface color, not a hardcoded near-black.
+- **Removed dead `modalHook` getter** — the redesign moved the brand moment into the hero photo + headline; the hook line is no longer rendered. Per repo coding-style "delete if certain unused".
+
 ## [0.10.0.60] - 2026-05-08
 
 ### Fixed — Logo Quiz: missing logo image during the question (regression from v0.10.0.59)
