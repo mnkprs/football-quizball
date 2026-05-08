@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { AuthService } from './auth.service';
-import { environment } from '../../environments/environment';
+import { AuthService } from '../../core/auth.service';
+import { environment } from '../../../environments/environment';
 
 export interface MayhemQuestion {
   id: string;

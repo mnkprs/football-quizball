@@ -13,7 +13,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe, UpperCasePipe, PercentPipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { BattleRoyaleStore } from '../battle-royale/battle-royale.store';
+import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
 import { GameQuestionComponent, type QuestionData, type RevealResult } from '../../shared/game-question/game-question';
 import {
   SoTabStripComponent,

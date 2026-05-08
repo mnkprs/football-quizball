@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 import type { LeaderboardEntry } from './solo-api.service';
-import type { BlitzLeaderboardEntry } from './blitz-api.service';
+import type { BlitzLeaderboardEntry } from '../_legacy/blitz/blitz-api.service';
 
 export type { LeaderboardEntry, BlitzLeaderboardEntry };
 

@@ -2,7 +2,7 @@ import { Component, inject, signal, computed, effect, OnDestroy, ChangeDetection
 import { Router } from '@angular/router';
 import { NgOptimizedImage } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
-import { BlitzApiService, BlitzQuestionRef } from '../../core/blitz-api.service';
+import { BlitzApiService, BlitzQuestionRef } from './blitz-api.service';
 import { ProService } from '../../core/pro.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { GameApiService } from '../../core/game-api.service';

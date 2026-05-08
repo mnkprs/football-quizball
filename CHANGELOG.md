@@ -1,7 +1,19 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
-## [0.10.0.57] - 2026-05-07
+## [0.10.0.58] - 2026-05-08
+
+### Refactor — Quarantine legacy modes (mayhem / blitz / battle-royale) under `frontend/src/app/_legacy/`
+
+CLAUDE.md flags `/mayhem`, `/blitz`, and `/battle-royale` as "legacy design system, ships later" — but they were still co-mingled with active code in `features/` and `core/`. Moved their source folders into a dedicated `_legacy/` directory so any active-code coupling becomes visible at the import level (`from '../_legacy/…'`). No behavior changes, no route URL changes, no API surface changes.
+
+- **`frontend/src/app/_legacy/mayhem-mode/`** — moved from `features/mayhem-mode/`. Co-located `mayhem-api.service.ts` (was `core/mayhem-api.service.ts`, no external consumers).
+- **`frontend/src/app/_legacy/blitz/`** — moved from `features/blitz/`. Co-located `blitz-api.service.ts` (was `core/blitz-api.service.ts`).
+- **`frontend/src/app/_legacy/battle-royale/`** — moved from `features/battle-royale/`. Includes `battle-royale-api.service.ts` and `battle-royale.store.ts`.
+- **`frontend/src/app/_legacy/README.md`** (new) — documents the quarantine rules: don't propagate patterns out, mark new active→legacy imports with `// LEGACY-DEP:`, fold each mode back into `features/` once it's rebuilt under the current design system. Lists the 3 known active dependents as cleanup targets.
+- **`frontend/src/app/app.routes.ts`** — updated 4 lazy-loaded paths to point at `_legacy/…`. Routes (`/mayhem`, `/blitz`, `/battle-royale`, `/battle-royale/:id`) unchanged from the user's perspective.
+- **`frontend/src/app/core/profile-store.service.ts`** + **`frontend/src/app/core/leaderboard-api.service.ts`** — import path for `BlitzApiService` / `BlitzLeaderboardEntry` now points at `_legacy/blitz/blitz-api.service`.
+- **`frontend/src/app/features/logo-quiz/logo-quiz.ts`** — `BattleRoyaleStore` import now from `_legacy/battle-royale/battle-royale.store` (logo-quiz Team mode reuses BR play infra).
 
 ### Added — Settings sheet build footer with auto-synced internal build number
 
