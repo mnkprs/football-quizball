@@ -127,7 +127,7 @@
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
   transition:
     color var(--duration-normal) ease-out,
-    transform var(--duration-slow) var(--ease-spring);
+    transform var(--duration-slow) var(--ease-out-spring);
 }
 
 .board-score-card.active .board-score {
