@@ -1,11 +1,10 @@
 /* ==========================================================
    Styles Index — Angular-adapted 7-1 architecture
-   Load order: abstracts → base → components (@layer)
-   Registered in angular.json as second styles entry.
+   Load order: base → components (@layer).
+   Tokens (abstracts layer) are loaded via the separate
+   src/styles/tokens.css entry in angular.json — single source
+   of truth, consolidated 2026-05-08.
    ========================================================== */
-
-/* Abstracts — tokens (CSS custom properties) */
-@import './abstracts/_tokens.css';
 
 /* Base — resets, typography, animations, a11y */
 @import './base/_reset.css';

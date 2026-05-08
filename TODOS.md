@@ -4,35 +4,6 @@ Deferred work tracked for future PRs. Each item lists the trigger condition that
 
 ---
 
-## [PENDING] Migrate standard-duel Random Opponent to widget pattern
-
-**Source:** `/plan-eng-review` 2026-04-26 (decision 2A=B, T1)
-**Trigger:** Floating duel queue widget shipped + 1-2 weeks of logo-duel telemetry showing the pattern works.
-
-### What
-Wire `frontend/src/app/features/duel/duel-lobby.ts` Random Opponent button to call `QueueStateService.startQueue('standard')` instead of `joinQueue()` + immediate navigation. Mirror the same flow logo duel uses post-launch.
-
-### Why
-2A=B in the queue-widget eng review locked logo-only scope to ship the widget pattern faster. This leaves the codebase with two matchmaking UX patterns (logo via widget, standard via dedicated lobby). One-release inconsistency is acceptable; long-term inconsistency is debt.
-
-### Pros
-- Consistent matchmaking UX across modes
-- Deletes the `duel-lobby.ts` Random Opponent code path entirely (~30 lines)
-- Lets future matchmaking improvements ship once instead of twice
-
-### Cons
-- Re-validates standard-duel-specific edge cases (invite codes, Active Duels list)
-- Touches `duel-lobby.ts` which other features import from
-
-### Context
-Standard duel still has Create Duel + Join With Code paths in its bottom sheet — those stay in the lobby. Only the Random Opponent path gets migrated to the widget. The lobby itself remains for invite-flow access.
-
-### Depends on
-- Queue widget PR shipped to production
-- 1-2 weeks of widget telemetry confirming the pattern
-
----
-
 ## [PENDING] Forfeit rate-limiting / anti-griefing
 
 **Source:** `/plan-eng-review` 2026-04-26 (outside voice finding #10, T2)
@@ -63,10 +34,10 @@ Forfeit detection is a server-side concern — the cron sweep already counts for
 
 ---
 
-## [PENDING] Configure Firebase service account for production push delivery
+## [TRIGGER FIRED] Configure Firebase service account for production push delivery
 
 **Source:** `/review` 2026-04-26 (R1=A on the queue widget branch)
-**Trigger:** Before merging `feat/queue-widget` to main, OR before the first user reports missing reservation pushes after merge.
+**Trigger:** ⚠️ FIRED — queue widget shipped to main in PR #156 (504fdd5, 2026-05-07). Backgrounded users currently lose ELO without push notification. Manual env-var configuration step is now overdue.
 
 ### What
 1. In Firebase Console → Project Settings → Service accounts → Generate new private key. Downloads a JSON.
@@ -226,10 +197,10 @@ Out-of-scope for the game-question component refactor branch. Race window is nar
 
 ---
 
-## [PENDING] H1 audit on detail routes (post top-nav refactor)
+## [TRIGGER FIRED] H1 audit on detail routes (post top-nav refactor)
 
 **Source:** `/plan-design-review` 2026-05-02 (top-nav Quiet Utility, Pass 1 + Pass 7 deferral)
-**Trigger:** Top-nav Quiet Utility refactor lands. Run during pre-launch QA, not before.
+**Trigger:** ⚠️ FIRED — Top-nav Quiet Utility shipped in PR #148 (e0c3d04, v0.10.0.48). Runnable during pre-launch QA.
 
 ### What
 Audit each detail/sub-route to confirm a strong, scannable H1 in the first viewport. Add or strengthen H1s where missing. Routes to verify:
@@ -257,7 +228,7 @@ Variant C of the top-nav (chosen direction) replaces the previous identity clust
 Tier color contrast on Diamond and Challenger tiers should also be sanity-checked at the same time (Pass 6 flagged Iron + Gold as confirmed AA, but didn't have time to verify the higher tiers).
 
 ### Depends on
-- Top-nav Quiet Utility refactor merged to main
+- ✅ Top-nav Quiet Utility refactor merged to main (PR #148)
 - Pre-launch QA cycle
 
 ---
@@ -265,7 +236,7 @@ Tier color contrast on Diamond and Challenger tiers should also be sanity-checke
 ## [PENDING] Tier-promotion body-side celebration screen
 
 **Source:** `/plan-design-review` 2026-05-02 (top-nav Quiet Utility, Pass 3 decision: silent chrome)
-**Trigger:** Top-nav Quiet Utility refactor lands AND product-side confirmation that the existing post-result ELO card is insufficient signal for tier crossings (Iron→Bronze, Bronze→Silver, ..., Diamond→Challenger).
+**Trigger:** ⚠️ PARTIALLY FIRED — Top-nav Quiet Utility shipped in PR #148 (e0c3d04). Still awaiting product-side confirmation that the existing post-result ELO card is insufficient signal for tier crossings (Iron→Bronze, Bronze→Silver, ..., Diamond→Challenger).
 
 ### What
 Verify (and if missing, build) a fullscreen post-result celebration moment specifically for tier promotions, distinct from the routine ELO change card. Triggered when a user crosses a tier boundary (e.g. Gold III → Platinum I) at the end of a duel/solo/daily. Should feel like a tier-up moment in a competitive game — broadcast register, tier color bloom, single hero number.
@@ -288,15 +259,15 @@ The Quiet Utility top-nav explicitly chose silent chrome — no celebration in t
 Today's post-result UX (verified during this review at the spec level, not the code level) shows an ELO change card with the new ELO number and a delta. Whether it differentiates tier crossings is unclear — first action on this TODO is a 30-min spelunk through `/results` and any duel-end/solo-end components to see what already fires when `tierBefore !== tierAfter`. If a tier-promo screen already exists, this TODO collapses to "verify it works and the user-test feels right". If it doesn't exist, this becomes a small design + build effort (~1-2 days).
 
 ### Depends on
-- Top-nav Quiet Utility refactor merged (so the chrome-silent contract is in place)
+- ✅ Top-nav Quiet Utility refactor merged (PR #148 — chrome-silent contract is in place)
 - Product confirmation that the current ELO card is insufficient for tier crossings (or a quick user-test that confirms it)
 
 ---
 
-## [PENDING] Top-nav PR2 — showBar inversion + shell-routing refactor
+## [TRIGGER FIRED] Top-nav PR2 — showBar inversion + shell-routing refactor
 
 **Source:** `/plan-eng-review` 2026-05-02 (top-nav PR1 split decision, D1 + design-review Pass 7 deferred direction)
-**Trigger:** Top-nav Quiet Utility PR1 merged AND telemetry confirms the visual refactor caused no regression in chrome behavior (1 week of soak time).
+**Trigger:** ⚠️ FIRED — Top-nav Quiet Utility PR1 merged via PR #148 (e0c3d04, 2026-05-04). Soak time has elapsed; ready to pick up.
 
 ### What
 Invert the `shellUi.showTopNavBar` default from `signal(false)` to default-on, and refactor the ~10 callers that opt in/out today. Files to touch:
@@ -327,7 +298,7 @@ First action when picked up: 30-min spelunk through each caller to confirm which
 PR1 plan reference: `docs/superpowers/specs/2026-05-02-top-nav-quiet-utility-design.md` "Scope split" section.
 
 ### Depends on
-- PR1 (`feat/top-nav-quiet-utility`) merged to main
-- 1 week of soak time on PR1 to confirm no chrome regressions
+- ✅ PR1 (`feat/top-nav-quiet-utility`) merged to main (PR #148)
+- ✅ Soak time elapsed (PR1 merged 2026-05-04, no chrome regressions reported)
 - 30-min discovery to pick the right pattern (route-data vs hybrid)
 

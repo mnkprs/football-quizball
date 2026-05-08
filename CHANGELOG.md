@@ -11,6 +11,17 @@ The v0.10.0.59 re-seed left every row with `image_url` NULL at the column level,
 
 - **`backend/scripts/seed-logo-composite-difficulty.ts`** — set `image_url` at the top level of the inserted row (`difficulty` was already top-level). Comment in the seed flags the Phase 2B convention so the next reader doesn't re-introduce the bug.
 - **Production state** — re-seeded all 3,294 logo questions; every row now has a valid `supabase.co` `image_url`. A 500-ELO draw returns Real Madrid, Flamengo, Real Sociedad, Olympique Lyonnais, Scotland NT — same as before, but now with working images.
+### Refactored — CSS architecture: single source of truth for design tokens
+
+Two parallel token files (`styles/abstracts/_tokens.css` and `styles/tokens.css`) had diverged by 557 diff lines, both loaded via `angular.json`. Cascade order silently picked one winner per token, masking real value conflicts (e.g. `--color-win` was `#007AFF` in one file and `#22C55E` in the other; `--app-max-width` was 1200px vs 480px).
+
+- Consolidated into `styles/tokens.css` as the single source of truth.
+- Ported every actively-used token (verified by grep) — semantic foreground scale, accent shades, error/success/warning/purple semantics, disabled-state tokens, medal/tier colors, neutral palette, full tag palette, spacing extras (in px to match the existing scale), size-keyed font scale, duration tokens, z-index layers, glass blur scale, ghost borders, glow + shadow depths.
+- Ported the `:root:not(.dark)` light-mode glass overrides — light mode is reachable via `ThemeService.toggle()` for local 2-player sessions.
+- Dropped the `.dark` legacy theme block; its values conflicted with the canonical tokens.css definitions and were already losing the cascade.
+- Removed `styles/abstracts/_tokens.css` and its import from `styles/index.css`.
+
+Net -84 lines. No component CSS changes — all references continue to resolve.
 
 ## [0.10.0.59] - 2026-05-08
 

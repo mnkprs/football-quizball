@@ -1,7 +1,7 @@
 /* =========================================================
-   StepOver Design System — Tokens (Angular/Tailwind bridge)
-   Drop-in for: frontend/src/styles/tokens.css
-   Import once in styles.scss: @import './styles/tokens.css';
+   StepOver Design System — Tokens (single source of truth).
+   Loaded as a global stylesheet via angular.json (not imported
+   from styles.scss). Bridges Tailwind config and Angular Material.
    ========================================================= */
 
 :root {
@@ -140,6 +140,209 @@
      showTopNavBar(true) should clear it via padding-top: var(--top-nav-reserve).
      Lobbies bottom-anchor with flex-end so they don't need this. */
   --top-nav-reserve: calc(3.75rem + env(safe-area-inset-top));
+}
+
+/* =========================================================
+   Ported from styles/abstracts/_tokens.css (consolidated 2026-05-08).
+   These tokens were previously in a parallel file. Conflicts (where
+   both files defined the same var with different values) were resolved
+   in favor of the values above — _tokens.css's conflicting entries are
+   intentionally NOT ported (the cascade was already preferring the
+   values above). Layout: --app-max-width stays at 480px (set above).
+   Spacing: ported in px to match the existing scale above.
+   ========================================================= */
+:root {
+  /* ---- Layout (additional widths) ---- */
+  --content-max-width: 40rem;       /* gameplay / focused content */
+  --content-narrow-width: 28rem;    /* modals, start screens */
+
+  /* ---- Text colors (semantic foreground scale) ---- */
+  --color-fg: #e5e2e1;              /* synonym of --color-foreground */
+  --color-fg-variant: #a8b3c4;
+  --color-fg-muted: #6b7a8d;
+  --color-fg-dim: #2a3544;
+  --color-fg-subtitle: rgba(255, 255, 255, 0.55);
+  --color-fg-label: rgba(255, 255, 255, 0.45);
+
+  /* ---- Accent (additional shades) ---- */
+  --color-accent-fg: #ffffff;
+  --color-accent-bg-subtle: rgba(0, 122, 255, 0.08);
+  --color-accent-border-soft: rgba(0, 122, 255, 0.22);
+  --color-accent-border-med: rgba(0, 122, 255, 0.4);
+
+  /* ---- Semantic colors ---- */
+  --color-error: #ffb4ab;
+  --color-error-bg: #93000a;
+  --color-error-light: #f87171;
+  --color-error-text: #f87171;
+  --color-error-surface: rgba(179, 38, 30, 0.12);
+  --color-error-surface-border: rgba(179, 38, 30, 0.3);
+
+  --color-success: #22C55E;
+  --color-success-bg: rgba(34, 197, 94, 0.12);
+
+  --color-warning-bg-subtle: rgba(255, 149, 0, 0.08);
+  --color-warning-border-soft: rgba(255, 149, 0, 0.22);
+  --color-warning-border-med: rgba(255, 149, 0, 0.4);
+
+  /* ---- Purple accent (battle-royale, logo-quiz) ---- */
+  --color-purple: #a855f7;
+  --color-purple-dim: #9333ea;
+  --color-purple-deep: #7c3aed;
+  --color-purple-light: #ce93d8;
+  --color-purple-bg: rgba(156, 39, 176, 0.15);
+
+  /* ---- Disabled / "coming soon" lockup ---- */
+  --state-disabled-opacity:        0.55;
+  --state-disabled-opacity-strong: 0.4;
+  --state-disabled-saturate:       0.35;
+  --state-disabled-tint:           rgba(19, 19, 19, 0.45);
+  --state-disabled-stripe:         rgba(255, 255, 255, 0.04);
+
+  /* ---- Medal & tier extras ---- */
+  --color-medal-gold: #ffd700;
+  --color-medal-silver-from: #e8e8e8;
+  --color-medal-silver-to: #b8b8b8;
+  --color-tier-bronze: #cd7f32;
+
+  /* ---- Orphan accents (kept for the components that reference them) ---- */
+  --color-forest: #1B5E20;
+  --color-blue: #3b82f6;
+  --color-blue-400: #60a5fa;
+  --color-blue-light: #90caf9;
+  --color-blue-bg: rgba(33, 150, 243, 0.15);
+  --color-gold-light: #ffd54f;
+  --color-gold-bg: rgba(230, 168, 0, 0.15);
+  --color-red: #ef4444;
+  --color-green-400: #4ade80;
+
+  /* ---- Neutral palette ---- */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-neutral-800: #27272a;
+  --color-neutral-700: #3f3f46;
+  --color-neutral-500: #71717a;
+  --color-neutral-400: #a1a1aa;
+  --color-neutral-200: #e4e4e7;
+
+  /* ---- Tag palette (mode-card + battle-hero) ---- */
+  --color-tag-red: #ff6b6b;
+  --color-tag-red-bg: rgba(239, 68, 68, 0.15);
+  --color-tag-red-border: rgba(239, 68, 68, 0.25);
+  --color-tag-orange: #ffb74d;
+  --color-tag-orange-bg: rgba(255, 152, 0, 0.15);
+  --color-tag-orange-border: rgba(255, 152, 0, 0.25);
+  --color-tag-cyan: #67e8f9;
+  --color-tag-cyan-bg: rgba(34, 211, 238, 0.15);
+  --color-tag-cyan-border: rgba(34, 211, 238, 0.25);
+  --color-tag-pink: #f9a8d4;
+  --color-tag-pink-bg: rgba(236, 72, 153, 0.15);
+  --color-tag-pink-border: rgba(236, 72, 153, 0.25);
+  --color-tag-amber: #fbbf24;
+  --color-tag-amber-bg: rgba(245, 158, 11, 0.15);
+  --color-tag-amber-border: rgba(245, 158, 11, 0.25);
+  --color-tag-dark: #9ca3af;
+  --color-tag-dark-bg: rgba(0, 0, 0, 0.5);
+  --color-tag-dark-border: rgba(75, 75, 75, 0.4);
+  --color-tag-mint: #6ee7b7;
+  --color-tag-mint-bg: rgba(52, 211, 153, 0.15);
+  --color-tag-mint-border: rgba(52, 211, 153, 0.25);
+  --color-tag-coral: #fca5a5;
+  --color-tag-coral-bg: rgba(248, 113, 113, 0.12);
+  --color-tag-coral-border: rgba(248, 113, 113, 0.22);
+  --color-tag-teal: #5eead4;
+  --color-tag-teal-bg: rgba(20, 184, 166, 0.15);
+  --color-tag-teal-border: rgba(20, 184, 166, 0.25);
+  --color-tag-white: rgba(255, 255, 255, 0.8);
+  --color-tag-white-bg: rgba(255, 255, 255, 0.1);
+  --color-tag-white-border: rgba(255, 255, 255, 0.15);
+
+  /* ---- Spacing extras (px to match the scale above) ---- */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0\.5: 2px;
+  --space-1\.5: 6px;
+  --space-2\.5: 10px;
+  --space-3\.5: 14px;
+  --space-7: 28px;
+  --space-16: 64px;
+
+  /* ---- Font sizes (size-keyed scale, complements the role-keyed --text-* above) ---- */
+  --text-2xs: 0.5625rem;    /* 9px - tiny badges */
+  --text-xs: 0.6875rem;     /* 11px - small labels */
+  --text-sm: 0.75rem;       /* 12px - captions */
+  --text-base: 0.875rem;    /* 14px - body default */
+  --text-md: 1rem;          /* 16px - body large */
+  --text-lg: 1.125rem;      /* 18px - section headers */
+  --text-xl: 1.25rem;       /* 20px - card titles */
+  --text-2xl: 1.5rem;       /* 24px - page headers */
+  --text-3xl: 2rem;         /* 32px - hero text */
+  --text-4xl: 2.5rem;       /* 40px - display */
+  --text-5xl: 3rem;         /* 48px - large display */
+
+  /* ---- Transitions (duration-keyed; complements --anim-* above) ---- */
+  --duration-fast: 0.1s;
+  --duration-base: 0.15s;
+  --duration-normal: 0.2s;
+  --duration-slow: 0.3s;
+  --duration-slower: 0.5s;
+  --duration-pulse: 2s;
+
+  /* ---- Z-index layers ---- */
+  --z-base: 0;
+  --z-raised: 1;
+  --z-dropdown: 50;
+  --z-sticky: 100;
+  --z-overlay: 200;
+  --z-modal: 1000;
+  --z-toast: 10000;
+  --z-max: 10001;
+
+  /* ---- Glass extras (blur scale + dark default surfaces) ----
+     --glass-bg-default / --glass-bg-strong are dark-mode defaults;
+     light-mode overrides live in :root:not(.dark) below. */
+  --glass-bg-default:      rgba(58, 57, 57, 0.40);
+  --glass-bg-strong:       rgba(58, 57, 57, 0.60);
+  --glass-bg-ultra-subtle: rgba(255, 255, 255, 0.04);
+  --glass-blur-sm: 8px;
+  --glass-blur-md: 12px;
+  --glass-blur-lg: 20px;
+
+  /* ---- Ghost border (no-line rule, DESIGN.md) ---- */
+  --color-border-ghost:        rgba(168, 179, 196, 0.12);
+  --color-border-ghost-strong: rgba(168, 179, 196, 0.2);
+
+  /* ---- Glow intensities ---- */
+  --glow-accent-sm: 0 0 15px rgba(0, 122, 255, 0.2);
+  --glow-accent-md: 0 0 20px rgba(0, 122, 255, 0.3);
+  --glow-accent-lg: 0 0 40px rgba(0, 122, 255, 0.4);
+  --glow-accent-xl: 0 0 60px rgba(0, 122, 255, 0.55);
+  --glow-gold:      0 0 20px rgba(255, 179, 0, 0.3);
+  --glow-error:     0 0 20px rgba(147, 0, 10, 0.3);
+  --glow-purple-sm: 0 0 16px rgba(168, 85, 247, 0.2);
+  --glow-purple-md: 0 0 20px rgba(168, 85, 247, 0.3);
+
+  /* ---- Shadow depths ---- */
+  --shadow-sm:          0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-md:          0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-lg:          0 12px 28px rgba(0, 0, 0, 0.24);
+  --shadow-xl:          0 20px 50px rgba(0, 0, 0, 0.4);
+  --shadow-text-subtle: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* ---- Light theme overrides (no .dark class on <html>) ----
+   Glass surfaces need to be translucent WHITE in light mode, not
+   translucent grey-on-grey (which reads muddy over light backgrounds).
+   Light mode is reachable via ThemeService.toggle() during local
+   2-player sessions. */
+:root:not(.dark) {
+  --glass-bg-subtle:           rgba(255, 255, 255, 0.5);
+  --glass-bg-default:          rgba(255, 255, 255, 0.7);
+  --glass-bg-strong:           rgba(255, 255, 255, 0.85);
+  --glass-border:              rgba(0, 0, 0, 0.06);
+  --glass-border-strong:       rgba(0, 0, 0, 0.1);
+  --color-border-ghost:        rgba(0, 0, 0, 0.08);
+  --color-border-ghost-strong: rgba(0, 0, 0, 0.14);
 }
 
 /* =========================================================
