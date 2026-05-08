@@ -5,6 +5,9 @@
        news, blitz (and any 2p/duel call site that hasn't wired the
        `opponent` input yet) fall through to the legacy inline chrome. -->
   @switch (chromeMode()) {
+    @case ('none') {
+      <!-- Host (e.g. <so-question-chrome>) renders its own chrome -->
+    }
     @case ('solo') {
       <gq-chrome-solo
         [qIndex]="qIndex() ?? 1"
