@@ -1,6 +1,17 @@
 # Changelog
 
 All notable changes to StepOvr will be documented in this file.
+## [0.10.0.60] - 2026-05-08
+
+### Fixed — Logo Quiz: missing logo image during the question (regression from v0.10.0.59)
+
+The v0.10.0.59 re-seed left every row with `image_url` NULL at the column level, so `<so-body-logo>` rendered an empty `<img>` during the question. The reveal still worked because it reads `original_image_url` from `question->meta`, not the column.
+
+**Root cause:** Phase 2C (`20260615000006_phase2c_unify_question_ids.sql`) installed an `enforce_question_jsonb_shape` trigger that strips `id`/`category`/`difficulty`/`points`/`source_url`/`image_url`/`difficulty_factors` from the JSONB on every write — those keys live on top-level columns now. The seed script was still only writing `image_url` inside the `question` JSONB, so the trigger stripped it and the column stayed NULL.
+
+- **`backend/scripts/seed-logo-composite-difficulty.ts`** — set `image_url` at the top level of the inserted row (`difficulty` was already top-level). Comment in the seed flags the Phase 2B convention so the next reader doesn't re-introduce the bug.
+- **Production state** — re-seeded all 3,294 logo questions; every row now has a valid `supabase.co` `image_url`. A 500-ELO draw returns Real Madrid, Flamengo, Real Sociedad, Olympique Lyonnais, Scotland NT — same as before, but now with working images.
+
 ## [0.10.0.59] - 2026-05-08
 
 ### Fixed — Logo Quiz difficulty calibration: data-driven popularity + lower ELO floor

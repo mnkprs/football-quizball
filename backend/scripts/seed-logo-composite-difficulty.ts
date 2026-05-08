@@ -298,6 +298,9 @@ async function main() {
           difficulty,
           used: false,
           question_elo: questionElo,
+          // Phase 2B: image_url is a top-level column read by the service.
+          // Must be populated here, not just inside the question JSONB.
+          image_url: imageUrl,
           question: {
             id: randomUUID(),
             question_text: 'Identify this football club from its logo',
