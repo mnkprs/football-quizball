@@ -2,6 +2,17 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.63] - 2026-05-09
+
+### Fixed — Soft keyboard overlap blocked scrolling on input-heavy screens
+
+Tapping into a text input (e.g., 2-Player Local setup, login, online lobby name) inflated the native soft keyboard on top of the page content with no way to scroll it into view. The kickoff button, hint text, and anything in the bottom half of the form were trapped behind the keyboard.
+
+- **`frontend/src/app/layout/shell/shell.css`** — extended `.shell-main`'s `padding-bottom` by `var(--app-kb-height, 0px)` so the actual scroll container (the element with `overflow-y: auto`) grows by the keyboard height when raised. The previous implementation wrote the same variable into `.app-container`'s padding (`app.css:10`), but `.app-container` is *outside* the scroll container — padding it had no effect on what the user could scroll. Same fix mirrored on the `.shell-main--no-bottom-pad` modifier so in-game phases (which hide the bottom-nav) still get keyboard room.
+- `KeyboardLayoutService` already exposes `--app-kb-height` from the Capacitor Keyboard plugin (iOS `keyboardWillShow`, Android `keyboardDidShow`) with a VisualViewport fallback for mobile web. No service changes needed; this PR is the missing CSS consumer on the right element.
+- Behavior: keyboard closed → `--app-kb-height: 0px`, padding unchanged, no visual diff. Keyboard open → scroll area grows by keyboard height, WebKit's auto-scroll-into-view has somewhere to put the focused input, and the user can manually scroll past any overlap.
+- Scope is global (every shell-main route benefits), not just the 2-Player setup that surfaced the bug — the same overlap existed on every input-bearing screen.
+
 ## [0.10.0.62] - 2026-05-09
 
 ### Fixed — Logo Quiz cross-bucket duplicates (Santos FC, PSG, +9 others)
