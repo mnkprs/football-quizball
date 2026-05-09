@@ -2,6 +2,16 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.65] - 2026-05-09
+
+### Edited — Terms of Service and Privacy Policy copy pass
+
+Editorial pass on the legal pages to fix stale dates, internal inconsistencies, and align the docs with what actually ships.
+
+- **`frontend/src/app/features/legal/terms.html`** — bumped `Last updated` to May 2026; removed Battle Royale from the §2 game-modes list (out of scope per `CLAUDE.md` — the existing "Additional game modes may be added" catch-all already covers future expansion); fixed §2 wording from "ensure quality" to "ensure accuracy" so the sentence matches its subject; dropped redundant "GBP" from "£10 GBP" in §12. Added two TODO comments at the top of the content block flagging the personal Gmail contact (replace with domain-based address pre-submission) and the unusually low £10 liability cap for product/legal review.
+- **`frontend/src/app/features/legal/privacy.html`** — bumped `Last updated` to May 2026; trimmed the §2 avatar line to "if provided by Google at sign-in" (removed the upload claim — feature isn't shipping); removed Battle Royale from §2 Game Data; clarified the §2 "Referring URL" line to call out that it only applies when accessing the companion website, not the native app; renamed §4 from "Local Storage and Tracking" to "On-Device Storage" (the listed items — auth session, theme, onboarding flag — aren't tracking); added Google Gemini disclosure to §6 third-party services for parity with Terms §10 (server-side, quiz topic prompts only, no PII). Added a TODO comment at the top of the content block flagging the personal Gmail contact for replacement pre-submission.
+- No code/component changes — copy only.
+
 ## [0.10.0.64] - 2026-05-09
 
 ### Redesigned — Solo Ranked question screen (C1 · Strip chrome)

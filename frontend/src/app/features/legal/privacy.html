@@ -2,7 +2,8 @@
   <app-lobby-header title="Privacy Policy" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <p class="legal-page__updated">Last updated: April 2026</p>
+    <!-- TODO(legal): replace mkaparos95@gmail.com with a domain-based contact (e.g. privacy@stepover.app) before public App Store / Play Store submission. Appears throughout §1, §8, §9, §10, §12. -->
+    <p class="legal-page__updated">Last updated: May 2026</p>
 
     <h2>1. Introduction</h2>
     <p>
@@ -28,7 +29,7 @@
     <ul>
       <li>Email address</li>
       <li>Display name / username (chosen by you)</li>
-      <li>Profile avatar (if provided via Google or uploaded by you)</li>
+      <li>Profile avatar (if provided by Google at sign-in)</li>
       <li>Account creation date and last login date</li>
     </ul>
     <p>
@@ -44,7 +45,7 @@
       <li>ELO rating and ELO history (changes per game)</li>
       <li>Number of games played, questions answered, and correct answers</li>
       <li>Game mode participation and results</li>
-      <li>Match outcomes in multiplayer, duel, and battle royale modes</li>
+      <li>Match outcomes in multiplayer and duel modes</li>
       <li>Daily challenge completion status</li>
     </ul>
 
@@ -57,7 +58,7 @@
       <li>Game modes accessed and session duration</li>
       <li>Button clicks and feature interactions</li>
       <li>Approximate geographic region (country level, derived from IP)</li>
-      <li>Referring URL (if accessed via web)</li>
+      <li>Referring URL (when accessing the companion website rather than the native app)</li>
     </ul>
     <p>
       Firebase Analytics data is collected automatically to improve app quality. You can opt out via your device settings.
@@ -148,7 +149,7 @@
       decision-making that produces legal effects.
     </p>
 
-    <h2>4. Local Storage and Tracking</h2>
+    <h2>4. On-Device Storage</h2>
     <p>
       As a native mobile application, StepOver uses on-device storage to save your preferences and session data:
     </p>
@@ -187,7 +188,9 @@
       <li>
         <strong>Google LLC</strong> — Sign In with Google (OAuth identity provider), Google Play Billing
         (subscription payments), Firebase Analytics (product analytics), Firebase Crashlytics (crash
-        reporting), Firebase Cloud Messaging (push notifications), and Google AdMob (advertising).
+        reporting), Firebase Cloud Messaging (push notifications), Google AdMob (advertising), and
+        Google Gemini (AI-assisted quiz question generation, used server-side; quiz topic prompts only,
+        no personal data is sent to Gemini).
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
       </li>
       <li>
