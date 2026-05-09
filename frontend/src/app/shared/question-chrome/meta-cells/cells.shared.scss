@@ -1,0 +1,42 @@
+/* Shared styles for tonal numeric meta cells. */
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+
+.cell__label {
+  font-family: var(--font-numeric);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.20em;
+  color: var(--color-fg-muted);
+  text-transform: uppercase;
+}
+
+.cell__value {
+  font-family: var(--font-numeric);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.cell__value--fg      { color: var(--color-fg); }
+.cell__value--accent  { color: var(--color-accent); }
+.cell__value--warn    { color: var(--color-warning); }
+.cell__value--success { color: var(--color-success); }
+.cell__value--ember   { color: #FF6B35; }
+
+.cell__sub {
+  font-family: var(--font-numeric);
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  letter-spacing: 0.04em;
+}
+.cell__sub--up   { color: var(--color-success); }
+.cell__sub--down { color: var(--color-error); }

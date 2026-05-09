@@ -160,6 +160,13 @@ export class GameQuestionComponent {
   streak = input<number>(0);
   opponentFlash = input<boolean>(false);
 
+  /**
+   * When true, the host (e.g. <so-question-chrome>) provides its own header
+   * + meta strip + close/report buttons. The shell suppresses its internal
+   * chrome dispatcher and the legacy report footer.
+   */
+  hostsChrome = input<boolean>(false);
+
   // ─── OUTPUTS (public API — unchanged) ─────────────────────────
   answerSubmitted = output<string>();
   optionSelected = output<string>();
@@ -203,7 +210,8 @@ export class GameQuestionComponent {
    * legacy chrome (mayhem/news/blitz, or any 2p/duel call site that
    * hasn't wired the `opponent` input yet).
    */
-  chromeMode = computed<'solo' | 'duel' | '2p' | null>(() => {
+  chromeMode = computed<'solo' | 'duel' | '2p' | 'none' | null>(() => {
+    if (this.hostsChrome()) return 'none';
     const m = this.mode();
     if (m === 'solo') return 'solo';
     if (m === 'duel') {
@@ -297,6 +305,7 @@ export class GameQuestionComponent {
   });
 
   showReportButton = computed(() => {
+    if (this.hostsChrome()) return false;
     return !!this.question() && this.mode() !== 'mayhem' && this.mode() !== 'news';
   });
 

@@ -48,29 +48,23 @@
   </app-screen>
 }
 
-<!-- Non-idle phases — padded shell with canonical back-header -->
-@if (phase() !== 'idle') {
-  <app-screen
-    mode="padded"
-    showBack
-    [backLabel]="lang.t().soloBackBtn"
-    (back)="goHome()"
+<!-- QUESTION phase — full-bleed chrome owns the surface (no <app-screen> wrapper) -->
+@if (phase() === 'question' && currentQuestion()) {
+  <so-question-chrome
+    modeLabel="SOLO RANKED"
+    [difficulty]="chromeDifficulty()"
+    [timer]="timeLeft()"
+    [totalTime]="totalTimeLimit()"
+    [reportDisabled]="reportDisabled()"
+    (closed)="endSession()"
+    (reported)="reportQuestion()"
   >
-    <div screen-title>
-      <div class="text-accent font-black text-2xl">{{ currentElo() }}</div>
-      <div class="text-muted-foreground text-xs">{{ lang.t().profileElo }}</div>
-    </div>
-    <div screen-action>
-      @if (currentStreak() >= 2) {
-        <div class="solo-streak-badge">🔥 {{ currentStreak() }}</div>
-      } @else {
-        <div class="text-foreground font-semibold">{{ correctAnswers() }}/{{ questionsAnswered() }}</div>
-        <div class="text-muted-foreground text-xs">{{ lang.t().soloCorrectCount }}</div>
-      }
-    </div>
+    <so-elo-cell left [elo]="displayElo()" [delta]="eloChange()" />
+    <so-correct-cell right [correct]="correctAnswers()" />
 
-    <ng-container ngProjectAs="[screen-body]">
-    <!-- Tier-up now fires the global TierPromotionOverlay (see app.html). -->
+    @if (currentStreak() >= 2) {
+      <so-streak-badge footerRight [count]="currentStreak()" />
+    }
 
     <!-- XP gain float -->
     @if (lastXpGain(); as xp) {
@@ -82,6 +76,62 @@
       </div>
     }
 
+    <app-game-question
+      mode="solo"
+      [hostsChrome]="true"
+      [question]="questionData()"
+      [timeLeft]="revealing() ? -1 : timeLeft()"
+      [totalTime]="totalTimeLimit()"
+      [showPoints]="false"
+      [submitting]="submitting()"
+      [reportDisabled]="reportDisabled()"
+      [reveal]="revealing()"
+      [revealResult]="revealResultData()"
+      [streak]="currentStreak()"
+      (answerSubmitted)="submitAnswer($event)"
+      (optionSelected)="submitAnswer($event)"
+      (holAnswered)="submitAnswer($event)"
+      (reportClicked)="reportQuestion()"
+      (nextClicked)="nextQuestion()"
+      (closeClicked)="endSession()"
+    />
+    @if (revealing()) {
+      <app-primary-btn
+        variant="ghost"
+        size="md"
+        fullWidth
+        [disabled]="loading()"
+        (pressed)="endSession()"
+      >
+        {{ loading() ? '...' : lang.t().soloEnd }}
+      </app-primary-btn>
+    }
+    @if (error()) {
+      <p class="text-loss text-sm mt-2 text-center">{{ error() }}</p>
+    }
+  </so-question-chrome>
+}
+
+<!-- Non-idle, non-question phases — padded shell with canonical back-header -->
+@if (phase() !== 'idle' && phase() !== 'question') {
+  <app-screen
+    mode="padded"
+    showBack
+    [backLabel]="lang.t().soloBackBtn"
+    (back)="goHome()"
+  >
+    <div screen-title>
+      <div class="text-accent font-black text-2xl">{{ currentElo() }}</div>
+      <div class="text-muted-foreground text-xs">{{ lang.t().profileElo }}</div>
+    </div>
+    <div screen-action>
+      <div class="text-foreground font-semibold">{{ correctAnswers() }}/{{ questionsAnswered() }}</div>
+      <div class="text-muted-foreground text-xs">{{ lang.t().soloCorrectCount }}</div>
+    </div>
+
+    <ng-container ngProjectAs="[screen-body]">
+    <!-- Tier-up now fires the global TierPromotionOverlay (see app.html). -->
+
     <!-- LOADING QUESTION phase -->
     @if (phase() === 'loading-question') {
       <div class="flex-1 flex items-center justify-center" role="status" aria-label="Loading">
@@ -89,42 +139,6 @@
           <img src="/stepover-logo-white-bg.png" alt="" class="w-12 h-12 object-contain" width="48" height="48" />
         </div>
       </div>
-    }
-
-    <!-- QUESTION phase (includes in-place reveal) -->
-    @if (phase() === 'question' && currentQuestion()) {
-      <app-game-question
-        mode="solo"
-        [question]="questionData()"
-        [timeLeft]="revealing() ? -1 : timeLeft()"
-        [totalTime]="totalTimeLimit()"
-        [showPoints]="false"
-        [submitting]="submitting()"
-        [reportDisabled]="reportDisabled()"
-        [reveal]="revealing()"
-        [revealResult]="revealResultData()"
-        [streak]="currentStreak()"
-        (answerSubmitted)="submitAnswer($event)"
-        (optionSelected)="submitAnswer($event)"
-        (holAnswered)="submitAnswer($event)"
-        (reportClicked)="reportQuestion()"
-        (nextClicked)="nextQuestion()"
-        (closeClicked)="endSession()"
-      />
-      @if (revealing()) {
-        <app-primary-btn
-          variant="ghost"
-          size="md"
-          fullWidth
-          [disabled]="loading()"
-          (pressed)="endSession()"
-        >
-          {{ loading() ? '...' : lang.t().soloEnd }}
-        </app-primary-btn>
-      }
-      @if (error()) {
-        <p class="text-loss text-sm mt-2 text-center">{{ error() }}</p>
-      }
     }
 
     <!-- FINISHED phase -->

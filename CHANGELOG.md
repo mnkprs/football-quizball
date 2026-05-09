@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.64] - 2026-05-09
+
+### Redesigned — Solo Ranked question screen (C1 · Strip chrome)
+
+Wired the new shared `<so-question-chrome>` family from the StepOver design system into Solo Ranked. Three-column meta strip (ELO + session delta · TIME · CORRECT) sits under a slim header (close · `SOLO RANKED` eyebrow · report). Difficulty pill + streak badge live in a footer row beneath the strip.
+
+- **`frontend/src/app/shared/question-chrome/`** — new shared family: `<so-question-chrome>`, `<so-meta-strip>`, `<so-elo-cell>`, `<so-correct-cell>`, `<so-score-cell>`, `<so-player-cell>`, `<so-avatar-score-cell>`, `<so-stat-cell>`, `<so-difficulty-pill>`, `<so-streak-badge>`. Mode-agnostic; modes compose by projecting cells into `[left]`/`[right]`/`[footerLeft]`/`[footerRight]` slots. EXPERT difficulty collapses to HARD (red treatment, matching legacy escalation). Project's `--font-display` is Alfa Slab One; design's display-font role mapped to `--font-numeric` (Space Grotesk) so timer/scores render with the intended typography.
+- **`frontend/src/app/shared/game-question/game-question.ts` + `.html`** — added `[hostsChrome]` input that suppresses the internal chrome dispatcher (`chromeMode()` returns `'none'`) and the legacy `<gq-report-footer>`, letting hosts that wrap the shell with the new chrome avoid double-rendering.
+- **`frontend/src/app/features/solo/solo.ts` + `.html`** — Solo's question phase now bypasses `<app-screen>` and renders `<so-question-chrome>` at the top level, projecting `<so-elo-cell>` (animated `displayElo()` with cumulative `eloChange()` session delta) and `<so-correct-cell>` (`correctAnswers()`) into the meta strip, plus `<so-streak-badge>` when streak ≥ 2. Close → `endSession()`, report → `reportQuestion()`. Loading and finished phases keep the existing padded screen wrapper. Added `chromeDifficulty` computed to map the API's `EASY|MEDIUM|HARD|EXPERT` onto the chrome's narrower `Difficulty` union.
+- All required tokens (`--color-bg`, `--color-surface-low`, `--color-fg`, `--color-fg-muted`, `--color-accent`, `--color-success`, `--color-error`, `--color-warning`, `--font-body`, `--font-numeric`, `--radius-lg`) already exist in `styles/tokens.css` — no token changes.
+- Duel, 2-Player, and the two Logo Quiz modes still use their existing chrome — they will be migrated in follow-up PRs per the design spec ship order.
+
 ## [0.10.0.63] - 2026-05-09
 
 ### Fixed — Soft keyboard overlap blocked scrolling on input-heavy screens

@@ -6,6 +6,13 @@ import { GameQuestionComponent, QuestionData, RevealResult } from '../../shared/
 import { ScreenComponent } from '../../shared/screen/screen';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
+import {
+  QuestionChromeComponent,
+  EloCellComponent,
+  CorrectCellComponent,
+  StreakBadgeComponent,
+  type Difficulty,
+} from '../../shared/question-chrome';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { ProService } from '../../core/pro.service';
@@ -29,7 +36,21 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
   selector: 'app-solo',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, GameQuestionComponent, ScreenComponent, LobbyHeaderComponent, PrimaryBtnComponent, DecimalPipe, UpperCasePipe, NgOptimizedImage],
+  imports: [
+    FormsModule,
+    RouterLink,
+    GameQuestionComponent,
+    ScreenComponent,
+    LobbyHeaderComponent,
+    PrimaryBtnComponent,
+    DecimalPipe,
+    UpperCasePipe,
+    NgOptimizedImage,
+    QuestionChromeComponent,
+    EloCellComponent,
+    CorrectCellComponent,
+    StreakBadgeComponent,
+  ],
   host: { class: 'solo-host' },
   templateUrl: './solo.html',
   styleUrl: './solo.css',
@@ -141,6 +162,19 @@ export class SoloComponent implements OnDestroy {
     if (change === 0) return 'Held your ground.';
     if (streak >= 5) return 'Rough session, but that streak was fire.';
     return 'Tough questions. Come back stronger.';
+  });
+
+  /**
+   * Difficulty mapped onto the new chrome's narrower union (EASY/MEDIUM/HARD).
+   * EXPERT collapses to HARD — same red treatment, matches the visual
+   * escalation the legacy chrome already uses.
+   */
+  chromeDifficulty = computed<Difficulty | null>(() => {
+    const d = (this.currentQuestion()?.difficulty ?? '').toUpperCase();
+    if (d === 'EASY') return 'EASY';
+    if (d === 'MEDIUM') return 'MEDIUM';
+    if (d === 'HARD' || d === 'EXPERT') return 'HARD';
+    return null;
   });
 
   questionData = computed<QuestionData | null>(() => {
