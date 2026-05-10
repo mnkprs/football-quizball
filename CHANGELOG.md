@@ -2,6 +2,40 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.66] - 2026-05-10
+
+### Fixed — Apple IAP sandbox validation now succeeds end-to-end
+
+Lifetime purchase flow validated against an Apple sandbox tester on a physical device. Three blockers fixed and the success modal now appears reliably after purchase or restore.
+
+- **`backend/nest-cli.json`** — added `subscription/apple-certs/*.cer` to the asset copy list. Without this, `AppleRootCA-G3.cer` was never copied into `dist/`, so JWS signature verification crashed with `ENOENT` and `/api/subscription/validate-receipt` returned 400 for every purchase.
+- **`backend/src/subscription/iap-validation.service.ts`** — added `validateAppleTransactionId()` that fetches the signed JWS server-side via `AppStoreServerAPIClient.getTransactionInfo(transactionId)`, then runs it through the existing JWS verifier. `cordova-plugin-purchase` v13 on iOS does not expose a StoreKit 2 JWS in any readable transaction field, so the canonical Apple-recommended pattern is to send `transactionId` and look up the signed transaction server-side. Config-shaped failures (missing `APPLE_IAP_*` env vars) are now logged at `error` distinct from API-shaped failures (`warn`) so on-call doesn't waste time chasing Apple when the env vars are wrong.
+- **`backend/src/subscription/subscription.controller.ts`** — `/api/subscription/validate-receipt` now accepts either `receipt` (Android purchaseToken or iOS legacy receipt) or `transactionId` (iOS preferred path). Diagnostic log gated to `NODE_ENV !== 'production'`.
+- **`frontend/src/app/core/iap.service.ts`** — for iOS, send `transactionId` instead of trying to extract a non-existent receipt from `transaction.nativePurchase` / `parentReceipt`. Fixed a race where `purchase()` resolved before the backend was even hit, leaving the upgrade modal stuck in `idle` because `pro.isPro()` was still `false`. Added a `pendingApproval` deferred keyed by productId that `purchase()` awaits until `onApproved`'s receipt validation completes. Sandbox edge case: re-buying an already-owned non-consumable does NOT re-fire `approved`, so we short-circuit on `pro.refreshStatus()` after `store.order()` resolves. Re-entrancy guard rejects a second concurrent `purchase()` for the same product. Timeout id is now stored on the deferred and `clearTimeout`'d on success/cancel/short-circuit so we don't leak closures for 60s.
+
+### Removed — Monthly subscription IAP
+
+Dropped the `stepovr_pro_monthly` recurring subscription. STEPOVR Pro is now a single one-time lifetime purchase at the IAP layer. Rationale: casual / episodic session app (2–10 min sessions, fixture-driven bursts) fights subscription retention; simpler paywall converts higher; no ongoing churn / refund / renewal-disclosure surface; no real subscribers to migrate (pre-launch).
+
+- **`frontend/src/app/core/iap.service.ts`** — removed `PRODUCT_MONTHLY` constant, removed the monthly entry from `store.register([…])`, removed `purchaseMonthly()` method, removed the monthly mapping from `refreshProducts()`. Added a `TODO(pricing)` comment near `PRODUCT_LIFETIME` flagging the planned bump to $19.99 baseline with a $14.99 launch-window promo.
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.ts`** — removed the `selectedPlan` signal, `selectPlan()` method, `monthlyProduct` signal, and the `'monthly'` branch in `subscribe()` and the price/CTA getters. Analytics events now hard-code `plan: 'lifetime'`.
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.html`** — removed the dual-plan radio group; lifetime now renders as a single non-selectable "best value" card (`plan--solo`). Restore Purchase / Maybe later footer links preserved.
+- **App Store Connect + Play Console:** the `stepovr_pro_monthly` product records are intentionally left **in place** (no real subscribers, no risk). Mark them as "Removed from Sale" (ASC) / "Inactive" (Play Console) **before App Store / Play Store submission** to avoid reviewer questions about a purchase path that no longer exists in the app.
+
+### Changed — Compact local backend logs
+
+Default `nestjs-pino` output was multi-line `{req: {...}, res: {...}}` per HTTP request, plus an empty "incoming request" line for every call — the terminal filled too fast to track recent activity during dev.
+
+- **`backend/src/app.module.ts`** — `pino-pretty` dev transport now uses `singleLine: true`, `translateTime: 'HH:MM:ss'`, and ignores `pid,hostname,context,req,res,responseTime,reqId`. HTTP completion lines formatted via nestjs-pino's `customSuccessMessage` / `customErrorMessage` (`POST /api/foo 200 (43ms)`). Production default `LOG_LEVEL` raised from `error` to `info` so boot-state lines stay visible without the level-hack workaround below.
+- **`backend/src/push/push.service.ts`** — Firebase Admin SDK init no longer logs at `error` level (was a deliberate hack to bypass the prod `LOG_LEVEL=error` filter so the boot-state line was visible on Railway). Now logs at `log` level — clean output locally, and prod sees it because `LOG_LEVEL` is now `info`.
+
+### Changed — Upgrade modal success state matches pre-purchase rail
+
+Post-purchase "Welcome to the Arena" success state now renders the same `contextFeatures` rail as the pre-purchase view — same labels, same gold highlight, same SVG checkmark, same 2-column grid, same context-aware item count (4 in duel/battle-royale, 6 in default). Stagger-in animation preserved.
+
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.html`** — replaced the hardcoded 9-item `<ul class="success-features">` with a `@for` over `contextFeatures`.
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.css`** — replaced the `.success-features` / `.success-feature` rules with a `.feature-rail--success` modifier that applies the `check-in` animation to feature children.
+
 ## [0.10.0.65] - 2026-05-09
 
 ### Edited — Terms of Service and Privacy Policy copy pass

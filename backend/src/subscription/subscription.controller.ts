@@ -36,22 +36,38 @@ export class SubscriptionController {
   @UseGuards(AuthGuard)
   async validateReceipt(
     @Req() req: any,
-    @Body() body: { platform: 'ios' | 'android'; receipt: string; productId: string },
+    @Body() body: { platform: 'ios' | 'android'; receipt?: string; transactionId?: string; productId: string },
   ) {
-    const { platform, receipt, productId } = body;
+    const { platform, receipt, transactionId, productId } = body;
 
-    if (!platform || !receipt || !productId) {
-      throw new HttpException('Missing required fields: platform, receipt, productId', HttpStatus.BAD_REQUEST);
+    if (!platform || !productId || (!receipt && !transactionId)) {
+      throw new HttpException(
+        'Missing required fields: platform, productId, and one of receipt|transactionId',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     if (platform !== 'ios' && platform !== 'android') {
       throw new HttpException('Platform must be ios or android', HttpStatus.BAD_REQUEST);
     }
 
+    if (process.env['NODE_ENV'] !== 'production') {
+      this.logger.log(
+        `validate-receipt diag: platform=${platform} productId=${productId} hasReceipt=${!!receipt} hasTxId=${!!transactionId}`,
+      );
+    }
+
     let result;
     if (platform === 'ios') {
-      result = await this.iapValidationService.validateAppleReceipt(receipt, productId);
+      if (transactionId) {
+        result = await this.iapValidationService.validateAppleTransactionId(transactionId, productId);
+      } else {
+        result = await this.iapValidationService.validateAppleReceipt(receipt!, productId);
+      }
     } else {
+      if (!receipt) {
+        throw new HttpException('Android requires receipt (purchaseToken)', HttpStatus.BAD_REQUEST);
+      }
       result = await this.iapValidationService.validateGoogleReceipt(receipt, productId);
     }
 
