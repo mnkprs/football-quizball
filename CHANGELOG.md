@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.67] - 2026-05-11
+
+### Fixed — Online 1v1 waiting screen + invite-code lifecycle
+
+Three coupled fixes so the host-side invite flow no longer strands users.
+
+- **`frontend/src/app/features/online-game/online-play.html`** — waiting state now renders the shared `<app-lobby-header>` instead of a hand-rolled fullscreen overlay with a `fixed top-4 left-4` back button. The screen scrolls inside the normal page chrome (safe-area inset honoured) so the top-nav region is respected, matching the ready-up and game screens.
+- **`frontend/src/app/features/online-game/online-lobby.{html,ts,css}`** — each `online-active-game` row whose status is `waiting` + host-owned now ships with an X delete button. Clicking it abandons the game (stopPropagation guards the parent `resumeGame` click), optimistically removes the row, and shows a transient toast. The waiting card now shows `Code: ABC123` instead of a meaningless `Score: 0 – 0` while no opponent has joined.
+- **`frontend/src/app/features/online-game/online-play.{ts,html}`** — waiting state gains its own "Delete code" affordance that calls `store.abandonGame()` and routes back to the lobby. Avoids the cul-de-sac where a user with a stale code wanted to generate a new one.
+- **`backend/src/online-game/online-game.service.ts`** — `createGame()` now asserts no open invite via `assertNoActiveInviteCode()` (waiting + own + no guest). Returns `MAX_ACTIVE_INVITE_CODES` so the lobby surfaces a clear "delete it first" message instead of letting hosts spawn N orphan codes. Pro and free tiers both capped at one open invite — this is a UX rule, not a revenue gate.
+- **`frontend/src/app/features/online-game/online-lobby.ts`** — `mapError()` translates the new `MAX_ACTIVE_INVITE_CODES` error code to a human-readable message.
+
 ## [0.10.0.66] - 2026-05-10
 
 ### Fixed — Apple IAP sandbox validation now succeeds end-to-end
