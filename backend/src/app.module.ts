@@ -77,12 +77,23 @@ import { PushModule } from './push/push.module';
     }),
     LoggerModule.forRoot({
       pinoHttp: {
-        level: process.env['LOG_LEVEL'] ?? (process.env['NODE_ENV'] === 'production' ? 'error' : 'debug'),
+        level: process.env['LOG_LEVEL'] ?? (process.env['NODE_ENV'] === 'production' ? 'info' : 'debug'),
         transport: process.env['NODE_ENV'] !== 'production'
-          ? { target: 'pino-pretty', options: { colorize: true } }
+          ? {
+              target: 'pino-pretty',
+              options: {
+                colorize: true,
+                singleLine: true,
+                translateTime: 'HH:MM:ss',
+                ignore: 'pid,hostname,context,req,res,responseTime,reqId',
+              },
+            }
           : undefined,
         autoLogging: { ignore: (req: any) => req.url === '/api/health' },
         redact: ['req.headers.authorization'],
+        customSuccessMessage: (req: any, res: any, responseTime: number) =>
+          `${req.method} ${req.url} ${res.statusCode} (${Math.round(responseTime)}ms)`,
+        customErrorMessage: (req: any, res: any) => `${req.method} ${req.url} ${res.statusCode}`,
       },
     }),
     SupabaseModule,

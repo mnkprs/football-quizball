@@ -3,7 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import * as jose from 'jose';
 import { google } from 'googleapis';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
-import type { JWSTransactionDecodedPayload } from '@apple/app-store-server-library';
+import {
+  AppStoreServerAPIClient,
+  Environment as AppleEnvironment,
+  type JWSTransactionDecodedPayload,
+} from '@apple/app-store-server-library';
 
 export interface IapValidationResult {
   valid: boolean;
@@ -34,6 +38,7 @@ export class IapValidationService {
   private readonly appleBundleId: string;
   private readonly googleServiceAccountKey: string;
   private readonly isProduction: boolean;
+  private appleApiClient: AppStoreServerAPIClient | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -45,6 +50,69 @@ export class IapValidationService {
     this.appleBundleId = this.configService.get<string>('APPLE_BUNDLE_ID') ?? 'com.stepovr.app';
     this.googleServiceAccountKey = this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY') ?? '';
     this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
+  }
+
+  /**
+   * Lazy App Store Server API client. Local dev hits SANDBOX; prod hits PRODUCTION.
+   * The cordova-plugin-purchase v13 plugin on iOS does not surface the StoreKit 2
+   * JWS in any field we can read, so we fetch it server-side by transactionId.
+   */
+  private getAppleApiClient(): AppStoreServerAPIClient {
+    if (this.appleApiClient) return this.appleApiClient;
+    if (!this.applePrivateKey || !this.appleKeyId || !this.appleIssuerId) {
+      throw new Error(
+        'Apple IAP credentials missing — set APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID, APPLE_IAP_PRIVATE_KEY',
+      );
+    }
+    const env = this.isProduction ? AppleEnvironment.PRODUCTION : AppleEnvironment.SANDBOX;
+    this.appleApiClient = new AppStoreServerAPIClient(
+      this.applePrivateKey,
+      this.appleKeyId,
+      this.appleIssuerId,
+      this.appleBundleId,
+      env,
+    );
+    return this.appleApiClient;
+  }
+
+  /**
+   * Validate an Apple purchase by transactionId — fetches the signed JWS via
+   * the App Store Server API, then runs it through the same JWS verification
+   * path used for client-supplied receipts.
+   *
+   * In sandbox, Apple sometimes returns 404 for transactions that were just
+   * made; the client should retry briefly. We surface that as an invalid
+   * result rather than throwing so the existing error path applies.
+   */
+  async validateAppleTransactionId(
+    transactionId: string,
+    expectedProductId: string,
+  ): Promise<IapValidationResult> {
+    // Surface a config-shaped failure differently from an API-shaped failure
+    // so on-call doesn't waste time chasing Apple when the env vars are wrong.
+    let client: AppStoreServerAPIClient;
+    try {
+      client = this.getAppleApiClient();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Apple IAP misconfigured (cannot construct API client): ${msg}`);
+      return this.invalidResult(expectedProductId);
+    }
+
+    let signedTransaction: string;
+    try {
+      const response = await client.getTransactionInfo(transactionId);
+      signedTransaction = response.signedTransactionInfo ?? '';
+      if (!signedTransaction) {
+        this.logger.warn(`Apple transactionInfo missing signedTransactionInfo for tx=${transactionId}`);
+        return this.invalidResult(expectedProductId);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Apple getTransactionInfo failed for tx=${transactionId}: ${msg}`);
+      return this.invalidResult(expectedProductId);
+    }
+    return this.validateAppleReceipt(signedTransaction, expectedProductId);
   }
 
   // ─── Apple App Store Server API v2 ──────────────────────────────────

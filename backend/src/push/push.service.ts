@@ -48,10 +48,7 @@ export class PushService implements OnModuleInit {
       const credentials = JSON.parse(raw);
       admin.initializeApp({ credential: admin.credential.cert(credentials) });
       this.fcmReady = true;
-      // Logged at error level (despite being a success) so the boot-state
-      // line is always visible on Railway under the default LOG_LEVEL=error.
-      // Lets us answer "did push come up cleanly?" without bouncing log level.
-      this.logger.error('[PushService] Firebase Admin SDK initialized');
+      this.logger.log('[PushService] Firebase Admin SDK initialized');
     } catch (err) {
       this.logger.error(
         `[PushService] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON: ${(err as Error).message}. ` +

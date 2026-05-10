@@ -5,7 +5,8 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "assets": [
-      { "include": "questions/classifiers/canonical-entities.cleaned.json", "outDir": "dist" }
+      { "include": "questions/classifiers/canonical-entities.cleaned.json", "outDir": "dist" },
+      { "include": "subscription/apple-certs/*.cer", "outDir": "dist" }
     ],
     "watchAssets": true
   }

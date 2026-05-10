@@ -82,6 +82,12 @@
       "sourceType": "github",
       "computedHash": "f8ce420b3c78b90707704122264da76514c793ac0e12fb9540ace68d257c231c"
     },
+    "modern-css": {
+      "source": "paulirish/dotfiles",
+      "sourceType": "github",
+      "skillPath": "agents/skills/modern-css/SKILL.md",
+      "computedHash": "04b1fd69e3c088949827e7c2af748402b2b7f798fc8742e9a7315ed506b161cc"
+    },
     "normalize": {
       "source": "pbakaus/impeccable",
       "sourceType": "github",

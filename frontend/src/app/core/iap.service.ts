@@ -25,7 +25,10 @@ export interface IAPProduct {
   type: 'subscription' | 'non-consumable';
 }
 
-const PRODUCT_MONTHLY = 'stepovr_pro_monthly';
+// TODO(pricing): Bump baseline lifetime to $19.99 with a $14.99 limited-time
+// "launch offer" promo for the first ~30 days post-launch. Currently $14.99
+// in ASC + Play Console — update both stores before submission and add
+// countdown messaging in the upgrade modal.
 const PRODUCT_LIFETIME = 'stepovr_pro_lifetime';
 
 @Injectable({ providedIn: 'root' })
@@ -39,6 +42,15 @@ export class IapService {
   readonly initialized = signal(false);
 
   private store: any = null;
+
+  // Deferred promises keyed by productId so `purchase()` can wait for
+  // receipt validation to complete (it runs in an event-listener callback
+  // that is NOT awaited by `store.order()`). Holding the timeout id lets us
+  // cancel it on the success/cancel path so we don't leak closures for 60s.
+  private pendingApproval = new Map<
+    string,
+    { resolve: () => void; reject: (e: unknown) => void; timer: ReturnType<typeof setTimeout> }
+  >();
 
   // Auth header is attached by `auth-token.interceptor` for every request to
   // `environment.apiUrl` — never build one manually here.
@@ -72,11 +84,6 @@ export class IapService {
     // Register products
     store.register([
       {
-        id: PRODUCT_MONTHLY,
-        type: CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-        platform,
-      },
-      {
         id: PRODUCT_LIFETIME,
         type: CdvPurchase.ProductType.NON_CONSUMABLE,
         platform,
@@ -100,11 +107,6 @@ export class IapService {
   /** Returns the current product list (call after initialize). */
   getProducts(): IAPProduct[] {
     return this.products();
-  }
-
-  /** Trigger native monthly subscription purchase. */
-  async purchaseMonthly(): Promise<void> {
-    await this.purchase(PRODUCT_MONTHLY);
   }
 
   /** Trigger native lifetime purchase. */
@@ -139,10 +141,52 @@ export class IapService {
       return;
     }
 
+    // Re-entrancy guard: if a purchase for this product is already in flight,
+    // refuse to start a second one. The UI gates this via the `purchasing`
+    // signal, but we don't want correctness depending on the UI alone.
+    if (this.pendingApproval.has(productId)) {
+      console.warn(`IapService: purchase for ${productId} already in flight`);
+      return;
+    }
+
     this.purchasing.set(true);
+
+    const approval = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.pendingApproval.delete(productId)) {
+          reject(new Error('Receipt validation timed out'));
+        }
+      }, 60_000);
+      this.pendingApproval.set(productId, { resolve, reject, timer });
+    });
+
+    const clearPending = () => {
+      const pending = this.pendingApproval.get(productId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        this.pendingApproval.delete(productId);
+      }
+    };
+
     try {
       await this.store.order(offer);
+      // store.order() resolves when Apple/Google confirms — but receipt
+      // validation runs in the `approved` event listener afterwards, so we
+      // must wait for that to flip is_pro before returning to the caller.
+      //
+      // Sandbox edge case: re-buying an already-owned non-consumable
+      // (Apple's "already purchased — download for free" flow) does NOT
+      // fire `approved` again because the transaction is already finished.
+      // In that case the user is already pro server-side, so we short-circuit
+      // before hitting the 60s approval timeout.
+      await this.pro.refreshStatus();
+      if (this.pro.isPro()) {
+        clearPending();
+        return;
+      }
+      await approval;
     } catch (err: any) {
+      clearPending();
       // User-cancelled purchase is not an error
       if (err?.code === CdvPurchase.ErrorCode.PAYMENT_CANCELLED) {
         return;
@@ -161,16 +205,47 @@ export class IapService {
    * user could pay successfully but still hit "Pro required" gates.
    */
   private async onApproved(transaction: any): Promise<void> {
+    let productId;
     try {
       const platform = transaction.platform === CdvPurchase.Platform.APPLE_APPSTORE ? 'ios' : 'android';
-      const receipt = transaction.transactionReceipt ?? transaction.purchaseToken ?? '';
-      const productId = transaction.products?.[0]?.id ?? transaction.productId ?? '';
+
+      const native = transaction.nativePurchase ?? {};
+      const parent = transaction.parentReceipt ?? {};
+
+      productId =
+        transaction.products?.[0]?.id ??
+        native.productId ??
+        transaction.productId ??
+        '';
+
+      // iOS: cordova-plugin-purchase v13 does not expose the StoreKit 2 JWS
+      // anywhere readable, so we send `transactionId` and the backend looks
+      // up the signed transaction via Apple's App Store Server API.
+      // Android: send the purchaseToken (Google Play receipt).
+      let body: { platform: 'ios' | 'android'; productId: string; transactionId?: string; receipt?: string };
+      if (platform === 'ios') {
+        const transactionId = transaction.transactionId ?? native.transactionId ?? '';
+        body = { platform, productId, transactionId };
+      } else {
+        const purchaseToken =
+          native.purchaseToken ??
+          parent.nativeData?.purchaseToken ??
+          transaction.purchaseToken ??
+          '';
+        body = { platform, productId, receipt: purchaseToken };
+      }
+
+      console.log('IapService.onApproved tx shape:', {
+        platform,
+        productId,
+        body: { ...body, receipt: body.receipt ? `<${body.receipt.length} chars>` : undefined },
+        nativeKeys: Object.keys(native),
+        parentKeys: Object.keys(parent),
+        txKeys: Object.keys(transaction),
+      });
 
       await firstValueFrom(
-        this.http.post(
-          `${this.base}/validate-receipt`,
-          { platform, receipt, productId },
-        ),
+        this.http.post(`${this.base}/validate-receipt`, body),
       );
 
       // Backend has flipped is_pro — pull the new status before the store
@@ -179,8 +254,22 @@ export class IapService {
 
       // Verification succeeded — tell the store to finish
       transaction.verify();
+
+      // Unblock any caller of purchase() that's awaiting receipt validation.
+      const pending = this.pendingApproval.get(productId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        this.pendingApproval.delete(productId);
+        pending.resolve();
+      }
     } catch (err) {
       console.error('IapService: receipt validation failed', err);
+      const pending = this.pendingApproval.get(productId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        this.pendingApproval.delete(productId);
+        pending.reject(err);
+      }
       // The transaction stays in approved state — will retry on next app
       // open. ProService's foreground refresh also picks up the flip if
       // refreshStatus() failed transiently here.
@@ -199,20 +288,6 @@ export class IapService {
     if (!this.store) return;
 
     const mapped: IAPProduct[] = [];
-
-    const monthly = this.store.get(PRODUCT_MONTHLY);
-    if (monthly) {
-      const pricing = monthly.pricing;
-      mapped.push({
-        id: PRODUCT_MONTHLY,
-        title: monthly.title || 'STEPOVR Pro Monthly',
-        description: monthly.description || 'Monthly subscription',
-        price: pricing?.price || '$3.99',
-        priceMicros: pricing?.priceMicros || 3990000,
-        currency: pricing?.currency || 'USD',
-        type: 'subscription',
-      });
-    }
 
     const lifetime = this.store.get(PRODUCT_LIFETIME);
     if (lifetime) {

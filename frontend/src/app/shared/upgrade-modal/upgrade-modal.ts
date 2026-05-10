@@ -23,12 +23,10 @@ export class UpgradeModalComponent implements OnInit {
   private auth = inject(AuthService);
   private authModal = inject(AuthModalService);
 
-  selectedPlan = signal<'monthly' | 'lifetime'>('lifetime');
   state = signal<'idle' | 'loading' | 'purchasing' | 'success' | 'error'>('loading');
   errorMessage = signal('');
 
   /** Localized product info from the native store. */
-  monthlyProduct = signal<IAPProduct | null>(null);
   lifetimeProduct = signal<IAPProduct | null>(null);
 
   ngOnInit(): void {
@@ -42,7 +40,6 @@ export class UpgradeModalComponent implements OnInit {
         await this.iap.initialize();
       }
       const products = this.iap.getProducts();
-      this.monthlyProduct.set(products.find(p => p.id === 'stepovr_pro_monthly') ?? null);
       this.lifetimeProduct.set(products.find(p => p.id === 'stepovr_pro_lifetime') ?? null);
       this.state.set('idle');
     } catch {
@@ -52,28 +49,13 @@ export class UpgradeModalComponent implements OnInit {
     this.analytics.track('paywall_viewed', { context: this.pro.triggerContext() });
   }
 
-  selectPlan(plan: 'monthly' | 'lifetime'): void {
-    this.selectedPlan.set(plan);
-  }
-
   get selectedPrice(): string {
-    switch (this.selectedPlan()) {
-      case 'monthly': return this.monthlyProduct()?.price ?? '$3.99/mo';
-      case 'lifetime': return this.lifetimeProduct()?.price ?? '$14.99';
-    }
+    return this.lifetimeProduct()?.price ?? '$14.99';
   }
 
   get selectedCtaLabel(): string {
-    switch (this.selectedPlan()) {
-      case 'monthly': {
-        const price = this.monthlyProduct()?.price ?? '$3.99';
-        return `Continue — ${price}/mo`;
-      }
-      case 'lifetime': {
-        const price = this.lifetimeProduct()?.price ?? '$14.99';
-        return `Continue — ${price}`;
-      }
-    }
+    const price = this.lifetimeProduct()?.price ?? '$14.99';
+    return `Continue — ${price}`;
   }
 
   async subscribe(): Promise<void> {
@@ -87,16 +69,13 @@ export class UpgradeModalComponent implements OnInit {
     this.errorMessage.set('');
 
     try {
-      this.analytics.track('paywall_purchase_started', { plan: this.selectedPlan() });
-      switch (this.selectedPlan()) {
-        case 'monthly': await this.iap.purchaseMonthly(); break;
-        case 'lifetime': await this.iap.purchaseLifetime(); break;
-      }
+      this.analytics.track('paywall_purchase_started', { plan: 'lifetime' });
+      await this.iap.purchaseLifetime();
       // Refresh pro status from backend
       await this.pro.loadStatus();
 
       if (this.pro.isPro()) {
-        this.analytics.track('paywall_purchase_completed', { plan: this.selectedPlan() });
+        this.analytics.track('paywall_purchase_completed', { plan: 'lifetime' });
         this.state.set('success');
       } else {
         // Purchase was likely cancelled (no error, not pro)
