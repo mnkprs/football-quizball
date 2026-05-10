@@ -237,6 +237,7 @@ export class OnlineGameService {
     dto: CreateOnlineGameDto,
   ): Promise<OnlinePublicView> {
     await this.assertUnderCap(userId);
+    await this.assertNoActiveInviteCode(userId);
 
     // Generate unique invite code
     let inviteCode = generateInviteCode();
@@ -1267,6 +1268,30 @@ export class OnlineGameService {
     const { count, isPro, max } = await this.getGameCount(userId);
     if (!isPro && max > 0 && count >= max) {
       throw new BadRequestException({ message: 'MAX_ONLINE_GAMES_REACHED' });
+    }
+  }
+
+  /**
+   * Enforce one open invite code per user. A "waiting" online game owned by
+   * the user is an outstanding invite — they must close it (abandon) before
+   * generating another. Applies to Pro and free tiers alike.
+   */
+  private async assertNoActiveInviteCode(userId: string): Promise<void> {
+    const { count, error } = await this.supabaseService.client
+      .from('online_games')
+      .select('id', { count: 'exact', head: true })
+      .eq('host_id', userId)
+      .eq('status', 'waiting')
+      .is('guest_id', null);
+
+    if (error) {
+      this.logger.warn(
+        `[assertNoActiveInviteCode] count failed: ${error.message}`,
+      );
+      return;
+    }
+    if ((count ?? 0) > 0) {
+      throw new BadRequestException({ message: 'MAX_ACTIVE_INVITE_CODES' });
     }
   }
 

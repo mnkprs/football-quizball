@@ -30,6 +30,8 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
   answer = signal('');
   top5Answer = signal('');
   wrongFeedback = signal(false);
+  /** Set while a Delete-Code request is in flight from the waiting screen. */
+  deletingCode = signal(false);
 
   /** Whether current user is ready (derives from host/guest role + view flags) */
   imReady = computed(() => {
@@ -153,5 +155,21 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
   async abandon(): Promise<void> {
     await this.store.abandonGame();
     this.router.navigate(['/online-game']);
+  }
+
+  /**
+   * Delete the open invite code from the waiting screen. Mirrors the lobby's
+   * delete-code affordance — abandons the host's own outstanding game and
+   * routes back to the lobby so the user can immediately create a new one.
+   */
+  async deleteCode(): Promise<void> {
+    if (this.deletingCode()) return;
+    this.deletingCode.set(true);
+    try {
+      await this.store.abandonGame();
+      this.router.navigate(['/online-game']);
+    } finally {
+      this.deletingCode.set(false);
+    }
   }
 }
