@@ -29,7 +29,8 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <div class="so-bc__card">
+    <div class="so-bc__card"
+         [attr.data-correct]="reveal() && revealResult()?.correct ? 'true' : null">
       <h2 class="so-bc__text">{{ question().question_text }}</h2>
     </div>
 

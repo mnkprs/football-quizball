@@ -44,6 +44,7 @@ type RevealMark = 'correct' | 'wrong' | 'correct-revealed' | null;
         <button type="button"
                 class="so-bm__option"
                 [class]="optionClass(option)"
+                [attr.data-correct]="revealMark(option) === 'correct' ? 'true' : null"
                 (click)="selectOption(option)"
                 [disabled]="submitting() || reveal()"
                 [attr.aria-label]="'Option ' + letter(i) + ': ' + option"
@@ -54,13 +55,22 @@ type RevealMark = 'correct' | 'wrong' | 'correct-revealed' | null;
 
           @switch (revealMark(option)) {
             @case ('correct') {
-              <span class="so-bm__chip so-bm__chip--correct">CORRECT</span>
+              <span class="so-bm__chip so-bm__chip--correct">
+                <span class="so-bm__icon so-bm__icon--check" aria-hidden="true"></span>
+                <span class="so-bm__chip-label">CORRECT</span>
+              </span>
             }
             @case ('wrong') {
-              <span class="so-bm__chip so-bm__chip--wrong">YOUR PICK</span>
+              <span class="so-bm__chip so-bm__chip--wrong">
+                <span class="so-bm__icon so-bm__icon--cross" aria-hidden="true"></span>
+                <span class="so-bm__chip-label">YOUR PICK</span>
+              </span>
             }
             @case ('correct-revealed') {
-              <span class="so-bm__chip so-bm__chip--answer">ANSWER</span>
+              <span class="so-bm__chip so-bm__chip--answer">
+                <span class="so-bm__icon so-bm__icon--check" aria-hidden="true"></span>
+                <span class="so-bm__chip-label">ANSWER</span>
+              </span>
             }
           }
         </button>

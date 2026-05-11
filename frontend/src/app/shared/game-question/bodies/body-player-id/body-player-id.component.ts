@@ -34,7 +34,8 @@ import type { CareerEntry, QuestionData, RevealResult } from '../../game-questio
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <section class="so-bp__card">
+    <section class="so-bp__card"
+             [attr.data-correct]="reveal() && revealResult()?.correct ? 'true' : null">
       @if (question().image_url) {
         <figure class="so-bp__hero" aria-hidden="true">
           <img class="so-bp__hero-img"

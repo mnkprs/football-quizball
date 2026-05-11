@@ -2,6 +2,17 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.68] - 2026-05-11
+
+### Changed — `<app-game-question>` token foundation + body-mc news vocabulary
+
+Foundation pass for the cross-mode question-screen redesign. PR 2 of a 6-PR sequence; ships the design-token plumbing every subsequent body / chrome PR will consume, and lands the news-vocabulary visual borrow inside `body-mc`. No public API or @Input changes — every consumer keeps working.
+
+- **`frontend/src/styles/tokens.css`** — defines the `--gq-accent` / `--gq-accent-dim` / `--gq-accent-glow` plumbing every chrome + body already referenced but was silently falling back to `--color-accent`. Adds semantic `--gq-state-correct*` / `--gq-state-wrong*` tokens so correct/wrong feedback reads identically across every body type. Adds `--gq-card-radius`, `--gq-option-radius`, `--gq-cta-glow`, and motion tokens (`--gq-wrong-shake-duration`, etc.). Bumps `--gq-question-*` to Space Grotesk 800 / 1.625rem / -0.03em tracking (was Lexend 600 / 1.375rem) — matches the news-mode editorial display feel and applies to every body's question heading.
+- **`frontend/src/app/shared/game-question/game-question.ts`** — switches the correct-answer particle-burst origin selector from a brittle 5-class list (`.so-bm__option--correct, .so-bc__input--correct, …`, of which `.so-bc__input--correct` was dead and only 2-of-7 bodies matched) to a universal `[data-correct="true"]` attribute. Bodies opt in by setting the attribute on the natural correct-state element; particle wiring no longer cares about per-body class names.
+- **`frontend/src/app/shared/game-question/bodies/body-mc/body-mc.component.{ts,scss}`** — reveal chips now combine a CSS-drawn check / cross icon with the uppercase label (no unicode dependency; matches news `.news-answer-icon` vocabulary scaled down for option-pill inset). `--wrong` option animates with `wrong-shake-tight` 400ms via the shared `_animations.css` keyframe. Option state colors switch from ad-hoc `--color-win` / `--color-loss` to the new `--gq-state-*` tokens. Option-pill structure + chip-on-option mental model preserved (no collapse to news-style answer rows per the vocabulary-not-pixels brief).
+- **`frontend/src/app/shared/game-question/bodies/body-{classic,logo,hol,player-id,guess-score,top-5}/*.ts`** — each body now sets `data-correct="true"` on its natural correct-state element (correct option button, answer card, logo hero, HOL direction button, score panel, win banner). All seven bodies now fire the celebratory particle burst on correct — previously logo / HOL / top-5 / guess-score / player-id silently skipped it.
+
 ## [0.10.0.67] - 2026-05-11
 
 ### Fixed — Online 1v1 waiting screen + invite-code lifecycle

@@ -1,11 +1,17 @@
-/* ─── Body: Multiple choice ─────────────────────────────── */
+/* ─── Body: Multiple choice ───────────────────────────────
+   Visual vocabulary borrowed from news-mode (the canonical
+   "Floodlit Arena" reveal aesthetic): editorial question
+   typography via --gq-question-* tokens, CSS-drawn check/cross
+   chips, wrong-shake-tight on the wrong pick. Option-pill
+   structure preserved — only the chip + state treatment is
+   news-derived. */
 
 :host { display: contents; }
 
 .so-bm__card {
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
-  border-radius: 1rem;
-  padding: 1.125rem 1.125rem;
+  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  border-radius: var(--gq-card-radius);
+  padding: 1.125rem;
   margin-bottom: 0.875rem;
 }
 
@@ -14,6 +20,7 @@
   font-size: var(--gq-question-size);
   font-weight: var(--gq-question-weight);
   line-height: var(--gq-question-line);
+  letter-spacing: var(--gq-question-track, normal);
   margin: 0;
   text-wrap: pretty;
   color: var(--color-foreground);
@@ -31,18 +38,21 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--gq-option-radius);
   border: 0;
   cursor: pointer;
   text-align: left;
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
   color: var(--color-foreground);
-  transition: background 180ms, box-shadow 180ms, transform 120ms;
+  transition:
+    background 180ms,
+    box-shadow 180ms,
+    transform 120ms;
   font: inherit;
 
   &:hover:not(:disabled) {
-    background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 35%, transparent);
+    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent) 35%, transparent);
   }
 
   &:active:not(:disabled) {
@@ -55,30 +65,31 @@
 
   /* selected (pre-reveal) */
   &--selected {
-    background: color-mix(in srgb, var(--gq-accent, var(--color-accent)) 15%, transparent);
-    color: var(--gq-accent, var(--color-accent));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 55%, transparent);
+    background: color-mix(in srgb, var(--gq-accent) 15%, transparent);
+    color: var(--gq-accent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent) 55%, transparent);
   }
 
   /* reveal: correct pick */
   &--correct {
-    background: var(--color-win-soft, rgba(34, 197, 94, 0.12));
-    color: var(--color-win, #22C55E);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-win, #22C55E) 55%, transparent);
+    background: var(--gq-state-correct-bg);
+    color: var(--gq-state-correct);
+    box-shadow: inset 0 0 0 1px var(--gq-state-correct-border);
   }
 
-  /* reveal: wrong pick */
+  /* reveal: wrong pick — borrowed wrong-shake-tight from news-mode */
   &--wrong {
-    background: var(--color-loss-soft, rgba(239, 68, 68, 0.12));
-    color: var(--color-loss, #ef4444);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-loss, #ef4444) 55%, transparent);
+    background: var(--gq-state-wrong-bg);
+    color: var(--gq-state-wrong);
+    box-shadow: inset 0 0 0 1px var(--gq-state-wrong-border);
+    animation: wrong-shake-tight var(--gq-wrong-shake-duration) var(--ease-out-quart);
   }
 
   /* reveal: correct answer (un-picked) */
   &--answer {
-    background: var(--color-win-soft, rgba(34, 197, 94, 0.12));
-    color: var(--color-win, #22C55E);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-win, #22C55E) 55%, transparent);
+    background: var(--gq-state-correct-bg);
+    color: var(--gq-state-correct);
+    box-shadow: inset 0 0 0 1px var(--gq-state-correct-border);
   }
 
   /* dimmed: reveal-state, neither user pick nor correct */
@@ -111,15 +122,61 @@
   text-wrap: pretty;
 }
 
-/* ─── Reveal chip (CORRECT / YOUR PICK / ANSWER) ─── */
+/* ─── Reveal chip (CORRECT / YOUR PICK / ANSWER) ───
+   Icon + label, news-mode vocabulary. Currentcolor inherits
+   the option's correct/wrong/answer hue so the chip color
+   stays in lockstep with the option treatment. */
 .so-bm__chip {
-  font-family: var(--font-mono, inherit);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  font-family: var(--font-headline, inherit);
   font-size: 0.5rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-weight: 800;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: currentColor;
-  padding: 0.1875rem 0.4375rem;
+  padding: 0.1875rem 0.5rem 0.1875rem 0.3125rem;
   border-radius: 999px;
-  background: color-mix(in srgb, currentColor 18%, transparent);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.so-bm__chip-label {
+  line-height: 1;
+}
+
+/* ─── CSS-drawn check/cross icons (no unicode dependency) ───
+   Mirrors news .news-answer-icon at a smaller size that fits
+   inside the option-pill chip. */
+.so-bm__icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.so-bm__icon::after {
+  content: '';
+  display: block;
+}
+
+.so-bm__icon--check::after {
+  width: 0.25rem;
+  height: 0.4375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+}
+
+.so-bm__icon--cross::after {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background:
+    linear-gradient(45deg,  transparent 42%, currentColor 42%, currentColor 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, currentColor 42%, currentColor 58%, transparent 58%);
 }
