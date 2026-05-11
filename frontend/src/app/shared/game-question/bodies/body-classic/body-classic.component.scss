@@ -1,105 +1,27 @@
-/* ─── Body: Classic text input ──────────────────────────── */
+/* ─── Body: Classic text input ────────────────────────────
+   Compose row is owned by <so-text-answer-input> — see
+   text-answer-input.component.scss. Only the question-card +
+   canonical question typography live here. */
 
 :host { display: contents; }
 
 .so-bc__card {
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
-  border-radius: 1rem;
+  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  border-radius: var(--gq-card-radius);
   padding: 1.25rem 1.125rem;
   margin-bottom: 0.875rem;
 }
 
-// Canonical question-text typography — shared across every body
-// (so-bm__text, so-bc__text, so-bl__prompt, so-bh__question, so-bt__prompt,
-// so-bp__question). Layout (alignment, surrounding margins) varies per
-// body; only font/size/weight/line-height/color unify.
+/* Canonical question-text typography — shared across every body via
+   --gq-question-* tokens. Layout (alignment, surrounding margins)
+   varies per body; only font/size/weight/line-height/color unify. */
 .so-bc__text {
   font-family: var(--gq-question-font);
   font-size: var(--gq-question-size);
   font-weight: var(--gq-question-weight);
   line-height: var(--gq-question-line);
+  letter-spacing: var(--gq-question-track, normal);
   margin: 0;
   text-wrap: pretty;
   color: var(--color-foreground);
-}
-
-/* compose row pinned to bottom of body container */
-.so-bc__compose {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  margin-top: auto;
-}
-
-/* ─── Input ─────────────────────────────────────────── */
-.so-bc__input {
-  width: 100%;
-  padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
-  border: 0;
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
-  color: var(--color-foreground);
-  font-family: var(--font-body, inherit);
-  font-size: 1rem;
-  font-weight: 500;
-  transition: box-shadow 180ms, background 180ms;
-
-  &::placeholder {
-    color: var(--color-foreground-muted, rgba(255, 255, 255, 0.5));
-  }
-
-  &:focus-visible {
-    outline: none;
-    background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 55%, transparent),
-      0 0 0 4px color-mix(in srgb, var(--gq-accent, var(--color-accent)) 18%, transparent);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-/* ─── Submit button ─────────────────────────────────── */
-.so-bc__submit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 3rem;
-  border: 0;
-  border-radius: 0.75rem;
-  background: var(--gq-accent, var(--color-accent));
-  color: var(--color-on-accent, #fff);
-  font-family: var(--font-display, inherit);
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: transform 120ms, filter 180ms, opacity 180ms;
-
-  &:hover:not(:disabled) { filter: brightness(1.06); }
-  &:active:not(:disabled) { transform: scale(0.99); }
-
-  &:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-}
-
-/* ─── Inline spinner ────────────────────────────────── */
-.so-bc__spinner {
-  width: 0.875rem;
-  height: 0.875rem;
-  border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--color-on-accent, #fff) 35%, transparent);
-  border-top-color: var(--color-on-accent, #fff);
-  animation: so-bc-spin 700ms linear infinite;
-}
-
-@keyframes so-bc-spin {
-  to { transform: rotate(360deg); }
 }

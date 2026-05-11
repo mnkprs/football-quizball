@@ -1,0 +1,157 @@
+/* ─── Shared text-answer input ───────────────────────────
+   The canonical compose row for every text-answer body. Donor
+   pattern: body-logo (upward dropdown, centered-when-empty,
+   focus halo via inset 1px + 4px color-mix accent). Replaces
+   three near-identical implementations.
+
+   Tokens consumed:
+     --gq-accent / --gq-accent-dim  → submit + focus accent
+     --gq-option-radius             → input + dropdown + button radii
+     --gq-cta-glow                  → submit glow (matches news CTA)
+     --gq-anim-tap                  → submit active-state timing
+   ──────────────────────────────────────────────────────── */
+
+:host { display: contents; }
+
+.so-tai__compose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin-top: auto;
+}
+
+.so-tai__field {
+  position: relative;
+}
+
+/* ─── Input ─────────────────────────────────────────── */
+.so-tai__input {
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border-radius: var(--gq-option-radius);
+  border: 0;
+  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  color: var(--color-foreground);
+  font-family: var(--font-body, inherit);
+  font-size: 1rem;
+  font-weight: 500;
+  transition: box-shadow 180ms, background 180ms;
+
+  &--empty {
+    text-align: center;
+  }
+
+  &::placeholder {
+    color: var(--color-fg-subtitle, rgba(255, 255, 255, 0.55));
+  }
+
+  &:focus-visible {
+    outline: none;
+    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--gq-accent) 55%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--gq-accent) 18%, transparent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+/* ─── Suggestion dropdown — opens UPWARD ─────────────
+   Mobile keyboards cover the bottom half of the screen; opening
+   upward keeps suggestions visible. Matches body-logo's original
+   pattern verbatim. */
+.so-tai__dropdown {
+  position: absolute;
+  bottom: calc(100% + 0.375rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-surface-low, var(--color-surface));
+  border-radius: var(--gq-option-radius);
+  overflow: hidden;
+  box-shadow:
+    0 -0.5rem 1.5rem rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px var(--color-border-ghost, rgba(255, 255, 255, 0.06));
+  z-index: 10;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.so-tai__suggestion {
+  padding: 0.625rem 0.875rem;
+  font-family: var(--font-body, inherit);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-foreground);
+  cursor: pointer;
+  user-select: none;
+
+  & + & {
+    border-top: 1px solid var(--color-border-ghost, rgba(255, 255, 255, 0.06));
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+  }
+}
+
+/* ─── Submit pill ───────────────────────────────────
+   Solid-accent CTA with subtle glow (news vocabulary). The
+   --gq-cta-glow token comes from tokens.css. */
+.so-tai__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3rem;
+  border: 0;
+  border-radius: var(--gq-option-radius);
+  background: var(--gq-accent);
+  color: var(--color-accent-foreground, #fff);
+  font-family: var(--font-display, inherit);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: var(--gq-cta-glow);
+  transition:
+    transform var(--gq-anim-tap, 120ms),
+    filter 180ms,
+    opacity 180ms,
+    box-shadow 180ms;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+}
+
+/* ─── Inline spinner ───────────────────────────────── */
+.so-tai__spinner {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--color-accent-foreground, #fff) 35%, transparent);
+  border-top-color: var(--color-accent-foreground, #fff);
+  animation: so-tai-spin 700ms linear infinite;
+}
+
+@keyframes so-tai-spin {
+  to { transform: rotate(360deg); }
+}
