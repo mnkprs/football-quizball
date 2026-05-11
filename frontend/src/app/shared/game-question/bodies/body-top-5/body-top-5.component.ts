@@ -111,7 +111,7 @@ import type { QuestionData, RevealResult, Top5State } from '../../game-question.
 
     @if (reveal() || state().complete) {
       @if (state().won) {
-        <div class="so-bt__result so-bt__result--win">
+        <div class="so-bt__result so-bt__result--win" data-correct="true">
           <div class="so-bt__result-headline">All 5 Found!</div>
           @if (revealResult()?.score_change != null) {
             <div class="so-bt__result-delta">+{{ revealResult()!.score_change }} pts</div>

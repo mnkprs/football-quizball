@@ -69,6 +69,7 @@ type HolDirection = 'higher' | 'lower';
       <button type="button"
               class="so-bh__btn so-bh__btn--higher"
               [class]="btnClass('higher')"
+              [attr.data-correct]="btnClass('higher') === 'so-bh__btn--correct' ? 'true' : null"
               (click)="choose('higher')"
               [disabled]="reveal() || submitting()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
@@ -81,6 +82,7 @@ type HolDirection = 'higher' | 'lower';
       <button type="button"
               class="so-bh__btn so-bh__btn--lower"
               [class]="btnClass('lower')"
+              [attr.data-correct]="btnClass('lower') === 'so-bh__btn--correct' ? 'true' : null"
               (click)="choose('lower')"
               [disabled]="reveal() || submitting()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"

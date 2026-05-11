@@ -92,14 +92,28 @@
      (so-bm__, so-bc__, so-bl__, so-bh__, so-bp__, so-bg__, so-bt__).
      Bodies pull these instead of choosing fonts/sizes ad-hoc, so the
      question-screen vocabulary stays consistent across categories. */
-  --gq-question-font:   var(--font-headline);   /* Lexend — DESIGN.md "titles, labels". NOT --font-display (Alfa Slab One is brand-only). */
-  --gq-question-size:   var(--text-title-lg);   /* 1.375rem / 22px — DESIGN.md scale row "question text" */
-  --gq-question-weight: 600;
-  --gq-question-line:   1.3;
+
+  /* Per-mode accent. Bodies + chromes consume --gq-accent (not
+     --color-accent directly) so a chrome variant can retheme its
+     subtree by setting --gq-accent locally. Defaults to the brand
+     accent for surfaces outside the shell. */
+  --gq-accent:      var(--color-accent);
+  --gq-accent-dim:  var(--color-accent-dim);
+  --gq-accent-glow: var(--color-accent-glow);
+
+  /* Editorial display type — borrowed from news-mode's broadcast
+     feel. DESIGN.md "Floodlit Arena" uses Space Grotesk for hero +
+     numeric moments; tight tracking + heavy weight gives questions a
+     high-stakes presence consistent with the news canonical screen. */
+  --gq-question-font:   var(--font-numeric);   /* Space Grotesk */
+  --gq-question-size:   1.625rem;              /* 26px — editorial */
+  --gq-question-weight: 800;
+  --gq-question-line:   1.15;
+  --gq-question-track:  -0.03em;
 
   /* Eyebrow rules: small uppercase tags above the question heading
      (e.g. "TOP 5", "GUESS THIS PLAYER FROM HIS CAREER PATH"). */
-  --gq-eyebrow-font:    var(--font-mono);       /* JetBrains Mono — small caps numeric look */
+  --gq-eyebrow-font:    var(--font-headline);   /* Lexend */
   --gq-eyebrow-size:    var(--text-label-sm);   /* 11px */
   --gq-eyebrow-weight:  600;
   --gq-eyebrow-track:   0.14em;
@@ -115,6 +129,32 @@
      elevation per DESIGN.md "The No-Line Rule". */
   --gq-surface-card:        var(--color-surface-low);    /* default body card surface */
   --gq-surface-card-raised: var(--color-surface);        /* raised slot / option / sub-card */
+
+  /* Semantic state tokens — every body consumes these for correct /
+     wrong feedback so the win-green and loss-red read identically
+     across MC chips, classic input rings, logo hero halos, HOL
+     buttons, top-5 result banners, etc. Aliases the existing
+     --color-success / --color-error tokens for clarity at call sites. */
+  --gq-state-correct:        var(--color-success);
+  --gq-state-correct-bg:     var(--color-success-bg);
+  --gq-state-correct-border: rgba(34, 197, 94, 0.2);
+  --gq-state-wrong:          var(--color-error);
+  --gq-state-wrong-bg:       rgba(179, 38, 30, 0.12);
+  --gq-state-wrong-border:   rgba(255, 180, 171, 0.15);
+
+  /* Radii for question-screen elements. */
+  --gq-card-radius:   1rem;
+  --gq-option-radius: var(--radius-lg);     /* 12px */
+
+  /* Primary CTA glow — borrowed from news .news-action-btn so the
+     Next / Submit / Lock affordances read the same across screens. */
+  --gq-cta-glow: 0 4px 16px var(--gq-accent-glow);
+
+  /* Motion. wrong-shake-tight, question-enter, question-exit
+     @keyframes live in styles/base/_animations.css. */
+  --gq-anim-tap:             100ms;
+  --gq-anim-reveal:          200ms;
+  --gq-wrong-shake-duration: 400ms;
 
   /* ---- Glass / shadows ---- */
   --glass-bg:            rgba(58, 57, 57, 0.40);

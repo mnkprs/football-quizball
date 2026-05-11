@@ -66,7 +66,9 @@ import type { MatchMeta, QuestionData, RevealResult, ScoreAnswer } from '../../g
     </section>
 
     <!-- Score panel -->
-    <section class="so-bg__score" aria-label="Predicted score">
+    <section class="so-bg__score"
+             aria-label="Predicted score"
+             [attr.data-correct]="reveal() && revealResult()?.correct ? 'true' : null">
       <div class="so-bg__stepper">
         <button type="button"
                 class="so-bg__step"

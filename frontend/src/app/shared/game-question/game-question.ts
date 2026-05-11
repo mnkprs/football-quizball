@@ -100,9 +100,15 @@ export class GameQuestionComponent {
   private elRef = inject(ElementRef);
 
   // Fire particles on correct reveal, vignette on wrong.
-  // Side-effects deferred via rAF so the option's --correct/--wrong-chosen
-  // class change paints on the next frame BEFORE we run heavy work
+  // Side-effects deferred via rAF so the element's [data-correct]
+  // attribute paints on the next frame BEFORE we run heavy work
   // (canvas alloc, large box-shadow vignette).
+  //
+  // Particle origin: bodies opt in by setting `data-correct="true"` on
+  // the element the burst should originate from (the correct option,
+  // the answer card, the winning hero, etc.). Single universal
+  // selector — bodies own their internal class names without breaking
+  // particle wiring.
   private revealEffect = effect(() => {
     const revealing = this.reveal();
     const result = this.revealResult();
@@ -110,9 +116,7 @@ export class GameQuestionComponent {
     const correct = result.correct;
     requestAnimationFrame(() => {
       if (correct) {
-        const el = this.elRef.nativeElement.querySelector(
-          '.so-bm__option--correct, .so-bc__input--correct, .gq__option-btn--correct, .gq__input--correct, .gq__result-badge--correct',
-        );
+        const el = this.elRef.nativeElement.querySelector('[data-correct="true"]');
         this.particles.burst(el ?? undefined);
       } else {
         this.flashVignette();
@@ -152,6 +156,13 @@ export class GameQuestionComponent {
   revealResult = input<RevealResult | null>(null);
   /** Team names for LOGO_QUIZ searchable select. */
   teamNames = input<string[]>([]);
+  /**
+   * Hero-area-scoped loading state. Bodies that render a prominent hero
+   * (currently LOGO_QUIZ) overlay a spinner on top of the hero asset when
+   * this flips true — used by mid-session next-question fetches so the
+   * surrounding chrome stays visually stable.
+   */
+  heroLoading = input<boolean>(false);
 
   // Chrome-dispatch inputs (all optional).
   opponent = input<PlayerInfo | null>(null);

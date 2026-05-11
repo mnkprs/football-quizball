@@ -35,7 +35,9 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <div class="so-bl__hero">
+    <div class="so-bl__hero"
+         [class.so-bl__hero--loading]="heroLoading()"
+         [attr.data-correct]="reveal() && revealResult()?.correct ? 'true' : null">
       <div class="so-bl__halo" aria-hidden="true"></div>
 
       <div class="so-bl__crest">
@@ -48,6 +50,12 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
 
         @if (showOriginal()) {
           <span class="so-bl__pill">ORIGINAL</span>
+        }
+
+        @if (heroLoading()) {
+          <div class="so-bl__crest-loader" role="status" aria-label="Loading next logo">
+            <span class="so-bl__crest-spinner" aria-hidden="true"></span>
+          </div>
         }
       </div>
 
@@ -118,6 +126,8 @@ export class BodyLogoComponent {
   readonly suggestions = input<string[]>([]);
   /** Whether to show the dropdown — parent decides (e.g. on focus). */
   readonly showSuggestions = input<boolean>(false);
+  /** Hero-image-scoped loader (mid-session next-question fetch in flight). */
+  readonly heroLoading = input<boolean>(false);
 
   readonly queryChange = output<string>();
   readonly submit = output<string>();
