@@ -40,3 +40,24 @@
 }
 .cell__sub--up   { color: var(--color-success); }
 .cell__sub--down { color: var(--color-error); }
+
+/* Score-change pulse — cells opt in by toggling .cell__value--pulse
+   for one tick when their numeric value changes. Animates transform +
+   color glow (compositor-friendly; no layout reflow). Aligns with the
+   450ms body transition cadence so chrome and body settle together.
+
+   Hosts wire this via a signal effect:
+     effect(() => {
+       const v = scoreSignal();
+       this.pulse.set(true);
+       setTimeout(() => this.pulse.set(false), 450);
+     }); */
+.cell__value--pulse {
+  animation: cell-value-pulse 450ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+}
+
+@keyframes cell-value-pulse {
+  0%   { transform: scale(1);    text-shadow: 0 0 0 transparent; }
+  35%  { transform: scale(1.08); text-shadow: 0 0 12px color-mix(in srgb, currentColor 55%, transparent); }
+  100% { transform: scale(1);    text-shadow: 0 0 0 transparent; }
+}

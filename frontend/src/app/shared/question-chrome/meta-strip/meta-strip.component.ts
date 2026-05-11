@@ -23,7 +23,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
              [attr.aria-valuemax]="totalTime()">
           <div class="ms__bar-fill"
                [class.ms__bar-fill--warn]="lowTime()"
-               [style.width.%]="pct()"></div>
+               [style.transform]="'scaleX(' + (pct() / 100) + ')'"></div>
         </div>
       </div>
 
