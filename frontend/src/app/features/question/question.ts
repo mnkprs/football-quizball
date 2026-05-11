@@ -16,6 +16,11 @@ import {
   type PlayerInfo,
   type QuestionData,
 } from '../../shared/game-question/game-question';
+import {
+  QuestionChromeComponent,
+  PlayerCellComponent,
+  TurnIndicatorCellComponent,
+} from '../../shared/question-chrome';
 import { GameStore } from '../../core/game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { GameApiService } from '../../core/game-api.service';
@@ -26,44 +31,86 @@ import { createReportCooldown } from '../../core/report-cooldown';
 /**
  * 2-Player phase-board question screen.
  *
- * Thin adapter — delegates the entire question UI (chrome + bodies +
- * 50-50 + armed banner + report footer) to the shared
- * <app-game-question>. Translates the GameStore's domain types
- * (`Question`, `BoardCell`, `Player`) into the shell's public input
- * shapes (`QuestionData`, `PlayerInfo`).
+ * Thin adapter — wraps the shared <app-game-question> with the
+ * project's <so-question-chrome> for header + meta-strip, populating
+ * the strip with a turn-indicator on the left and two player score
+ * cells on the right. The chrome is timer-less (2P phase-board is
+ * paced socially, not by a per-question clock).
  *
- * The shell mounts <gq-chrome-2p> automatically when both
- * `currentPlayer` and `opponent` are present (which they always are for
- * a 2P phase board — both players come from `boardState.players`).
+ * Translates the GameStore's domain types (`Question`, `BoardCell`,
+ * `Player`) into the shell's public input shapes (`QuestionData`,
+ * `PlayerInfo`).
  */
 @Component({
   selector: 'app-question',
   standalone: true,
-  imports: [CommonModule, GameQuestionComponent],
+  imports: [
+    CommonModule,
+    GameQuestionComponent,
+    QuestionChromeComponent,
+    PlayerCellComponent,
+    TurnIndicatorCellComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-game-question
-      mode="2p-local"
-      [question]="questionData()"
-      [showPoints]="true"
-      [submitting]="store.loading()"
-      [doubleArmed]="store.doubleArmed()"
-      [showLifeline]="showLifeline()"
-      [fiftyFiftyOptions]="store.fiftyFiftyOptions()"
-      [top5State]="store.top5State()"
+    <so-question-chrome
+      modeLabel="2-PLAYER · LOCAL"
+      [timer]="null"
       [reportDisabled]="reportDisabled()"
-      [currentPlayer]="currentPlayer()"
-      [opponent]="opponent()"
-      [teamNames]="teamNames()"
-      (answerSubmitted)="onAnswerSubmitted($event)"
-      (optionSelected)="onAnswerSubmitted($event)"
-      (holAnswered)="onAnswerSubmitted($event)"
-      (lifelineUsed)="onUseLifeline()"
-      (fiftyFiftySelected)="onAnswerSubmitted($event)"
-      (top5Guessed)="onTop5Guessed($event)"
-      (top5StopEarly)="onStopTop5Early()"
-      (reportClicked)="onReport()"
-      (closeClicked)="onClose()" />
+      (closed)="onClose()"
+      (reported)="onReport()">
+
+      <ng-container left>
+        @if (currentPlayer(); as cp) {
+          <so-turn-indicator-cell
+            [name]="cp.name"
+            [palette]="cp.index === 0 ? p1Palette : p2Palette" />
+        }
+      </ng-container>
+
+      <ng-container right>
+        @if (currentPlayer(); as cp) {
+          @if (opponent(); as op) {
+            <div class="q2p__scoreboard">
+              <so-player-cell
+                [name]="cp.name"
+                [score]="cp.score ?? 0"
+                [active]="true"
+                [accent]="cp.index === 0 ? 'accent' : 'ember'" />
+              <so-player-cell
+                [name]="op.name"
+                [score]="op.score ?? 0"
+                [active]="false"
+                [accent]="op.index === 0 ? 'accent' : 'ember'" />
+            </div>
+          }
+        }
+      </ng-container>
+
+      <app-game-question
+        mode="2p-local"
+        [hostsChrome]="true"
+        [question]="questionData()"
+        [showPoints]="true"
+        [submitting]="store.loading()"
+        [doubleArmed]="store.doubleArmed()"
+        [showLifeline]="showLifeline()"
+        [fiftyFiftyOptions]="store.fiftyFiftyOptions()"
+        [top5State]="store.top5State()"
+        [reportDisabled]="reportDisabled()"
+        [currentPlayer]="currentPlayer()"
+        [opponent]="opponent()"
+        [teamNames]="teamNames()"
+        (answerSubmitted)="onAnswerSubmitted($event)"
+        (optionSelected)="onAnswerSubmitted($event)"
+        (holAnswered)="onAnswerSubmitted($event)"
+        (lifelineUsed)="onUseLifeline()"
+        (fiftyFiftySelected)="onAnswerSubmitted($event)"
+        (top5Guessed)="onTop5Guessed($event)"
+        (top5StopEarly)="onStopTop5Early()"
+        (reportClicked)="onReport()"
+        (closeClicked)="onClose()" />
+    </so-question-chrome>
 
     @if (problemReported()) {
       <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
@@ -80,12 +127,23 @@ import { createReportCooldown } from '../../core/report-cooldown';
       </div>
     }
   `,
+  styles: [`
+    .q2p__scoreboard {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+  `],
 })
 export class QuestionComponent implements OnDestroy {
   readonly store = inject(GAME_STORE_TOKEN, { optional: true }) ?? inject(GameStore);
   readonly lang = inject(LanguageService);
   private readonly gameApi = inject(GameApiService);
   private readonly logoApi = inject(LogoQuizApiService);
+
+  /** Avatar palettes matching the legacy gq-chrome-2p P1 (iOS blue) / P2 (loss red) tints. */
+  readonly p1Palette = ['#007AFF', '#3395FF'] as const;
+  readonly p2Palette = ['#FF3B30', '#FF6B62'] as const;
 
   private readonly reportCooldown = createReportCooldown();
   readonly reportDisabled = this.reportCooldown.disabled;

@@ -2,6 +2,24 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.71] - 2026-05-12
+
+### Changed — Chrome unification: collapse `gq-chrome-{solo,duel,2p}` into `<so-question-chrome>`
+
+PR 4b of the cross-mode `<app-game-question>` redesign sequence. **The legacy `gq-chrome-{solo,duel,2p}` variants are gone.** Every consumer of `<app-game-question>` now wraps with `<so-question-chrome>` (the slot-based host-chrome introduced in v0.10.0.64), or in logo-quiz's case keeps its bespoke `lq-session-header` while suppressing the shell's chrome.
+
+- **`frontend/src/app/shared/question-chrome/meta-strip/meta-strip.component.{ts,scss}`** — `[timer]` now accepts `number | null`. When `null`, the middle timer column + its leading divider collapse; the strip renders just `left | right`. Used by 2P phase-board (paced socially, not by a per-question clock).
+- **`frontend/src/app/shared/question-chrome/question-chrome/question-chrome.component.ts`** — `[timer]` becomes `number | null` (was required). Forwards to the meta-strip; no shape change to existing timed consumers.
+- **`frontend/src/app/features/logo-quiz/logo-quiz.html`** — adds `[hostsChrome]="true"` on `<app-game-question>`. The bespoke `.lq-session-header` (ELO tier + correct count + streak) keeps providing the chrome — the redundant legacy `gq-chrome-solo` that was stacking on top is gone.
+- **`frontend/src/app/features/onboarding/onboarding.html`** — adds `[hostsChrome]="true"`. Onboarding has no timer / quit / report needs, so it deliberately renders without a chrome wrap. The existing `category-pill` provides the only meta-affordance the walkthrough needs.
+- **`frontend/src/app/features/question/question.ts`** — wraps `<app-game-question mode="2p-local">` with `<so-question-chrome>` providing `<so-turn-indicator-cell>` in the `[left]` slot (current player avatar + "YOUR TURN" + name) and two `<so-player-cell>` instances in `[right]` (per-player scoreboards). Timer is null (2P is untimed). Replaces the legacy `<gq-chrome-2p>` band + score strip with the canonical meta-strip layout.
+- **`frontend/src/app/shared/game-question/game-question.ts`** — drops the gq-chrome-{solo,duel,2p} imports; `chromeMode()` collapses to `'none' | null` (was a 5-state union). Default branch still renders the inline fallback header for mayhem / news / blitz call sites.
+- **`frontend/src/app/shared/game-question/game-question.html`** — removes the `@case ('solo' | 'duel' | '2p')` blocks. Only `'none'` (host owns chrome) and `@default` (legacy inline fallback) remain.
+- **`frontend/src/app/shared/game-question/index.ts`** — drops the chrome exports.
+- **Deleted (6 files, ≈700 lines):** `frontend/src/app/shared/game-question/chrome/gq-chrome-{solo,duel,2p}.component.{ts,scss}`.
+
+Net result: one chrome system (`<so-question-chrome>` + meta-cells) instead of two parallel ones. The audit-flagged drift across header padding, close-glyph, touch targets, timer location, label tracking, mode-color consumption, and score-change animation is now collapsed into the single host-chrome implementation.
+
 ## [0.10.0.70] - 2026-05-12
 
 ### Added — Question-chrome infrastructure for cross-mode unification

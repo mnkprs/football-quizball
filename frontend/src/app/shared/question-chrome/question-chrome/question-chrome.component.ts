@@ -60,7 +60,8 @@ import type { Difficulty } from '../types';
 export class QuestionChromeComponent {
   readonly modeLabel = input.required<string>();
   readonly difficulty = input<Difficulty | null>(null);
-  readonly timer = input.required<number>();
+  /** Seconds remaining. Pass `null` for untimed modes (e.g. 2P phase-board). */
+  readonly timer = input<number | null>(null);
   readonly totalTime = input<number>(15);
   readonly reportDisabled = input<boolean>(false);
 

@@ -268,11 +268,13 @@
 
       <app-game-question
         mode="solo"
+        [hostsChrome]="true"
         [question]="questionData()"
         [timeLeft]="revealing() ? -1 : timeLeft()"
         [totalTime]="30"
         [showPoints]="false"
         [submitting]="loading()"
+        [heroLoading]="loadingNext()"
         [reportDisabled]="reportDisabled()"
         [reveal]="revealing()"
         [revealResult]="revealResultData()"

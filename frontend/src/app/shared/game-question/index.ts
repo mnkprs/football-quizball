@@ -21,10 +21,10 @@
 /* ─── Types ─────────────────────────────────────────────── */
 export * from './game-question.types';
 
-/* ─── Chrome (per-mode) ─────────────────────────────────── */
-export { GqChromeSoloComponent } from './chrome/gq-chrome-solo.component';
-export { GqChromeDuelComponent } from './chrome/gq-chrome-duel.component';
-export { GqChrome2pComponent }   from './chrome/gq-chrome-2p.component';
+/* ─── Chrome — see <so-question-chrome> in `shared/question-chrome/`.
+       The previously-distinct gq-chrome-{solo,duel,2p} variants have
+       been collapsed into the host-chrome model; consumers now wrap
+       <app-game-question> with <so-question-chrome> directly. ── */
 
 /* ─── Bodies (per-category) ─────────────────────────────── */
 export { BodyMcComponent }         from './bodies/body-mc/body-mc.component';

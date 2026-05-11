@@ -1,45 +1,14 @@
 <div class="gq" [class]="'gq--' + mode()" [class.gq--transitioning]="transitioning()" [class.gq--entering]="entering()" [style.--mode-color]="modeColor()">
 
-  <!-- Mode-specific chrome dispatcher.
-       solo/duel/2p mount the canvas-aligned chrome components; mayhem,
-       news, blitz (and any 2p/duel call site that hasn't wired the
-       `opponent` input yet) fall through to the legacy inline chrome. -->
+  <!-- Chrome: either the host wraps with <so-question-chrome>
+       (hostsChrome=true → no shell-rendered chrome) or the shell
+       renders the legacy inline header below as a fallback for the
+       remaining mayhem / news / blitz / unwired call sites. Every
+       solo/duel/2p consumer in the codebase now hosts its own chrome
+       via <so-question-chrome>. -->
   @switch (chromeMode()) {
     @case ('none') {
       <!-- Host (e.g. <so-question-chrome>) renders its own chrome -->
-    }
-    @case ('solo') {
-      <gq-chrome-solo
-        [qIndex]="qIndex() ?? 1"
-        [qTotal]="qTotal() ?? 0"
-        [streak]="streak()"
-        [eloChange]="eloChange()"
-        [scoringMode]="scoringMode()"
-        [timer]="timeLeft()"
-        [totalTime]="totalTime()"
-        [difficulty]="question()?.difficulty ?? null"
-        (closed)="onClosed()" />
-    }
-    @case ('duel') {
-      <gq-chrome-duel
-        [you]="currentPlayer()!"
-        [opponent]="opponent()!"
-        [timer]="timeLeft()"
-        [totalTime]="totalTime()"
-        [qIndex]="qIndex() ?? 1"
-        [qTotal]="qTotal() ?? 10"
-        [opponentFlash]="opponentFlash()"
-        (closed)="onClosed()" />
-    }
-    @case ('2p') {
-      <gq-chrome-2p
-        [currentPlayer]="currentPlayer()!"
-        [opponent]="opponent()!"
-        [qIndex]="qIndex() ?? 1"
-        [qTotal]="qTotal() ?? 10"
-        [timer]="timeLeft()"
-        [totalTime]="totalTime()"
-        (closed)="onClosed()" />
     }
     @default {
       <!-- Legacy inline chrome — mayhem / news / blitz / unwired 2p -->
@@ -105,6 +74,7 @@
             [reveal]="reveal()"
             [revealResult]="revealResult()"
             [submitting]="submitting()"
+            [heroLoading]="heroLoading()"
             [suggestions]="filteredTeams()"
             [showSuggestions]="logoDropdownOpen()"
             (queryChange)="onLogoSearchInput($event)"
