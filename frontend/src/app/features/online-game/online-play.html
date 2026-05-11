@@ -2,9 +2,17 @@
   @switch (store.phase()) {
     <!-- ═══ WAITING: invite code + share ═══ -->
     @case ('waiting') {
-      <div class="flex flex-col items-center justify-center min-h-screen p-6 gap-6">
-        <button (click)="goBack()" class="fixed top-4 left-4 text-muted-foreground hover:text-foreground text-sm font-medium">← Back</button>
-        <div class="text-center">
+      <!-- Inline header — parent already supplies pt-safe, so we do NOT use
+           <app-lobby-header> here (it would double-apply env(safe-area-inset-top)).
+           Matches the ready-up state header pattern. -->
+      <div class="p-4">
+        <div class="flex items-center gap-3 mb-6">
+          <button (click)="goBack()" class="text-muted-foreground hover:text-foreground transition text-sm font-medium" aria-label="Go back">← Back</button>
+          <h1 class="text-xl font-black text-foreground">Online 1v1</h1>
+        </div>
+      </div>
+      <div class="px-6 pb-6 flex flex-col items-center gap-6">
+        <div class="text-center w-full max-w-sm">
           <div class="text-4xl mb-4">🔗</div>
           <h2 class="text-2xl font-black text-foreground mb-2">Waiting for opponent</h2>
           <p class="text-muted-foreground text-sm mb-6">Share your invite code with a friend</p>
@@ -15,7 +23,14 @@
           <button (click)="shareLink()" class="w-full py-3 rounded-xl border border-border text-muted-foreground text-sm hover:border-accent hover:text-accent transition mb-3">
             🔗 Share Link
           </button>
-          <p class="text-muted-foreground text-xs">Or ask them to visit <strong>/join/{{ store.inviteCode() }}</strong></p>
+          <p class="text-muted-foreground text-xs mb-6">Or ask them to visit <strong>/join/{{ store.inviteCode() }}</strong></p>
+          <button
+            (click)="deleteCode()"
+            [disabled]="deletingCode()"
+            class="w-full py-3 rounded-xl border border-red-500/40 text-red-400 text-sm font-bold hover:bg-red-500/10 transition disabled:opacity-50"
+          >
+            {{ deletingCode() ? 'Deleting…' : 'Delete code' }}
+          </button>
         </div>
       </div>
     }

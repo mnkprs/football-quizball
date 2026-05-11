@@ -61,6 +61,11 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
   atLimit = signal(false);
   showPlaySheet = signal(false);
   pendingAction = signal<PendingAction>(null);
+  /** Game id currently being deleted (waiting invite). Used to disable the row. */
+  deletingGameId = signal<string | null>(null);
+  /** Transient banner shown after deleting an invite or hitting a create error. */
+  toast = signal<string | null>(null);
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
   /** Seconds since epoch, updated on an interval so deadline labels re-render. */
   now = signal(Date.now());
 
@@ -104,6 +109,7 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.tickHandle) clearInterval(this.tickHandle);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
     this.shellUi.showTopNavBar.set(false);
   }
 
@@ -260,6 +266,9 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
         ? `You already have ${max} active games.`
         : 'You have too many active games.';
     }
+    if (msg === 'MAX_ACTIVE_INVITE_CODES') {
+      return 'You already have an active invite code. Delete it first.';
+    }
     if (msg === 'POOL_MISSING_SLOTS') {
       return 'Question pool is being refreshed. Please try again in a moment.';
     }
@@ -281,6 +290,46 @@ export class OnlineLobbyComponent implements OnInit, OnDestroy {
 
   resumeGame(gameId: string): void {
     this.router.navigate(['/online-game', gameId]);
+  }
+
+  /** Show the delete affordance only for the user's own outstanding invite
+   *  (waiting status + no guest yet). Active games are removed via the
+   *  in-game abandon flow, not this lobby button. */
+  canDeleteCode(game: OnlineGameSummary): boolean {
+    return game.status === 'waiting' && game.myRole === 'host';
+  }
+
+  /**
+   * Abandon a waiting invite from the lobby. Stops the click from also
+   * triggering `resumeGame` on the parent button. Optimistically removes
+   * the row so the user sees instant feedback; reloads on completion.
+   */
+  async deleteCode(event: Event, game: OnlineGameSummary): Promise<void> {
+    event.stopPropagation();
+    event.preventDefault();
+    if (this.deletingGameId()) return;
+    if (!this.canDeleteCode(game)) return;
+    this.deletingGameId.set(game.id);
+    try {
+      await firstValueFrom(this.api.abandonGame(game.id));
+      this.activeGames.update((games) => games.filter((g) => g.id !== game.id));
+      this.showToast('Invite code deleted.', 2500);
+      this.loadCount();
+    } catch {
+      this.showToast("Couldn't delete the invite. Try again.", 3000);
+      this.refresh();
+    } finally {
+      this.deletingGameId.set(null);
+    }
+  }
+
+  private showToast(text: string, durationMs: number): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toast.set(text);
+    this.toastTimer = setTimeout(() => {
+      this.toast.set(null);
+      this.toastTimer = null;
+    }, durationMs);
   }
 
   goBack(): void {
