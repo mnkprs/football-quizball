@@ -17,9 +17,6 @@ import { FeedbackService } from '../../core/feedback.service';
 // each body's template imports it directly so the reveal renders inline
 // alongside the body's own input/state.
 
-import { GqChromeSoloComponent } from './chrome/gq-chrome-solo.component';
-import { GqChromeDuelComponent } from './chrome/gq-chrome-duel.component';
-import { GqChrome2pComponent } from './chrome/gq-chrome-2p.component';
 import { GqFiftyFiftyCtaComponent } from './extras/gq-fifty-fifty-cta.component';
 import { GqArmedBannerComponent } from './extras/gq-armed-banner.component';
 import { GqReportFooterComponent } from './extras/gq-report-footer.component';
@@ -75,9 +72,6 @@ export type {
   standalone: true,
   imports: [
     CommonModule,
-    GqChromeSoloComponent,
-    GqChromeDuelComponent,
-    GqChrome2pComponent,
     GqFiftyFiftyCtaComponent,
     GqArmedBannerComponent,
     GqReportFooterComponent,
@@ -216,21 +210,15 @@ export class GameQuestionComponent {
   );
 
   /**
-   * Mode-specific chrome dispatcher. Returns the canvas-aligned chrome
-   * variant to mount, or null when we should fall back to the inline
-   * legacy chrome (mayhem/news/blitz, or any 2p/duel call site that
-   * hasn't wired the `opponent` input yet).
+   * Chrome dispatcher. Either the host wraps with <so-question-chrome>
+   * (hostsChrome=true → 'none', shell renders no chrome) or the shell
+   * falls back to the legacy inline header (mayhem/news/blitz). The
+   * previously-distinct gq-chrome-{solo,duel,2p} variants have been
+   * collapsed into <so-question-chrome> — every solo/duel/2p consumer
+   * now sets hostsChrome=true.
    */
-  chromeMode = computed<'solo' | 'duel' | '2p' | 'none' | null>(() => {
+  chromeMode = computed<'none' | null>(() => {
     if (this.hostsChrome()) return 'none';
-    const m = this.mode();
-    if (m === 'solo') return 'solo';
-    if (m === 'duel') {
-      return this.currentPlayer() && this.opponent() ? 'duel' : null;
-    }
-    if (m === '2p-local' || m === '2p-online') {
-      return this.currentPlayer() && this.opponent() ? '2p' : null;
-    }
     return null;
   });
 
