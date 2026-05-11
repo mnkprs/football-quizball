@@ -112,32 +112,40 @@
     </div>
   }
 
-  <!-- ── ACTIVE: question + answer input ───────────────────────────────── -->
+  <!-- ── ACTIVE: question + answer input ─────────────────────────────────
+       Wraps the shared <app-game-question> with <so-question-chrome>:
+       the chrome owns the header + per-player scoreboard + timer; the
+       shell dispatches to the per-category body (body-classic /
+       body-logo / body-hol / etc.) and routes every answer back through
+       onAnswerSubmitted. Duel-specific feedback (opponentFlash, myFlash,
+       wrongFeedback, lostRace, time's-up) is projected alongside the
+       shell inside the chrome body slot. -->
   @if (store.phase() === 'active' || store.phase() === 'answered') {
-    <div class="p-4 flex flex-col gap-4">
-      <!-- Header: scores -->
-      <div class="flex items-center justify-between">
-        <button (click)="goBack()" class="text-muted-foreground hover:text-foreground transition text-xs font-medium">← Leave</button>
-        <div class="flex items-center gap-3">
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.myUsername() }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.myScore() }}</p>
-          </div>
-          <div class="text-lg font-black text-muted-foreground">–</div>
-          <div class="text-center">
-            <p class="text-xs text-muted-foreground">{{ store.opponentUsername() }}</p>
-            <p class="text-2xl font-black text-foreground">{{ store.opponentScore() }}</p>
-          </div>
-        </div>
-        <div class="text-right">
-          <div
-            class="text-2xl font-black tabular-nums transition-colors"
-            [ngClass]="timerColor()"
-            [class.animate-pulse]="timerUrgent()"
-          >{{ timeLeft() }}</div>
-          <p class="text-[10px] text-muted-foreground">secs</p>
-        </div>
-      </div>
+    <so-question-chrome
+      modeLabel="1V1 RANKED"
+      [timer]="timeLeft()"
+      [totalTime]="20"
+      (closed)="goBack()">
+
+      <ng-container left>
+        @if (currentPlayerInfo(); as me) {
+          <so-player-cell
+            [name]="me.name"
+            [score]="me.score ?? 0"
+            [active]="true"
+            accent="accent" />
+        }
+      </ng-container>
+
+      <ng-container right>
+        @if (opponentPlayerInfo(); as opp) {
+          <so-player-cell
+            [name]="opp.name"
+            [score]="opp.score ?? 0"
+            [active]="false"
+            accent="ember" />
+        }
+      </ng-container>
 
       <!-- Flash: opponent got it (shared <app-answer-flash> — a11y + motion) -->
       @if (opponentFlash()) {
@@ -162,55 +170,16 @@
         </app-answer-flash>
       }
 
-      @if (store.currentQuestion(); as q) {
-        <!-- Question card -->
-        <div class="p-5 rounded-2xl bg-card border border-border">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-bold text-muted-foreground uppercase tracking-wider">{{ q.category.replace('_', ' ') }}</span>
-            <span [class]="difficultyColor(q.difficulty)" class="text-xs font-bold uppercase">{{ q.difficulty }}</span>
-          </div>
-          @if (q.image_url) {
-            <!-- Logo quiz: render the same hero + autocomplete UI as solo logo-quiz.
-                 $any() — DuelPublicQuestion types `category`/`difficulty` as bare
-                 strings; QuestionData uses the typed enums. Shapes overlap at
-                 runtime; the cast keeps the template strict-template-friendly. -->
-            <so-body-logo
-              [question]="$any(q)"
-              [reveal]="false"
-              [revealResult]="null"
-              [submitting]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
-              [suggestions]="filteredTeams()"
-              [showSuggestions]="logoDropdownOpen()"
-              (queryChange)="onLogoSearchInput($event)"
-              (submit)="onLogoSubmit($event)" />
-          } @else {
-            <p class="text-foreground text-base font-semibold leading-snug">{{ q.question_text }}</p>
-          }
-        </div>
-
-        @if (!q.image_url) {
-          <!-- Bare-input answer composer (non-logo duels) -->
-          <div class="flex flex-col gap-2">
-            <div class="flex gap-2">
-              <input
-                [ngModel]="answer()"
-                (ngModelChange)="answer.set($event)"
-                [disabled]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
-                placeholder="Type your answer..."
-                class="flex-1 px-4 py-3 rounded-xl bg-card border text-foreground placeholder:text-muted-foreground focus:outline-none transition"
-                [class]="wrongFeedback() ? 'border-red-400 focus:border-red-400 animate-wrong-shake' : 'border-border focus:border-accent'"
-                (keyup.enter)="submitAnswer()"
-              />
-              <button
-                (click)="submitAnswer()"
-                [disabled]="!answer().trim() || store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
-                class="px-5 py-3 rounded-xl bg-accent text-accent-foreground font-bold hover:bg-accent-light transition disabled:opacity-40"
-              >
-                {{ store.submitting() ? '...' : '→' }}
-              </button>
-            </div>
-          </div>
-        }
+      @if (questionDataForShell(); as qd) {
+        <app-game-question
+          mode="duel"
+          [hostsChrome]="true"
+          [question]="qd"
+          [submitting]="store.submitting() || store.phase() === 'answered' || timeLeft() === 0"
+          [teamNames]="teamNames()"
+          (answerSubmitted)="onAnswerSubmitted($event)"
+          (optionSelected)="onAnswerSubmitted($event)"
+          (holAnswered)="onAnswerSubmitted($event)" />
 
         <div role="status" aria-live="polite" aria-atomic="true">
           @if (timeLeft() === 0 && store.phase() === 'active') {
@@ -228,7 +197,7 @@
           <p class="text-sm">Loading question...</p>
         </div>
       }
-    </div>
+    </so-question-chrome>
   }
 
   <!-- ── FINISHED ────────────────────────────────────────────────────────── -->

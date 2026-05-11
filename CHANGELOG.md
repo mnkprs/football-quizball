@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.73] - 2026-05-12
+
+### Changed — Duel-play migrates question phase onto `<app-game-question>` + `<so-question-chrome>`
+
+PR 6a of the cross-mode `<app-game-question>` redesign sequence. Duel-play's `active` / `answered` phase previously re-implemented its own question UI (scoreboard header + native logo/text input + status messages) and bypassed the shared shell entirely. The migration replaces lines 115-232 of `duel-play.html` with a single wrapping `<so-question-chrome>` + `<app-game-question mode="duel">` block; the shell now dispatches to body-classic / body-logo / body-hol per question category instead of duel-play hand-rolling each variant.
+
+- **`frontend/src/app/features/duel/duel-play.ts`** — drops `BodyLogoComponent` import in favor of `GameQuestionComponent` + `QuestionChromeComponent` + `PlayerCellComponent`. Adds three computed signal adapters: `questionDataForShell` (`DuelPublicQuestion` → `QuestionData`), `currentPlayerInfo` / `opponentPlayerInfo` (store usernames + scores → `PlayerInfo` for the chrome scoreboard cells). New `onAnswerSubmitted(value: string)` is the single entry point every body (`(answerSubmitted)`, `(optionSelected)`, `(holAnswered)`) emits through — wraps the existing `submitAnswerWithText` path. The local `filteredTeams` / `logoSearchQuery` / `logoDropdownOpen` / `onLogoSearchInput` are now dead but kept in this PR to minimize blast radius; the shell filters `teamNames` internally.
+- **`frontend/src/app/features/duel/duel-play.html`** — `active` / `answered` phase rewrites around `<so-question-chrome modeLabel="1V1 RANKED" [timer]="timeLeft()" [totalTime]="20">`. `[left]` slot = my-side `<so-player-cell>` (accent tint, active=true). `[right]` slot = opponent-side `<so-player-cell>` (ember tint). Inside the body slot: opponent/my flash banners stay (a11y-driven shared `<app-answer-flash>`), `<app-game-question mode="duel" [hostsChrome]="true">` dispatches the question, and duel-specific status messages (time's-up, wrong-feedback, lostRace) project below. Other phases (`waiting`, `ready-up`, `finished`) unchanged.
+
+Net delta: question rendering for logo / text / HOL / MC duels now goes through the same shell every other screen uses. ~120 lines of bespoke MC + text + body-logo wiring replaced with a single chrome-wrap + shell-dispatch.
+
+PR 6b will follow with the matching online-play migration (more phases, more category-specific logic — its own review).
+
 ## [0.10.0.72] - 2026-05-12
 
 ### Changed — News-mode migrates onto `<app-game-question>` + `<so-question-chrome>`

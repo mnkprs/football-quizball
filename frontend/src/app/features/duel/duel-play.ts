@@ -23,7 +23,15 @@ import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AuthService } from '../../core/auth.service';
 import { AnswerFlashComponent } from '../../shared/answer-flash/answer-flash';
-import { BodyLogoComponent } from '../../shared/game-question/bodies/body-logo/body-logo.component';
+import {
+  GameQuestionComponent,
+  type PlayerInfo,
+  type QuestionData,
+} from '../../shared/game-question/game-question';
+import {
+  QuestionChromeComponent,
+  PlayerCellComponent,
+} from '../../shared/question-chrome';
 
 /** Seconds to wait before a bot is guaranteed to be matched. */
 const BOT_MATCH_THRESHOLD = 30;
@@ -43,7 +51,15 @@ const RESUME_REFRESH_DEBOUNCE_MS = 500;
 @Component({
   selector: 'app-duel-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgOptimizedImage, AnswerFlashComponent, BodyLogoComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    NgOptimizedImage,
+    AnswerFlashComponent,
+    GameQuestionComponent,
+    QuestionChromeComponent,
+    PlayerCellComponent,
+  ],
   providers: [DuelStore],
   templateUrl: './duel-play.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,6 +97,37 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     return this.teamNames()
       .filter((n) => n.toLowerCase().includes(query))
       .slice(0, 8);
+  });
+
+  /** Adapt store's question shape → shell's `QuestionData`. The store's
+   *  category/difficulty come back as bare strings; QuestionData widens
+   *  these via `QuestionCategory = string` so direct assignment is safe.
+   *  Duel questions are addressed by `index`, not `id` (server-side
+   *  identifier comes back later in `DuelQuestionResult`). */
+  questionDataForShell = computed<QuestionData | null>(() => {
+    const q = this.store.currentQuestion();
+    if (!q) return null;
+    return {
+      category: q.category,
+      difficulty: q.difficulty,
+      question_text: q.question_text,
+      image_url: q.image_url ?? undefined,
+      original_image_url: q.original_image_url ?? undefined,
+    };
+  });
+
+  /** Local-player PlayerInfo for the chrome's left scoreboard cell. */
+  currentPlayerInfo = computed<PlayerInfo | null>(() => {
+    const name = this.store.myUsername();
+    if (!name) return null;
+    return { name, index: 0, score: this.store.myScore() };
+  });
+
+  /** Opponent PlayerInfo for the chrome's right scoreboard cell. */
+  opponentPlayerInfo = computed<PlayerInfo | null>(() => {
+    const name = this.store.opponentUsername();
+    if (!name) return null;
+    return { name, index: 1, score: this.store.opponentScore() };
   });
 
   // ── Server-authoritative countdown ─────────────────────────────────────────
@@ -373,6 +420,14 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
 
   async submitAnswer(): Promise<void> {
     await this.submitAnswerWithText(this.answer().trim());
+  }
+
+  /** Single entry point from the shared <app-game-question> for every body
+   *  (body-classic (submit), body-mc (optionTapped), body-hol (pick), and
+   *  body-logo (submit) all route through here). */
+  async onAnswerSubmitted(value: string): Promise<void> {
+    if (!value?.trim()) return;
+    await this.submitAnswerWithText(value.trim());
   }
 
   /** Body-logo emits the trimmed value via its `(submit)` output. */
