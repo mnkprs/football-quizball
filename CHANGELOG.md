@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.70] - 2026-05-12
+
+### Added — Question-chrome infrastructure for cross-mode unification
+
+PR 4a of the cross-mode `<app-game-question>` redesign sequence. **Additive infrastructure only — zero consumer changes.** Lays the groundwork for PR 4b's chrome migrations by adding the missing meta-cell, bumping touch targets to standards-compliant, and switching the timer fill to compositor-friendly motion.
+
+- **`frontend/src/app/shared/question-chrome/meta-cells/turn-indicator-cell.component.ts`** (new) — `<so-turn-indicator-cell>` renders the current-player turn announcement for 2P modes (avatar tile + UPPERCASE label + player name). Companion to the existing `<so-player-cell>` score-column primitive. PR 4b mounts this in the 2p chrome's meta-strip slot.
+- **`frontend/src/app/shared/question-chrome/question-chrome/question-chrome.component.scss`** — `.qc__close` and `.qc__report` bump from 32×32 to 44×44 (WCAG 2.5.5 Target Size Minimum + Apple HIG 44pt). Visible icon stays 14px (SVG is intrinsic); only the tap surface grows. Audit-confirmed: the legacy `gq-chrome-*` variants already shipped 44×44, so this aligns the host-chrome with them ahead of PR 4b's unification.
+- **`frontend/src/app/shared/question-chrome/meta-strip/meta-strip.component.{ts,scss}`** — `.ms__bar-fill` migrates from `[style.width.%]` + `transition: width 1s linear` to `[style.transform]="scaleX(...)"` + `transform-origin: left` + `transition: transform 1s linear`. Compositor-friendly per the `web/coding-style.md` rule (no layout-bound property animation). Visual behavior identical; performance moves off the main thread.
+- **`frontend/src/app/shared/question-chrome/meta-cells/cells.shared.scss`** — adds `.cell__value--pulse` opt-in class + `cell-value-pulse` 450ms keyframe (transform-only scale 1 → 1.08 + currentColor text-shadow flash). Hooks into the existing 450ms body transition cadence so chrome and body settle together. PR 4b wires this into elo-cell / score-cell / player-cell on score change — currently no chrome in the codebase animates score changes.
+- **`frontend/src/app/shared/question-chrome/index.ts`** — exports the new cell.
+
 ## [0.10.0.69] - 2026-05-12
 
 ### Changed — Extract shared `<so-text-answer-input>` (consolidate body-classic / body-logo / body-player-id compose rows)

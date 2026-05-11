@@ -67,9 +67,14 @@
   border-radius: 2px;
   overflow: hidden;
 }
+/* Compositor-friendly fill: transform: scaleX(pct) instead of width %.
+   Stays off the layout thread and matches the web/coding-style rule. */
 .ms__bar-fill {
+  width: 100%;
   height: 100%;
   background: var(--color-fg);
-  transition: width 1s linear, background 200ms var(--ease-out-quart, ease);
+  transform-origin: left;
+  will-change: transform;
+  transition: transform 1s linear, background 200ms var(--ease-out-quart, ease);
 }
 .ms__bar-fill--warn { background: var(--color-warning); }
