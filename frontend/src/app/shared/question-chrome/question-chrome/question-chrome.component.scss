@@ -19,10 +19,12 @@
   justify-content: space-between;
 }
 
+/* 44×44px tap surface satisfies WCAG 2.5.5 (Target Size — Minimum) and
+   Apple HIG 44pt — visible icon is intrinsic to the embedded SVG. */
 .qc__close,
 .qc__report {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 0;
   cursor: pointer;
