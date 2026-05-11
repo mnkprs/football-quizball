@@ -2,6 +2,21 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.72] - 2026-05-12
+
+### Changed — News-mode migrates onto `<app-game-question>` + `<so-question-chrome>`
+
+PR 5 of the cross-mode `<app-game-question>` redesign sequence. News-mode previously re-implemented question UI natively (audit-flagged: text-input + reveal + badge + custom header in 631 lines of CSS); the question + result phases now use the shared shell instead, eliminating the parallel implementation that was the canonical visual reference for PRs 2-4.
+
+- **`frontend/src/app/features/news-mode/news-mode.html`** — question + result phases re-implemented around `<so-question-chrome modeLabel="DAILY ROUND" [timer]="null">` (untimed; news has cross-question countdown, not per-question clock). `<app-game-question mode="news" [hostsChrome]="true">` mounts body-classic for text input + reveal. Atmospheric `news-bg.png` floodlit background + loading / empty / finished phases preserved as-is.
+- **`frontend/src/app/features/news-mode/news-mode.ts`** — adds `questionData` (`NewsQuestion` → `QuestionData`) + `revealResultData` (`NewsAnswerResponse` → `RevealResult`) signal adapters. New `onAnswerSubmitted` + `onNextClicked` event handlers wire the shared shell back to the news-mode store. `category: 'CLASSIC'` dispatches the shell to `<so-body-classic>`, which uses the shared `<so-text-answer-input>` extracted in PR 3.
+- **Chrome slots**: `[left]` projects a "NEXT IN" countdown cell (cross-question, only when an `expires_at` is set); `[right]` projects a "CORRECT" ratio cell (`{{ correctCount }}/{{ questionsTotal }}`); `[footerRight]` projects the streak flame pill when active.
+- **`frontend/src/app/features/news-mode/news-mode.css`** — trimmed 631 → 308 lines. Drops the now-duplicated `.news-progress`, `.news-header`, `.news-badge` (pulsing-dot DAILY-ROUND chip), `.news-question` (editorial display type — already adopted globally via `--gq-question-*` in PR 2), `.news-input`, `.news-result-badge`, `.news-answer-reveal`, `.news-answer-icon` (CSS-drawn check/cross — adopted into body-mc as borrowed vocabulary in PR 2), `.news-explanation`, `.news-round-header`, and `.news-phase` styles. Keeps `.news-bg` (atmospheric), `.news-loading`/`.news-empty`/`.news-finished` (terminal phases), `.news-streak*`, `.news-countdown-card`, `.news-action-btn`, and the new `.news-cell` (inline meta cell for chrome slots) + `.news-streak-pill` + `.news-source` attribution link.
+
+Known minor regressions documented for follow-up:
+- The pulsing red "DAILY ROUND" badge dot is gone — chrome's modeLabel is plain text. Could reintroduce via a chrome-level decorator or by skinning `<so-question-chrome>` for news-mode.
+- Source URL link now renders below the chrome (it was previously between the explanation and the next-question button). `<app-question-reveal>` doesn't accept a `sourceUrl` prop yet; adding it is a small additive PR if positioning matters.
+
 ## [0.10.0.71] - 2026-05-12
 
 ### Changed — Chrome unification: collapse `gq-chrome-{solo,duel,2p}` into `<so-question-chrome>`

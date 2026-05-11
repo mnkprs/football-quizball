@@ -1,5 +1,6 @@
 <div class="news-root page-stagger">
-  <!-- Background image -->
+  <!-- Atmospheric background — preserved from the bespoke news-mode design;
+       sits behind every phase. -->
   <div class="news-bg">
     <img ngSrc="/news-mode.png" alt="" class="news-bg-img" fill />
     <div class="news-bg-overlay"></div>
@@ -44,118 +45,62 @@
       </div>
     }
 
-    <!-- QUESTION -->
-    @if (phase() === 'question' && currentQuestion()) {
-      <div class="news-phase">
-        <div class="news-round-header">
+    <!-- QUESTION + RESULT — both phases share the shell-based chrome.
+         <app-game-question> dispatches to body-classic (text input via
+         the shared <so-text-answer-input>). The reveal phase is owned
+         by <app-question-reveal> inside body-classic. -->
+    @if ((phase() === 'question' || phase() === 'result') && currentQuestion()) {
+      <so-question-chrome
+        modeLabel="DAILY ROUND"
+        [timer]="null"
+        (closed)="goHome()">
+
+        <ng-container left>
           @if (countdown()) {
-            <span class="news-round-timer">
-              <span class="news-round-timer__label">New questions in</span>
-              {{ countdown() }}
-            </span>
+            <div class="news-cell">
+              <span class="news-cell__label">NEXT IN</span>
+              <span class="news-cell__value">{{ countdown() }}</span>
+            </div>
           }
-          @if (streak() > 0) {
-            <span class="news-round-streak">&#128293; {{ streak() }}</span>
-          }
-        </div>
+        </ng-container>
 
-        <div class="news-progress">
-          <div class="news-progress__fill" [style.--progress]="progressPercent() / 100"></div>
-        </div>
+        <ng-container right>
+          <div class="news-cell">
+            <span class="news-cell__label">CORRECT</span>
+            <span class="news-cell__value">{{ correctCount() }}/{{ questionsTotal() }}</span>
+          </div>
+        </ng-container>
 
-        <div class="news-header">
-          <span class="news-counter">Question {{ currentIndex() + 1 }} of {{ questionsTotal() }}</span>
-          <span class="news-score">{{ correctCount() }}/{{ questionsTotal() }}</span>
-        </div>
-
-        <span class="news-badge">
-          <span class="news-badge__dot"></span>
-          DAILY ROUND
-        </span>
-
-        <h2 class="news-question">{{ currentQuestion()!.question_text }}</h2>
-
-        <input
-          [(ngModel)]="answer"
-          (keydown.enter)="submitAnswer()"
-          placeholder="Type your answer..."
-          class="news-input"
-        />
-
-        <button
-          (click)="submitAnswer()"
-          [disabled]="!answer.trim() || submitting()"
-          class="news-action-btn"
-        >
-          CHECK ANSWER
-        </button>
-      </div>
-    }
-
-    <!-- RESULT -->
-    @if (phase() === 'result' && lastResult()) {
-      <div class="news-phase">
-        <div class="news-progress">
-          <div class="news-progress__fill" [style.--progress]="progressPercent() / 100"></div>
-        </div>
-
-        <div class="news-header">
-          <span class="news-counter">Question {{ currentIndex() + 1 }} of {{ questionsTotal() }}</span>
-          <span class="news-result-badge" [class]="lastResult()!.correct ? 'news-result-badge news-result-badge--correct' : 'news-result-badge news-result-badge--wrong'">
-            {{ lastResult()!.correct ? 'CORRECT' : 'WRONG' }}
+        @if (streak() > 0) {
+          <span footerRight class="news-streak-pill">
+            &#128293; {{ streak() }}
           </span>
-        </div>
-
-        <span class="news-badge">
-          <span class="news-badge__dot"></span>
-          DAILY ROUND
-        </span>
-
-        <h2 class="news-question">{{ currentQuestion()!.question_text }}</h2>
-
-        <!-- Your answer -->
-        <div class="news-answer-reveal" [class]="lastResult()!.correct ? 'news-answer-reveal news-answer-reveal--correct' : 'news-answer-reveal news-answer-reveal--wrong'">
-          <span class="news-answer-icon" [class]="lastResult()!.correct ? 'news-answer-icon news-answer-icon--correct' : 'news-answer-icon news-answer-icon--wrong'"></span>
-          <span class="news-answer-text">{{ userAnswer() }}</span>
-          <span class="news-answer-tag">{{ lastResult()!.correct ? 'CORRECT' : 'YOUR ANSWER' }}</span>
-        </div>
-
-        <!-- Correct answer (if wrong) -->
-        @if (!lastResult()!.correct) {
-          <div class="news-answer-reveal news-answer-reveal--correct-revealed">
-            <span class="news-answer-icon news-answer-icon--revealed"></span>
-            <span class="news-answer-text">{{ lastResult()!.correct_answer }}</span>
-            <span class="news-answer-tag">CORRECT ANSWER</span>
-          </div>
         }
 
-        <!-- Explanation -->
-        @if (lastResult()!.explanation) {
-          <div class="news-explanation">
-            <p class="news-explanation__text">{{ lastResult()!.explanation }}</p>
-          </div>
-        }
+        <app-game-question
+          mode="news"
+          [hostsChrome]="true"
+          [question]="questionData()"
+          [showPoints]="false"
+          [submitting]="submitting()"
+          [reveal]="phase() === 'result'"
+          [revealResult]="revealResultData()"
+          (answerSubmitted)="onAnswerSubmitted($event)"
+          (nextClicked)="onNextClicked()" />
+      </so-question-chrome>
 
-        <!-- Source -->
-        @if (currentQuestion()!.source_url) {
-          <a [href]="currentQuestion()!.source_url" target="_blank" rel="noopener" class="news-source">
-            Source &#8594;
-          </a>
-        }
-
-        <!-- Actions -->
-        <div class="news-phase__actions">
-          @if (hasMore()) {
-            <button (click)="nextQuestion()" class="news-action-btn">
-              NEXT QUESTION &#8594;
-            </button>
-          } @else {
-            <button (click)="finish()" class="news-action-btn">
-              SEE RESULTS &#8594;
-            </button>
-          }
-        </div>
-      </div>
+      <!-- Source attribution — rendered alongside the result phase below the
+           chrome. The shared <app-question-reveal> doesn't render
+           source_url (out of scope for v1); news preserves the affordance
+           here so users can audit the question's source. -->
+      @if (phase() === 'result' && currentQuestion()!.source_url) {
+        <a [href]="currentQuestion()!.source_url"
+           target="_blank"
+           rel="noopener"
+           class="news-source">
+          Source &#8594;
+        </a>
+      }
     }
 
     <!-- FINISHED (round complete) -->

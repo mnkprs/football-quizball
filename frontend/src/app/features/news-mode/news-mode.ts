@@ -1,19 +1,24 @@
 import { Component, inject, signal, computed, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { LanguageService } from '../../core/language.service';
 import { NewsApiService, NewsQuestion, NewsAnswerResponse } from '../../core/news-api.service';
 import { ProfileStore } from '../../core/profile-store.service';
+import {
+  GameQuestionComponent,
+  type QuestionData,
+  type RevealResult,
+} from '../../shared/game-question/game-question';
+import { QuestionChromeComponent } from '../../shared/question-chrome';
 
 type NewsPhase = 'loading' | 'empty' | 'question' | 'result' | 'finished';
 
 @Component({
   selector: 'app-news-mode',
   standalone: true,
-  imports: [FormsModule, NgOptimizedImage],
+  imports: [NgOptimizedImage, GameQuestionComponent, QuestionChromeComponent],
   host: { class: 'news-mode-host' },
   templateUrl: './news-mode.html',
   styleUrl: './news-mode.css',
@@ -29,7 +34,6 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   phase = signal<NewsPhase>('loading');
   questions = signal<NewsQuestion[]>([]);
   currentIndex = signal(0);
-  answer = '';
   userAnswer = signal('');
   submitting = signal(false);
   lastResult = signal<NewsAnswerResponse | null>(null);
@@ -51,13 +55,35 @@ export class NewsModeComponent implements OnInit, OnDestroy {
   total = computed(() => this.questions().length);
   currentQuestion = computed(() => this.questions()[this.currentIndex()] ?? null);
   hasMore = computed(() => this.currentIndex() < this.total() - 1);
-  progressPercent = computed(() => this.questionsTotal() > 0
-    ? ((this.currentIndex() + 1) / this.questionsTotal()) * 100
-    : 0);
   accuracy = computed(() => {
     const answered = this.currentIndex() + (this.phase() === 'finished' ? 1 : 0);
     if (answered === 0) return 0;
     return Math.round((this.correctCount() / answered) * 100);
+  });
+
+  /** Adapt NewsQuestion → QuestionData for the shared <app-game-question>. */
+  questionData = computed<QuestionData | null>(() => {
+    const q = this.currentQuestion();
+    if (!q) return null;
+    return {
+      id: q.id,
+      question_id: q.id,
+      category: 'CLASSIC',
+      question_text: q.question_text,
+      source_url: q.source_url ?? undefined,
+    };
+  });
+
+  /** Adapt NewsAnswerResponse → RevealResult for the reveal phase. */
+  revealResultData = computed<RevealResult | null>(() => {
+    const r = this.lastResult();
+    if (!r) return null;
+    return {
+      correct: r.correct,
+      correct_answer: r.correct_answer,
+      user_answer: this.userAnswer(),
+      explanation: r.explanation,
+    };
   });
 
   ngOnInit(): void {
@@ -155,19 +181,19 @@ export class NewsModeComponent implements OnInit, OnDestroy {
     }
   }
 
-  async submitAnswer(): Promise<void> {
-    if (!this.answer.trim() || this.submitting()) return;
+  /** Triggered by <so-body-classic>'s submit through <app-game-question>. */
+  async onAnswerSubmitted(answer: string): Promise<void> {
+    if (!answer.trim() || this.submitting()) return;
     const q = this.currentQuestion();
     if (!q) return;
 
     this.submitting.set(true);
-    this.userAnswer.set(this.answer.trim());
+    this.userAnswer.set(answer.trim());
     try {
-      const result = await firstValueFrom(this.newsApi.checkAnswer(q.id, this.answer.trim()));
-      if (result.correct) this.correctCount.update(v => v + 1);
+      const result = await firstValueFrom(this.newsApi.checkAnswer(q.id, answer.trim()));
+      if (result.correct) this.correctCount.update((v) => v + 1);
       this.lastResult.set(result);
       this.phase.set('result');
-      this.answer = '';
       if (result.xp && result.xp.xp_gained > 0) {
         this.lastXpGain.set({ amount: result.xp.xp_gained, streak: result.xp.streak_bonus });
         if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
@@ -178,20 +204,21 @@ export class NewsModeComponent implements OnInit, OnDestroy {
     } catch {
       this.lastResult.set({ correct: false, correct_answer: '...', explanation: 'Could not verify answer.' });
       this.phase.set('result');
-      this.answer = '';
     } finally {
       this.submitting.set(false);
     }
   }
 
-  nextQuestion(): void {
-    this.currentIndex.update(v => v + 1);
-    this.lastResult.set(null);
-    this.phase.set('question');
-  }
-
-  finish(): void {
-    this.phase.set('finished');
+  /** Triggered by the shared reveal block's "Next" button. */
+  onNextClicked(): void {
+    if (this.hasMore()) {
+      this.currentIndex.update((v) => v + 1);
+      this.lastResult.set(null);
+      this.userAnswer.set('');
+      this.phase.set('question');
+    } else {
+      this.phase.set('finished');
+    }
   }
 
   goHome(): void {
