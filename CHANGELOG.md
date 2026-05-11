@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.69] - 2026-05-12
+
+### Changed — Extract shared `<so-text-answer-input>` (consolidate body-classic / body-logo / body-player-id compose rows)
+
+PR 3 of the cross-mode `<app-game-question>` redesign sequence. Eliminates three near-identical text-input implementations (≈75 lines of duplicated SCSS each, three separately-named spinners doing the same animation) by extracting a canonical compose row. Visual donor: body-logo's upward autocomplete dropdown + centered-when-empty input + focus halo. Public API of each body is unchanged for hosts that don't use suggestions.
+
+- **`frontend/src/app/shared/game-question/text-answer-input/text-answer-input.component.{ts,scss}`** (new) — `<so-text-answer-input>` with two-way `value` model binding, optional upward suggestions dropdown, centered-when-empty mode, configurable placeholder / aria-label / submit copy. Consumes the new `--gq-option-radius` / `--gq-cta-glow` / `--gq-anim-tap` tokens defined in PR 2; submit button now carries the news-vocabulary glow shadow.
+- **`frontend/src/app/shared/game-question/bodies/body-classic/body-classic.component.{ts,scss}`** — compose row replaced with `<so-text-answer-input>`. Body keeps the question card + canonical typography only. SCSS goes from 106 → 26 lines.
+- **`frontend/src/app/shared/game-question/bodies/body-logo/body-logo.component.{ts,scss}`** — compose row replaced. Hero (crest + halo + ORIGINAL pill + heroLoading overlay) stays. SCSS goes from ~245 → 130 lines.
+- **`frontend/src/app/shared/game-question/bodies/body-player-id/body-player-id.component.{ts,scss}`** — compose row replaced. **Removes dead `[suggestions]` / `[showSuggestions]` / `(queryChange)` API surface** — no caller ever wired them (no backend player-roster feed yet). When that ships, re-introduce via the shared input pattern. SCSS goes from ~232 → 130 lines.
+
+Net delta: ≈250 lines of duplicated CSS deleted; one canonical text-input vocabulary for every text-answer body. No public-API regressions for any current caller of the three bodies.
+
 ## [0.10.0.68] - 2026-05-11
 
 ### Changed — `<app-game-question>` token foundation + body-mc news vocabulary

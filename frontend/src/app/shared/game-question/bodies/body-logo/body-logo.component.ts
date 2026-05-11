@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { QuestionRevealComponent } from '../../../question-reveal/question-reveal';
+import { TextAnswerInputComponent } from '../../text-answer-input/text-answer-input.component';
 import type { QuestionData, RevealResult } from '../../game-question.types';
 
 /**
@@ -13,25 +13,25 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
  *     [submitting]="submitting()"
  *     [suggestions]="suggestions()"
  *     [showSuggestions]="suggestionsOpen()"
+ *     [heroLoading]="loadingNext()"
  *     (queryChange)="loadSuggestions($event)"
  *     (submit)="submitAnswer($event)"
  *     (nextClicked)="next()"
  *   />
  *
- * Hero crest with a soft glow halo · "Club name" autocomplete · submit.
- * On reveal, swaps `question.image_url` → `revealResult.original_image_url`
- * (the un-modified crest) and pins an "ORIGINAL" pill to the corner.
+ * Hero crest with a soft glow halo · shared <so-text-answer-input> ·
+ * submit. On reveal, swaps `question.image_url` →
+ * `revealResult.original_image_url` (the un-modified crest) and pins
+ * an "ORIGINAL" pill to the corner.
  *
- * Suggestions render in a dropdown ABOVE the input — keyboards on mobile
- * cover the bottom half of the screen, so opening upward is the only
- * option that stays visible.  Parent owns the suggestion list (it knows
- * the team dictionary); this body just emits `queryChange` on every
- * keystroke and renders whatever it gets back.
+ * Compose row + autocomplete dropdown live in the shared
+ * <so-text-answer-input>. body-logo just owns the hero + the typed
+ * query signal (parent owns the suggestion list and filters it).
  */
 @Component({
   selector: 'so-body-logo',
   standalone: true,
-  imports: [FormsModule, QuestionRevealComponent],
+  imports: [QuestionRevealComponent, TextAnswerInputComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
@@ -63,48 +63,17 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
     </div>
 
     @if (!reveal()) {
-      <div class="so-bl__compose">
-        <div class="so-bl__field">
-          @if (showSuggestions() && suggestions().length > 0) {
-            <ul class="so-bl__dropdown" role="listbox">
-              @for (s of suggestions(); track s) {
-                <li class="so-bl__suggestion"
-                    role="option"
-                    (mousedown)="pickSuggestion(s)">{{ s }}</li>
-              }
-            </ul>
-          }
-          <input
-            class="so-bl__input"
-            [class.so-bl__input--empty]="!query()"
-            type="text"
-            [(ngModel)]="query"
-            (ngModelChange)="onQueryChange($event)"
-            (keyup.enter)="trySubmit()"
-            [disabled]="submitting()"
-            placeholder="Club name"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="words"
-            spellcheck="false"
-            aria-label="Club name"/>
-        </div>
-
-        <button type="button"
-                class="so-bl__submit"
-                (click)="trySubmit()"
-                [disabled]="!canSubmit() || submitting()">
-          @if (submitting()) {
-            <span class="so-bl__spinner" aria-hidden="true"></span>
-            <span>Submitting…</span>
-          } @else {
-            <span>Submit</span>
-          }
-        </button>
-      </div>
-    }
-
-    @if (reveal() && revealResult(); as r) {
+      <so-text-answer-input
+        [(value)]="query"
+        placeholder="Club name"
+        ariaLabel="Club name"
+        [centeredWhenEmpty]="true"
+        [suggestions]="suggestions()"
+        [showSuggestions]="showSuggestions()"
+        [submitting]="submitting()"
+        (queryChange)="onQueryChange($event)"
+        (submit)="onSubmit($event)"/>
+    } @else if (revealResult(); as r) {
       <app-question-reveal
         renderMode="text"
         [correct]="r.correct"
@@ -134,7 +103,6 @@ export class BodyLogoComponent {
   readonly nextClicked = output<void>();
 
   readonly query = signal<string>('');
-  readonly canSubmit = computed(() => this.query().trim().length > 0);
 
   /** Reveal flips to the original crest when one is supplied. */
   readonly showOriginal = computed(() => {
@@ -180,13 +148,7 @@ export class BodyLogoComponent {
     this.queryChange.emit(v);
   }
 
-  pickSuggestion(s: string): void {
-    this.query.set(s);
-    this.queryChange.emit(s);
-  }
-
-  trySubmit(): void {
-    if (!this.canSubmit() || this.submitting() || this.reveal()) return;
-    this.submit.emit(this.query().trim());
+  onSubmit(value: string): void {
+    this.submit.emit(value);
   }
 }
