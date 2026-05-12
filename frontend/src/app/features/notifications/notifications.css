@@ -5,6 +5,11 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   min-height: 100%;
   background: var(--color-bg);
+  /* Now that /notifications lives OUTSIDE the shell, the shell-main
+     bottom-nav-reserve no longer pads the bottom of the page. Reserve
+     the iOS home-indicator inset here so the last notification card
+     can't be clipped by the indicator on devices with no hardware Home. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* ── Entrance animations ────────────────────────────────── */

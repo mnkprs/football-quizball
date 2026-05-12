@@ -1,35 +1,37 @@
 <div
-  class="game-shell relative flex-1 min-h-0 max-w-md flex flex-col pt-safe pb-safe"
+  class="game-shell relative min-h-screen max-w-md mx-auto flex flex-col pt-safe pb-safe"
   [class.game-shell--question]="store.phase() === 'question'"
 >
-  <!-- Legacy walk-off pill — kept for board + result phases. The
-       'question' phase no longer needs it because <app-game-question>'s
-       chrome owns a ✕ "Quit session" button that emits closeRequested. -->
-  @if (store.phase() === 'board' || store.phase() === 'result') {
+  <!-- LEAVE pill — abandons the session and returns home WITHOUT saving scores.
+       Distinct from the board's ✕ (which finalizes the game and shows results).
+       Hidden during 'question' (chrome owns its own ✕) and 'finished' (results
+       screen has its own back-to-home CTA). -->
+  @if (store.phase() === 'setup' || store.phase() === 'loading' || store.phase() === 'board' || store.phase() === 'result') {
     <button
-      (click)="walkOff()"
+      (click)="leaveGame()"
       class="game-back-btn absolute left-4 top-4 z-20 inline-flex items-center min-h-[44px] min-w-[44px] py-2 px-3 rounded-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition text-sm font-medium"
+      [attr.aria-label]="lang.t().leaveGameLabel"
     >
-      {{ lang.t().walkOffShort }}
+      {{ lang.t().leaveGameShort }}
     </button>
   }
   @switch (store.phase()) {
     @case ('setup') { <app-setup /> }
     @case ('loading') { <app-loading /> }
     @case ('board') { <app-board /> }
-    @case ('question') { <app-question (closeRequested)="walkOff()" /> }
+    @case ('question') { <app-question (closeRequested)="leaveGame()" /> }
     @case ('result') { <app-result /> }
     @case ('finished') { <app-results /> }
     @default { <app-setup /> }
   }
 
-  @if (showWalkOffModal()) {
+  @if (showLeaveModal()) {
     <app-confirm-modal
-      [message]="lang.t().endGameConfirm"
-      [confirmLabel]="lang.t().endGameLabel"
+      [message]="lang.t().leaveGameConfirm"
+      [confirmLabel]="lang.t().leaveGameLabel"
       [cancelLabel]="lang.t().cancel"
-      (confirm)="onWalkOffConfirm()"
-      (cancel)="showWalkOffModal.set(false)"
+      (confirm)="onLeaveConfirm()"
+      (cancel)="showLeaveModal.set(false)"
     />
   }
 </div>

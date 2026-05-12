@@ -9,11 +9,7 @@ import { Player } from '../common/interfaces/game.interface';
 
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
 
-export class CreateOnlineGameDto {
-  @IsString()
-  @MaxLength(100)
-  playerName: string;
-}
+export class CreateOnlineGameDto {}
 
 /** Alias: join by invite code */
 export class JoinByCodeDto {

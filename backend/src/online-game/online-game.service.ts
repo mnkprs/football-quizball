@@ -1416,7 +1416,7 @@ export class OnlineGameService {
     }
 
     // No game to join — create a waiting game for others to find
-    return this.createGame(userId, { playerName: 'Player' });
+    return this.createGame(userId, {});
   }
 
   // ── Timeout cron (called by scheduler) ─────────────────────────────────────

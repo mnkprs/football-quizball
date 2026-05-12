@@ -17,7 +17,6 @@ const fullRoutes: Routes = [
       { path: 'logo-quiz', loadComponent: () => import('./features/logo-quiz/logo-quiz').then(m => m.LogoQuizComponent) },
       { path: 'daily', loadComponent: () => import('./features/daily/daily').then(m => m.DailyComponent) },
       { path: 'leaderboard', loadComponent: () => import('./features/leaderboard/leaderboard').then(m => m.LeaderboardComponent) },
-      { path: 'notifications', loadComponent: () => import('./features/notifications/notifications').then(m => m.NotificationsComponent), canActivate: [authGuard] },
       { path: 'profile', loadComponent: () => import('./features/profile/profile').then(m => m.ProfileComponent) },
       // Drilldown routes — MUST precede `profile/:userId`, otherwise the :userId
       // wildcard swallows "achievements" and "history" and they never match.
@@ -27,15 +26,19 @@ const fullRoutes: Routes = [
       { path: 'duel', loadComponent: () => import('./features/duel/duel-lobby').then(m => m.DuelLobbyComponent) },
       { path: 'battle-royale', loadComponent: () => import('./_legacy/battle-royale/battle-royale-lobby').then(m => m.BattleRoyaleLobbyComponent) },
       { path: 'analytics', canActivate: [authGuard], loadComponent: () => import('./features/analytics/analytics').then(m => m.AnalyticsComponent) },
-      // /game lives inside the shell so the lobby (setup phase) gets bottom-nav.
-      // GameComponent's own effect() toggles hideBottomNav + showTopNavBar based
-      // on phase — chrome shows during setup, hides during loading/board/question/result/finished.
-      { path: 'game', loadComponent: () => import('./features/game/game').then(m => m.GameComponent) },
       // Online 1v1 lobby lives inside the shell so it gets the top-nav + bottom-nav chrome
       // (matches duel/battle-royale lobbies). The actual play route sits outside the shell.
       { path: 'online-game', loadComponent: () => import('./features/online-game/online-lobby').then(m => m.OnlineLobbyComponent) },
     ],
   },
+  // /game sits OUTSIDE the shell — every phase owns its own chrome (setup heading,
+  // board score-bar, question chrome, results). The shell top-nav was never visible
+  // here, and the shell's safe-area-inset-top was double-counting against the
+  // component's own `pt-safe`.
+  { path: 'game', loadComponent: () => import('./features/game/game').then(m => m.GameComponent) },
+  // /notifications sits OUTSIDE the shell — its <app-lobby-header> already owns
+  // safe-area-inset-top. The shell wrapped it and double-padded the notch.
+  { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/notifications/notifications').then(m => m.NotificationsComponent) },
   { path: 'online-game/:id', canActivate: [authGuard], loadComponent: () => import('./features/online-game/online-play').then(m => m.OnlinePlayComponent) },
   { path: 'join/:code', loadComponent: () => import('./features/online-game/join-invite').then(m => m.JoinInviteComponent) },
   { path: 'duel/:id', canActivate: [authGuard], loadComponent: () => import('./features/duel/duel-play').then(m => m.DuelPlayComponent) },

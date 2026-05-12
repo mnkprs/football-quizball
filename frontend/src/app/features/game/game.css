@@ -4,17 +4,10 @@
      ::after  = a vignette gradient that protects UI contrast
    ───────────────────────────────────────────────────────── */
 
-/* Host fills the shell-main flex column so .game-shell's flex-1 has a parent
-   that actually flexes. Mirrors :host on solo / blitz / logo-quiz components.
-   Without this, the lobby content shrinks to its intrinsic height and the
-   background ends mid-screen above the bottom-nav.
-   `min-height: 0` is the standard flexbox guard — keep it; without it the
-   inner phase content can't shrink below its intrinsic height. */
+/* /game lives OUTSIDE the shell. :host is a plain block container; .game-shell
+   sizes itself with min-h-screen + max-w-md. */
 :host {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
+  display: block;
 }
 
 .game-shell {

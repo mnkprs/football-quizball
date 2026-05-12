@@ -2,6 +2,35 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.79] - 2026-05-12
+
+### Fixed — `/notifications` and `/game` double-padded the notch + duplicate walk-off buttons
+
+Two defects surfaced in the same audit — both rooted in the shell wrapping routes that have their own chrome.
+
+- **`frontend/src/app/app.routes.ts`** — lifted `/game` and `/notifications` OUT of the shell's children. The shell adds `padding-top: env(safe-area-inset-top, 0px)` to `.shell-main` whenever its top-nav is hidden (in-game phases, notifications). `<app-lobby-header>` already adds the same inset (`lobby-header.css:6`), and `<game-shell>` already uses `pt-safe`. Wrapping these routes with the shell double-padded the notch on iOS. Now they live as top-level routes alongside `/duel/:id`, `/online-game/:id`, etc., which were already out of the shell for the same reason. The shell top-nav was never visible on either route.
+- **`frontend/src/app/features/game/game.ts` + `.html` + `.css`** — dropped the `ShellUiService` toggle and the `effect()` that flipped `hideBottomNav` / `showTopNavBar` per phase. `:host` is now `display: block` (was `flex: 1; min-height: 0` to size against `.shell-main`). `.game-shell` uses `min-h-screen max-w-md mx-auto` instead of `flex-1 min-h-0`, matching `duel-play.html`'s out-of-shell pattern.
+- **`frontend/src/app/features/game/game.html`** — differentiated the two exit affordances that previously read identically ("Walk off the pitch?" with confirm-label "Walk off" on both):
+  - **Top-left pill** (`.game-back-btn`) is now `← Leave` and routes through `leaveGame()` → modal: *"Leave the game? Your progress will be lost."* / confirm: *Leave*. Pure abandon path — navigates to `/` without saving. Visible on `setup`, `loading`, `board`, `result` phases (previously only `board` + `result`; the new `setup` + `loading` coverage replaces the shell top-nav's back affordance that the route move removed).
+  - **Board's ✕** (`.board-end-btn` in the VS divider) is now labeled `End game` (aria + title) and its modal is *"End the game now and see final scores?"* / confirm: *End game*. Finalize path — `store.endGame()` transitions the game to `FINISHED` so the results screen renders with the current scores.
+  - Question-chrome `✕` continues to bubble up as `leaveGame()` (consistent with the pill's semantics — there's no "finalize from mid-question" path).
+- **`frontend/src/app/core/language.service.ts`** — added `leaveGameLabel` / `leaveGameShort` / `leaveGameConfirm` keys for the abandon path; reframed `endGameLabel` from `'Walk off'` to `'End game'` and `endGameConfirm` from `'Walk off the pitch?'` to `'End the game now and see final scores?'` so the finalize path reads truthfully. Dropped the now-unused `walkOffShort` key (no remaining callers across `_legacy/` either).
+- **`frontend/src/app/features/board/board.html`** — board's end-game confirm now uses `endGameLabel` ("End game") instead of the generic `'end'` token; added `title` for hover affordance on the ✕.
+- **`frontend/src/app/features/notifications/notifications.css`** — added `padding-bottom: env(safe-area-inset-bottom, 0px)` to `.notifications-page`. The shell previously reserved this implicitly via `--bottom-nav-reserve`; now that /notifications is out of the shell, the last list card could be clipped by the iOS home indicator without this fallback.
+
+### Why this matters
+
+The two buttons did genuinely different things — *abandon* (no record, no results screen) versus *finalize* (transition to FINISHED, render results). Identical modal copy plus near-identical visual treatment made every player guess. The fix preserves both intents but makes them legible: one says "Leave," the other says "End game," and their modals describe what actually happens.
+
+## [0.10.0.78] - 2026-05-12
+
+### Fixed — `POST /api/online-games` 400 on invite-code creation
+
+- **`backend/src/online-game/online-game.types.ts`** — dropped the required `playerName` field from `CreateOnlineGameDto`. The frontend lobby (`frontend/src/app/core/online-game-api.service.ts` → `online-lobby.ts:209`) correctly posts an empty body because the host's display name is derived server-side from `req.user.id` + the `profiles` row. The DTO field was required-by-validation but never read by `OnlineGameService.createGame` — a dead validator that 400'd every legitimate request with `"playerName must be a string"`.
+- **`backend/src/online-game/online-game.service.ts`** — `joinQueue` no longer passes the `{ playerName: 'Player' }` placeholder when falling through to `createGame`; calls `createGame(userId, {})`.
+
+The sibling `JoinOnlineGameDto.playerName` field is also dead but the controller routes through `JoinByCodeDto`, so it stays untouched until a broader DTO sweep.
+
 ## [0.10.0.77] - 2026-05-12
 
 ### Fixed — iOS device-log audit follow-ups (Firebase Analytics + FCM delegate)
