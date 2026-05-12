@@ -2,6 +2,28 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.77] - 2026-05-12
+
+### Fixed — iOS device-log audit follow-ups (Firebase Analytics + FCM delegate)
+
+Fixes two real issues surfaced in a physical-device log dump from the iOS build:
+
+- **`frontend/patches/@capacitor-firebase+analytics+8.2.0.patch`** (new) — restores `node_modules/@capacitor-firebase/analytics/ios/Plugin/FirebaseAnalytics.swift:34` after a stray `x§` typo got saved into the file (mtime delta proves a manual edit on 2026-04-28 vs. the rest of the plugin source on 2026-04-09). With that line invalid, the plugin pod target failed to register the `FirebaseAnalyticsPlugin` class at runtime, so every call from `analytics.service.ts` (`track` / `identify` / `reset`) fell through to the web stub and returned `{code: "UNIMPLEMENTED"}` — meaning **zero events were reaching Firebase from the JS layer**, even though the native `FirebaseAnalytics` SDK itself was initialized via `AppDelegate.swift`. The patch is wired through `patch-package` (already in `postinstall`) so future `npm install` runs can't reintroduce the corruption.
+- **`frontend/ios/App/App/AppDelegate.swift`** — removes `Messaging.messaging().delegate = self` and the `MessagingDelegate` conformance. `@capacitor-firebase/messaging` already owns this delegate and forwards `messaging:didReceiveRegistrationToken:` to the JS `tokenReceived` listener wired in `push-notifications.service.ts`. Our own assignment triggered Firebase's `"object does not respond to -messaging:didReceiveRegistrationToken:"` warning at every cold start and risked race-condition stomping on the plugin's delegate registration before plugin load completed. `UNUserNotificationCenter.current().delegate = self` is retained — we still use the foreground-presentation hook there.
+
+### Verification
+
+After `npm install` (re-applies the patch via postinstall), `pod install` in `ios/App/`, and a clean Xcode rebuild:
+
+- The three `[AnalyticsService] (reset|identify|track) failed: {"code":"UNIMPLEMENTED"}` warn lines stop appearing in device logs.
+- The Firebase `"does not respond to -messaging:didReceiveRegistrationToken:"` warning stops appearing.
+- FCM token retrieval continues to work (initial token still returned via `FirebaseMessaging.getToken()`); refresh events now reach the plugin's delegate uncontested.
+
+### Not changed (investigated, no-op)
+
+- **Rewarded ad "Loading failed" error log** — comes from `@capacitor-community/admob`'s native plugin verbose logging, not from app code (`ad.service.ts` already swallows the error in `catch {}`). No app-side fix.
+- **`makeImagePlus` WEBP `err=-50`** — both shipped webp assets (`public/game-bg.webp`, `public/world-best-clubs.webp`) verify as valid VP8 via `file(1)`. One-shot WebContent decoder hiccup during first paint, not a content bug.
+
 ## [0.10.0.76] - 2026-05-12
 
 ### Fixed — Post-hoc review follow-ups for PRs #170–#179

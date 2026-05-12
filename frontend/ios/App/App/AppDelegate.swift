@@ -1,18 +1,23 @@
 import UIKit
 import Capacitor
 import FirebaseCore
-import FirebaseMessaging
 import UserNotifications
 
 @UIApplicationMain
-class AppDelegate: UIResponder, UIApplicationDelegate, MessagingDelegate, UNUserNotificationCenterDelegate { 
+class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         FirebaseApp.configure()
 
-        Messaging.messaging().delegate = self
+        // FCM's `MessagingDelegate` is owned by @capacitor-firebase/messaging,
+        // which forwards `messaging:didReceiveRegistrationToken:` to the JS
+        // layer's `tokenReceived` listener (see push-notifications.service.ts).
+        // Setting our own delegate here triggered Firebase's
+        // "object does not respond to -messaging:didReceiveRegistrationToken:"
+        // warning at launch and risked race-condition stomping on the plugin's
+        // delegate registration.
         UNUserNotificationCenter.current().delegate = self
 
         return true
