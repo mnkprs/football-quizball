@@ -11,8 +11,8 @@
           <h2 class="success-headline">Welcome to the Arena</h2>
           <p class="success-subtitle">You've unlocked STEPOVR Pro</p>
           <ul class="feature-rail feature-rail--success">
-            @for (f of contextFeatures; track f.label) {
-              <li class="feature" [class.feature--gold]="f.gold">
+            @for (f of successFeatures; track f.label) {
+              <li class="feature" [class.feature--gold]="f.gold" [class.feature--wide]="f.wide">
                 <svg class="feature__check" [class.feature__check--gold]="f.gold" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -21,7 +21,6 @@
             }
           </ul>
           <button class="btn-cta" (click)="onSuccessCta()">{{ successCtaLabel }}</button>
-          <button class="btn-dismiss" (click)="close()">Close</button>
         </div>
       } @else {
         <!-- PRICING STATE -->
@@ -40,10 +39,11 @@
         </div>
 
         <div class="modal-body">
-          <!-- Feature rail — 2-column grid, 4 items in duel/BR contexts, 6 items in default -->
+          <!-- Feature rail — 2-column grid, 4 items in duel/BR contexts, 7 items in default
+               (last item spans both columns as the closing "every future mode" line). -->
           <ul class="feature-rail">
             @for (f of contextFeatures; track f.label) {
-              <li class="feature" [class.feature--gold]="f.gold">
+              <li class="feature" [class.feature--gold]="f.gold" [class.feature--wide]="f.wide">
                 <svg class="feature__check" [class.feature__check--gold]="f.gold" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>

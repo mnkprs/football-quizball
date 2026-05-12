@@ -108,8 +108,8 @@
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 14px;
+  grid-template-columns: 1fr;
+  gap: 15px;
   animation: stagger-in 350ms var(--ease-out-quart) 200ms both;
 }
 
@@ -127,6 +127,10 @@
 .feature--gold {
   color: var(--color-foreground);
   font-weight: 600;
+}
+
+.feature--wide {
+  grid-column: 1 / -1;
 }
 
 .feature__check {

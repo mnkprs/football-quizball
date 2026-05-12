@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.84] - 2026-05-13
+
+### Changed — Upgrade modal Pro benefits rail: sharper copy, split pre-purchase vs. success states
+
+Rewrote the benefit labels in `upgrade-modal.ts` to drop filler ("Premium"), align "free-tier cap" framing across all gated items, and reframe the analytics line as an action (`Replay every match with analytics`) instead of a feature stack. The pricing state and the post-purchase success state previously shared one list — they now use two: `contextFeatures` keeps the sharp `(free: N)` loss-aversion framing for the sell, while a new `successFeatures` celebrates with already-won verbs (`unlocked`, `no limits`, `yours`).
+
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.ts`** — `contextFeatures()` now returns `{ label, gold?, wide? }`. Default list: `All 1,000+ Club Logos` (gold) / `Unlimited Duels & Battle Royale` / `100-match history (free: 10)` / `Unlimited online matches (free: 2)` / `Replay every match with analytics` / `Ad-free, forever` / `Every future mode included` (wide). Duel and battle-royale contexts: `vs 10` → `free: 10`, `1000+ Premium Logos` → `All 1,000+ Club Logos`, `Post-match question review` → `Replay every match with analytics`. New `successFeatures` getter returns the post-purchase celebration list (no comparisons, win-framed).
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.html`** — success rail binds to `successFeatures`; pricing rail keeps `contextFeatures`. Both rails bind `[class.feature--wide]="f.wide"` on the feature `<li>`.
+- **`frontend/src/app/shared/upgrade-modal/upgrade-modal.css`** — added `.feature--wide { grid-column: 1 / -1; }`. Rail layout tuned (single-column with denser gap) so the 7-item default reads as a clean stacked list.
+
+Why: pre-existing copy mixed comparison framing (`vs 10`, which reads as a competitor) with feature-stack framing (`Post-match review + Analytics`). Free-tier numbers now use a single explicit pattern (`free: N`), and benefit-led verbs replace feature listings. Item 7 was previously two ideas (`Ad-free, all future modes`) jammed into one row; splitting them lets each promise stand on its own. Splitting pre-purchase vs. success lists fixes the tonal mismatch where `(free: 10)` rendered on the "Welcome to the Arena" celebration screen — that state now reads as a win, not a comparison.
+
 ## [0.10.0.83] - 2026-05-12
 
 ### Fixed — Logo-quiz free-tier ELO clamped to a meaningless 15-point band
