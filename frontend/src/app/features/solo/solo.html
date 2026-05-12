@@ -83,7 +83,7 @@
       [timeLeft]="revealing() ? -1 : timeLeft()"
       [totalTime]="totalTimeLimit()"
       [showPoints]="false"
-      [submitting]="submitting()"
+      [submitting]="submitting() || loadingNext()"
       [reportDisabled]="reportDisabled()"
       [reveal]="revealing()"
       [revealResult]="revealResultData()"

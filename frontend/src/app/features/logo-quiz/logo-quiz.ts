@@ -134,6 +134,19 @@ export class LogoQuizComponent implements OnDestroy {
   currentQuestion = signal<LogoQuestionResponse | null>(null);
   revealing = signal(false);
   revealResultData = signal<RevealResult | null>(null);
+  /**
+   * True while we are waiting on a mid-session next-question fetch (prefetch
+   * miss). Drives the hero-image-scoped loader inside <so-body-logo> so the
+   * session header + game-question chrome stay put.
+   */
+  loadingNext = signal(false);
+  /**
+   * Next question fetched in the background while the user reads the reveal.
+   * Lets nextQuestion() swap synchronously — no full-screen loader, no
+   * phase=loading flip that unmounts the chrome.
+   */
+  private prefetchedQuestion: LogoQuestionResponse | null = null;
+  private prefetchInFlight = false;
 
   // Team names for searchable select
   teamNames = signal<string[]>([]);
@@ -535,15 +548,17 @@ export class LogoQuizComponent implements OnDestroy {
       this.serveNextAnonQuestion();
       return;
     }
+    // First-time entry (no current question yet) is the only path that should
+    // flip phase to 'loading' — that's when there is genuinely nothing to
+    // show. Mid-session transitions go through nextQuestion() and never hit
+    // this path.
     this.phase.set('loading');
     this.loading.set(true);
     this.revealing.set(false);
     this.revealResultData.set(null);
 
     try {
-      const hc = this.hardcoreMode();
-      const diff = hc ? 'HARD' : undefined;
-      const q = await firstValueFrom(this.api.getQuestion(diff, hc));
+      const q = await this.fetchQuestion();
       this.currentQuestion.set(q);
       this.phase.set('question');
       this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
@@ -555,6 +570,36 @@ export class LogoQuizComponent implements OnDestroy {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private fetchQuestion(): Promise<LogoQuestionResponse> {
+    const hc = this.hardcoreMode();
+    const diff = hc ? 'HARD' : undefined;
+    return firstValueFrom(this.api.getQuestion(diff, hc));
+  }
+
+  /**
+   * Warm the next question in the background while the user reads the reveal.
+   * Authed-only — anon mode draws from a local pool and is already instant.
+   */
+  private async prefetchNextQuestion(): Promise<void> {
+    if (this.isAnon()) return;
+    if (this.prefetchedQuestion || this.prefetchInFlight) return;
+    this.prefetchInFlight = true;
+    try {
+      this.prefetchedQuestion = await this.fetchQuestion();
+    } catch {
+      this.prefetchedQuestion = null;
+    } finally {
+      this.prefetchInFlight = false;
+    }
+  }
+
+  private applyNextQuestion(q: LogoQuestionResponse): void {
+    this.revealing.set(false);
+    this.revealResultData.set(null);
+    this.currentQuestion.set(q);
+    this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
   }
 
   async submitAnswer(answer: string): Promise<void> {
@@ -653,6 +698,9 @@ export class LogoQuizComponent implements OnDestroy {
     if (result.elo_capped && !this.masteryDismissed()) {
       this.showMasteryUpsell.set(true);
     }
+    // Warm the next question while the user reads the reveal — authed path
+    // only; anon serves from a local pool and is already instant.
+    void this.prefetchNextQuestion();
   }
 
   dismissMasteryUpsell(): void {
@@ -666,8 +714,34 @@ export class LogoQuizComponent implements OnDestroy {
     this.proService.showUpgradeModal.set(true);
   }
 
-  nextQuestion(): void {
-    this.loadNextQuestion();
+  async nextQuestion(): Promise<void> {
+    // Anon: serve from local pool, instant.
+    if (this.isAnon()) {
+      this.serveNextAnonQuestion();
+      return;
+    }
+    // Fast path: prefetch is ready → swap synchronously. No phase flip, no
+    // unmounting of the session header or game-question chrome.
+    if (this.prefetchedQuestion) {
+      const q = this.prefetchedQuestion;
+      this.prefetchedQuestion = null;
+      this.applyNextQuestion(q);
+      return;
+    }
+    // Slow path: prefetch hadn't returned yet. Stay on phase='question',
+    // flip loadingNext so the body's hero area can show a scoped spinner.
+    this.loadingNext.set(true);
+    try {
+      const q = await this.fetchQuestion();
+      this.applyNextQuestion(q);
+    } catch (err: unknown) {
+      const msg = (err as { error?: { message?: string } })?.error?.message
+        ?? 'No more questions available';
+      this.error.set(msg);
+      this.phase.set('finished');
+    } finally {
+      this.loadingNext.set(false);
+    }
   }
 
   async endSession(): Promise<void> {
@@ -733,6 +807,7 @@ export class LogoQuizComponent implements OnDestroy {
   resetToIdle(): void {
     this.phase.set('idle');
     this.currentQuestion.set(null);
+    this.prefetchedQuestion = null;
     this.error.set(null);
     // Sync startElo with currentElo for accurate delta on next session
     this.startElo.set(this.currentElo());

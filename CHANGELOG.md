@@ -2,6 +2,27 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.75] - 2026-05-12
+
+### Changed — Solo + Logo-Quiz next-question swap goes prefetch-first, no full-screen loader
+
+`/solo` and `/logo-quiz` previously flipped `phase` to `'loading-question'` / `'loading'` between every question, which unmounted the entire chrome (mode label, timer, ELO/correct/streak cells, session header) and rendered a centered logo-tile loader in its place. After fetch, everything re-mounted from scratch — visually this reads as a hard page reload between every question.
+
+Both modes now run a single `phase = 'question'` through every transition. As soon as the reveal is shown for the current question, the next question is fetched in the background. On Next-click:
+
+- **Fast path (prefetch ready)** — `applyNextQuestion()` swaps `revealing` / `currentQuestion` / timer state synchronously in one tick. The body's built-in 150ms exit + 300ms enter animation now plays over real new content instead of stale data. No loader visible.
+- **Slow path (prefetch missed / fast-clicker)** — `loadingNext` flips on. The previous question stays mounted (chrome intact); only the hero crest inside `<so-body-logo>` overlays a spinner via the existing `heroLoading` input. Locks Next via `[submitting]=submitting() || loadingNext()` so the user can't fire a second fetch.
+
+- **`frontend/src/app/features/solo/solo.ts`** — new `loadingNext` signal + `prefetchedQuestion` cache + `prefetchInFlight` guard. `prefetchNextQuestion()` runs after the reveal lands (post-ad). `applyNextQuestion()` does the synchronous swap. `nextQuestion()` is fast-path / slow-path. `resetToIdle()` clears the prefetch.
+- **`frontend/src/app/features/solo/solo.html`** — `<app-game-question>` `[submitting]` now `submitting() || loadingNext()` so Next stays locked during slow-path fetch.
+- **`frontend/src/app/features/logo-quiz/logo-quiz.ts`** — same prefetch pattern. `loadNextQuestion()` only flips `phase` to `'loading'` on first-time entry; `nextQuestion()` now stays on `phase='question'` end-to-end. `[heroLoading]="loadingNext()"` wires the slow-path spinner to the existing hero-crest overlay (added upstream in #176). Anon mode unaffected — already instant via local pool.
+
+### Fixed — IAP service ignores Apple's application-level receipt
+
+cordova-plugin-purchase emits a synthetic `application` receipt on every app open carrying the bundle id (`com.stepovr.app`) and `transactionId="appstore.application"`. The frontend was forwarding it to `validate-receipt`, which the backend correctly rejected as a productId mismatch — spamming 400s on every cold start.
+
+- **`frontend/src/app/core/iap.service.ts`** — adds a `KNOWN_IAP_PRODUCTS` allow-list (currently just `stepovr_pro_lifetime`) and bails the validator early on any productId outside the set. Real purchases / restores still validate as before.
+
 ## [0.10.0.74] - 2026-05-12
 
 ### Changed — Online-play migrates question phase onto `<app-game-question>` + `<so-question-chrome>` (final PR in the sequence)

@@ -133,6 +133,19 @@ export class SoloComponent implements OnDestroy {
   lastResult = signal<AnswerResponse | null>(null);
   revealing = signal(false);
   revealResultData = signal<RevealResult | null>(null);
+  /**
+   * True while we are *waiting* on the next-question fetch after the user
+   * already clicked Next (prefetch missed or hadn't returned yet).
+   */
+  loadingNext = signal(false);
+  /**
+   * Next question fetched in the background while the user is reading the
+   * current reveal. Lets nextQuestion() swap instantly, so the built-in
+   * <app-game-question> exit/enter animation lines up with a real content
+   * change instead of running over a stale question.
+   */
+  private prefetchedQuestion: NextQuestionResponse | null = null;
+  private prefetchInFlight = false;
 
   private reportCooldown = createReportCooldown();
   reportDisabled = this.reportCooldown.disabled;
@@ -333,13 +346,66 @@ export class SoloComponent implements OnDestroy {
     // Show ad after submitting flag is cleared (interstitial overlays natively)
     if (this.revealing()) {
       await this.adService.onAnswerSubmitted();
+      // Warm the next question in the background while the user reads the
+      // reveal. nextQuestion() can then swap instantly.
+      this.prefetchNextQuestion();
     }
   }
 
-  async nextQuestion(): Promise<void> {
+  private async prefetchNextQuestion(): Promise<void> {
+    const sid = this.sessionId();
+    if (!sid || this.prefetchedQuestion || this.prefetchInFlight) return;
+    this.prefetchInFlight = true;
+    try {
+      const q = await firstValueFrom(this.api.getNextQuestion(sid));
+      // Only keep if the user hasn't already moved on. nextQuestion() clears
+      // prefetchedQuestion when it consumes the cached value.
+      this.prefetchedQuestion = q;
+    } catch {
+      this.prefetchedQuestion = null;
+    } finally {
+      this.prefetchInFlight = false;
+    }
+  }
+
+  private applyNextQuestion(q: NextQuestionResponse): void {
+    // Reset reveal + swap question + restart timer in a single tick so the
+    // game-question fade-in animation plays against fresh content rather than
+    // stale data.
     this.revealing.set(false);
     this.revealResultData.set(null);
-    await this.loadNextQuestion();
+    this.currentQuestion.set(q);
+    this.questionsAnswered.set(q.questions_answered);
+    this.currentElo.set(q.current_elo);
+    this.totalTimeLimit.set(q.time_limit);
+    this.timer.start(q.time_limit, () => this.submitTimeout());
+  }
+
+  async nextQuestion(): Promise<void> {
+    const sid = this.sessionId();
+    if (!sid) return;
+    // Fast path: prefetched data is ready → instant swap, no spinner.
+    if (this.prefetchedQuestion) {
+      const q = this.prefetchedQuestion;
+      this.prefetchedQuestion = null;
+      this.applyNextQuestion(q);
+      return;
+    }
+    // Slow path: prefetch hadn't returned yet (or failed). Wait on the live
+    // call. Chrome stays mounted; only the inner body shows the loading state
+    // via [submitting]=loadingNext.
+    this.loadingNext.set(true);
+    this.loading.set(true);
+    try {
+      const q = await firstValueFrom(this.api.getNextQuestion(sid));
+      this.applyNextQuestion(q);
+    } catch {
+      this.error.set('Failed to load question');
+      this.phase.set('idle');
+    } finally {
+      this.loading.set(false);
+      this.loadingNext.set(false);
+    }
   }
 
   async endSession(): Promise<void> {
@@ -377,6 +443,7 @@ export class SoloComponent implements OnDestroy {
     this.bestStreak.set(0);
     this.lastResult.set(null);
     this.currentQuestion.set(null);
+    this.prefetchedQuestion = null;
     this.phase.set('idle');
   }
 

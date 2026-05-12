@@ -31,6 +31,12 @@ export interface IAPProduct {
 // countdown messaging in the upgrade modal.
 const PRODUCT_LIFETIME = 'stepovr_pro_lifetime';
 
+// Set of IAP product IDs we actually validate server-side. Anything outside
+// this set (Apple's bundle-level "application" receipt, unregistered SKUs)
+// must be ignored — those transactions arrive on every app open and the
+// backend correctly rejects them as productId mismatches, spamming 400s.
+const KNOWN_IAP_PRODUCTS: ReadonlySet<string> = new Set([PRODUCT_LIFETIME]);
+
 @Injectable({ providedIn: 'root' })
 export class IapService {
   private http = inject(HttpClient);
@@ -217,6 +223,13 @@ export class IapService {
         native.productId ??
         transaction.productId ??
         '';
+
+      // Skip the application-level receipt that cordova-plugin-purchase emits
+      // at app open. It carries the bundle id (e.g. `com.stepovr.app`) and a
+      // transactionId like `appstore.application` — not a real purchase.
+      if (!KNOWN_IAP_PRODUCTS.has(productId)) {
+        return;
+      }
 
       // iOS: cordova-plugin-purchase v13 does not expose the StoreKit 2 JWS
       // anywhere readable, so we send `transactionId` and the backend looks
