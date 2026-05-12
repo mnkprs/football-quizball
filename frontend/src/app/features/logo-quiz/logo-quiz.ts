@@ -695,8 +695,15 @@ export class LogoQuizComponent implements OnDestroy {
     });
     this.revealing.set(true);
     this.pulseHeaderAnimations(result.correct);
-    if (result.elo_capped && !this.masteryDismissed()) {
-      this.showMasteryUpsell.set(true);
+    // Free-tier upsell: fires the first time a non-pro user crosses out of
+    // Sunday League (≥750 ELO / Academy tier+). One-shot per user via
+    // localStorage. Pro users + already-dismissed users skip.
+    if (!this.proService.isPro() && !this.masteryDismissed()) {
+      const prevTier = getEloTier(result.elo_before).tier;
+      const newTier = getEloTier(result.elo_after).tier;
+      if (prevTier === 'sunday_league' && newTier !== 'sunday_league') {
+        this.showMasteryUpsell.set(true);
+      }
     }
     // Warm the next question while the user reads the reveal — authed path
     // only; anon serves from a local pool and is already instant.

@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.83] - 2026-05-12
+
+### Fixed — Logo-quiz free-tier ELO clamped to a meaningless 15-point band
+
+Non-pro users' `logo_quiz_elo` was clamped after every answer to `get_free_logo_cutoff()` (≈515 in current data). Combined with the player floor of 500 enforced in `EloService.applyChange`, free users were squeezed into the band `[500, 515]` — the rank chip never moved, no tier progression was visible, and the "mastery" upsell modal fired on the first correct answer instead of when it was earned. The cap was originally intended as a content paywall but accidentally became a rating paywall; the content gate (`question_elo ≤ cutoff` filter in `getQuestion`) was already doing the legitimate paywall work on its own.
+
+- **`backend/src/logo-quiz/logo-quiz.service.ts`** — deleted the `if (!isPro)` clamp in `submitAnswer` and dropped `elo_capped` from the response payload. Free users' ELO now climbs naturally based on the standard ELO math. Math sanity-check: against the 401–515 question_elo range of the free pool, an 80%-accuracy player plateaus around 740, a 90%-accuracy player around 880, a perfect player around 1300 — no runaway to Challenger possible.
+- **`backend/src/logo-quiz/logo-quiz.types.ts`** + **`frontend/src/app/core/logo-quiz-api.service.ts`** — marked the `elo_capped` field `@deprecated`. Kept the optional field for one release so any in-flight FE caches don't choke; never set true going forward.
+- **`frontend/src/app/features/logo-quiz/logo-quiz.ts`** — replaced the `elo_capped` modal trigger with a first-tier-up detection using `getEloTier`. The mastery upsell now fires once when a non-pro user crosses from Sunday League (<750 ELO) into Academy (≥750). Reused the existing `logo_mastery_upsell_dismissed` localStorage key — shared dismiss flag covers standard + hardcore modes.
+- **`frontend/src/app/features/logo-quiz/logo-quiz.html`** — refreshed modal copy from "You've mastered the free logos" to "You've outgrown the free pool" to match the new earned-tier-up trigger semantics.
+
+Content gate (`question_elo ≤ cutoff` filter in `getQuestion`) is unchanged — non-pro users still see only the 100 easiest logos. Pro unlocks more logos AND more headroom (no rating ceiling).
+
 ## [0.10.0.82] - 2026-05-12
 
 ### Fixed — Logo quiz solo: `logo_answer_unbound_question` 400 after a long reveal pause

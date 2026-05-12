@@ -47,6 +47,7 @@ export interface LogoQuizAnswerResult {
   elo_before: number;
   elo_after: number;
   elo_change: number;
+  /** @deprecated Always undefined since 0.10.0.83 — free-tier ELO is no longer clamped. */
   elo_capped?: boolean;
   /** Set true when submission was rejected as too-fast (anti-robot). */
   rejected_too_fast?: boolean;

@@ -335,19 +335,7 @@ export class LogoQuizService {
     const eloChange = data.question_elo
       ? this.eloService.calculateWithQuestionElo(logoElo, data.question_elo, correct, effectiveTimedOut, gamesPlayed)
       : this.eloService.calculate(logoElo, difficulty, correct, effectiveTimedOut, gamesPlayed);
-    let newElo = this.eloService.applyChange(logoElo, eloChange);
-
-    // Clamp ELO at free pool cutoff for non-pro users
-    let eloCapped = false;
-    const proStatus = await this.supabaseService.getProStatus(userId);
-    const isPro = proStatus?.is_pro ?? false;
-    if (!isPro) {
-      const cutoff = await this.getFreePoolCutoff();
-      if (cutoff !== null && newElo > cutoff) {
-        newElo = cutoff;
-        eloCapped = true;
-      }
-    }
+    const newElo = this.eloService.applyChange(logoElo, eloChange);
 
     // Fire-and-forget per-question outcome counter bump. Logo Quiz doesn't
     // time individual answers at this layer, so response_ms=null.
@@ -412,7 +400,6 @@ export class LogoQuizService {
       elo_before: logoElo,
       elo_after: newElo,
       elo_change: newElo - logoElo,
-      ...(eloCapped ? { elo_capped: true } : {}),
     };
   }
 
