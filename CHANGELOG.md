@@ -2,6 +2,21 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.81] - 2026-05-12
+
+### Fixed — Logo-quiz duplicate teams across domestic-league and country-clubs buckets
+
+Sixteen teams were double-listed in `footy-logos.json`: once in their domestic-league section with the official-prefix slug (e.g. `sl-benfica`, `tsg-hoffenheim`, `fc-nantes`) and once in the country-clubs section with a bare slug (e.g. `benfica`, `hoffenheim`, `nantes`). Each duplicate had its own `question_pool` rows (EASY + HARD), so the same club could be served as two different questions with different erasures and metadata. User-flagged via the SL Benfica / Benfica pair.
+
+Kept the domestic-league slug in every case (canonical official prefix) and dropped the country-clubs duplicate.
+
+- **`footy-logos.json`** — removed 16 duplicate entries from the country-clubs buckets: `amorebieta`, `annecy`, `arouca`, `avai`, `benfica`, `casa-pia-ac`, `catanzaro`, `famalicao`, `farense`, `hoffenheim`, `internacional`, `monza`, `nantes`, `suditrol`, `toulouse`, `vizela`. Total entries 1650 → 1634.
+- **`supabase/migrations/20260512163800_dedupe_logo_quiz_country_clubs_duplicates.sql`** — deletes the matching 32 `question_pool` rows (16 slugs × EASY/HARD). FK impact: `blitz_user_seen_questions.question_id` CASCADEs, `elo_history.question_id` is `SET NULL` so prior ELO history rows are preserved without dangling references. Applied to prod via MCP `apply_migration` against project `npwneqworgyclzaofuln` before this commit.
+
+Verified the 16 kept slugs (`sl-benfica`, `tsg-hoffenheim`, …) all still have their EASY+HARD rows in `question_pool` after the delete. Look-alikes that are NOT duplicates and were intentionally left alone: `psv-eindhoven` vs `fc-eindhoven`, `club-libertad` (Paraguay) vs `libertad-fc` (Ecuador), `logrones` vs `ud-logrones`, `ourense-cf` vs `ud-ourense`, `rangers` (Scottish) vs `fc-rangers` (Andorran), `vitoria` (EC Vitória) vs `vitoria-sc` (Vitória de Guimarães).
+
+Redis `logo:team_names` cache (1h TTL) was not invalidated from the migration; the dropped names will fade from the searchable team list within the hour, and each one has a domestic-league twin still in the pool so search still resolves the team.
+
 ## [0.10.0.80] - 2026-05-12
 
 ### Fixed — Daily-streak chip vanished after a session
