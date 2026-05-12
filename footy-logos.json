@@ -14752,18 +14752,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Hoffenheim",
-        "slug": "hoffenheim",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/hoffenheim.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/hoffenheim/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/hoffenheim/hard.webp",
-        "difficulty": null,
-        "league": "Germany clubs",
-        "country": "Germany",
-        "team_popularity": 0.1701388888888889,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Jahn",
         "slug": "jahn",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/jahn.webp",
@@ -16126,18 +16114,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Amorebieta",
-        "slug": "amorebieta",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/amorebieta.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/amorebieta/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/amorebieta/hard.webp",
-        "difficulty": null,
-        "league": "Spain clubs",
-        "country": "Spain",
-        "team_popularity": 0.8131944444444444,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Badalona",
         "slug": "badalona",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/badalona.webp",
@@ -17222,18 +17198,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Avai",
-        "slug": "avai",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/avai.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/avai/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/avai/hard.webp",
-        "difficulty": null,
-        "league": "Brazil clubs",
-        "country": "Brazil",
-        "team_popularity": 0.5673611111111111,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Ceará",
         "slug": "ceara",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/ceara.webp",
@@ -17243,18 +17207,6 @@
         "league": "Brazil clubs",
         "country": "Brazil",
         "team_popularity": 0.3347222222222222,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Internacional",
-        "slug": "internacional",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/internacional.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/internacional/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/internacional/hard.webp",
-        "difficulty": null,
-        "league": "Brazil clubs",
-        "country": "Brazil",
-        "team_popularity": 0.20069444444444445,
         "league_popularity": 1
       },
       {
@@ -17512,18 +17464,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Annecy",
-        "slug": "annecy",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/annecy.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/annecy/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/annecy/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.6597222222222222,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Auxerre",
         "slug": "auxerre",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/auxerre.webp",
@@ -17584,18 +17524,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Nantes",
-        "slug": "nantes",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/nantes.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/nantes/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/nantes/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 1,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Nice",
         "slug": "nice",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/nice.webp",
@@ -17641,18 +17569,6 @@
         "league": "France clubs",
         "country": "France",
         "team_popularity": 0.5958333333333333,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Toulouse",
-        "slug": "toulouse",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/toulouse.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/toulouse/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/toulouse/hard.webp",
-        "difficulty": null,
-        "league": "France clubs",
-        "country": "France",
-        "team_popularity": 0.2298611111111111,
         "league_popularity": 1
       },
       {
@@ -17874,18 +17790,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Catanzaro",
-        "slug": "catanzaro",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/catanzaro.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/catanzaro/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/catanzaro/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 0.6541666666666667,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Feralpisalò",
         "slug": "feralpisalo",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/feralpisalo.webp",
@@ -18042,18 +17946,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Monza",
-        "slug": "monza",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/monza.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/monza/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/monza/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 0.4888888888888889,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Pescara",
         "slug": "pescara",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/pescara.webp",
@@ -18087,18 +17979,6 @@
         "league": "Italy clubs",
         "country": "Italy",
         "team_popularity": 0.8152777777777778,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Suditrol",
-        "slug": "suditrol",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/suditrol.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/suditrol/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/suditrol/hard.webp",
-        "difficulty": null,
-        "league": "Italy clubs",
-        "country": "Italy",
-        "team_popularity": 1,
         "league_popularity": 1
       },
       {
@@ -18656,18 +18536,6 @@
     ],
     "portugal-clubs": [
       {
-        "team_name": "Benfica",
-        "slug": "benfica",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/benfica.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/benfica/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/benfica/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 0.035416666666666666,
-        "league_popularity": 1
-      },
-      {
         "team_name": "Académica de Coimbra",
         "slug": "academica-de-coimbra",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/academica-de-coimbra.webp",
@@ -18776,18 +18644,6 @@
         "league_popularity": 1
       },
       {
-        "team_name": "Arouca",
-        "slug": "arouca",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/arouca.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/arouca/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/arouca/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 0.9618055555555556,
-        "league_popularity": 1
-      },
-      {
         "team_name": "AVS Futebol SAD",
         "slug": "avs-futebol-sad",
         "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/avs-futebol-sad.webp",
@@ -18797,18 +18653,6 @@
         "league": "Portugal clubs",
         "country": "Portugal",
         "team_popularity": 0.26319444444444445,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Casa Pia AC",
-        "slug": "casa-pia-ac",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/casa-pia-ac.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/casa-pia-ac/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/casa-pia-ac/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 0.2902777777777778,
         "league_popularity": 1
       },
       {
@@ -18893,30 +18737,6 @@
         "league": "Portugal clubs",
         "country": "Portugal",
         "team_popularity": 0.3215277777777778,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Famalicao",
-        "slug": "famalicao",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/famalicao.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/famalicao/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/famalicao/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 1,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Farense",
-        "slug": "farense",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/farense.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/farense/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/farense/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 0.5111111111111111,
         "league_popularity": 1
       },
       {
@@ -19373,18 +19193,6 @@
         "league": "Portugal clubs",
         "country": "Portugal",
         "team_popularity": 0.775,
-        "league_popularity": 1
-      },
-      {
-        "team_name": "Vizela",
-        "slug": "vizela",
-        "real_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/originals/vizela.webp",
-        "image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/vizela/easy.webp",
-        "hard_image_url": "https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/logo-quiz/erasures/vizela/hard.webp",
-        "difficulty": null,
-        "league": "Portugal clubs",
-        "country": "Portugal",
-        "team_popularity": 1,
         "league_popularity": 1
       },
       {
