@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import FirebaseCore
 import FirebaseMessaging
+import GoogleMobileAds
 import UserNotifications
 
 @UIApplicationMain
@@ -11,6 +12,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         FirebaseApp.configure()
+
+        #if DEBUG
+      MobileAds.shared.requestConfiguration.testDeviceIdentifiers = [
+            "55ff89adf8dc8fddb0e5e318594cb662"
+        ]
+        #endif
 
         // FCM's `MessagingDelegate` is owned by @capacitor-firebase/messaging,
         // which forwards `messaging:didReceiveRegistrationToken:` to the JS
