@@ -123,32 +123,50 @@ export class UpgradeModalComponent implements OnInit {
    * loss-aversion framing. Duel and battle-royale contexts stay at 4 items
    * to keep the CTA above the fold; default expands to 6 (2×3 grid).
    */
-  get contextFeatures(): { label: string; gold?: boolean }[] {
+  get contextFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
     switch (this.pro.triggerContext()) {
       case 'duel':
         return [
           { label: 'Unlimited Duels' },
-          { label: '1000+ Premium Logos', gold: true },
-          { label: 'Post-match question review' },
-          { label: '100-match history (vs 10)' },
+          { label: 'All 1,000+ Club Logos', gold: true },
+          { label: 'Replay every match with analytics' },
+          { label: '100-match history (free: 10)' },
         ];
       case 'battle-royale':
         return [
           { label: 'Battle Royale access' },
           { label: 'Unlimited Duels' },
-          { label: '1000+ Premium Logos', gold: true },
-          { label: '100-match history (vs 10)' },
+          { label: 'All 1,000+ Club Logos', gold: true },
+          { label: '100-match history (free: 10)' },
         ];
       default:
         return [
-          { label: '1000+ Premium Logos', gold: true },
+          { label: 'All 1,000+ Club Logos', gold: true },
           { label: 'Unlimited Duels & Battle Royale' },
-          { label: '100-match history (vs 10)' },
-          { label: 'Unlimited online games (vs 2)' },
-          { label: 'Post-match review + Analytics' },
-          { label: 'Ad-free, all future modes' },
+          { label: '100-match history (free: 10)' },
+          { label: 'Unlimited online matches (free: 2)' },
+          { label: 'Replay every match with analytics' },
+          { label: 'Ad-free, forever' },
+          { label: 'Every future mode included', wide: true },
         ];
     }
+  }
+
+  /**
+   * Post-purchase celebration list. Drops the `(free: N)` loss-aversion
+   * framing — at this point the user has already converted, so the bullets
+   * read as wins, not comparisons.
+   */
+  get successFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
+    return [
+      { label: 'All 1,000+ Club Logos unlocked', gold: true },
+      { label: 'Duels & Battle Royale — no limits' },
+      { label: 'Full match history' },
+      { label: 'Unlimited online matches' },
+      { label: 'Match replay + analytics' },
+      { label: 'No ads. Ever.' },
+      { label: 'Every future mode — yours', wide: true },
+    ];
   }
 
   /** Contextual CTA after successful purchase. */
