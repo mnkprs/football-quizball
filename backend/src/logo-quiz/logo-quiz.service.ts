@@ -58,8 +58,22 @@ export class LogoQuizService {
    * incorrectly forced into timeout. Anything past 32s is unambiguously late.
    */
   private static readonly MAX_THINK_MS = 32_000;
-  /** Redis key TTL for question-served tracking. 2× longest timer is enough. */
-  private static readonly SERVED_KEY_TTL_SEC = 120;
+  /**
+   * Redis key TTL for question-served tracking.
+   *
+   * Must cover the worst-case gap between markServed() and submitAnswer().
+   * That window is NOT just the 30s question timer — `prefetchNextQuestion()`
+   * on the frontend (logo-quiz.ts) fires markServed for Q_next *while the user
+   * is still on the reveal of Q_current*. So the clock has to survive:
+   *   prefetch → reveal idle → app backgrounded → user taps Next → 30s timer.
+   *
+   * 120s used to be "2× longest timer" which assumed markServed ran when the
+   * question was shown. The prefetch flow broke that assumption and produced
+   * `logo_answer_unbound_question` 400s whenever a user paused on the reveal
+   * (phone locked, scrolled away, etc.) for >120s. 30 min is comfortably above
+   * any plausible pause while still bounding the replay window.
+   */
+  private static readonly SERVED_KEY_TTL_SEC = 1800;
 
   constructor(
     private readonly supabaseService: SupabaseService,

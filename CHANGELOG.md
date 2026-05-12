@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.82] - 2026-05-12
+
+### Fixed — Logo quiz solo: `logo_answer_unbound_question` 400 after a long reveal pause
+
+Users who paused on the reveal screen (phone locked, scrolled away, app backgrounded) for more than ~2 minutes were unable to submit the next question — every tap on Submit returned a 400 with `Question not served to this user or session expired`, and the client had no escape path because the binding check rejects before the server-timeout branch can score the answer.
+
+Root cause: `LogoQuizService.SERVED_KEY_TTL_SEC` was 120s under the assumption that `markServed()` ran when the question was shown to the user. The frontend prefetch flow (`logo-quiz.ts → prefetchNextQuestion()`) breaks that assumption — it fires `GET /question` (and therefore `markServed` for Q_next) *while the user is still on the reveal of Q_current*. The 120s clock would then expire before the user ever saw Q_next.
+
+- **`backend/src/logo-quiz/logo-quiz.service.ts`** — raised `SERVED_KEY_TTL_SEC` from 120s to 1800s (30 min). The new window covers prefetch + reveal idle + app backgrounding + the 30s active timer with comfortable headroom, while still bounding the replay window to a single realistic session pause. The Redis key is still deleted on first successful submission, so double-scoring protection is unchanged.
+
+No client change needed — the bug was a purely server-side TTL miscalibration.
+
 ## [0.10.0.81] - 2026-05-12
 
 ### Fixed — Logo-quiz duplicate teams across domestic-league and country-clubs buckets
