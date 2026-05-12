@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { OnlineGameService } from './online-game.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -294,6 +295,52 @@ describe('OnlineGameService', () => {
       expect(keys).toContain('HISTORY');
       expect(keys).toContain('TOP_5');
       expect(keys).toContain('LOGO_QUIZ');
+    });
+  });
+
+  // ── assertNoActiveInviteCode — one-open-invite-per-host rule ────────────────────
+  //
+  // The terminal `.is(...)` call in this query is awaited directly (not via
+  // `.single()`/`.maybeSingle()`) because it uses `{ count: 'exact', head: true }`.
+  // We stub the terminal method to return a Promise resolving to the count/error
+  // shape so `await chain` produces the expected result.
+
+  describe('assertNoActiveInviteCode (invite-code rule)', () => {
+    function countChain(result: { count: number | null; error: { message: string } | null }) {
+      const c: Record<string, jest.Mock> = {};
+      const self = () => c;
+      for (const m of ['from', 'select', 'eq']) {
+        c[m] = jest.fn().mockImplementation(self);
+      }
+      c.is = jest.fn().mockReturnValue(Promise.resolve(result));
+      return c;
+    }
+
+    it('passes when the user has no open waiting invite', async () => {
+      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
+        countChain({ count: 0, error: null });
+      await expect(
+        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
+          .assertNoActiveInviteCode('user-host'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('throws MAX_ACTIVE_INVITE_CODES when the user already has an open waiting invite', async () => {
+      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
+        countChain({ count: 1, error: null });
+      await expect(
+        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
+          .assertNoActiveInviteCode('user-host'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('fails closed with ServiceUnavailableException when Supabase count errors', async () => {
+      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
+        countChain({ count: null, error: { message: 'connection refused' } });
+      await expect(
+        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
+          .assertNoActiveInviteCode('user-host'),
+      ).rejects.toThrow(ServiceUnavailableException);
     });
   });
 

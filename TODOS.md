@@ -302,3 +302,181 @@ PR1 plan reference: `docs/superpowers/specs/2026-05-02-top-nav-quiet-utility-des
 - ✅ Soak time elapsed (PR1 merged 2026-05-04, no chrome regressions reported)
 - 30-min discovery to pick the right pattern (route-data vs hybrid)
 
+---
+
+## [PENDING] Online invite-code limit — fail-closed + unique partial index
+
+**Source:** `/review` 2026-05-12 (post-hoc audit, PRs #170–#179, MEDIUM × 2 on PR #171)
+**Trigger:** Any support ticket about "I have N open invites" / lobby duplicate-invite confusion; or before opening invite-code surface to higher-traffic flows (push deep-links, share sheet).
+
+### What
+Two coupled fixes in `backend/src/online-game/online-game.service.ts`:
+
+1. **Convert `assertNoActiveInviteCode` to fail-closed.** Today it logs and `return`s on Supabase errors — the user can then create N invites silently when Supabase has a transient outage. Throw `ServiceUnavailableException` (or similar) so the lobby surfaces a retry-style toast.
+2. **Add a unique partial index** so the rule is a hard DB constraint, not check-then-create:
+   ```sql
+   CREATE UNIQUE INDEX online_games_one_open_invite_per_host
+     ON online_games(host_id)
+     WHERE status = 'waiting' AND guest_id IS NULL;
+   ```
+   Then catch the unique-violation inside `createGame` and translate to `MAX_ACTIVE_INVITE_CODES`. A double-tap of "Create invite" currently races past `assertNoActiveInviteCode`.
+3. **Add a 5-line backend spec** exercising happy path + duplicate-invite path so matchmaker refactors can't regress it.
+
+### Why
+The two issues compose: today's rule is best-effort UX, not enforced. Concurrent requests (double-tap, retry storm, reconnect-with-stale-token) all bypass the check. A Supabase blip widens the bypass to anyone. A unique partial index gives us atomic enforcement; fail-closed handling keeps the UX consistent under DB failure.
+
+### Pros
+- Hard constraint at the DB layer — no future matchmaker change can silently regress it.
+- Fail-closed surfaces the failure to the user instead of letting them generate orphan invites.
+- 5-line spec is cheap insurance.
+
+### Cons
+- Migration on a live table — needs `CREATE INDEX CONCURRENTLY` if `online_games` is hot.
+- Fail-closed changes user-visible behavior under DB blips (toast where today it silently succeeded). Acceptable trade — the silent success was the bug.
+- Translating unique-violation back to a domain error needs a thin try/catch wrapper around the insert.
+
+### Context
+- Service: `backend/src/online-game/online-game.service.ts` (`assertNoActiveInviteCode`, `createGame`)
+- Migration: new file under `supabase/migrations/`, apply via `supabase db push` per project rule (never via Dashboard SQL editor).
+- Same fail-open pattern exists in `assertUnderCap` — fold it into the same audit so we don't leave the sibling rule fail-open.
+
+### Depends on
+- Nothing structural. Can ship anytime.
+
+---
+
+## [PENDING] Gate IAP `onApproved` transaction log behind production check
+
+**Source:** `/review` 2026-05-12 (post-hoc audit, PR #170, MEDIUM)
+**Trigger:** Any privacy/log-retention pass on the iOS build; or first time a user reports verbose console output in TestFlight.
+
+### What
+In `frontend/src/app/core/iap.service.ts`, the `onApproved()` handler logs the full transaction shape on every purchase:
+
+```ts
+console.log('IapService.onApproved tx shape:', {
+  platform, productId, body: { ...body, receipt: body.receipt ? `<${body.receipt.length} chars>` : undefined },
+  nativeKeys: Object.keys(native), parentKeys: Object.keys(parent), txKeys: Object.keys(transaction),
+});
+```
+
+Gate behind `if (!environment.production)` or downgrade to `console.debug`. While there, initialize `let productId;` to `''` with an explicit `string` annotation (catch path passes potentially-undefined into `pendingApproval.get(productId)` — safe at runtime, muddy in types).
+
+### Why
+The backend's `/validate-receipt` diag is already gated by `NODE_ENV !== 'production'`. The frontend isn't, so prod builds emit per-purchase transaction shape into device logs that ship with crash reports / Apple App Privacy review traces. Low risk individually, but it's the kind of thing that surfaces during App Store review or a SOC pass.
+
+### Pros
+- Matches the backend gating — same rule, both layers.
+- Removes one line of "why is this in prod logs?" friction at App Store / privacy review time.
+- Trivial diff.
+
+### Cons
+- Loses the log on TestFlight production-mode builds (where this would actually be useful for sandbox diagnostics). Mitigation: keep `console.debug` so Safari Web Inspector can opt in.
+
+### Context
+- File: `frontend/src/app/core/iap.service.ts` (`onApproved` handler)
+- Companion: also document the 60s approval-timeout reject behavior on the timeout `setTimeout` — a future reader could conclude "purchase lost" when in fact `pro.refreshStatus()` foreground polling covers state convergence.
+
+### Depends on
+- Nothing.
+
+---
+
+## [PENDING] Delete dead logo-search code from `duel-play.ts`
+
+**Source:** `/review` 2026-05-12 (post-hoc audit, PR #178, MEDIUM)
+**Trigger:** Any future touch to `duel-play.ts`; or part of a broader "redesign-cleanup" PR (see entry below).
+
+### What
+Delete confirmed-dead symbols in `frontend/src/app/features/duel-play/duel-play.ts`:
+
+- `logoSearchQuery` (signal)
+- `logoDropdownOpen` (signal)
+- `filteredTeams` (computed)
+- `onLogoSearchInput()` (method — its only caller was the now-deleted inline logo-quiz template branch)
+
+The PR #178 changelog explicitly kept them "to minimize blast radius." That justification dies with this entry.
+
+### Why
+`~/.claude/CLAUDE.md` rule: *"If you are certain that something is unused, you can delete it completely."* Dead code under a signal/computed surface ages especially fast — the next refactorer either spends time understanding it or accidentally builds on top of it.
+
+### Pros
+- Strict net-negative LoC.
+- Removes a hidden coupling: anyone reading `duel-play.ts` today has to evaluate whether the search signals are still load-bearing for some logo-duel sub-mode.
+
+### Cons
+- None — fully unused.
+
+### Context
+- File: `frontend/src/app/features/duel-play/duel-play.ts`
+- Verify with `grep -n 'logoSearchQuery\|logoDropdownOpen\|filteredTeams\|onLogoSearchInput' frontend/src/app/features/duel-play/` before deletion (should only return the definitions themselves).
+
+### Depends on
+- Nothing.
+
+---
+
+## [PENDING] Redesign-cleanup PR — stale `gq-chrome-*` refs + `chromeMode` simplification + `wrongFeedback` setTimeout tracking
+
+**Source:** `/review` 2026-05-12 (post-hoc audit, PRs #176 + #179, LOW × 3 grouped)
+**Trigger:** Any future touch to `game-question`, `question.ts`, or `online-play.ts`; or a quiet sprint where someone wants a satisfying net-negative-LoC PR.
+
+### What
+Bundle three small cleanups from the post-#179 codebase:
+
+1. **Retire stale `gq-chrome-*` references** in comments and example imports:
+   - `frontend/src/app/features/question/question.ts:144` — "Avatar palettes matching the legacy gq-chrome-2p P1…"
+   - `frontend/src/app/features/question/question.ts` — "Map the OTHER player → opponent (required by `<gq-chrome-2p>`)."
+   - `frontend/src/app/shared/game-question/index.ts` — example import block still names `GqChromeSoloComponent`.
+2. **Simplify `chromeMode`** in `game-question.ts` from `computed<'none' | null>(...)` (boolean-equivalent now that solo/duel/2p branches are gone) to `hostsChrome() ? 'none' : null`. Drop the `@switch` in `game-question.html` once the inline-fallback header for mayhem/news/blitz is also retired.
+3. **Track the `wrongFeedback` setTimeout** in `frontend/src/app/features/online-play/online-play.ts::onAnswerSubmitted` — store the handle and clear it in `ngOnDestroy` for symmetry with the rest of the file's cleanup. Today it's a noop on a destroyed component (no crash), but it's a stranded handle.
+
+### Why
+All three are debt left behind by the 7-PR redesign arc (PRs #172–#179). Per `~/.claude/CLAUDE.md`: *"don't reference the current task… those rot as the codebase evolves."* The references are already wrong — they name components that no longer exist.
+
+### Pros
+- Single grouped PR — one review surface for three trivially-correct cleanups.
+- Removes the last bookkeeping debt from the cross-mode unification work.
+- Sets up the chrome-system for the next consumer (spectating-phase migration, see below) on a cleaner base.
+
+### Cons
+- Touches three feature surfaces (`question.ts`, `game-question.ts/html`, `online-play.ts`). Coordinate with anyone mid-flight in those files.
+
+### Context
+- Companion entry: "Migrate online-play `spectating` phase onto shared shell" (below) — these two PRs are good back-to-back.
+- Verify dead-class deletions don't break `frontend/src/app/shared/game-question/index.ts` consumers via the production build before merging.
+
+### Depends on
+- Nothing.
+
+---
+
+## [PENDING] Migrate online-play `spectating` phase onto shared question shell
+
+**Source:** `/review` 2026-05-12 (post-hoc audit, PR #179, LOW)
+**Trigger:** Reopening the question redesign arc (e.g., new question body type, accessibility pass on question phase, or any feature that lands on `<app-game-question>` and forces a parity audit).
+
+### What
+`frontend/src/app/features/online-play/online-play.ts` currently keeps the `'spectating'` phase on bespoke UI — intentional, documented at #179 merge. Migrate it onto `<app-game-question>` + `<so-question-chrome>` (read-only / spectator variant), matching the pattern used for `'question'` in PR #179.
+
+### Why
+It's the last bespoke surface in the question pipeline. Every other mode (solo, logo-quiz, news, duel, online-play question) now shares the chrome + shell. Closing this gap means future visual / token / accessibility changes only need to land in one place.
+
+### Pros
+- Single source of truth for question rendering across every mode and every phase.
+- Removes the impedance-match between spectator-only visual state and player-active visual state — they become two configurations of the same shell.
+- Sets up future spectator-only affordances (reactions, predict-the-answer poll) on the shared chrome.
+
+### Cons
+- Spectator state has read-only semantics that the shell wasn't originally designed for. Likely needs a `readonly` / `interactive=false` input on `<so-question-chrome>` or its child bodies.
+- The shell's `(answerSubmitted)` etc. outputs are no-ops for spectators — needs an explicit "no input events fire while spectating" contract documented in the shell.
+
+### Context
+- File: `frontend/src/app/features/online-play/online-play.ts` (look for `@case ('spectating')`)
+- Shell: `frontend/src/app/shared/game-question/game-question.ts` + `<so-question-chrome>`
+- Reference migration: PR #179 (online-play `'question'` phase) — same template surface, slightly different store wiring.
+
+### Depends on
+- ✅ PR #179 merged (online-play `'question'` phase already on the shell).
+- Probably depends on the "Redesign-cleanup PR" above so `chromeMode` is already simplified before adding another consumer.
+

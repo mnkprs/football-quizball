@@ -141,7 +141,7 @@ export class QuestionComponent implements OnDestroy {
   private readonly gameApi = inject(GameApiService);
   private readonly logoApi = inject(LogoQuizApiService);
 
-  /** Avatar palettes matching the legacy gq-chrome-2p P1 (iOS blue) / P2 (loss red) tints. */
+  /** Avatar palettes for the 2P chrome — P1 (iOS blue) / P2 (loss red) tints. */
   readonly p1Palette = ['#007AFF', '#3395FF'] as const;
   readonly p2Palette = ['#FF3B30', '#FF6B62'] as const;
 
@@ -210,7 +210,7 @@ export class QuestionComponent implements OnDestroy {
     return { name: p.name, index: idx, score: p.score };
   });
 
-  /** Map the OTHER player → opponent (required by `<gq-chrome-2p>`). */
+  /** Map the OTHER player → opponent (consumed by the 2P chrome cell). */
   readonly opponent = computed<PlayerInfo | null>(() => {
     const board = this.store.boardState();
     if (!board) return null;

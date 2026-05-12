@@ -83,21 +83,12 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   opponentFlash = signal(false);
   myFlash = signal(false);
 
-  // ── Logo-quiz autocomplete state (parity with solo logo-quiz) ─────────────
-  // Owned here so we can hand `[suggestions]` + `[showSuggestions]` to the
-  // shared <so-body-logo> component. The dictionary is loaded lazily on the
-  // first logo question we encounter — non-logo duels skip the fetch.
+  // ── Logo-quiz autocomplete state ──────────────────────────────────────────
+  // Lazy-loaded team-name dictionary handed to <app-game-question> via
+  // [teamNames]. The shell owns the search query / dropdown / filtered list
+  // — we just supply the source data here.
   teamNames = signal<string[]>([]);
   private teamNamesRequested = false;
-  logoSearchQuery = signal('');
-  logoDropdownOpen = signal(false);
-  filteredTeams = computed<string[]>(() => {
-    const query = this.logoSearchQuery().toLowerCase().trim();
-    if (query.length < 2) return [];
-    return this.teamNames()
-      .filter((n) => n.toLowerCase().includes(query))
-      .slice(0, 8);
-  });
 
   /** Adapt store's question shape → shell's `QuestionData`. The store's
    *  category/difficulty come back as bare strings; QuestionData widens
@@ -314,13 +305,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Reset the search state whenever the question changes so suggestions
-    // from the previous question don't bleed into the next.
-    effect(() => {
-      this.store.currentQuestionIndex();
-      this.logoSearchQuery.set('');
-      this.logoDropdownOpen.set(false);
-    });
   }
 
   ngOnInit(): void {
@@ -434,12 +418,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   async onLogoSubmit(value: string): Promise<void> {
     this.answer.set(value);
     await this.submitAnswerWithText(value.trim());
-  }
-
-  /** Body-logo emits the live query on every keystroke. */
-  onLogoSearchInput(value: string): void {
-    this.logoSearchQuery.set(value);
-    this.logoDropdownOpen.set(value.trim().length >= 2);
   }
 
   private async submitAnswerWithText(text: string): Promise<void> {

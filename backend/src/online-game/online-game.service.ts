@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -335,6 +336,16 @@ export class OnlineGameService {
       .single();
 
     if (error || !data) {
+      // PostgreSQL unique_violation (23505) on the
+      // `online_games_one_open_invite_per_host` partial index means a concurrent
+      // create-invite slipped past assertNoActiveInviteCode (e.g. double-tap).
+      // The DB-level constraint is the source of truth; translate to the same
+      // BadRequest the pre-check would have raised so clients can show the same
+      // "close existing invite first" message either way.
+      const pgCode = (error as { code?: string } | null)?.code;
+      if (pgCode === '23505') {
+        throw new BadRequestException({ message: 'MAX_ACTIVE_INVITE_CODES' });
+      }
       this.logger.error(`[createGame] Insert failed: ${error?.message}`);
       throw new BadRequestException('Failed to create online game');
     }
@@ -1275,6 +1286,13 @@ export class OnlineGameService {
    * Enforce one open invite code per user. A "waiting" online game owned by
    * the user is an outstanding invite — they must close it (abandon) before
    * generating another. Applies to Pro and free tiers alike.
+   *
+   * Fail-closed: if Supabase errors (transient outage, RLS misconfig, network
+   * blip), surface ServiceUnavailableException to the caller instead of
+   * silently allowing the create. The previous fail-open behavior turned a
+   * brief Supabase blip into a "user can spawn N invite codes" hole. The hard
+   * constraint is also enforced by the `online_games_one_open_invite_per_host`
+   * unique partial index — see createGame's unique-violation catch.
    */
   private async assertNoActiveInviteCode(userId: string): Promise<void> {
     const { count, error } = await this.supabaseService.client
@@ -1285,10 +1303,12 @@ export class OnlineGameService {
       .is('guest_id', null);
 
     if (error) {
-      this.logger.warn(
+      this.logger.error(
         `[assertNoActiveInviteCode] count failed: ${error.message}`,
       );
-      return;
+      throw new ServiceUnavailableException({
+        message: 'INVITE_CODE_CHECK_UNAVAILABLE',
+      });
     }
     if ((count ?? 0) > 0) {
       throw new BadRequestException({ message: 'MAX_ACTIVE_INVITE_CODES' });

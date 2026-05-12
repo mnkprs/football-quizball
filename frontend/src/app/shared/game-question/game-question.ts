@@ -209,19 +209,6 @@ export class GameQuestionComponent {
     () => this.mode() === '2p-local' || this.mode() === '2p-online',
   );
 
-  /**
-   * Chrome dispatcher. Either the host wraps with <so-question-chrome>
-   * (hostsChrome=true → 'none', shell renders no chrome) or the shell
-   * falls back to the legacy inline header (mayhem/news/blitz). The
-   * previously-distinct gq-chrome-{solo,duel,2p} variants have been
-   * collapsed into <so-question-chrome> — every solo/duel/2p consumer
-   * now sets hostsChrome=true.
-   */
-  chromeMode = computed<'none' | null>(() => {
-    if (this.hostsChrome()) return 'none';
-    return null;
-  });
-
   /** Bridge legacy `elo_change` → new `score_change` for chrome's eloChange display. */
   eloChange = computed<number | null>(() => {
     const r = this.revealResult();

@@ -211,7 +211,7 @@ export class IapService {
    * user could pay successfully but still hit "Pro required" gates.
    */
   private async onApproved(transaction: any): Promise<void> {
-    let productId;
+    let productId: string = '';
     try {
       const platform = transaction.platform === CdvPurchase.Platform.APPLE_APPSTORE ? 'ios' : 'android';
 
@@ -248,14 +248,20 @@ export class IapService {
         body = { platform, productId, receipt: purchaseToken };
       }
 
-      console.log('IapService.onApproved tx shape:', {
-        platform,
-        productId,
-        body: { ...body, receipt: body.receipt ? `<${body.receipt.length} chars>` : undefined },
-        nativeKeys: Object.keys(native),
-        parentKeys: Object.keys(parent),
-        txKeys: Object.keys(transaction),
-      });
+      // Diagnostic log for the iOS transactionId / Android purchaseToken extraction.
+      // Gated to non-prod builds: production purchases would otherwise emit per-purchase
+      // transaction shape into device logs that ship with crash reports and Apple App
+      // Privacy traces. The backend's /validate-receipt diag is gated the same way.
+      if (!environment.production) {
+        console.debug('IapService.onApproved tx shape:', {
+          platform,
+          productId,
+          body: { ...body, receipt: body.receipt ? `<${body.receipt.length} chars>` : undefined },
+          nativeKeys: Object.keys(native),
+          parentKeys: Object.keys(parent),
+          txKeys: Object.keys(transaction),
+        });
+      }
 
       await firstValueFrom(
         this.http.post(`${this.base}/validate-receipt`, body),
