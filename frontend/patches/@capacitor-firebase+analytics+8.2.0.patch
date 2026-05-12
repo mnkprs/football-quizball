@@ -1,0 +1,13 @@
+diff --git a/node_modules/@capacitor-firebase/analytics/ios/Plugin/FirebaseAnalytics.swift b/node_modules/@capacitor-firebase/analytics/ios/Plugin/FirebaseAnalytics.swift
+index 0000001..0000002 100644
+--- a/node_modules/@capacitor-firebase/analytics/ios/Plugin/FirebaseAnalytics.swift
++++ b/node_modules/@capacitor-firebase/analytics/ios/Plugin/FirebaseAnalytics.swift
+@@ -31,7 +31,7 @@ import FirebaseAnalytics
+ 
+     @objc public func setUserId(_ userId: String?) {
+         Analytics.setUserID(userId)
+-x§    }
++    }
+ 
+     @objc public func setUserProperty(_ key: String, _ value: String?) {
+         Analytics.setUserProperty(value, forName: key)
