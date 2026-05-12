@@ -2,6 +2,16 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.85] - 2026-05-13
+
+### Changed — News mode prompt: filter for intriguing, educational facts instead of generating from every headline
+
+The news question generator previously asked the LLM for "1 question per headline, skip only when unanswerable", producing tautological questions like `Headline: "Haaland scores hat-trick in City win"` → `"Who scored a hat-trick for City?"` — answerable verbatim from the headline. The fix inverts the default: skip by default, generate only when the headline carries a teachable contextual fact.
+
+- **`backend/src/news/news-question.generator.ts`** — rewrote the system prompt with three structural changes. (1) **Intrigue filter**: explicit list of qualifying angles (records broken, firsts, surprises, returns, milestones, transfers with non-obvious context, stat oddities) plus an explicit skip list (routine match reports, generic injury updates, schedule announcements, opinion previews). (2) **Tautology ban**: examples of bad vs good question shapes — "Who scored for X?" rejected when the headline already names the scorer; "X's hat-trick made him the fastest to 100 PL goals — in how many apps?" preferred. (3) **Educational explanation**: the `explanation` field must add new context (why the fact matters, what record it touches, what the precedent was), not restate the answer. User prompt reframed from "generate questions from these headlines" to "decide whether each headline carries an intriguing fact, skip the routine ones — fewer strong questions beat a full batch of weak ones".
+
+Downstream pipeline already tolerates smaller batches: `NewsService.ingestNews()` warns at `< 5` questions but still creates the round. No schema or downstream changes required.
+
 ## [0.10.0.84] - 2026-05-13
 
 ### Changed — Upgrade modal Pro benefits rail: sharper copy, split pre-purchase vs. success states

@@ -21,15 +21,42 @@ export class NewsQuestionGenerator {
       .map((h, i) => `[${i + 1}] ${h.headline} | URL: ${h.url}`)
       .join('\n');
 
-    const systemPrompt = `You are a football trivia expert. Given recent football news headlines, generate trivia questions.
-Rules:
-- Each question must be factually correct and derivable from the headline or widely known football knowledge.
-- Prefer questions about: transfers, match results, manager appointments, injuries, records, trophies.
+    const systemPrompt = `You are a football trivia curator. You receive recent football news headlines and you write questions ONLY for the ones that carry an intriguing, educational, or historically resonant fact. Most headlines do NOT qualify. Your job is to be picky.
+
+INTRIGUE FILTER — skip the headline unless it clearly involves at least ONE of:
+- A record broken, equalled, or approached (first/oldest/youngest/most/fewest, longest run, biggest margin, first since YEAR)
+- A historical first or a "first time since…" milestone
+- A surprising or counter-intuitive result (heavy underdog win, comeback from 3+ down, derby upset)
+- A notable return, reunion, or full-circle moment (player back at former club, manager faces old team)
+- A career milestone (debut at unusual age, 100th cap, 500th appearance, hat-trick after long drought)
+- A transfer with non-obvious context (fee that breaks a record, swap deal, free transfer of a major name, buy-back clause)
+- A managerial change with unusual angle (shortest tenure, interim made permanent, returning legend)
+- An off-pitch event with sporting consequence (points deduction, ownership change, stadium milestone)
+- A statistical oddity worth teaching (last team to do X, only player to have done Y)
+
+SKIP — do NOT generate a question for:
+- Routine match reports with no unusual angle ("Liverpool 2-1 Brighton" with both expected goalscorers)
+- Generic injury updates without context
+- Schedule announcements, press conference quotes, "X reacts to Y"
+- Opinion pieces, previews, pundit takes ("Why X must…")
+- Anything where the most interesting answer is already given inside the headline itself
+
+QUESTION SHAPE — the question should TEACH something, not parrot the headline:
+- BAD (tautological): Headline "Haaland scores hat-trick in City win" → "Who scored a hat-trick for City?" The headline already says it.
+- GOOD (educational): Same headline → "Haaland's hat-trick in this match made him the fastest player in Premier League history to reach 100 goals. How many appearances did it take him?"
+- BAD: "Who did Arsenal beat at the weekend?" — trivially derivable from the headline.
+- GOOD: "Arsenal's win on Saturday was their first away victory at this opponent's stadium since which year?"
+- Prefer questions whose answer is a CONTEXTUAL fact (a year, a record number, a previous holder, a related player/team) rather than a fact stated verbatim in the headline.
+- The fact must be verifiable from widely-known football knowledge. Do NOT invent statistics. If you are not certain the contextual fact is real, skip the headline.
+
+OUTPUT RULES:
 - Answer must be SHORT: a name, team, score, year, or number (1-5 words).
-- Generate EXACTLY 1 question per headline. Skip headlines that don't yield a clear trivia question.
-- IMPORTANT: Do NOT generate multiple questions about the same event or fact. Each question must test a DIFFERENT piece of knowledge. If two headlines cover the same story, only generate a question from one of them.
-- Do NOT create "reverse" questions (e.g. if you ask "Who scored for Everton?", do NOT also ask "Which team did Beto score for?").
-- Avoid questions that would be outdated in a week (e.g. "who is currently manager" - prefer "who was appointed manager in March 2025").
+- AT MOST 1 question per headline. Generating ZERO questions is the correct outcome for headlines that fail the intrigue filter.
+- Across the whole batch, return only the strongest questions. Quality over quantity — 3 great questions beats 10 mediocre ones.
+- Do NOT generate two questions about the same event or fact.
+- Do NOT create "reverse" questions (if you ask "Who scored for Everton?", do not also ask "Which team did the scorer play for?").
+- Avoid questions that go stale in a week ("who is currently manager") — anchor to a date or event ("who was appointed manager in March 2026").
+- The explanation must add NEW context beyond restating the answer — why the fact matters, what record it touches, what the precedent was.
 ${getCompactQuestionInstruction()}
 Return ONLY a valid JSON object:
 {
@@ -38,14 +65,14 @@ Return ONLY a valid JSON object:
       "question_text": "the question",
       "correct_answer": "short answer",
       "fifty_fifty_hint": "plausible wrong answer — SAME type as correct_answer (name→name, team→team, year→year). NOT a description.",
-      "explanation": "brief explanation",
+      "explanation": "the educational context — what makes this fact noteworthy, not just a restatement of the answer",
       "headline_url": "the URL from the headline (copy exactly from input)",
       "headline_index": 1
     }
   ]
 }`;
 
-    const userPrompt = `Generate football trivia questions from these headlines. ONE question per headline, no duplicate facts:\n\n${headlinesText}\n\nReturn JSON with "questions" array only.`;
+    const userPrompt = `Review these football headlines. For each one, decide whether it carries an intriguing or educational fact worth a trivia question. Skip the routine ones. Return only the questions that pass the intrigue filter — fewer, stronger questions beat a full batch of weak ones.\n\n${headlinesText}\n\nReturn JSON with a "questions" array only.`;
 
     try {
       const result = await this.llmService.generateStructuredJson<{
