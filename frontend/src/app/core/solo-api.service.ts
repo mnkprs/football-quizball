@@ -70,6 +70,7 @@ export interface LeaderboardEntry {
   created_at?: string;
   xp?: number;
   level?: number;
+  current_daily_streak?: number;
 }
 
 @Injectable({ providedIn: 'root' })

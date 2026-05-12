@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.80] - 2026-05-12
+
+### Fixed — Daily-streak chip vanished after a session
+
+The flame chip in the top-nav was mis-wired. Its aria-label / title / route all advertise a daily-login streak (`'-day streak'`, `routerLink="/daily"`), but the binding was `ProfileStore.correctStreak` — a count of consecutive correct **solo** answers derived from `elo_history` filtered to `mode='solo'` (`SupabaseService.getCorrectStreak`). One wrong solo answer (or finishing in a non-solo mode whose last solo row was wrong) zeroed it, so the chip disappeared right after a session.
+
+The real daily streak — `profiles.current_daily_streak`, maintained by `SupabaseService.updateDailyStreak` and incremented at session end by every mode (solo / logo-quiz / blitz / duel / battle-royale / mayhem / match-history) — was already on the wire inside `/api/solo/profile/:userId`. The frontend just wasn't reading it.
+
+- **`frontend/src/app/core/solo-api.service.ts`** — added `current_daily_streak?: number` to `LeaderboardEntry` so the field stops being silently dropped at the type boundary.
+- **`frontend/src/app/core/profile-store.service.ts`** — added `dailyStreak = computed(() => this.profile()?.current_daily_streak ?? 0)`.
+- **`frontend/src/app/shared/top-nav/top-nav.ts`** — rebound the chip from `store.correctStreak()` to `store.dailyStreak()`. The aria-label, title, and `/daily` route now match the data.
+
+Net effect: finishing a session now grows the chip (or holds it steady if already counted today), never zeroes it. Skipping a full calendar day still resets to 1 on the next session, as designed.
+
 ## [0.10.0.79] - 2026-05-12
 
 ### Fixed — `/notifications` and `/game` double-padded the notch + duplicate walk-off buttons

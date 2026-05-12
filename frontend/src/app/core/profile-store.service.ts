@@ -38,6 +38,7 @@ export class ProfileStore {
   readonly level = computed(() => this.profile()?.level ?? 1);
   readonly xpProgressPct = computed(() => xpProgressPct(this.xp(), this.level()));
   readonly xpToNextLevel = computed(() => xpToNextLevel(this.xp(), this.level()));
+  readonly dailyStreak = computed(() => this.profile()?.current_daily_streak ?? 0);
 
   /** Tracks which user id the cached profile belongs to, so a different
    *  account signing in (after a sign-out) invalidates the stale snapshot

@@ -82,8 +82,8 @@ export class TopNavComponent implements OnInit {
   });
 
   // ── Streak ──────────────────────────────────────────────
-  /** Correct-answer streak surfaced from ProfileStore. Hidden when 0. */
-  streak = computed(() => this.store.correctStreak());
+  /** Daily-login streak surfaced from ProfileStore. Hidden when 0. */
+  streak = computed(() => this.store.dailyStreak());
 
   // ── Pro state ──────────────────────────────────────────
   proPending = computed(() => this.pro.statusLoading());
