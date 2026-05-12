@@ -2,6 +2,21 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.76] - 2026-05-12
+
+### Fixed — Post-hoc review follow-ups for PRs #170–#179
+
+Bundled fixes from the `/review` post-hoc audit of the 10-PR IAP + online-game + cross-mode redesign window. Closes 5 of the 5 follow-ups recorded in `TODOS.md` (no behavior change for the happy path; tightens failure modes and removes dead code).
+
+- **`backend/src/online-game/online-game.service.ts`** — `assertNoActiveInviteCode` now throws `ServiceUnavailableException(INVITE_CODE_CHECK_UNAVAILABLE)` on Supabase errors instead of logging warn + silently returning. Previous fail-open behavior turned a brief Supabase blip into a hole through the "one open invite per host" rule. `createGame`'s insert error handler translates PostgreSQL `23505` unique-violation on the new partial index into `BadRequestException(MAX_ACTIVE_INVITE_CODES)` so concurrent double-tap creates surface the same domain error the pre-check would have raised.
+- **`supabase/migrations/20260621000000_one_open_invite_per_host.sql`** — new `UNIQUE INDEX online_games_one_open_invite_per_host ON online_games(host_id) WHERE status = 'waiting' AND guest_id IS NULL`. Hard DB constraint enforces the one-open-invite-per-host rule; the application pre-check is now best-effort UX and the index is the source of truth.
+- **`backend/src/online-game/online-game.service.spec.ts`** — new `assertNoActiveInviteCode` describe block: happy path (no open invite passes), duplicate path (existing waiting row throws `BadRequestException`), fail-closed path (Supabase error throws `ServiceUnavailableException`).
+- **`frontend/src/app/core/iap.service.ts`** — the per-purchase `onApproved` transaction-shape diagnostic is now gated behind `!environment.production` and downgraded to `console.debug`. Matches the backend `/validate-receipt` diag, which is already gated. Production purchases no longer emit transaction shape into device logs / Apple App Privacy traces. Also initializes `let productId: string = ''` so the catch-path `pendingApproval.get(productId)` has a stable type.
+- **`frontend/src/app/features/duel/duel-play.ts`** — deletes confirmed-dead logo-search state: the `logoSearchQuery` / `logoDropdownOpen` signals, the `filteredTeams` computed, the `onLogoSearchInput` method, and the effect that reset them on `currentQuestionIndex` change. `<app-game-question>` owns its own autocomplete state internally; duel-play only had to supply `[teamNames]`. Verified by reading `duel-play.html` (no template bindings to the deleted symbols).
+- **`frontend/src/app/shared/game-question/game-question.ts` + `.html`** — drops the now-boolean-equivalent `chromeMode` computed and collapses the `@switch` to `@if (!hostsChrome())`. Behaviorally identical — every solo/duel/2p/news/online consumer already sets `[hostsChrome]="true"`.
+- **`frontend/src/app/features/online-game/online-play.ts`** — tracks the `wrongFeedback` and `copied` setTimeouts on instance fields; `ngOnDestroy` clears them. Introduces `flashWrongFeedback()` so back-to-back wrong submits cancel any in-flight clear before queueing a new one (same pattern duel-play uses).
+- **`frontend/src/app/features/question/question.ts` + `shared/game-question/index.ts`** — retires stale `gq-chrome-*` references in comments / docstring example imports left behind by PR #176's chrome consolidation.
+
 ## [0.10.0.75] - 2026-05-12
 
 ### Changed — Solo + Logo-Quiz next-question swap goes prefetch-first, no full-screen loader

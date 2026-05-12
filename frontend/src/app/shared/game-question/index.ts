@@ -1,30 +1,27 @@
 /**
  * Public API barrel for <so-game-question> and the canvas-aligned
- * refactor pieces (chrome, bodies, extras, types).
+ * refactor pieces (bodies, extras, types).
  *
  * Consumers should import from this barrel rather than reaching into
  * subfolders, e.g.
  *
  *   import {
  *     BodyMcComponent,
- *     GqChromeSoloComponent,
  *     QuestionData,
  *     RevealResult,
  *   } from '...path.../game-question';
  *
  * The shell `<so-game-question>` itself lives one level up — this barrel
- * only re-exports the building blocks.  Once the shell is migrated to
- * the canvas dispatcher pattern (todo #29), it'll be exported from here
- * too.
+ * only re-exports the building blocks. Chrome wiring lives in the
+ * separate `shared/question-chrome/` barrel.
  */
 
 /* ─── Types ─────────────────────────────────────────────── */
 export * from './game-question.types';
 
 /* ─── Chrome — see <so-question-chrome> in `shared/question-chrome/`.
-       The previously-distinct gq-chrome-{solo,duel,2p} variants have
-       been collapsed into the host-chrome model; consumers now wrap
-       <app-game-question> with <so-question-chrome> directly. ── */
+       Consumers wrap <app-game-question> with <so-question-chrome>
+       directly and set [hostsChrome]="true" on the shell. ────────── */
 
 /* ─── Bodies (per-category) ─────────────────────────────── */
 export { BodyMcComponent }         from './bodies/body-mc/body-mc.component';

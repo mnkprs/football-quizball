@@ -50,6 +50,13 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
   /** Set while a Delete-Code request is in flight from the waiting screen. */
   deletingCode = signal(false);
 
+  // Tracked timers so ngOnDestroy can clear them. Without this, late-firing
+  // setTimeouts after navigation away from the component still attempt to
+  // mutate signals on a destroyed component — noop at runtime, but a stranded
+  // handle (and a foot-gun the next time someone wires a side effect in here).
+  private wrongFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
   /** Whether current user is ready (derives from host/guest role + view flags) */
   imReady = computed(() => {
     const view = this.store.gameView();
@@ -135,6 +142,17 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.store.unsubscribeRealtime();
+    if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+  }
+
+  /** Reset the wrongFeedback flash after WRONG_FEEDBACK_MS, replacing any
+   *  in-flight timer so back-to-back wrong submits don't queue up multiple
+   *  clears. */
+  private flashWrongFeedback(): void {
+    this.wrongFeedback.set(true);
+    if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
+    this.wrongFeedbackTimer = setTimeout(() => this.wrongFeedback.set(false), 1200);
   }
 
   goBack(): void {
@@ -158,9 +176,8 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     if (!text || this.store.submitting()) return;
     await this.store.submitAnswer(ts.questionId, text);
     if (this.store.phase() === 'question') {
-      this.wrongFeedback.set(true);
       this.answer.set('');
-      setTimeout(() => this.wrongFeedback.set(false), 1200);
+      this.flashWrongFeedback();
     } else {
       this.answer.set('');
       this.wrongFeedback.set(false);
@@ -217,8 +234,7 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     // Preserve the wrongFeedback flash on a wrong submission (phase stays
     // 'question' rather than transitioning to 'spectating'/'board').
     if (this.store.phase() === 'question') {
-      this.wrongFeedback.set(true);
-      setTimeout(() => this.wrongFeedback.set(false), 1200);
+      this.flashWrongFeedback();
     } else {
       this.wrongFeedback.set(false);
     }
@@ -263,7 +279,8 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     if (!code) return;
     await this.shareService.copyCode(code);
     this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 2000);
+    if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
   }
 
   async shareLink(): Promise<void> {
