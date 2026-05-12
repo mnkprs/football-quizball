@@ -2,6 +2,29 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.74] - 2026-05-12
+
+### Changed — Online-play migrates question phase onto `<app-game-question>` + `<so-question-chrome>` (final PR in the sequence)
+
+PR 6b — the closing PR of the 7-PR cross-mode `<app-game-question>` redesign sequence. Online-play's `@case ('question')` phase previously re-implemented the most complex question UI in the codebase: a category-`@switch` that hand-rolled HOL buttons, the entire Top-5 slot grid + wrong-guesses + input, a 50/50 picker, a text-answer composer with wrong-shake feedback, an attempts-list, and 50/50 + Double lifeline buttons (~150 lines). The migration replaces all of it with a single `<so-question-chrome>` + `<app-game-question mode="2p-online">` block; the shell dispatches per-category to body-classic / body-mc / body-hol / body-top-5 / body-logo as appropriate, plus owns the 50/50 picker UI and lifeline CTA.
+
+- **`frontend/src/app/features/online-game/online-play.ts`** — adds `GameQuestionComponent`, `QuestionChromeComponent`, `PlayerCellComponent` imports. New signal adapters: `questionDataForShell` (`OnlineQuestionDetail` → `QuestionData`), `top5StateForShell` (`OnlineTop5Progress` → `Top5State`, computing `filledCount` / `wrongCount` from array lengths), `currentPlayerInfo` / `opponentPlayerInfo` (store → `PlayerInfo`), `top5CanBank` (≥1 filled, <5 filled, not complete), `showLifeline` (fifty_fifty_applicable && !lifelineUsed && !fiftyFiftyOptions). New shell-event handlers: `onAnswerSubmitted` (single entry point for body-classic/body-mc/body-hol/body-logo submit), `onTop5Guessed` / `onTop5Bank` / `onLifelineUsed` / `onFiftyFiftySelected`.
+- **`frontend/src/app/features/online-game/online-play.html`** — the entire `@case ('question')` block rewrites around `<so-question-chrome modeLabel="YOUR TURN" [timer]="null">`. `[left]` / `[right]` slots mount `<so-player-cell>` for me / opponent. Inside the chrome body: `<app-game-question mode="2p-online" [hostsChrome]="true">` dispatches the question with the full input set (`[submitting]`, `[doubleArmed]`, `[showLifeline]`, `[fiftyFiftyOptions]`, `[top5State]`) and the matching output handlers. Online-only affordances projected below the body: ⚡ Double / Double Armed badge, ✗ wrong-attempts list, wrong-feedback status line. Other phases (`waiting`, `ready-up`, `board`, `spectate-board`, `spectating`, `finished`) unchanged in this PR — the `'spectating'` phase still uses bespoke UI since it's read-only.
+
+### What this closes
+
+All 7 PRs in the redesign sequence are now landed:
+
+1. ✅ PR #172 — Token foundation + body-mc news vocabulary
+2. ✅ PR #173 — Shared `<so-text-answer-input>`
+3. ✅ PR #175 — Question-chrome infrastructure (turn-indicator-cell, 44px touch, compositor timer, pulse keyframe)
+4. ✅ PR #176 — Collapse `gq-chrome-{solo,duel,2p}` into `<so-question-chrome>`
+5. ✅ PR #177 — News-mode migration
+6. ✅ PR #178 — Duel-play migration (6a)
+7. ✅ PR 6b (this) — Online-play migration
+
+Every screen using `<app-game-question>` now hosts its own chrome via `<so-question-chrome>`. The mode-specific drift the audit flagged (header padding, close-glyph, touch targets, timer location, label tracking, mode-color, score-change animation, particle-burst coverage, text-input duplication, MC reveal vocabulary, etc.) is closed.
+
 ## [0.10.0.73] - 2026-05-12
 
 ### Changed — Duel-play migrates question phase onto `<app-game-question>` + `<so-question-chrome>`

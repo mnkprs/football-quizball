@@ -110,139 +110,51 @@
     <!-- ═══ QUESTION: my turn — answering ═══ -->
     @case ('question') {
       @if (store.turnState(); as ts) {
-        <div class="p-4 flex flex-col gap-4 max-w-md mx-auto">
-          <!-- Header -->
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-muted-foreground uppercase">{{ ts.question.category.replace('_', ' ') }}</span>
-            <span class="text-xs text-accent font-bold">Your turn</span>
-          </div>
+        <so-question-chrome
+          modeLabel="YOUR TURN"
+          [timer]="null"
+          (closed)="abandon()">
 
-          <!-- Question card -->
-          <div class="p-5 rounded-2xl bg-card border border-border">
-            @if (ts.question.image_url) {
-              <img [src]="ts.question.image_url" alt="" class="w-36 h-36 object-contain mx-auto mb-3" />
+          <ng-container left>
+            @if (currentPlayerInfo(); as me) {
+              <so-player-cell
+                [name]="me.name"
+                [score]="me.score ?? 0"
+                [active]="true"
+                accent="accent" />
             }
-            <p class="text-foreground text-base font-medium">{{ ts.question.question_text }}</p>
-          </div>
+          </ng-container>
 
-          <!-- Category-specific input -->
-          @switch (ts.question.category) {
-            @case ('HIGHER_OR_LOWER') {
-              <div class="flex gap-3">
-                <button (click)="submitHol('higher')" [disabled]="store.submitting()"
-                  class="flex-1 py-4 rounded-2xl bg-green-500/20 border border-green-500/50 text-green-400 font-black text-lg hover:bg-green-500/30 transition">
-                  📈 Higher
-                </button>
-                <button (click)="submitHol('lower')" [disabled]="store.submitting()"
-                  class="flex-1 py-4 rounded-2xl bg-red-500/20 border border-red-500/50 text-red-400 font-black text-lg hover:bg-red-500/30 transition">
-                  📉 Lower
-                </button>
-              </div>
+          <ng-container right>
+            @if (opponentPlayerInfo(); as opp) {
+              <so-player-cell
+                [name]="opp.name"
+                [score]="opp.score ?? 0"
+                [active]="false"
+                accent="ember" />
             }
+          </ng-container>
 
-            @case ('TOP_5') {
-              <!-- Top 5 slots -->
-              @if (ts.top5Progress) {
-                <div class="space-y-2">
-                  @for (slot of ts.top5Progress.filledSlots; track $index) {
-                    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border"
-                         [class]="slot ? 'bg-green-500/10 border-green-500/40' : 'bg-card border-border'">
-                      <span class="text-accent font-black text-lg w-6">{{ $index + 1 }}</span>
-                      @if (slot) {
-                        <span class="text-foreground font-semibold">{{ slot.name }}</span>
-                        <span class="text-muted-foreground text-sm ml-auto">({{ slot.stat }})</span>
-                      } @else {
-                        <span class="text-muted-foreground/40 italic text-sm">???</span>
-                      }
-                    </div>
-                  }
-                </div>
-                @if (ts.top5Progress.wrongGuesses.length > 0) {
-                  <div>
-                    <p class="text-muted-foreground text-[10px] uppercase tracking-wider mb-1.5 font-bold">Wrong guesses</p>
-                    @for (wrong of ts.top5Progress.wrongGuesses; track $index) {
-                      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 mb-1">
-                        <span class="text-red-400 text-sm">{{ wrong.name }}</span>
-                      </div>
-                    }
-                  </div>
-                }
-              }
+          <app-game-question
+            mode="2p-online"
+            [hostsChrome]="true"
+            [question]="questionDataForShell()"
+            [submitting]="store.submitting()"
+            [doubleArmed]="store.doubleArmed()"
+            [showLifeline]="showLifeline()"
+            [fiftyFiftyOptions]="store.fiftyFiftyOptions()"
+            [top5State]="top5StateForShell()"
+            (answerSubmitted)="onAnswerSubmitted($event)"
+            (optionSelected)="onAnswerSubmitted($event)"
+            (holAnswered)="onAnswerSubmitted($event)"
+            (lifelineUsed)="onLifelineUsed()"
+            (fiftyFiftySelected)="onFiftyFiftySelected($event)"
+            (top5Guessed)="onTop5Guessed($event)"
+            (top5StopEarly)="onTop5Bank()" />
 
-              <!-- Top 5 input -->
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  [value]="top5Answer()"
-                  (input)="top5Answer.set($any($event.target).value)"
-                  (keydown.enter)="submitTop5Guess()"
-                  placeholder="Guess a name..."
-                  class="flex-1 px-4 py-3 rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-accent"
-                />
-                <button (click)="submitTop5Guess()" [disabled]="store.submitting() || !top5Answer().trim()"
-                  class="px-5 py-3 rounded-xl bg-accent text-accent-foreground font-bold disabled:opacity-40 transition">
-                  Guess
-                </button>
-              </div>
-              <button (click)="stopTop5Early()" [disabled]="store.submitting()"
-                class="w-full py-2 text-sm text-muted-foreground hover:text-foreground transition">
-                Stop &amp; bank points
-              </button>
-            }
-
-            @default {
-              <!-- 50/50 options (if lifeline was used) -->
-              @if (store.fiftyFiftyOptions(); as options) {
-                <div class="flex flex-col gap-2">
-                  <p class="text-xs text-muted-foreground font-bold uppercase">Pick one:</p>
-                  @for (opt of options; track opt) {
-                    <button (click)="submitFiftyFifty(opt)" [disabled]="store.submitting()"
-                      class="w-full py-3.5 rounded-xl bg-card border border-accent/50 text-foreground font-semibold hover:bg-accent/20 transition">
-                      {{ opt }}
-                    </button>
-                  }
-                </div>
-              } @else {
-                <!-- Standard text input -->
-                <div class="flex gap-2" [class.animate-shake]="wrongFeedback()">
-                  <input
-                    type="text"
-                    [value]="answer()"
-                    (input)="answer.set($any($event.target).value)"
-                    (keydown.enter)="submitAnswer()"
-                    placeholder="Type your answer..."
-                    class="flex-1 px-4 py-3 rounded-xl bg-card border border-border text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-accent"
-                  />
-                  <button (click)="submitAnswer()" [disabled]="store.submitting() || !answer().trim()"
-                    class="px-5 py-3 rounded-xl bg-accent text-accent-foreground font-bold disabled:opacity-40 transition">
-                    Go
-                  </button>
-                </div>
-              }
-
-              <!-- Wrong attempts -->
-              @if (ts.attempts.length > 0) {
-                <div class="p-3 rounded-xl bg-card/50 border border-border/50">
-                  <p class="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-bold">Your attempts</p>
-                  @for (attempt of ts.attempts; track $index) {
-                    <div class="flex items-center gap-2 mb-1">
-                      <span class="text-red-400 text-xs font-bold">✗</span>
-                      <span class="text-red-400/70 text-sm italic">"{{ attempt }}"</span>
-                    </div>
-                  }
-                </div>
-              }
-            }
-          }
-
-          <!-- Action buttons row -->
-          <div class="flex gap-2">
-            @if (ts.question.fifty_fifty_applicable && !store.myPlayer()?.lifelineUsed && !store.fiftyFiftyOptions()) {
-              <button (click)="useLifeline()" [disabled]="store.submitting()"
-                class="flex-1 py-3 rounded-xl border border-blue-500/50 text-blue-400 text-sm font-bold hover:bg-blue-500/10 transition">
-                50/50
-              </button>
-            }
+          <!-- Online-only Double affordance (not in the shell — it's a
+               turn-based monetary-bet mechanic specific to online play). -->
+          <div class="flex gap-2 mt-2">
             @if (!store.myPlayer()?.doubleUsed && !store.doubleArmed()) {
               <button (click)="armDouble()"
                 class="flex-1 py-3 rounded-xl border border-amber-500/50 text-amber-400 text-sm font-bold hover:bg-amber-500/10 transition">
@@ -255,7 +167,27 @@
               </div>
             }
           </div>
-        </div>
+
+          <!-- Wrong attempts list — preserved for the text-answer categories. -->
+          @if (ts.attempts.length > 0) {
+            <div class="p-3 mt-2 rounded-xl bg-card/50 border border-border/50">
+              <p class="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-bold">Your attempts</p>
+              @for (attempt of ts.attempts; track $index) {
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-red-400 text-xs font-bold">✗</span>
+                  <span class="text-red-400/70 text-sm italic">"{{ attempt }}"</span>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Wrong-answer shake hint — body doesn't expose its own shake on
+               wrong submissions in turn-based mode (no in-screen reveal).
+               Render a brief status line as a fallback. -->
+          @if (wrongFeedback()) {
+            <p class="text-red-400 text-xs font-bold text-center mt-2" role="status">✗ Wrong — try again!</p>
+          }
+        </so-question-chrome>
       }
     }
 

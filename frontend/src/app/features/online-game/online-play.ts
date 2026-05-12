@@ -6,11 +6,28 @@ import { OnlineGameStore } from './online-game.store';
 import { ShareService } from '../../core/share.service';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { BoardComponent } from '../board/board';
+import {
+  GameQuestionComponent,
+  type PlayerInfo,
+  type QuestionData,
+  type Top5State,
+} from '../../shared/game-question/game-question';
+import {
+  QuestionChromeComponent,
+  PlayerCellComponent,
+} from '../../shared/question-chrome';
 
 @Component({
   selector: 'app-online-play',
   standalone: true,
-  imports: [CommonModule, FormsModule, BoardComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    BoardComponent,
+    GameQuestionComponent,
+    QuestionChromeComponent,
+    PlayerCellComponent,
+  ],
   providers: [
     OnlineGameStore,
     // Lets <app-board> (and other shared GAME_STORE_TOKEN consumers) read
@@ -45,6 +62,68 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     const view = this.store.gameView();
     if (!view) return false;
     return view.myRole === 'host' ? view.guestReady : view.hostReady;
+  });
+
+  /** Adapt the store's OnlineQuestionDetail → shell's QuestionData. */
+  questionDataForShell = computed<QuestionData | null>(() => {
+    const ts = this.store.turnState();
+    if (!ts) return null;
+    const q = ts.question;
+    return {
+      id: q.id,
+      question_id: q.id,
+      category: q.category,
+      difficulty: q.difficulty,
+      question_text: q.question_text,
+      image_url: q.image_url ?? undefined,
+      fifty_fifty_hint: undefined,
+    };
+  });
+
+  /** Adapt OnlineTop5Progress → shell's Top5State (computes filled/wrong counts). */
+  top5StateForShell = computed<Top5State | null>(() => {
+    const ts = this.store.turnState();
+    const p = ts?.top5Progress;
+    if (!p) return null;
+    return {
+      filledCount: p.filledSlots.filter((s) => s !== null).length,
+      wrongCount: p.wrongGuesses.length,
+      filledSlots: p.filledSlots,
+      wrongGuesses: p.wrongGuesses.map((w) => ({ name: w.name })),
+      complete: p.complete,
+      won: p.won,
+    };
+  });
+
+  /** Top-5 "bank early" appears when the player has ≥1 filled and the round
+   *  isn't complete. Mirrors the existing manual visibility rule. */
+  top5CanBank = computed<boolean>(() => {
+    const s = this.top5StateForShell();
+    return !!s && !s.complete && s.filledCount >= 1 && s.filledCount < 5;
+  });
+
+  /** Local player → PlayerInfo for the chrome's left scoreboard cell. */
+  currentPlayerInfo = computed<PlayerInfo | null>(() => {
+    const me = this.store.myPlayer();
+    if (!me) return null;
+    return { name: me.name, index: 0, score: me.score };
+  });
+
+  /** Opponent → PlayerInfo for the chrome's right scoreboard cell. */
+  opponentPlayerInfo = computed<PlayerInfo | null>(() => {
+    const opp = this.store.opponentPlayer();
+    if (!opp) return null;
+    return { name: opp.name, index: 1, score: opp.score };
+  });
+
+  /** Show the 50/50 lifeline CTA — applicable question, not yet used, no
+   *  in-flight options. Mirrors the previous inline condition. */
+  showLifeline = computed<boolean>(() => {
+    const ts = this.store.turnState();
+    if (!ts?.question.fifty_fifty_applicable) return false;
+    if (this.store.myPlayer()?.lifelineUsed) return false;
+    if (this.store.fiftyFiftyOptions()) return false;
+    return true;
   });
 
   ngOnInit(): void {
@@ -123,6 +202,56 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
 
   armDouble(): void {
     this.store.armDouble();
+  }
+
+  /** Single entry point from <app-game-question> for every body's submit
+   *  output: body-classic (answerSubmitted), body-mc (optionSelected),
+   *  body-hol (holAnswered), body-logo (answerSubmitted). All route to
+   *  store.submitAnswer(questionId, text). */
+  async onAnswerSubmitted(value: string): Promise<void> {
+    const ts = this.store.turnState();
+    if (!ts) return;
+    const text = value?.trim();
+    if (!text || this.store.submitting()) return;
+    await this.store.submitAnswer(ts.questionId, text);
+    // Preserve the wrongFeedback flash on a wrong submission (phase stays
+    // 'question' rather than transitioning to 'spectating'/'board').
+    if (this.store.phase() === 'question') {
+      this.wrongFeedback.set(true);
+      setTimeout(() => this.wrongFeedback.set(false), 1200);
+    } else {
+      this.wrongFeedback.set(false);
+    }
+  }
+
+  /** body-top-5 (guess) → store.submitTop5Guess. */
+  async onTop5Guessed(value: string): Promise<void> {
+    const ts = this.store.turnState();
+    if (!ts) return;
+    const text = value?.trim();
+    if (!text || this.store.submitting()) return;
+    await this.store.submitTop5Guess(ts.questionId, text);
+  }
+
+  /** body-top-5 (bank) → store.stopTop5Early. */
+  async onTop5Bank(): Promise<void> {
+    const ts = this.store.turnState();
+    if (!ts) return;
+    await this.store.stopTop5Early(ts.questionId);
+  }
+
+  /** Shell's 50/50 lifeline CTA → store.useLifeline. */
+  async onLifelineUsed(): Promise<void> {
+    const ts = this.store.turnState();
+    if (!ts) return;
+    await this.store.useLifeline(ts.questionId);
+  }
+
+  /** Shell's 50/50 picker selection → store.submitAnswer with the chosen option. */
+  async onFiftyFiftySelected(option: string): Promise<void> {
+    const ts = this.store.turnState();
+    if (!ts || this.store.submitting()) return;
+    await this.store.submitAnswer(ts.questionId, option);
   }
 
   async continueToBoard(): Promise<void> {
