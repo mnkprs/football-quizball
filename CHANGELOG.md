@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.87] - 2026-05-13
+
+### Fixed — Geography generator produced trivially-inferable "country of <club>'s stadium" questions
+
+Audit found 83 of 391 (~21%) pooled `GEOGRAPHY` rows matched the pattern "In which country is the stadium of <famous club>?" — a player who recognizes the club can answer in under a second. The generator was structurally inviting the shape: `GEOGRAPHY_ENTITY_TYPES` listed `"country where a specific club is located"`, `GEOGRAPHY_QUESTION_PATTERNS` listed the bare `"In which country is..."`, and the system prompt told the model to vary across both.
+
+- **`backend/src/questions/diversity/prompt-helpers.ts`** — added `getNonInferableAnswerInstruction()`. Hard-bans country/league/continent of a named club, continent of well-known national teams, and nationality of universally-known players. Includes a "can a fan answer this in under one second" self-check and lists allowed alternatives (city of stadium, opening year, capacity, architect, born-vs-represented allegiance, unusual geography facts).
+- **`backend/src/questions/diversity-hints.ts`** — re-exported the new helper.
+- **`backend/src/questions/generators/geography.generator.ts`** — wired the instruction into both `generate()` and `generateBatch()` system prompts. Batch prompt's variety guidance updated so country-questions explicitly must NOT be inferable from a named club.
+- **`backend/src/questions/diversity/diversity-dimensions.config.ts`** — removed `"country where a specific club is located"` and `"stadium capacity or location fact"` from `GEOGRAPHY_ENTITY_TYPES`; replaced with unusual stadium facts, allegiance-switch players, first-time qualifiers, host city of a final. Rewrote `GEOGRAPHY_QUESTION_PATTERNS` to drop the bare `"In which country is..."` and `"Which club is based in..."` shapes; new patterns ask for city, stadium name, opening year, host nation/confederation, or born-vs-represented allegiance.
+- **`backend/scripts/delete-inferable-geography.ts`** — new manual cleanup script for the 83 existing bad rows. Dry-run by default (`npx ts-node backend/scripts/delete-inferable-geography.ts`), `--apply` to delete, `--json` for machine-readable output. Matches the same regex used in the audit query.
+
+Defect lives at the question-quality layer (the bad questions are factually correct, properly tagged, schema-valid), so no validator catches them — fix has to be in the prompt-level anti-pattern rules. The cleanup script is a one-shot for known-bad existing data, not an ongoing gate.
+
 ## [0.10.0.86] - 2026-05-13
 
 ### Changed — DB hygiene cleanup + Daily Records writers wired (matview was orphaned)
