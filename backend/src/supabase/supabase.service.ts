@@ -203,6 +203,24 @@ export class SupabaseService {
     await this.client.from('elo_history').insert(entry);
   }
 
+  /**
+   * Append a row to solo_session_summaries — the source of truth for the
+   * Daily Records matview (records_current). Called on session end for the
+   * solo and logo_solo modes. Skip when nothing was answered to avoid
+   * polluting accuracy aggregates with zero-sample rows.
+   */
+  async insertSoloSessionSummary(entry: {
+    user_id: string;
+    mode: 'solo' | 'logo_solo';
+    questions_answered: number;
+    correct_count: number;
+    max_streak: number;
+    elo_delta: number;
+  }): Promise<void> {
+    if (entry.questions_answered <= 0) return;
+    await this.client.from('solo_session_summaries').insert(entry);
+  }
+
   async getLeaderboard(limit: number): Promise<SoloLeaderboardEntry[]> {
     const cacheKey = `leaderboard:solo:${limit}`;
     const cached =
