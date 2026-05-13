@@ -1,0 +1,144 @@
+<div class="legal-page">
+  <app-lobby-header title="Delete Your Account" (back)="goBack()" />
+
+  <div class="legal-page__content">
+    <!-- TODO(legal): replace mkaparos95@gmail.com with a domain-based contact (e.g. privacy@stepover.app) before public App Store / Play Store submission. -->
+    <p class="legal-page__updated">Last updated: May 2026</p>
+
+    <h2>1. About This Page</h2>
+    <p>
+      This page explains how to delete your <strong>StepOver</strong> account and the personal data
+      associated with it. It is provided to satisfy the Google Play and Apple App Store requirement
+      that users have a documented path to request account and data deletion without needing to
+      install the app.
+    </p>
+    <p>
+      StepOver is a football trivia application published by an independent developer. For all
+      privacy, data, or deletion requests, contact
+      <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+    </p>
+
+    <h2>2. Delete From Within The App (Recommended)</h2>
+    <p>
+      The fastest way to delete your account is from inside the StepOver app:
+    </p>
+    <ol>
+      <li>Open the StepOver app and make sure you are signed in.</li>
+      <li>Tap the <strong>settings (cog) icon</strong> in the top navigation bar.</li>
+      <li>Scroll to the bottom of the settings sheet.</li>
+      <li>Tap <strong>"Delete Account"</strong>.</li>
+      <li>Confirm in the dialog that appears.</li>
+    </ol>
+    <p>
+      Deletion is immediate. You will be signed out and returned to the home screen. There is no
+      grace period or recovery window — once confirmed, the action cannot be undone.
+    </p>
+
+    <h2>3. Delete By Email (If You Cannot Access The App)</h2>
+    <p>
+      If you have uninstalled the app, lost access to your account, or otherwise cannot complete
+      the in-app flow, you can request deletion by email:
+    </p>
+    <ul>
+      <li><strong>Send to:</strong> <a href="mailto:mkaparos95@gmail.com?subject=Account%20Deletion%20Request">mkaparos95@gmail.com</a></li>
+      <li><strong>Subject:</strong> "Account Deletion Request"</li>
+      <li>
+        <strong>Include:</strong> the email address associated with your StepOver account, and
+        confirmation that you are the account holder.
+      </li>
+    </ul>
+    <p>
+      We will verify the request and complete deletion within <strong>30 days</strong>. You will
+      receive a confirmation email when it is done.
+    </p>
+
+    <h2>4. What Is Deleted</h2>
+    <p>
+      When your account is deleted, the following data is <strong>permanently removed</strong>
+      from our systems:
+    </p>
+    <ul>
+      <li>Your authentication record (email, password hash, OAuth identity links)</li>
+      <li>Your profile (username, country, avatar image, account creation date)</li>
+      <li>Your ELO rating and complete ELO history</li>
+      <li>Your game statistics (games played, questions answered, correct answers)</li>
+      <li>Your match history across all modes (Solo, Duel, Online, Logo Quiz, Daily, News)</li>
+      <li>Your daily challenge progress and streak data</li>
+      <li>Your push notification device tokens</li>
+      <li>Any uploaded avatar images stored in our object storage</li>
+    </ul>
+    <p>
+      Deletion cascades across our database, so any record referencing your user ID is removed at
+      the same time as the parent record. There is no soft-delete or archive — rows are physically
+      removed.
+    </p>
+
+    <h2>5. What Is Retained (And For How Long)</h2>
+    <p>
+      A small amount of data may persist after account deletion, for the reasons listed below:
+    </p>
+    <ul>
+      <li>
+        <strong>Anonymised aggregate statistics</strong> — counters such as "total questions
+        answered globally" do not contain personal identifiers and are retained indefinitely.
+      </li>
+      <li>
+        <strong>Firebase Analytics events</strong> — usage and crash analytics processed by Google
+        Firebase are retained per Google's data retention policy, typically up to
+        <strong>14 months</strong>. These events are keyed by an anonymous installation identifier
+        once your StepOver user ID is deleted.
+      </li>
+      <li>
+        <strong>Advertising identifiers</strong> — IDFA (iOS) and GAID (Android) impressions
+        processed by Google AdMob are retained per Google's advertising data retention policy. We
+        do not control or store this data ourselves.
+      </li>
+      <li>
+        <strong>Purchase records</strong> — Apple App Store and Google Play Store retain
+        transaction records for their own tax, accounting, and fraud-prevention obligations
+        (typically <strong>7 years</strong>). These records are held by Apple and Google, not by
+        StepOver, and you may request deletion directly from those platforms.
+      </li>
+      <li>
+        <strong>Email logs</strong> — if you have contacted us by email, those messages are
+        retained for support continuity. You may request deletion of your support correspondence
+        in the same deletion request.
+      </li>
+    </ul>
+
+    <h2>6. Subscription Cancellation</h2>
+    <p>
+      Deleting your StepOver account does <strong>not</strong> automatically cancel an active Pro
+      subscription billed by Apple or Google. To stop future billing, you must cancel the
+      subscription from your device:
+    </p>
+    <ul>
+      <li>
+        <strong>iOS:</strong> Settings → [Your Name] → Subscriptions → StepOver → Cancel Subscription
+      </li>
+      <li>
+        <strong>Android:</strong> Google Play Store → Profile → Payments and subscriptions →
+        Subscriptions → StepOver → Cancel subscription
+      </li>
+    </ul>
+    <p>
+      We recommend cancelling your subscription before deleting your account.
+    </p>
+
+    <h2>7. Related Pages</h2>
+    <p>
+      For the complete data inventory and your full data-protection rights (GDPR / UK GDPR), see
+      our <a routerLink="/privacy">Privacy Policy</a>. For terms governing your use of the
+      service, see our <a routerLink="/terms">Terms of Service</a>.
+    </p>
+
+    <h2>8. Contact</h2>
+    <p>
+      <strong>StepOver</strong><br>
+      Email: <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>
+    </p>
+    <p>
+      We aim to respond to all deletion requests within 30 days.
+    </p>
+  </div>
+</div>

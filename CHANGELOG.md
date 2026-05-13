@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.88] - 2026-05-13
+
+### Added — Public account-deletion landing page for Play Store data-safety form
+
+Play Store data-safety questionnaire requires a publicly-accessible URL where users can read how to request account + data deletion without needing to install the app. The in-app flow at `settings-sheet.ts:130` (`DELETE /api/profile/account` → cascades through Supabase auth + storage) already exists, but the web URL field on the Play form needs a real page behind it — generic privacy policy pages get rejected.
+
+- **`frontend/src/app/features/legal/delete-account.{ts,html}`** — new public page at `/delete-account` documenting the in-app flow (cog → Settings → Delete Account), an email fallback to `mkaparos95@gmail.com` for users without app access, the precise data deleted (auth record, profile, ELO history, match history, FCM tokens, avatar storage) and retained (anonymised aggregates, Firebase Analytics up to 14 months, AdMob impressions, Apple/Google purchase records ~7 years), and a subscription-cancellation reminder since deleting the account does not cancel Apple/Google billing.
+- **`frontend/src/app/app.routes.ts`** — registered the route in both `fullRoutes` (native + companion-app builds) and `landingRoutes` (Vercel `landingMode` build) so the URL resolves regardless of which bundle Vercel ships.
+- **`frontend/src/app/features/legal/privacy.html`** — section 8 ("Right to Erasure") now cross-links to `/delete-account` so the chain Store-listing → Privacy Policy → Account Deletion that Play reviewers follow is intact.
+
+Page reuses `LobbyHeaderComponent` + `legal.css` to match the existing Privacy / Terms surfaces — same back-button affordance and typography. URL to enter in the Play console data-safety form is `https://football-quizball.vercel.app/delete-account`.
+
 ## [0.10.0.87] - 2026-05-13
 
 ### Fixed — Geography generator produced trivially-inferable "country of <club>'s stadium" questions
