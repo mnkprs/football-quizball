@@ -13,6 +13,7 @@ import {
   getRelativityConstraint,
   getLeagueFameGuidanceForBatch,
   getFactualAccuracyInstruction,
+  getNonInferableAnswerInstruction,
 } from '../diversity-hints';
 import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
 
@@ -41,7 +42,7 @@ export class GeographyGenerator extends BaseGenerator {
     const systemPrompt = `As a renowned football geographer, craft a realistic football-related geography question.
       VARY the question type: use cities, stadiums, nationalities, confederations, club locations — Topics: cities and their clubs, stadium locations, player nationalities, FIFA/UEFA confederations, host nations, club bases.
       Draw from the full breadth of world football geography — not just the most-discussed leagues or nations. Consider clubs and players from all confederations.
-      ${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}
+      ${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}${getNonInferableAnswerInstruction()}
       Return ONLY a valid JSON object with these exact fields:
       {
         "question_text": "the question",
@@ -72,9 +73,9 @@ export class GeographyGenerator extends BaseGenerator {
   async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 3;
     const systemPrompt = `You are a football geography expert. Generate ${questionCount} football geography questions.
-CRITICAL: Each question MUST use a DIFFERENT entity type and phrasing. Use exactly one of: (1) a city question, (2) a stadium question, (3) a country/nation question. Do NOT use "Which country hosted..." for more than one question. Vary: "Which city...", "In which country is...", "Which stadium...", "Which nationality...", etc.
+CRITICAL: Each question MUST use a DIFFERENT entity type and phrasing. Use exactly one of: (1) a city question, (2) a stadium question, (3) a country/nation question that is NOT trivially inferable from a club named in the question. Do NOT use "Which country hosted..." for more than one question. Vary: "Which city...", "Which stadium...", "Which nationality (born vs represented)...", "Which confederation hosted...", etc.
 They should range from easy to hard while staying answerable in familiar contexts.
-${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}
+${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}${getNonInferableAnswerInstruction()}
 Return ONLY a valid JSON object with a "questions" array. Each item must include question_text, correct_answer, answer_type, fifty_fifty_hint, wrong_choices (array of 3 plausible wrong answers), explanation, source_url, event_year, competition, fame_score, specificity_score, combinational_thinking_score.
 fifty_fifty_hint: Must be the SAME type as correct_answer (e.g. if answer is a country, hint is another country; if city, another city). NOT a description.
     ${getLeagueFameGuidanceForBatch('GEOGRAPHY', options?.targetDifficulty)}`;

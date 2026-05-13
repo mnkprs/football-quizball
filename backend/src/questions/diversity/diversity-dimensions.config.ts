@@ -113,25 +113,28 @@ export const REGIONS = ['Europe', 'South America', 'Africa', 'Asia', 'North & Ce
 
 export const GEOGRAPHY_ENTITY_TYPES = [
   'city famous for football rivalry between two clubs',
-  'historically significant stadium or venue',
-  'nationality of a famous player (where they were born or represent)',
+  'historically significant stadium or venue (name, opening year, architect, capacity)',
+  'unusual stadium fact (highest altitude, oldest, largest capacity in a region)',
+  'player who switched national allegiance or was born in a different country than represented',
   'confederation or regional football body',
   'host nation of a major tournament',
-  'country where a specific club is located',
-  'stadium capacity or location fact',
-  'nation that qualified for a World Cup or Euros',
+  'host city of a specific tournament final',
+  'nation that qualified for a World Cup or Euros for the first time',
 ] as const;
 
-/** Question phrasings to force variety — avoid always "which country hosted...". */
+/**
+ * Question phrasings to force variety — avoid always "which country hosted...".
+ * IMPORTANT: phrasings that ask for the country/league/continent of a NAMED club
+ * are intentionally absent — that answer is trivially inferable from the club name.
+ */
 export const GEOGRAPHY_QUESTION_PATTERNS = [
-  'Which city...',
-  'In which country is...',
-  'Which stadium...',
-  'Which nationality...',
-  'Which nation...',
-  'Where is... located',
-  'Which confederation...',
-  'Which club is based in...',
+  'Which city is home to...',
+  'Which stadium hosted...',
+  'In which city is the stadium ... located',
+  'Which nation hosted the ...',
+  'Which confederation organizes...',
+  'In what year did ... open its current stadium',
+  'Which national team did ... represent (born elsewhere)',
 ] as const;
 
 export const GOSSIP_TOPICS = [

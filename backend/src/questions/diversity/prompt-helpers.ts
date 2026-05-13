@@ -69,8 +69,27 @@ IMPORTANT: Each question must ask for exactly ONE answer. correct_answer must be
  */
 export function getFactualAccuracyInstruction(): string {
   return `
-FACTUAL ACCURACY: Use your knowledge only. Include only facts you are confident about. Do not guess — if unsure, pick a different question. 
+FACTUAL ACCURACY: Use your knowledge only. Include only facts you are confident about. Do not guess — if unsure, pick a different question.
 Prefer well-known, established facts (retired players, historic matches) over recent transfers or stats that may have changed.`;
+}
+
+/**
+ * Hard ban on questions whose answer is trivially inferable from the subject named in the question.
+ * Worst offender (and the reason this rule exists): "In which country is the stadium of <club X>?".
+ * If the user knows club X at all, they know its country — so the geography fact adds zero difficulty.
+ */
+export function getNonInferableAnswerInstruction(): string {
+  return `
+NON-INFERABLE ANSWER (hard rule, must follow):
+- If the question names a specific club, national team, manager, or player, the correct_answer MUST NOT be a fact that follows trivially from that subject.
+- Specifically BANNED patterns:
+  * "In which country is the stadium of <club>?" / "Where is <club>'s stadium located?" → country of a named club is trivially inferable from the club. DO NOT ASK.
+  * "In which country does <club> play?" / "Which country is <club> based in?" → same problem.
+  * "Which league/division does <club> play in?" when the league name contains or is bound to the club's country (e.g. asking the league of Real Madrid).
+  * "Which continent is <national team> from?" or "Which confederation does <national team> belong to?" when the nation is well-known.
+  * "What nationality is <famous player>?" for universally-known players (Messi, Ronaldo, Mbappé, etc.).
+- Allowed instead: ask the CITY (not country) of a stadium, the stadium's NAME given a city, the YEAR a stadium opened, the CAPACITY, the ARCHITECT, an unusual geographic fact (e.g. highest-altitude top-flight stadium), or geography facts about LESS-OBVIOUS subjects (lower-division clubs, historical clubs that have moved cities, players who switched national allegiance).
+- Self-check before returning: "Can a fan who recognizes the subject answer this in under one second without thinking?" If yes, REJECT the question and pick a different angle.`;
 }
 
 /**

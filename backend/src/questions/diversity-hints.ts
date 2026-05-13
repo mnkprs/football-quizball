@@ -11,6 +11,7 @@ export {
   getAvoidInstruction,
   getAvoidQuestionsInstruction,
   getFactualAccuracyInstruction,
+  getNonInferableAnswerInstruction,
   getSquadPlayerInstruction,
   getConceptSteeringInstruction,
   getEntityTargetsInstruction,
