@@ -67,10 +67,21 @@ export class LogoQuizController {
   @UseGuards(AuthGuard)
   async checkAchievements(
     @Req() req: AuthenticatedRequest,
-    @Body() body: { session_correct?: number },
+    @Body() body: {
+      session_correct?: number;
+      session_answered?: number;
+      session_elo_delta?: number;
+    },
   ) {
     const sessionCorrect = Math.max(0, Math.floor(Number(body.session_correct) || 0));
-    return this.logoQuizService.checkAchievements(req.user.id, sessionCorrect);
+    const sessionAnswered = Math.max(0, Math.floor(Number(body.session_answered) || 0));
+    const sessionEloDelta = Math.trunc(Number(body.session_elo_delta) || 0);
+    return this.logoQuizService.checkAchievements(
+      req.user.id,
+      sessionCorrect,
+      sessionAnswered,
+      sessionEloDelta,
+    );
   }
 
   /**

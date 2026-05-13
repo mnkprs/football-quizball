@@ -403,9 +403,29 @@ export class LogoQuizService {
     };
   }
 
-  async checkAchievements(userId: string, sessionCorrect = 0): Promise<{
+  async checkAchievements(
+    userId: string,
+    sessionCorrect = 0,
+    sessionAnswered = 0,
+    sessionEloDelta = 0,
+  ): Promise<{
     newly_unlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }>;
   }> {
+    // Fire-and-forget: append a logo_solo summary so the Daily Records
+    // matview can pick this run up. The matview only reads correct_count
+    // and questions_answered for logo_solo, so max_streak is stored as 0
+    // (logo quiz frontend doesn't track per-session streaks today).
+    if (sessionAnswered > 0) {
+      void this.supabaseService.insertSoloSessionSummary({
+        user_id: userId,
+        mode: 'logo_solo',
+        questions_answered: sessionAnswered,
+        correct_count: sessionCorrect,
+        max_streak: 0,
+        elo_delta: sessionEloDelta,
+      }).catch(() => {});
+    }
+
     try {
       const profile = await this.supabaseService.getProfile(userId);
       if (!profile) return { newly_unlocked: [] };

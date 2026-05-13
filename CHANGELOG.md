@@ -2,6 +2,22 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.86] - 2026-05-13
+
+### Changed — DB hygiene cleanup + Daily Records writers wired (matview was orphaned)
+
+Audit of the 38-table `public` schema found `solo_session_summaries` + `records_current` matview + `refresh_records_current()` function created on 2026-04-18 for a Daily Records feature, but **zero writers** in the application layer — schema shipped, code didn't. This change fixes the gap and lands a separate hygiene migration for the security advisor's critical RLS findings.
+
+- **`supabase/migrations/20260622000000_db_hygiene_cleanup.sql`** — applied to prod via MCP `apply_migration`. Drops dead `kofi_donation_rewards` (zero rows, zero code refs); drops the duplicate `user_news_progress_user_question_unique` constraint (identical to PK); splits the cmd=ALL "service role" policies on `user_mode_stats` and `user_question_history` into INSERT/UPDATE/DELETE-only (eliminates SELECT overlap flagged by `multiple_permissive_policies` advisor); enables RLS on `achievements`, `competition_metadata`, `news_rounds` (public-read), `admin_error_logs`, `admin_audit_log`, `scheduled_job_runs` (service-role only). Clears all 7 `rls_disabled` critical advisor findings and all 12 `multiple_permissive_policies` warnings.
+- **`backend/src/supabase/supabase.service.ts`** — new `insertSoloSessionSummary()` helper. Skips when `questions_answered <= 0` so the matview's accuracy CTEs never see zero-divide rows.
+- **`backend/src/solo/solo.service.ts`** + **`backend/src/common/interfaces/solo.interface.ts`** — `SoloSession` gains a `maxStreak` field that bumps whenever `consecutiveCorrect` peaks. `endSession()` fire-and-forwards a `mode='solo'` summary row.
+- **`backend/src/logo-quiz/logo-quiz.controller.ts`** + **`backend/src/logo-quiz/logo-quiz.service.ts`** — `/api/logo-quiz/check-achievements` body extended with `session_answered` + `session_elo_delta`. Service writes a `mode='logo_solo'` summary row (the matview's `streak_king` CTE filters `mode='solo'` only, so `max_streak: 0` for logo_solo is intentional).
+- **`frontend/src/app/core/logo-quiz-api.service.ts`** + **`frontend/src/app/features/logo-quiz/logo-quiz.ts`** — `checkAchievements()` now forwards `questionsAnswered()` and `eloDelta()` on session end.
+- **`backend/src/records/records.module.ts`** + **`backend/src/records/records-refresh.service.ts`** — new module + `@Cron(EVERY_5_MINUTES)` job that calls `refresh_records_current()`. Wrapped in try/catch so the cron never throws on either `{error}` responses or raw network rejections. Wired into `AppModule`.
+- **Tests:** 11 new tests across 3 specs (`insert-solo-session-summary.spec.ts`, `records-refresh.service.spec.ts`, `check-achievements-summary.spec.ts`). The records-refresh "rejects" test caught a real bug — original implementation only handled `{error}` responses, not raw rejections — and drove the try/catch fix.
+
+Out of scope (follow-ups): logo-quiz frontend doesn't track per-session max streak today, so `logo_solo` rows persist `max_streak: 0`. If `@Cron` ever runs on N>1 backend instances, multiple `REFRESH MATERIALIZED VIEW CONCURRENTLY` calls serialize via lock — wrap the RPC in `pg_try_advisory_lock` when scaling. Pre-existing `_phase2c_id_remapping` auto-drop already scheduled for 2026-05-20.
+
 ## [0.10.0.85] - 2026-05-13
 
 ### Changed — News mode prompt: filter for intriguing, educational facts instead of generating from every headline

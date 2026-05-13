@@ -768,7 +768,11 @@ export class LogoQuizComponent implements OnDestroy {
     await this.adService.onGameEnd();
     this.adService.markFirstSessionComplete();
     if (this.auth.user()) {
-      this.api.checkAchievements(this.correctAnswers())
+      this.api.checkAchievements(
+        this.correctAnswers(),
+        this.questionsAnswered(),
+        this.eloDelta(),
+      )
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (res) => {

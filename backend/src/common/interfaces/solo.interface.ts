@@ -10,6 +10,7 @@ export interface SoloSession {
   questionsAnswered: number;
   correctAnswers: number;
   consecutiveCorrect: number;
+  maxStreak: number;
   profileQuestionsAnswered: number;
   eloChanges: number[];
   drawnQuestionIds: string[];

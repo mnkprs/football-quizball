@@ -94,6 +94,7 @@ export class SoloService {
       questionsAnswered: 0,
       correctAnswers: 0,
       consecutiveCorrect: 0,
+      maxStreak: 0,
       profileQuestionsAnswered: profile.questions_answered ?? 0,
       eloChanges: [],
       drawnQuestionIds: [],
@@ -202,6 +203,9 @@ export class SoloService {
     if (correct) {
       session.correctAnswers += 1;
       session.consecutiveCorrect += 1;
+      if (session.consecutiveCorrect > session.maxStreak) {
+        session.maxStreak = session.consecutiveCorrect;
+      }
     } else {
       session.consecutiveCorrect = 0;
     }
@@ -377,6 +381,19 @@ export class SoloService {
       elo_end: session.currentElo,
       elo_delta: session.currentElo - session.userElo,
     }));
+
+    // Append to solo_session_summaries so the Daily Records matview can
+    // pick this run up. Fire-and-forget: never break session end on failure.
+    void this.supabaseService.insertSoloSessionSummary({
+      user_id: userId,
+      mode: 'solo',
+      questions_answered: session.questionsAnswered,
+      correct_count: session.correctAnswers,
+      max_streak: session.maxStreak,
+      elo_delta: session.currentElo - session.userElo,
+    }).catch((err) =>
+      this.logger.warn(`[endSession] solo_session_summaries insert failed: ${err?.message}`),
+    );
 
     return {
       questions_answered: session.questionsAnswered,
