@@ -3,6 +3,8 @@ export interface GeneratorOptions {
   avoidQuestions?: string[];
   slotIndex?: number;
   minorityScale?: number;
+  /** Bias prompts (esp. era constraints) toward the target difficulty. */
+  targetDifficulty?: 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 }
 
 export interface GeneratorBatchOptions {

@@ -138,7 +138,7 @@ Omit fields you are not confident about; do not guess.`;
     };
 
     const scale = minorityScaleForElo(elo);
-    const diversityConstraints = getExplicitConstraints('HISTORY', undefined, scale);
+    const diversityConstraints = getExplicitConstraints('HISTORY', undefined, scale, difficulty);
     const userPrompt = `Generate a ${difficulty} football trivia question. Return only the JSON object.${diversityConstraints}`;
 
     const raw = await this.llmService.generateStructuredJson<{

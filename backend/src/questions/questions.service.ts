@@ -107,7 +107,11 @@ export class QuestionsService {
     options?: GeneratorOptions,
   ): Promise<GeneratedQuestion> {
     const scale = options?.minorityScale ?? minorityScaleForDifficulty(difficulty);
-    const question = await this.generateRawWithRetry(category, { ...options, minorityScale: scale });
+    const question = await this.generateRawWithRetry(category, {
+      ...options,
+      minorityScale: scale,
+      targetDifficulty: options?.targetDifficulty ?? difficulty,
+    });
     const scoredQuestion = this.scoreQuestion(question);
     if (!scoredQuestion) {
       throw new Error(`Rejected ${category} question while scoring`);
@@ -154,8 +158,13 @@ export class QuestionsService {
     options?: GeneratorOptions,
   ): Promise<GeneratedQuestion> {
     const genOpts =
-      options?.avoidAnswers?.length || options?.slotIndex !== undefined || options?.minorityScale !== undefined
-        ? { avoidAnswers: options.avoidAnswers, slotIndex: options.slotIndex, minorityScale: options.minorityScale }
+      options?.avoidAnswers?.length || options?.slotIndex !== undefined || options?.minorityScale !== undefined || options?.targetDifficulty !== undefined
+        ? {
+            avoidAnswers: options.avoidAnswers,
+            slotIndex: options.slotIndex,
+            minorityScale: options.minorityScale,
+            targetDifficulty: options.targetDifficulty,
+          }
         : undefined;
     switch (category) {
       case 'HISTORY':         return this.historyGenerator.generate(genOpts);

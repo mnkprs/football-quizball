@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.91] - 2026-05-17
+
+### Fixed — Solo Ranked: too many pre-1990s questions at low ELO
+
+Users reported that solo ranked at low ELO surfaced too many deep-historical cup-final questions (e.g. 1958 World Cup winner, 1974 European Cup top scorer). Two coordinated changes:
+
+- **Generation prompts are now difficulty-aware.** `backend/src/questions/diversity/diversity-dimensions.config.ts` adds `YEAR_RANGES_BY_DIFFICULTY` — EASY constrains to **2000+** only, MEDIUM to **1990+** only, HARD/EXPERT keep the full historical range. `pickConstraints` / `getExplicitConstraintsWithMeta` / `getExplicitConstraints` now take an optional `difficulty?: Difficulty`. Threaded through every category generator (`history`, `top5`, `guess-score`, `player-id`, `higher-or-lower`, `gossip`, `geography`) via the new `GeneratorOptions.targetDifficulty`. `QuestionsService.generateOne` auto-fills `targetDifficulty` from the requested slot's difficulty, and `SoloQuestionGenerator` passes the resolved difficulty into the diversity hints. GUESS_SCORE / TOP_5 decade buckets are also tier-gated.
+- **Difficulty scorer now applies a modern-era floor.** `MODERN_ERA_EASY_FLOOR_YEARS=26` (events before 2000) and `MODERN_ERA_HARD_FLOOR_YEARS=36` (events before 1990) in `difficulty-scoring.config.ts`. `applyModernEraFloor()` in `difficulty-scorer.service.ts` promotes the dynamic difficulty after the raw-score map: pre-2000 events cannot resolve to EASY, and pre-1990 HISTORY/TOP_5 events promote to at least HARD. Guarded by `Number.isFinite(event_year)` so legacy rows with missing `event_year` are unaffected at score-time (those are fixed by the backfill below).
+- **New `backend/scripts/backfill-event-year.ts`** — pages through `question_pool`, infers `event_year` from the question text via regex (`/\b(19[5-9]\d|20\d{2})\b/`, picks the latest match), and writes it back into `question.difficulty_factors.event_year`. Dry-run by default; `--apply` to persist; `--category=HISTORY` to scope.
+- **New `backend/scripts/era-distribution-stats.ts`** — prints `<1990 / 1990s / 2000s / 2010s / 2020s / unknown` counts per `(category, difficulty)` slot for before/after recalibration sanity-checks.
+- **Recalibration sweep** — after the code merges, run `backfill-event-year.ts --apply` then `migrate-question-pool-difficulty.ts --apply` (existing script, no change). All in-pool questions get re-scored against the new floor; pre-1990 EASY/MEDIUM rows automatically migrate to HARD/EXPERT.
+- **Tests** — new specs at `difficulty-scorer.service.spec.ts` (7 cases covering recent/pre-2000/pre-1990 era floor) and `constraint-builder.spec.ts` (5 cases covering 300-sample distribution checks per difficulty tier).
+
 ## [0.10.0.90] - 2026-05-16
 
 ### Fixed — `{code: 'UNIMPLEMENTED'}` analytics spam in Xcode logs

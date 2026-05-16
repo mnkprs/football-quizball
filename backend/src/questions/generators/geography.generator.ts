@@ -62,7 +62,7 @@ export class GeographyGenerator extends BaseGenerator {
       specificity_score is 1-5: 1 = general knowledge (country/continent), 3 = moderate (city/stadium), 5 = very specific (confederation zone, exact capacity).
       combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (country+competition+context), 10 = multi-dimensional reasoning.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GEOGRAPHY', options?.slotIndex, options?.minorityScale);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GEOGRAPHY', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
     this.logConstraints('GEOGRAPHY', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football geography trivia question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 

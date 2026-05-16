@@ -58,7 +58,7 @@ fame_score is 1-10: 10 = tabloid front page that everyone knows, 1 = very obscur
 specificity_score is 1-5: 1 = widely known celebrity story, 3 = specific incident detail, 5 = very niche off-pitch fact.
 combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (person+event+context), 10 = multi-dimensional reasoning.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GOSSIP', options?.slotIndex, options?.minorityScale);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GOSSIP', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
     this.logConstraints('GOSSIP', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football gossip trivia question about a real off-pitch event, controversy, or celebrity moment. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
