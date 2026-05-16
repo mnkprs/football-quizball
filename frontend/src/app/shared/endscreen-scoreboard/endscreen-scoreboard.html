@@ -1,0 +1,405 @@
+<!--
+  endscreen-scoreboard.html
+  Direction A — Stadium Scoreboard. Renders mode-specific content inside a
+  shared chrome (backdrop, Full Time strap, verdict, feature, CTAs).
+-->
+<div class="es" [style.--es-accent]="accentColor()">
+
+  <!-- ░░ Atmospheric backdrop ░░ -->
+  <div
+    class="es__backdrop"
+    [style.background-image]="'url(' + (config().backdropSrc || '/game-bg.webp') + ')'"
+  ></div>
+  <div class="es__backdrop-wash"></div>
+
+  <!-- Camera flashes (wins only) -->
+  @if (showCameraFlashes()) {
+    @for (i of [0,1,2,3,4,5,6,7,8,9]; track i) {
+      <span class="es__flash" [style.--i]="i"></span>
+    }
+  }
+
+  <!-- Confetti (big wins + promotions) -->
+  @if (showConfetti()) {
+    <app-endscreen-confetti [accent]="confettiAccent()"></app-endscreen-confetti>
+  }
+
+  <div class="es__inner">
+
+    <!-- ░░ Full Time strap ░░ -->
+    <div class="es__strap">
+      <span class="es__strap-chip">
+        <span class="es__strap-dot"></span>
+        {{ contextLabel() }}
+      </span>
+      <h1 class="es__strap-title">Full Time</h1>
+    </div>
+
+    <!-- ░░ Promotion / demotion / walkover ribbon ░░ -->
+    @if (showPromotionRibbon()) {
+      <div class="es__ribbon es__ribbon--up">
+        ⬆ PROMOTED · {{ config().tierTo?.label | uppercase }}
+      </div>
+    }
+    @if (showDemotionRibbon()) {
+      <div class="es__ribbon es__ribbon--down">
+        ⬇ DEMOTED · {{ config().tierFrom?.label | uppercase }} → {{ config().tierTo?.label | uppercase }}
+      </div>
+    }
+    @if (showWalkoverRibbon()) {
+      <div class="es__ribbon es__ribbon--warn">
+        @if (config().walkoverSide === 'self-left') {
+          ⚐ WALKOVER · YOU LEFT
+        } @else {
+          ⚐ WALKOVER · OPPONENT LEFT
+        }
+      </div>
+    }
+
+    <!-- ░░ Verdict ░░ -->
+    <div class="es__verdict">
+      <div class="es__verdict-headline">{{ verdictHeadline() }}</div>
+      @if (verdictSubline()) {
+        <div class="es__verdict-sub">{{ verdictSubline() }}</div>
+      }
+    </div>
+
+    <!-- ░░ Mode-specific hero block ░░ -->
+    @switch (config().mode) {
+
+      <!-- ───── Solo modes: ELO Tape ───── -->
+      @case ('logo-solo') { <ng-container *ngTemplateOutlet="eloTape"></ng-container> }
+      @case ('solo')      { <ng-container *ngTemplateOutlet="eloTape"></ng-container> }
+
+      <!-- ───── Duel: scoreline + ELO/XP/Rank + tier rail ───── -->
+      @case ('duel') {
+        <ng-container *ngTemplateOutlet="duelScoreline"></ng-container>
+        <ng-container *ngTemplateOutlet="duelMetaStrip"></ng-container>
+        <ng-container *ngTemplateOutlet="duelTierRail"></ng-container>
+      }
+
+      <!-- ───── 2-Player: trophy + scoreline + category breakdown ───── -->
+      @case ('two-player') {
+        <ng-container *ngTemplateOutlet="twoPTrophy"></ng-container>
+        @if (config().categories && config().categories!.length > 0) {
+          <ng-container *ngTemplateOutlet="categoryBreakdown"></ng-container>
+        }
+      }
+    }
+
+    <!-- ░░ Solo stats strip (logo-solo / solo) ░░ -->
+    @if (isSoloMode()) {
+      <div class="es__stats-row">
+        <div class="es__stat" [class.es__stat--win]="(config().correct ?? 0) > 0">
+          <span class="es__stat-label">CORRECT</span>
+          <span class="es__stat-value">{{ config().correct ?? 0 }}/{{ config().total ?? 0 }}</span>
+        </div>
+        <div class="es__stat">
+          <span class="es__stat-label">ACCURACY</span>
+          <span class="es__stat-value">{{ accuracyPct() }}%</span>
+        </div>
+        <div class="es__stat">
+          <span class="es__stat-label">TIME</span>
+          <span class="es__stat-value">{{ config().timeLabel || '—' }}</span>
+        </div>
+      </div>
+    }
+
+    <!-- ░░ Feature block ░░ -->
+    @if (config().feature && config().feature!.kind !== 'none') {
+      <app-endscreen-feature-block
+        [feature]="config().feature!"
+        [accent]="accentColor()"
+      ></app-endscreen-feature-block>
+    }
+
+    <!-- ░░ Actions ░░ -->
+    <div class="es__actions">
+      <app-primary-btn
+        variant="accent"
+        size="lg"
+        fullWidth
+        (pressed)="onPrimary()"
+      >{{ primaryLabel() }}</app-primary-btn>
+
+      <div class="es__action-row">
+        <button type="button" class="es__ghost" (click)="onShare()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M16 6l-4-4-4 4M12 2v14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 13v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          Share
+        </button>
+        <button type="button" class="es__ghost" (click)="onHome()">Home</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ────────────────────────── -->
+<!-- ELO Tape (solo modes)     -->
+<!-- ────────────────────────── -->
+<ng-template #eloTape>
+  @if (hasElo()) {
+    <div class="es__tape">
+      <div class="es__tape-row">
+        <div class="es__tape-side">
+          <div class="es__tape-mini-label">BEFORE</div>
+          <div class="es__tape-mini-value">{{ config().eloFrom | number }}</div>
+        </div>
+        <div class="es__tape-delta">
+          <div class="es__tape-arrow">
+            @switch (config().outcome) {
+              @case ('win')      { ▲ }
+              @case ('tier-up')  { ▲ }
+              @case ('flat')     { ◆ }
+              @default           { ▼ }
+            }
+          </div>
+          <div class="es__tape-delta-num">{{ eloDelta() > 0 ? '+' : '' }}{{ tickerEloDelta() }}</div>
+          <div class="es__tape-delta-unit">ELO</div>
+        </div>
+        <div class="es__tape-side es__tape-side--right">
+          <div class="es__tape-mini-label">AFTER</div>
+          <div class="es__tape-mini-value es__tape-mini-value--strong">{{ tickerEloTo() | number }}</div>
+        </div>
+      </div>
+
+      <app-endscreen-tier-rail
+        class="es__tape-rail"
+        [elo]="config().eloTo ?? 0"
+        [accent]="accentColor()"
+      ></app-endscreen-tier-rail>
+
+      <div class="es__tape-foot">
+        <span class="es__tape-tier" [style.color]="config().tierTo?.color">
+          {{ config().tierTo?.label | uppercase }}
+        </span>
+        @if (config().nextTierAt != null) {
+          <span class="es__tape-next">
+            NEXT · {{ (config().nextTierAt! - (config().eloTo ?? 0)) | number }} ELO
+          </span>
+        } @else {
+          <span class="es__tape-next">TOP TIER REACHED</span>
+        }
+      </div>
+    </div>
+  }
+</ng-template>
+
+<!-- ────────────────────────── -->
+<!-- Duel scoreline             -->
+<!-- ────────────────────────── -->
+<ng-template #duelScoreline>
+  <div class="es__scoreline">
+    <div class="es__scoreline-row">
+      <!-- Me -->
+      <div class="es__player" [class.es__player--lost]="opWon()">
+        <div class="es__avatar"
+             [style.box-shadow]="'inset 0 0 0 2px ' + (meWon() ? accentColor() : (mePlayer()?.tier?.color || '#6b7a8d'))">
+          {{ (mePlayer()?.initials || (mePlayer()?.name || 'YO').slice(0, 2)) | uppercase }}
+        </div>
+        <div class="es__player-name" [class.es__player-name--win]="meWon()">YOU</div>
+        @if (mePlayer()?.tier) {
+          <div class="es__player-tier">{{ mePlayer()!.tier!.label | uppercase }}</div>
+        }
+      </div>
+
+      <!-- Score -->
+      <div class="es__score-pair">
+        <span class="es__score-num"
+              [class.es__score-num--win]="meWon()"
+              [class.es__score-num--loss]="opWon()"
+              [class.es__score-num--draw]="!meWon() && !opWon()">{{ tickerScoreMe() }}</span>
+        <span class="es__score-dash">–</span>
+        <span class="es__score-num"
+              [class.es__score-num--win]="opWon()"
+              [class.es__score-num--loss]="meWon()"
+              [class.es__score-num--draw]="!meWon() && !opWon()">{{ tickerScoreOp() }}</span>
+      </div>
+
+      <!-- Opp -->
+      <div class="es__player" [class.es__player--lost]="meWon()">
+        <div class="es__avatar"
+             [style.box-shadow]="'inset 0 0 0 2px ' + (opWon() ? 'var(--color-loss, #ef4444)' : (opPlayer()?.tier?.color || '#6b7a8d'))">
+          {{ (opPlayer()?.initials || (opPlayer()?.name || 'OP').slice(0, 2)) | uppercase }}
+        </div>
+        <div class="es__player-name" [class.es__player-name--loss]="opWon()">{{ opPlayer()?.name || 'Opponent' }}</div>
+        @if (opPlayer()?.tier) {
+          <div class="es__player-tier">{{ opPlayer()!.tier!.label | uppercase }}</div>
+        }
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ────────────────────────── -->
+<!-- Duel ELO/XP/Rank strip     -->
+<!-- ────────────────────────── -->
+<ng-template #duelMetaStrip>
+  <div class="es__metastrip">
+    @if (hasElo()) {
+      <div class="es__meta-block es__meta-block--wide">
+        <div class="es__meta-label">ELO</div>
+        <div class="es__meta-value">
+          <span class="es__meta-num es__meta-num--dim">{{ config().eloFrom | number }}</span>
+          <span class="es__meta-arrow">→</span>
+          <span class="es__meta-num">{{ tickerEloTo() | number }}</span>
+          <span class="es__meta-num es__meta-num--delta">
+            {{ eloDelta() > 0 ? '+' : '' }}{{ tickerEloDelta() }}
+          </span>
+        </div>
+      </div>
+    }
+    @if (config().xpGained != null) {
+      <div class="es__meta-block">
+        <div class="es__meta-label">XP</div>
+        <div class="es__meta-value es__meta-value--accent">+{{ config().xpGained }}</div>
+      </div>
+    }
+    @if (config().rankDelta != null) {
+      <div class="es__meta-block">
+        <div class="es__meta-label">RANK</div>
+        <div class="es__meta-value"
+             [class.es__meta-value--win]="(config().rankDelta ?? 0) > 0"
+             [class.es__meta-value--loss]="(config().rankDelta ?? 0) < 0"
+             [class.es__meta-value--mute]="(config().rankDelta ?? 0) === 0">
+          @if ((config().rankDelta ?? 0) > 0) { +{{ config().rankDelta }} }
+          @else if ((config().rankDelta ?? 0) < 0) { {{ config().rankDelta }} }
+          @else { ±0 }
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<!-- ────────────────────────── -->
+<!-- Duel tier rail card        -->
+<!-- ────────────────────────── -->
+<ng-template #duelTierRail>
+  @if (hasElo()) {
+    <div class="es__rail-card">
+      <app-endscreen-tier-rail
+        [elo]="config().eloTo ?? 0"
+        [accent]="accentColor()"
+      ></app-endscreen-tier-rail>
+      <div class="es__rail-foot">
+        <span class="es__tape-tier" [style.color]="config().tierTo?.color">
+          {{ config().tierTo?.label | uppercase }}
+        </span>
+        @if (config().rankAfter != null) {
+          <span class="es__tape-next">#{{ config().rankAfter | number }}</span>
+        }
+      </div>
+    </div>
+  }
+</ng-template>
+
+<!-- ────────────────────────── -->
+<!-- 2-Player trophy card       -->
+<!-- ────────────────────────── -->
+<ng-template #twoPTrophy>
+  <div class="es__trophy">
+    @if (meScore() === opScore()) {
+      <!-- Draw icon -->
+      <div class="es__trophy-icon es__trophy-icon--draw">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M9 6h10M15 18h-10M5 6l4 4-4 4M19 18l-4-4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="es__trophy-eyebrow">DRAW</div>
+      <div class="es__trophy-name">NO WINNER</div>
+    } @else {
+      <div class="es__trophy-icon es__trophy-icon--win">
+        <ng-container *ngTemplateOutlet="trophySvg"></ng-container>
+      </div>
+      <div class="es__trophy-eyebrow">WINNER</div>
+      <div class="es__trophy-name">
+        {{ (meWon() ? mePlayer()?.name : opPlayer()?.name) }}
+      </div>
+    }
+
+    <!-- Scoreline inside trophy card -->
+    <div class="es__trophy-scoreline">
+      <div class="es__player">
+        <div class="es__avatar es__avatar--sm"
+             [style.box-shadow]="'inset 0 0 0 2px ' + (meWon() ? accentColor() : (meScore() === opScore() ? 'var(--color-draw, #eab308)' : '#6b7a8d'))">
+          {{ (mePlayer()?.initials || (mePlayer()?.name || 'P1').slice(0, 2)) | uppercase }}
+        </div>
+        <div class="es__player-name">{{ mePlayer()?.name }}</div>
+      </div>
+      <div class="es__score-pair es__score-pair--md">
+        <span class="es__score-num"
+              [class.es__score-num--win]="meWon()"
+              [class.es__score-num--draw]="meScore() === opScore()">{{ tickerScoreMe() }}</span>
+        <span class="es__score-dash">–</span>
+        <span class="es__score-num"
+              [class.es__score-num--win]="opWon()"
+              [class.es__score-num--draw]="meScore() === opScore()">{{ tickerScoreOp() }}</span>
+      </div>
+      <div class="es__player">
+        <div class="es__avatar es__avatar--sm"
+             [style.box-shadow]="'inset 0 0 0 2px ' + (opWon() ? accentColor() : (meScore() === opScore() ? 'var(--color-draw, #eab308)' : '#6b7a8d'))">
+          {{ (opPlayer()?.initials || (opPlayer()?.name || 'P2').slice(0, 2)) | uppercase }}
+        </div>
+        <div class="es__player-name">{{ opPlayer()?.name }}</div>
+      </div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ────────────────────────── -->
+<!-- Category breakdown (2P)    -->
+<!-- ────────────────────────── -->
+<ng-template #categoryBreakdown>
+  <div class="es__cats">
+    <div class="es__cats-head">
+      <span class="es__cats-label">BY CATEGORY</span>
+      <span class="es__cats-legend">
+        <span class="es__cats-dot es__cats-dot--win"></span> Won
+        <span class="es__cats-dot es__cats-dot--lost"></span> Lost
+      </span>
+    </div>
+    <div class="es__cats-list">
+      @for (cat of config().categories ?? []; track cat.label) {
+        <div class="es__cat">
+          <div class="es__cat-row">
+            <span class="es__cat-name">{{ cat.label }}</span>
+            <span class="es__cat-score">
+              <b [class.es__cat-score--win]="cat.p1 > cat.p2"
+                 [class.es__cat-score--dim]="cat.p1 < cat.p2">{{ cat.p1 }}</b>
+              <span class="es__cat-mid">·</span>
+              <b [class.es__cat-score--win]="cat.p2 > cat.p1"
+                 [class.es__cat-score--dim]="cat.p2 < cat.p1">{{ cat.p2 }}</b>
+            </span>
+          </div>
+          <div class="es__cat-bars">
+            <div class="es__cat-bar"
+                 [style.flex]="(cat.p1 || 0.5)"
+                 [class.es__cat-bar--win]="cat.p1 > cat.p2"></div>
+            <div class="es__cat-bar"
+                 [style.flex]="(cat.p2 || 0.5)"
+                 [class.es__cat-bar--win]="cat.p2 > cat.p1"></div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- Trophy SVG (used by 2P trophy) -->
+<ng-template #trophySvg>
+  <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="es-trophy-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#e6a800"/>
+        <stop offset="100%" stop-color="#b88500"/>
+      </linearGradient>
+    </defs>
+    <path d="M14 10h28v8a14 14 0 0 1-28 0v-8z" fill="url(#es-trophy-grad)"/>
+    <path d="M14 14h-4a4 4 0 0 0 4 6M42 14h4a4 4 0 0 1-4 6" stroke="#e6a800" stroke-width="1.5" fill="none"/>
+    <rect x="22" y="32" width="12" height="4" fill="#e6a800"/>
+    <rect x="18" y="36" width="20" height="6" rx="1.5" fill="#e6a800"/>
+    <path d="M24 18l2 2 6-6" stroke="#1a1200" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</ng-template>

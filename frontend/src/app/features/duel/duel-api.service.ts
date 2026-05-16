@@ -24,6 +24,10 @@ export interface DuelQuestionResult {
   question_text: string;
   correct_answer: string;
   is_pro_logo?: boolean;
+  /** Per-round answer timing, ms from question_started_at to submission.
+   *  null if that side never submitted (timeout or lost the race). */
+  host_answer_ms?: number | null;
+  guest_answer_ms?: number | null;
 }
 
 export interface DuelReservationInfo {
@@ -62,6 +66,13 @@ export interface DuelPublicView {
   serverNow: string;
   /** Present only when status === 'reserved' — drives the queue widget. */
   reservation?: DuelReservationInfo;
+  /** Endscreen — identifies which side abandoned, from this viewer's PoV.
+   *  null when the game finished normally. */
+  abandonedBy?: 'me' | 'opponent' | null;
+  /** Endscreen — viewer's ELO snapshot. Null for legacy rows / pre-finalize. */
+  myEloBefore?: number | null;
+  myEloAfter?: number | null;
+  opponentEloAfter?: number | null;
 }
 
 export interface DuelAnswerResult {

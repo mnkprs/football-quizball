@@ -29,7 +29,10 @@ import { AuthService } from '../../core/auth.service';
 import { GameApiService } from '../../core/game-api.service';
 import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
-import { getEloTier, type EloTier } from '../../core/elo-tier';
+import { getEloTier, nextTierThreshold, type EloTier, type EloTierId } from '../../core/elo-tier';
+import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
+import { deriveOutcome } from '../../shared/endscreen-scoreboard/endscreen-outcome';
+import type { EndscreenConfig } from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
 import { TierPromotionService } from '../../core/tier-promotion.service';
 import { createGameTimer } from '../../core/game-timer';
 import { createReportCooldown } from '../../core/report-cooldown';
@@ -69,6 +72,7 @@ const QUESTION_TIME_SECONDS = 30;
     SoButtonComponent,
     SoChipComponent,
     SoToggleComponent,
+    EndscreenScoreboardComponent,
   ],
   templateUrl: './logo-quiz.html',
   styleUrl: './logo-quiz.css',
@@ -312,6 +316,47 @@ export class LogoQuizComponent implements OnDestroy {
 
   eloDelta = computed(() => this.currentElo() - this.startElo());
 
+  // ── Endscreen scoreboard inputs ─────────────────────────────────────────
+  /** Wallclock ms when startPlaying() flipped the session into 'question'. null in idle/finished states. */
+  private sessionStartedAt = signal<number | null>(null);
+  /** Captured once on the phase → finished transition so the displayed time
+   *  doesn't tick after the run is over. */
+  private finalElapsedSec = signal(0);
+  /** Set by pulseHeaderAnimations when tier flips up; cleared on resetToIdle. */
+  justPromotedTo = signal<EloTierId | null>(null);
+  justDemotedTo = signal<EloTierId | null>(null);
+
+  endConfig = computed<EndscreenConfig>(() => {
+    const loggedIn = this.auth.isLoggedIn();
+    return {
+      mode: 'logo-solo',
+      // Anon users have no ranked ELO. Forcing 'flat' (instead of deriving
+      // from the local fake-ELO delta) keeps the screen coherent: no camera
+      // flashes, no win-confetti, and we override copy below to nudge sign-up.
+      outcome: loggedIn
+        ? deriveOutcome({
+            eloDelta: this.eloDelta(),
+            promotedTo: this.justPromotedTo(),
+            demotedTo: this.justDemotedTo(),
+          })
+        : 'flat',
+      eloFrom: loggedIn ? this.startElo() : undefined,
+      eloTo: loggedIn ? this.currentElo() : undefined,
+      tierFrom: loggedIn ? getEloTier(this.startElo()) : undefined,
+      tierTo: loggedIn ? this.eloTier() : undefined,
+      nextTierAt: loggedIn ? nextTierThreshold(this.currentElo()) : undefined,
+      correct: this.correctAnswers(),
+      total: this.questionsAnswered(),
+      timeLabel: this.formatTime(this.finalElapsedSec()),
+      feature: { kind: 'none' },
+      contextLabel: 'Logo Quiz · Solo',
+      ...(loggedIn ? {} : {
+        headline: 'Match complete.',
+        subline: 'Sign up to track ELO and climb the ladder.',
+      }),
+    };
+  });
+
   questionData = computed<QuestionData | null>(() => {
     const q = this.currentQuestion();
     if (!q) return null;
@@ -337,6 +382,16 @@ export class LogoQuizComponent implements OnDestroy {
       const inLobby = this.phase() === 'idle';
       this.shellUi.hideBottomNav.set(!inLobby);
       this.shellUi.showTopNavBar.set(inLobby);
+    });
+
+    // Endscreen — freeze the session clock the moment we transition to finished
+    // so the displayed time doesn't tick after the run is over.
+    effect(() => {
+      if (this.phase() !== 'finished') return;
+      const start = this.sessionStartedAt();
+      if (start != null) {
+        this.finalElapsedSec.set(Math.floor((Date.now() - start) / 1000));
+      }
     });
 
     // URL → activeSubMode (single direction; setSubMode writes URL, this effect syncs state).
@@ -446,6 +501,11 @@ export class LogoQuizComponent implements OnDestroy {
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
     this.previousTier.set(this.eloTier().tier);
+    // Endscreen — start the session clock and clear any prior tier-change flags
+    // from the previous run.
+    this.sessionStartedAt.set(Date.now());
+    this.justPromotedTo.set(null);
+    this.justDemotedTo.set(null);
     this.analytics.track('game_mode_started', {
       mode: 'logo_quiz',
       hardcore: this.hardcoreMode(),
@@ -807,6 +867,14 @@ export class LogoQuizComponent implements OnDestroy {
       this.borderGlow.set('glow-strong');
       this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_STRONG_MS));
       this.tierPromotion.show(newTier, Math.max(1, eloGained));
+      // Endscreen — remember which way the tier moved so the ribbon fires.
+      // Compare against the new tier id: if currentElo went up relative to
+      // startElo we're being promoted, otherwise demoted.
+      if (this.currentElo() >= this.startElo()) {
+        this.justPromotedTo.set(newTier.tier);
+      } else {
+        this.justDemotedTo.set(newTier.tier);
+      }
     } else {
       // Normal ELO change — subtle border glow
       this.borderGlow.set('glow');
@@ -822,6 +890,28 @@ export class LogoQuizComponent implements OnDestroy {
     this.error.set(null);
     // Sync startElo with currentElo for accurate delta on next session
     this.startElo.set(this.currentElo());
+    this.sessionStartedAt.set(null);
+    this.finalElapsedSec.set(0);
+    this.justPromotedTo.set(null);
+    this.justDemotedTo.set(null);
+  }
+
+  formatTime(s: number): string {
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  async shareResult(): Promise<void> {
+    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Logo Quiz`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        this.toast.show?.('Copied to clipboard');
+      }
+    } catch {
+      /* user cancelled / unsupported — no-op */
+    }
   }
 
   goHome(): void {

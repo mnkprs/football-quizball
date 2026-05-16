@@ -1,0 +1,157 @@
+/* endscreen-feature-block.css */
+
+:host {
+  display: block;
+}
+
+.fb {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #141312;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+  font-family: Inter, -apple-system, system-ui, sans-serif;
+  color: var(--color-fg, #e5e2e1);
+}
+.fb--hot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.fb-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(255,149,0,0.2), rgba(255,149,0,0.06));
+  box-shadow: inset 0 0 0 1px rgba(255,149,0,0.25);
+}
+.fb-text { flex: 1; min-width: 0; }
+.fb-label {
+  display: block;
+  font-family: Lexend, Inter, sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--color-fg-muted, #6b7a8d);
+}
+.fb-title {
+  display: block;
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-fg, #e5e2e1);
+  margin-top: 1px;
+  letter-spacing: -0.01em;
+}
+.fb-sub {
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--color-fg, #e5e2e1);
+  margin-top: 2px;
+}
+.fb-meta {
+  font-family: Lexend, Inter, sans-serif;
+  font-size: 11px;
+  color: var(--color-fg-variant, #a8b3c4);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fb-meta--warn { color: var(--color-warning, #FF9500); }
+.fb-meta-delta {
+  margin-left: 4px;
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-weight: 700;
+}
+
+/* ── Quest / Weekly head ───────────────────────────── */
+.fb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+.fb-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.fb-head-left .fb-title { margin-top: 0; font-size: 13px; }
+
+/* ── Progress bar ──────────────────────────────────── */
+.fb-progress {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  overflow: hidden;
+}
+.fb-progress--thin { height: 4px; }
+.fb-progress-prev {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  background: rgba(255,255,255,0.18);
+}
+.fb-progress-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  transition: width 900ms cubic-bezier(.22,1,.36,1);
+}
+
+/* ── Weekly streak dots ────────────────────────────── */
+.fb-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.fb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.10);
+  display: inline-block;
+}
+.fb-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: Lexend, Inter, sans-serif;
+  font-size: 10px;
+  color: var(--color-fg, #e5e2e1);
+}
+
+/* ── Pace graph ────────────────────────────────────── */
+.fb-bars {
+  height: 64px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.fb-bar-pair {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+.fb-bar {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  min-height: 2px;
+  animation: fbBarRise 600ms both;
+}
+.fb-bar--op {
+  background: #a8b3c4;
+  opacity: 0.7;
+}
+@keyframes fbBarRise {
+  0%   { transform: translateY(20px); opacity: 0; }
+  100% { transform: translateY(0);    opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-bar { animation: none; }
+  .fb-progress-fill { transition: none; }
+}

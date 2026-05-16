@@ -7,11 +7,25 @@ import { LanguageService } from '../../core/language.service';
 import { ProService } from '../../core/pro.service';
 import { AuthService } from '../../core/auth.service';
 import { MatchHistoryApiService } from '../../core/match-history-api.service';
+import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
+import type {
+  EndscreenConfig,
+  EndscreenOutcome,
+} from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
+import { getEloTier } from '../../core/elo-tier';
+import { ToastService } from '../../core/toast.service';
+
+/** Local 2-player has no ranked ELO; this neutral default colors the avatar
+ *  rings in the scoreboard component without misrepresenting rank. */
+const LOCAL_2P_TIER_DEFAULT = 1000;
+/** Max points per category square — used by the scoreboard's category bars to
+ *  normalise the visual width. Mirrors the board's per-cell point ceiling. */
+const CATEGORY_MAX_POINTS = 40;
 
 @Component({
   selector: 'app-results',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, EndscreenScoreboardComponent],
   templateUrl: './results.html',
   styleUrl: './results.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,5 +114,61 @@ export class ResultsComponent implements OnInit {
   goHome(): void {
     this.store.resetGame();
     this.router.navigate(['/']);
+  }
+
+  // ── Endscreen scoreboard inputs ─────────────────────────────────────────
+  private toast = inject(ToastService);
+
+  deriveTwoPOutcome = computed<EndscreenOutcome>(() => {
+    const ps = this.store.players();
+    if (!ps || ps.length < 2) return 'draw';
+    if (ps[0].score > ps[1].score) return 'win';
+    if (ps[0].score < ps[1].score) return 'loss';
+    return 'draw';
+  });
+
+  endConfig = computed<EndscreenConfig | null>(() => {
+    const ps = this.store.players();
+    if (!ps || ps.length < 2) return null;
+    return {
+      mode: 'two-player',
+      outcome: this.deriveTwoPOutcome(),
+      players: [
+        {
+          name: ps[0].name,
+          score: ps[0].score,
+          tier: getEloTier(LOCAL_2P_TIER_DEFAULT),
+        },
+        {
+          name: ps[1].name,
+          score: ps[1].score,
+          tier: getEloTier(LOCAL_2P_TIER_DEFAULT),
+        },
+      ],
+      categories: this.categoryBreakdown().map(c => ({
+        label: c.category,
+        p1: c.p1pts,
+        p2: c.p2pts,
+        max: CATEGORY_MAX_POINTS,
+      })),
+      contextLabel: '2-Player · Local',
+      feature: { kind: 'none' },
+    };
+  });
+
+  async shareMatch(): Promise<void> {
+    const ps = this.store.players();
+    if (!ps || ps.length < 2) return;
+    const text = `${ps[0].name} ${ps[0].score}–${ps[1].score} ${ps[1].name} · StepOver 2-Player`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        this.toast.show('Copied to clipboard', 'success');
+      }
+    } catch {
+      /* user cancelled / unsupported */
+    }
   }
 }

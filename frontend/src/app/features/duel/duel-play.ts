@@ -32,6 +32,13 @@ import {
   QuestionChromeComponent,
   PlayerCellComponent,
 } from '../../shared/question-chrome';
+import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
+import type {
+  EndscreenConfig,
+  EndscreenOutcome,
+} from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
+import { getEloTier, nextTierThreshold, type EloTier } from '../../core/elo-tier';
+import { ToastService } from '../../core/toast.service';
 
 /** Seconds to wait before a bot is guaranteed to be matched. */
 const BOT_MATCH_THRESHOLD = 30;
@@ -59,6 +66,7 @@ const RESUME_REFRESH_DEBOUNCE_MS = 500;
     GameQuestionComponent,
     QuestionChromeComponent,
     PlayerCellComponent,
+    EndscreenScoreboardComponent,
   ],
   providers: [DuelStore],
   templateUrl: './duel-play.html',
@@ -195,6 +203,91 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     if (w === 'opponent') return 'text-red-400';
     return 'text-muted-foreground';
   });
+
+  // ── Endscreen scoreboard inputs ─────────────────────────────────────────
+  private toast = inject(ToastService);
+
+  /** Resolves the four endscreen outcomes for duel:
+   *  - 'walkover' for any abandoned row (with or without a known abandoner —
+   *    mutual no-show during the reservation window writes abandoned_by=null
+   *    deliberately, and legacy pre-migration rows have null too; both cases
+   *    should still read as walkover, not "All square");
+   *  - win/loss/draw otherwise from the score winner. */
+  duelOutcome = computed<EndscreenOutcome>(() => {
+    const view = this.store.gameView();
+    if (view?.status === 'abandoned') return 'walkover';
+    const winner = this.store.gameWinner();
+    if (winner === 'me') return 'win';
+    if (winner === 'opponent') return 'loss';
+    return 'draw';
+  });
+
+  duelWalkoverSide = computed<'self-left' | 'opp-left' | undefined>(() => {
+    const view = this.store.gameView();
+    if (view?.status !== 'abandoned' || view.abandonedBy == null) return undefined;
+    return view.abandonedBy === 'me' ? 'self-left' : 'opp-left';
+  });
+
+  private tierFromElo(elo: number | null | undefined): EloTier | undefined {
+    return elo == null ? undefined : getEloTier(elo);
+  }
+
+  endConfig = computed<EndscreenConfig>(() => {
+    const view = this.store.gameView();
+    const myEloBefore = view?.myEloBefore ?? null;
+    const myEloAfter = view?.myEloAfter ?? null;
+    const opponentEloAfter = view?.opponentEloAfter ?? null;
+    return {
+      mode: 'duel',
+      outcome: this.duelOutcome(),
+      eloFrom: myEloBefore ?? undefined,
+      eloTo: myEloAfter ?? undefined,
+      tierFrom: this.tierFromElo(myEloBefore),
+      tierTo: this.tierFromElo(myEloAfter),
+      nextTierAt: myEloAfter != null ? nextTierThreshold(myEloAfter) : undefined,
+      me: {
+        name: this.store.myUsername() ?? 'You',
+        score: this.store.myScore(),
+        tier: this.tierFromElo(myEloAfter),
+      },
+      opponent: {
+        name: this.store.opponentUsername() ?? 'Opponent',
+        score: this.store.opponentScore(),
+        tier: this.tierFromElo(opponentEloAfter),
+      },
+      xpGained: this.store.sessionXpGained(),
+      rankDelta: this.rankDelta(),
+      rankAfter: this.rankAfter(),
+      walkoverSide: this.duelWalkoverSide(),
+      feature: { kind: 'none' },
+      contextLabel: view?.gameType === 'logo' ? 'Logo Quiz · Duel' : 'Duel · Ranked',
+    };
+  });
+
+  findNewDuel(): void {
+    this.goToLobby();
+  }
+
+  async shareDuel(): Promise<void> {
+    const me = this.store.myScore();
+    const opp = this.store.opponentScore();
+    const opponent = this.store.opponentUsername() ?? 'Opponent';
+    const text = `YOU ${me}–${opp} ${opponent} · StepOver Duel`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        this.toast.show('Copied to clipboard', 'success');
+      }
+    } catch {
+      /* user cancelled / unsupported */
+    }
+  }
+
+  goHome(): void {
+    this.router.navigate(['/']);
+  }
 
   private opponentFlashTimer: ReturnType<typeof setTimeout> | null = null;
   private myFlashTimer: ReturnType<typeof setTimeout> | null = null;
