@@ -16,6 +16,11 @@ import { firstValueFrom } from 'rxjs';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
 import { GameQuestionComponent, type QuestionData, type RevealResult } from '../../shared/game-question/game-question';
 import {
+  QuestionChromeComponent,
+  StatCellComponent,
+  type Difficulty,
+} from '../../shared/question-chrome';
+import {
   SoTabStripComponent,
   type SoTab,
   SoButtonComponent,
@@ -48,12 +53,6 @@ import { ToastService } from '../../core/toast.service';
 type Phase = 'idle' | 'loading' | 'question' | 'finished';
 type SubMode = 'solo' | 'duel' | 'royale';
 
-/** Animation timings (ms) used by pulseHeaderAnimations. */
-const ANIM_ELO_BUMP_MS = 400;
-const ANIM_DELTA_REFRESH_MS = 350;
-const ANIM_SCORE_TICK_MS = 300;
-const ANIM_BORDER_GLOW_STRONG_MS = 750;
-const ANIM_BORDER_GLOW_MS = 550;
 /** Per-question countdown for solo logo quiz. */
 const QUESTION_TIME_SECONDS = 30;
 
@@ -68,6 +67,8 @@ const QUESTION_TIME_SECONDS = 30;
     PercentPipe,
     UpperCasePipe,
     GameQuestionComponent,
+    QuestionChromeComponent,
+    StatCellComponent,
     SoTabStripComponent,
     SoButtonComponent,
     SoChipComponent,
@@ -133,6 +134,9 @@ export class LogoQuizComponent implements OnDestroy {
   startElo = signal(1000);
   questionsAnswered = signal(0);
   correctAnswers = signal(0);
+  /** Consecutive-correct streak — resets on a wrong/timed-out answer. Drives the
+   *  chrome's right-side stat cell during the question phase. */
+  currentStreak = signal(0);
 
   // Current question
   currentQuestion = signal<LogoQuestionResponse | null>(null);
@@ -293,14 +297,7 @@ export class LogoQuizComponent implements OnDestroy {
     { id: 'royale', label: 'ROYALE', sublabel: 'Up to 20',     color: 'var(--color-pro)',    controls: 'lq-panel-royale' },
   ];
 
-  // Animation triggers
-  eloBumped = signal(false);
-  scoreTicked = signal(false);
-  deltaRefreshed = signal(false);
-  borderGlow = signal<'' | 'glow' | 'glow-strong'>('');
   private previousTier = signal<string>('');
-  /** Pending pulse-animation timers — cleared on destroy to avoid stale signal writes. */
-  private pulseTimers: Array<ReturnType<typeof setTimeout>> = [];
 
   // Timer
   private timer = createGameTimer();
@@ -316,13 +313,30 @@ export class LogoQuizComponent implements OnDestroy {
 
   eloDelta = computed(() => this.currentElo() - this.startElo());
 
+  /** Chrome mode label — `LOGO QUIZ · correct/answered`. Static `LOGO QUIZ`
+   *  on the first question so the slash separator doesn't read as 0/0. */
+  modeLabel = computed(() => {
+    const answered = this.questionsAnswered();
+    if (answered === 0) return 'LOGO QUIZ';
+    return `LOGO QUIZ · ${this.correctAnswers()}/${answered}`;
+  });
+
+  /** Narrowed to the chrome's `Difficulty` union. Backend may return lowercase
+   *  variants on legacy rows — normalize to uppercase before handing off. */
+  chromeDifficulty = computed<Difficulty | null>(() => {
+    const raw = this.currentQuestion()?.difficulty;
+    if (!raw) return null;
+    const up = raw.toUpperCase();
+    return up === 'EASY' || up === 'MEDIUM' || up === 'HARD' ? up : null;
+  });
+
   // ── Endscreen scoreboard inputs ─────────────────────────────────────────
   /** Wallclock ms when startPlaying() flipped the session into 'question'. null in idle/finished states. */
   private sessionStartedAt = signal<number | null>(null);
   /** Captured once on the phase → finished transition so the displayed time
    *  doesn't tick after the run is over. */
   private finalElapsedSec = signal(0);
-  /** Set by pulseHeaderAnimations when tier flips up; cleared on resetToIdle. */
+  /** Set by checkTierPromotion when tier flips up; cleared on resetToIdle. */
   justPromotedTo = signal<EloTierId | null>(null);
   justDemotedTo = signal<EloTierId | null>(null);
 
@@ -491,8 +505,6 @@ export class LogoQuizComponent implements OnDestroy {
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
-    for (const t of this.pulseTimers) clearTimeout(t);
-    this.pulseTimers.length = 0;
   }
 
   async startPlaying(): Promise<void> {
@@ -500,6 +512,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.error.set(null);
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
+    this.currentStreak.set(0);
     this.previousTier.set(this.eloTier().tier);
     // Endscreen — start the session clock and clear any prior tier-change flags
     // from the previous run.
@@ -715,7 +728,12 @@ export class LogoQuizComponent implements OnDestroy {
     if (!entry) return;
     const correct = !timedOut && userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
     this.questionsAnswered.update(v => v + 1);
-    if (correct) this.correctAnswers.update(v => v + 1);
+    if (correct) {
+      this.correctAnswers.update(v => v + 1);
+      this.currentStreak.update(v => v + 1);
+    } else {
+      this.currentStreak.set(0);
+    }
     this.revealResultData.set({
       correct,
       correct_answer: entry.correct_answer,
@@ -739,7 +757,12 @@ export class LogoQuizComponent implements OnDestroy {
     timedOut: boolean,
   ): void {
     this.questionsAnswered.update(v => v + 1);
-    if (result.correct) this.correctAnswers.update(v => v + 1);
+    if (result.correct) {
+      this.correctAnswers.update(v => v + 1);
+      this.currentStreak.update(v => v + 1);
+    } else {
+      this.currentStreak.set(0);
+    }
     this.currentElo.set(result.elo_after);
 
     this.revealResultData.set({
@@ -754,7 +777,7 @@ export class LogoQuizComponent implements OnDestroy {
       original_image_url: result.original_image_url,
     });
     this.revealing.set(true);
-    this.pulseHeaderAnimations(result.correct);
+    this.checkTierPromotion();
     // Free-tier upsell: fires the first time a non-pro user crosses out of
     // Sunday League (≥750 ELO / Academy tier+). One-shot per user via
     // localStorage. Pro users + already-dismissed users skip.
@@ -844,41 +867,21 @@ export class LogoQuizComponent implements OnDestroy {
     }
   }
 
-  private pulseHeaderAnimations(correct: boolean): void {
-    // ELO bump — always fires since ELO always changes
-    this.eloBumped.set(true);
-    this.pulseTimers.push(setTimeout(() => this.eloBumped.set(false), ANIM_ELO_BUMP_MS));
-
-    // Delta refresh — re-trigger pop on subsequent answers
-    this.deltaRefreshed.set(true);
-    this.pulseTimers.push(setTimeout(() => this.deltaRefreshed.set(false), ANIM_DELTA_REFRESH_MS));
-
-    // Score tick — only on correct answers
-    if (correct) {
-      this.scoreTicked.set(true);
-      this.pulseTimers.push(setTimeout(() => this.scoreTicked.set(false), ANIM_SCORE_TICK_MS));
-    }
-
-    // Tier promotion check — fires the shared TierPromotionOverlay (see app.html).
+  /** Fires the shared TierPromotionOverlay (see app.html) when an answer
+   *  crosses an ELO tier boundary, and records the direction so the endscreen
+   *  ribbon can replay it. Called on every answer regardless of correctness —
+   *  a wrong answer that costs ELO can still trigger a demotion ribbon. */
+  private checkTierPromotion(): void {
     const newTier = this.eloTier();
     const prev = this.previousTier();
     if (prev && newTier.tier !== prev) {
       const eloGained = this.currentElo() - this.startElo();
-      this.borderGlow.set('glow-strong');
-      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_STRONG_MS));
       this.tierPromotion.show(newTier, Math.max(1, eloGained));
-      // Endscreen — remember which way the tier moved so the ribbon fires.
-      // Compare against the new tier id: if currentElo went up relative to
-      // startElo we're being promoted, otherwise demoted.
       if (this.currentElo() >= this.startElo()) {
         this.justPromotedTo.set(newTier.tier);
       } else {
         this.justDemotedTo.set(newTier.tier);
       }
-    } else {
-      // Normal ELO change — subtle border glow
-      this.borderGlow.set('glow');
-      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_MS));
     }
     this.previousTier.set(newTier.tier);
   }
