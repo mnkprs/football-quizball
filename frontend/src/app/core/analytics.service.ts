@@ -12,13 +12,35 @@ export class AnalyticsService {
     return (this.moduleLoader ??= import('@capacitor-firebase/analytics'));
   }
 
+  // True once we've logged the "native bridge missing FirebaseAnalytics" warning
+  // for this session. Prevents Xcode/logcat spam when a build is out-of-sync —
+  // every login/logout would otherwise emit a duplicate UNIMPLEMENTED line
+  // (see app.ts comment around the identify/reset calls).
+  private bridgeMissingWarned = false;
+
+  // Returns true when we should actually attempt a plugin call. On web the
+  // service has always been a no-op. On native, we additionally require the
+  // FirebaseAnalytics plugin to be visible to the Capacitor bridge —
+  // otherwise `registerPlugin`'s proxy silently falls back to the web shim,
+  // whose `resetAnalyticsData()` throws CapacitorException{code:'UNIMPLEMENTED'}.
+  private canDispatch(): boolean {
+    if (!Capacitor.isNativePlatform()) return false;
+    if (Capacitor.isPluginAvailable('FirebaseAnalytics')) return true;
+    if (!this.bridgeMissingWarned) {
+      this.bridgeMissingWarned = true;
+      const platform = Capacitor.getPlatform();
+      console.warn(
+        `[AnalyticsService] FirebaseAnalytics plugin not registered with the native bridge on ${platform} — ` +
+          `analytics calls will be dropped this session. Run \`npx cap sync ${platform}\` and rebuild.`,
+      );
+    }
+    return false;
+  }
+
   /**
    * Fire-and-forget tracking — never throws to callers and never leaves an
    * unhandled rejection if the dynamic import fails (e.g. chunk-load
-   * network blip). Original eager-import behaviour also silently no-op'd
-   * on web (Capacitor.isNativePlatform() guard), so silent failure here is
-   * consistent with prior semantics; we surface a single console.warn so
-   * native chunk-load problems don't go completely invisible in dev.
+   * network blip).
    */
   private fireAndForget(method: string, fn: (mod: typeof import('@capacitor-firebase/analytics')) => unknown): void {
     void this.load()
@@ -27,7 +49,7 @@ export class AnalyticsService {
   }
 
   track(event: string, params?: Record<string, unknown>): void {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!this.canDispatch()) return;
     this.ngZone.runOutsideAngular(() => {
       this.fireAndForget('track', ({ FirebaseAnalytics }) =>
         FirebaseAnalytics.logEvent({ name: event, params: params ?? {} }),
@@ -36,12 +58,12 @@ export class AnalyticsService {
   }
 
   identify(userId: string): void {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!this.canDispatch()) return;
     this.fireAndForget('identify', ({ FirebaseAnalytics }) => FirebaseAnalytics.setUserId({ userId }));
   }
 
   reset(): void {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!this.canDispatch()) return;
     this.fireAndForget('reset', ({ FirebaseAnalytics }) => FirebaseAnalytics.resetAnalyticsData());
   }
 }

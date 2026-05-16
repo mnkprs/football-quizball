@@ -2,6 +2,16 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.90] - 2026-05-16
+
+### Fixed — `{code: 'UNIMPLEMENTED'}` analytics spam in Xcode logs
+
+`AnalyticsService` (`frontend/src/app/core/analytics.service.ts`) guarded plugin calls with `Capacitor.isNativePlatform()` only. When the native bridge's plugin registry was out-of-sync with the JS bundle's `registerPlugin` registry (typically a TestFlight build shipped without a fresh `npx cap sync ios` + rebuild), Capacitor's plugin proxy silently fell through to the web shim. The web shim's `resetAnalyticsData()` throws `CapacitorException{code:'UNIMPLEMENTED', message:'Not implemented on web.'}`, which `fireAndForget` caught and surfaced as `console.warn` lines visible in Xcode — once on every login (`identify`) and again on every logout (`reset`). Same root cause as the documented `FirebaseMessaging` UNIMPLEMENTED pattern at `app.ts:75-80`.
+
+- Added `canDispatch()` helper that combines `Capacitor.isNativePlatform()` with `Capacitor.isPluginAvailable('FirebaseAnalytics')`. On iOS, `isPluginAvailable` returns `true` only when the native pluginHeader is registered (`@capacitor/core/dist/index.js:178` adds the current platform to `plugin.platforms` only when `pluginHeader` is present), so the guard correctly distinguishes "native plugin wired" from "only web fallback registered".
+- Single warn-once-per-session log emits when the guard trips, with platform-aware copy (`Capacitor.getPlatform()`) so the suggested fix command (`npx cap sync ios|android`) matches reality on each platform.
+- All three public methods (`track`, `identify`, `reset`) route through `canDispatch()` instead of the bare `isNativePlatform()` check.
+
 ## [0.10.0.89] - 2026-05-16
 
 ### Changed — Unified endscreen across Logo Quiz Solo, Solo Ranked, Duel, and 2-Player
