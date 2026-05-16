@@ -326,24 +326,36 @@ export class LogoQuizComponent implements OnDestroy {
   justPromotedTo = signal<EloTierId | null>(null);
   justDemotedTo = signal<EloTierId | null>(null);
 
-  endConfig = computed<EndscreenConfig>(() => ({
-    mode: 'logo-solo',
-    outcome: deriveOutcome({
-      eloDelta: this.eloDelta(),
-      promotedTo: this.justPromotedTo(),
-      demotedTo: this.justDemotedTo(),
-    }),
-    eloFrom: this.auth.isLoggedIn() ? this.startElo() : undefined,
-    eloTo: this.auth.isLoggedIn() ? this.currentElo() : undefined,
-    tierFrom: getEloTier(this.startElo()),
-    tierTo: this.eloTier(),
-    nextTierAt: nextTierThreshold(this.currentElo()),
-    correct: this.correctAnswers(),
-    total: this.questionsAnswered(),
-    timeLabel: this.formatTime(this.finalElapsedSec()),
-    feature: { kind: 'none' },
-    contextLabel: 'Logo Quiz · Solo',
-  }));
+  endConfig = computed<EndscreenConfig>(() => {
+    const loggedIn = this.auth.isLoggedIn();
+    return {
+      mode: 'logo-solo',
+      // Anon users have no ranked ELO. Forcing 'flat' (instead of deriving
+      // from the local fake-ELO delta) keeps the screen coherent: no camera
+      // flashes, no win-confetti, and we override copy below to nudge sign-up.
+      outcome: loggedIn
+        ? deriveOutcome({
+            eloDelta: this.eloDelta(),
+            promotedTo: this.justPromotedTo(),
+            demotedTo: this.justDemotedTo(),
+          })
+        : 'flat',
+      eloFrom: loggedIn ? this.startElo() : undefined,
+      eloTo: loggedIn ? this.currentElo() : undefined,
+      tierFrom: loggedIn ? getEloTier(this.startElo()) : undefined,
+      tierTo: loggedIn ? this.eloTier() : undefined,
+      nextTierAt: loggedIn ? nextTierThreshold(this.currentElo()) : undefined,
+      correct: this.correctAnswers(),
+      total: this.questionsAnswered(),
+      timeLabel: this.formatTime(this.finalElapsedSec()),
+      feature: { kind: 'none' },
+      contextLabel: 'Logo Quiz · Solo',
+      ...(loggedIn ? {} : {
+        headline: 'Match complete.',
+        subline: 'Sign up to track ELO and climb the ladder.',
+      }),
+    };
+  });
 
   questionData = computed<QuestionData | null>(() => {
     const q = this.currentQuestion();
