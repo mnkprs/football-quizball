@@ -307,65 +307,12 @@
     <!-- FINISHED                                    -->
     <!-- ═══════════════════════════════════════════ -->
     @if (phase() === 'finished') {
-      <div class="lq-finished">
-        <div class="lq-finished__flag" aria-hidden="true">🏁</div>
-        <h2 class="lq-finished__title">Full Time</h2>
-
-        @if (error()) {
-          <p class="lq-finished__error">{{ error() }}</p>
-        }
-
-        <!-- Hero stat — ELO delta dominates (or sign-up CTA for anon) -->
-        @if (isAnon()) {
-          <div class="lq-finished__hero lq-finished__hero--up">
-            <span class="lq-finished__hero-label">SAVE YOUR PROGRESS</span>
-            <span class="lq-finished__hero-value">+ELO</span>
-            <span class="lq-finished__hero-tier">Sign up to track ELO and climb the ladder</span>
-          </div>
-        } @else {
-          <div class="lq-finished__hero"
-               [class.lq-finished__hero--up]="eloDelta() >= 0"
-               [class.lq-finished__hero--down]="eloDelta() < 0">
-            <span class="lq-finished__hero-label">ELO CHANGE</span>
-            <span class="lq-finished__hero-value">
-              {{ eloDelta() >= 0 ? '+' : '' }}{{ eloDelta() }}
-            </span>
-            <span class="lq-finished__hero-tier" [style.color]="eloTier().color">
-              {{ eloTier().label | uppercase }} · {{ currentElo() | number }}
-            </span>
-          </div>
-        }
-
-        <!-- Secondary stats grid -->
-        <div class="lq-finished__grid">
-          <div class="lq-finished__stat">
-            <span class="lq-finished__stat-label">ANSWERED</span>
-            <span class="lq-finished__stat-value">{{ questionsAnswered() }}</span>
-          </div>
-          <div class="lq-finished__stat">
-            <span class="lq-finished__stat-label">CORRECT</span>
-            <span class="lq-finished__stat-value lq-finished__stat-value--win">{{ correctAnswers() }}</span>
-          </div>
-          <div class="lq-finished__stat">
-            <span class="lq-finished__stat-label">ACCURACY</span>
-            <span class="lq-finished__stat-value">{{ accuracy() }}%</span>
-          </div>
-        </div>
-
-        <div class="lq-finished__actions">
-          <so-button variant="primary" size="lg" [fullWidth]="true" (click)="resetToIdle()">
-            Play Again
-          </so-button>
-          @if (isAnon()) {
-            <so-button variant="gold" size="md" [fullWidth]="true" routerLink="/login">
-              Sign Up to Save ELO
-            </so-button>
-          }
-          <so-button variant="ghost" size="md" [fullWidth]="true" routerLink="/">
-            Back to Home
-          </so-button>
-        </div>
-      </div>
+      <app-endscreen-scoreboard
+        [config]="endConfig()"
+        (primaryClick)="resetToIdle()"
+        (shareClick)="shareResult()"
+        (homeClick)="goHome()"
+      ></app-endscreen-scoreboard>
     }
 
   </div>

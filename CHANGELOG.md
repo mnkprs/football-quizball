@@ -2,6 +2,22 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.89] - 2026-05-16
+
+### Changed — Unified endscreen across Logo Quiz Solo, Solo Ranked, Duel, and 2-Player
+
+All four active modes now share `<app-endscreen-scoreboard>` at `frontend/src/app/shared/endscreen-scoreboard/` — Direction A "Stadium Scoreboard" from the design bundle. Replaces four bespoke inline finished-state templates that drifted apart over time. The redesign fixes the `+0` ELO rendering green like a win, surfaces walkover state for abandoned duels, animates ELO/score tickers, and adds verdict commentary (`Comfortable.` / `Edged it.` / `Tough lesson.` / `Held the line.` / `Promoted.` / `Walkover.`) per outcome.
+
+- **`frontend/src/app/shared/endscreen-scoreboard/*`** — new shared component (8 files: scoreboard, tier-rail, feature-block, confetti, types, outcome helper). Standalone, OnPush, `prefers-reduced-motion` aware.
+- **Logo Quiz Solo / Solo Ranked** — replaced finished-state templates; added session timer + `justPromotedTo` / `justDemotedTo` tier-change signals that piggyback on the existing `TierPromotionService.show()` call site so the new ribbon and the existing tier-up modal fire together. Anonymous Logo Quiz still hides the ELO tape gracefully.
+- **Duel** — `duelOutcome` / `duelWalkoverSide` / `endConfig` computeds; reads new `abandonedBy` / `myEloBefore` / `myEloAfter` / `opponentEloAfter` fields from the public game view. Feature block stays `{ kind: 'none' }` in v1 (pace-graph wiring deferred).
+- **Results (2-Player local)** — entire template body replaced with the scoreboard; players hydrated with a neutral `getEloTier(1000)` since the local board game has no ranked ELO.
+- **Backend `duel_games`** (`supabase/migrations/20260516105936_duel_endscreen_fields.sql`) — added `abandoned_by`, `host_elo_before` / `host_elo_after`, `guest_elo_before` / `guest_elo_after`. `DuelQuestionResult` JSONB rows now also carry `host_answer_ms` / `guest_answer_ms` (no schema change needed; per-round timing lives on the existing JSONB column).
+- **`backend/src/duel/duel.service.ts`** — every abandon path writes `abandoned_by`; `submitAnswer` / `advanceTimedOutQuestion` write per-round timing; `finalizeDuelGame` snapshots both players' ELO via new `writeEndscreenEloSnapshot()` (honest snapshot — duel itself doesn't move ELO yet, so before==after for normal outcomes; forfeit path reconstructs pre-penalty before from elo+penalty).
+- **`backend/src/duel/duel.types.ts` + `frontend/src/app/features/duel/duel-api.service.ts`** — mirrored the new fields on `DuelPublicView` and `DuelQuestionResult` so the store and component get them typed.
+
+Feature-block bottom slot intentionally hidden (`kind: 'none'`) across all modes for v1 — hot-category / quest / weekly-arc / pace-graph all require data sources that aren't exposed yet. Follow-up PR will wire them when the underlying counters land.
+
 ## [0.10.0.88] - 2026-05-13
 
 ### Added — Public account-deletion landing page for Play Store data-safety form

@@ -143,50 +143,12 @@
 
     <!-- FINISHED phase -->
     @if (phase() === 'finished') {
-      <div class="flex-1 flex flex-col items-center justify-center">
-        <div class="text-5xl mb-2" aria-hidden="true">🏁</div>
-        <h2
-          #finishedHeading
-          tabindex="-1"
-          class="text-2xl font-black text-foreground mb-1 outline-none"
-        >{{ lang.t().soloSessionComplete }}</h2>
-        <p class="solo-verdict">{{ sessionVerdict() }}</p>
-        <div class="w-full max-w-xs space-y-3 mb-8">
-          <div class="flex justify-between p-4 bg-card rounded-xl border border-border">
-            <span class="text-muted-foreground">{{ lang.t().soloStartingEloLabel }}</span>
-            <span class="text-foreground font-bold">{{ startElo() }}</span>
-          </div>
-          <div class="flex justify-between p-4 bg-card rounded-xl border border-border">
-            <span class="text-muted-foreground">{{ lang.t().soloFinalElo }}</span>
-            <span class="text-accent font-black text-lg">{{ currentElo() }}</span>
-          </div>
-          <div class="flex justify-between p-4 bg-card rounded-xl border border-border">
-            <span class="text-muted-foreground">{{ lang.t().lbQuestions }}</span>
-            <span class="text-foreground font-bold">{{ questionsAnswered() }}</span>
-          </div>
-          <div class="flex justify-between p-4 bg-card rounded-xl border border-border">
-            <span class="text-muted-foreground">{{ lang.t().accuracy }}</span>
-            <span class="text-foreground font-bold">{{ accuracy() }}%</span>
-          </div>
-          @if (bestStreak() >= 2) {
-            <div class="flex justify-between p-4 bg-card rounded-xl border border-border">
-              <span class="text-muted-foreground">Best Streak</span>
-              <span class="text-foreground font-bold">🔥 {{ bestStreak() }}</span>
-            </div>
-          }
-        </div>
-        <a routerLink="/leaderboard" class="w-full max-w-xs py-3 rounded-2xl bg-accent text-accent-foreground font-black text-center block hover:bg-accent-light transition mb-3">
-          {{ lang.t().soloViewLeaderboard }}
-        </a>
-        <app-primary-btn
-          variant="ghost"
-          size="md"
-          fullWidth
-          (pressed)="resetToIdle()"
-        >
-          {{ lang.t().soloPlayAgain }}
-        </app-primary-btn>
-      </div>
+      <app-endscreen-scoreboard
+        [config]="endConfig()"
+        (primaryClick)="resetToIdle()"
+        (shareClick)="shareResult()"
+        (homeClick)="goHome()"
+      ></app-endscreen-scoreboard>
     }
     </ng-container>
   </app-screen>

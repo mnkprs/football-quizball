@@ -472,9 +472,17 @@ export class DuelService {
     if (row.status !== 'reserved') return; // already accepted, abandoned, or finished
 
     const now = new Date().toISOString();
+    // Identify who failed to accept BEFORE we flip status, so we can also
+    // populate abandoned_by atomically. When both sides failed, abandoned_by
+    // stays NULL — no single abandoner to blame.
+    const noShowIds: string[] = [];
+    if (!row.host_accepted_at) noShowIds.push(row.host_id);
+    if (row.guest_id && !row.guest_accepted_at) noShowIds.push(row.guest_id);
+    const abandonedBy = noShowIds.length === 1 ? noShowIds[0] : null;
+
     const { data: updated, error } = await this.supabaseService.client
       .from('duel_games')
-      .update({ status: 'abandoned', updated_at: now })
+      .update({ status: 'abandoned', abandoned_by: abandonedBy, updated_at: now })
       .eq('id', gameId)
       .eq('status', 'reserved') // CAS — only succeed if still reserved
       .select('*')
@@ -485,9 +493,6 @@ export class DuelService {
     // Apply -5 ELO to whichever player(s) failed to accept.
     // Plan decision OV1=B: flat -5, no opponent gain, write to elo_history only
     // (no match_history, no achievements — forfeit is not a real game outcome).
-    const noShowIds: string[] = [];
-    if (!row.host_accepted_at) noShowIds.push(row.host_id);
-    if (row.guest_id && !row.guest_accepted_at) noShowIds.push(row.guest_id);
 
     for (const userId of noShowIds) {
       void this.applyForfeitPenalty(userId).catch((err) =>
@@ -598,6 +603,46 @@ export class DuelService {
       timed_out: true,
       mode: 'duel_forfeit',
     });
+  }
+
+  /**
+   * Snapshot both players' current ELO into duel_games at finalize time so the
+   * endscreen meta strip can render before→after numbers without re-querying
+   * profiles. Honest about the limitation: the duel itself doesn't move ELO
+   * (no per-duel formula yet), so for normal outcomes before == after. The
+   * forfeit/no-show paths mutate profile.elo BEFORE this runs, so what we
+   * read here is the post-penalty value; for the abandoner we reconstruct the
+   * pre-penalty "before" by adding FORFEIT_ELO_PENALTY back (floored at 500).
+   */
+  private async writeEndscreenEloSnapshot(
+    gameId: string,
+    hostId: string,
+    guestId: string,
+    abandonedBy: string | null,
+  ): Promise<void> {
+    const [hostProfile, guestProfile] = await Promise.all([
+      this.supabaseService.getProfile(hostId),
+      this.supabaseService.getProfile(guestId),
+    ]);
+    const hostAfter = hostProfile?.elo ?? 1000;
+    const guestAfter = guestProfile?.elo ?? 1000;
+
+    const reconstructBefore = (after: number, isAbandoner: boolean): number =>
+      isAbandoner ? Math.max(500, after + FORFEIT_ELO_PENALTY) : after;
+
+    const hostBefore = reconstructBefore(hostAfter, abandonedBy === hostId);
+    const guestBefore = reconstructBefore(guestAfter, abandonedBy === guestId);
+
+    await this.supabaseService.client
+      .from('duel_games')
+      .update({
+        host_elo_before: hostBefore,
+        host_elo_after: hostAfter,
+        guest_elo_before: guestBefore,
+        guest_elo_after: guestAfter,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', gameId);
   }
 
   /** Push notifications to both players when their match is reserved. Plan OV3=A. */
@@ -812,6 +857,16 @@ export class DuelService {
     const nextIndex = row.current_question_index + 1;
     const gameFinished = newScores[role] >= WIN_TARGET || nextIndex >= MAX_QUESTIONS;
 
+    // Per-round answer timing for the endscreen pace graph. Compute from the
+    // server-stamped question_started_at — never from client clocks. null for
+    // the player who didn't answer this round (they lost the race or timed out).
+    const startedAtMs = row.question_started_at
+      ? new Date(row.question_started_at).getTime()
+      : null;
+    const answerMs = startedAtMs != null
+      ? Math.max(0, Date.now() - startedAtMs)
+      : null;
+
     const questionResult: DuelQuestionResult = {
       index: row.current_question_index,
       winner: role,
@@ -819,6 +874,8 @@ export class DuelService {
       correct_answer: question.correct_answer,
       host_answer: role === 'host' ? dto.answer : null,
       guest_answer: role === 'guest' ? dto.answer : null,
+      host_answer_ms: role === 'host' ? answerMs : null,
+      guest_answer_ms: role === 'guest' ? answerMs : null,
       tags: question.analytics_tags,
     };
 
@@ -920,7 +977,7 @@ export class DuelService {
       this.cancelReservationTimeout(gameId);
       const { data: flipped } = await this.supabaseService.client
         .from('duel_games')
-        .update({ status: 'abandoned', updated_at: new Date().toISOString() })
+        .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
         .eq('id', gameId)
         .eq('status', 'reserved') // CAS — null result = lost the race to cron/timer
         .select('id')
@@ -954,7 +1011,7 @@ export class DuelService {
     if (row.status === 'active' && row.guest_id) {
       const { data: updated } = await this.supabaseService.client
         .from('duel_games')
-        .update({ status: 'abandoned', updated_at: new Date().toISOString() })
+        .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
         .eq('id', gameId)
         .eq('status', 'active') // CAS — null result = lost the race
         .select('id')
@@ -962,7 +1019,9 @@ export class DuelService {
 
       if (updated) {
         const winnerId = row.host_id === userId ? row.guest_id : row.host_id;
-        this.finalizeDuelGame(row, row.scores, winnerId, 'abandon');
+        // Mark the abandoner on the row used downstream by finalize (ELO snapshots).
+        const finalizedRow: DuelGameRow = { ...row, abandoned_by: userId };
+        this.finalizeDuelGame(finalizedRow, row.scores, winnerId, 'abandon');
       }
       return { ok: true };
     }
@@ -971,7 +1030,7 @@ export class DuelService {
     // scores counted, no winner declared, just clean up the row.
     await this.supabaseService.client
       .from('duel_games')
-      .update({ status: 'abandoned', updated_at: new Date().toISOString() })
+      .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
       .eq('id', gameId);
 
     return { ok: true };
@@ -1001,6 +1060,8 @@ export class DuelService {
       correct_answer: question?.correct_answer ?? '',
       host_answer: null,
       guest_answer: null,
+      host_answer_ms: null,
+      guest_answer_ms: null,
       tags: question?.analytics_tags,
     };
 
@@ -1051,6 +1112,19 @@ export class DuelService {
   ): void {
     if (!row.guest_id) return;
     const guestId = row.guest_id;
+
+    // Fire-and-forget: snapshot both players' ELO into duel_games so the
+    // endscreen can render the meta strip. The duel itself doesn't currently
+    // move ELO (no per-duel formula yet), so before == after for normal
+    // outcomes; the forfeit/no-show path mutates profile.elo BEFORE this runs,
+    // which is captured here as the "after" value. We can't reconstruct the
+    // "before" for forfeit retroactively, so for the forfeit path elo_before
+    // is set to elo_after + FORFEIT_ELO_PENALTY for the abandoner (floored at
+    // 500 to mirror the penalty floor). Non-abandoner stays flat.
+    void this.writeEndscreenEloSnapshot(row.id, row.host_id, guestId, row.abandoned_by ?? null)
+      .catch((err) =>
+        this.logger.warn(`[duel:${source}] elo snapshot write failed: ${err?.message}`),
+      );
 
     // Fire-and-forget: save match_history with correct match_mode
     void (async () => {
@@ -1252,6 +1326,18 @@ export class DuelService {
         })()
       : undefined;
 
+    // Endscreen fields — only meaningful once the duel has resolved. Always
+    // emit the keys (with null) so the frontend has a stable shape to read.
+    const myProfileId = myRole === 'host' ? row.host_id : row.guest_id;
+    const oppEloAfter = myRole === 'host' ? row.guest_elo_after : row.host_elo_after;
+    const myEloBefore = myRole === 'host' ? row.host_elo_before : row.guest_elo_before;
+    const myEloAfter = myRole === 'host' ? row.host_elo_after : row.guest_elo_after;
+    const abandonedBy: 'me' | 'opponent' | null = row.abandoned_by == null
+      ? null
+      : row.abandoned_by === myProfileId
+        ? 'me'
+        : 'opponent';
+
     return {
       id: row.id,
       status: row.status,
@@ -1270,6 +1356,10 @@ export class DuelService {
       questionStartedAt: row.question_started_at,
       questionTimeMs: QUESTION_TIME_MS,
       serverNow: new Date().toISOString(),
+      abandonedBy,
+      myEloBefore: myEloBefore ?? null,
+      myEloAfter: myEloAfter ?? null,
+      opponentEloAfter: oppEloAfter ?? null,
       ...(reservation ? { reservation } : {}),
     };
   }

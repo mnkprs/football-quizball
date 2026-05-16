@@ -1,7 +1,7 @@
 import { Component, ElementRef, inject, signal, computed, effect, OnDestroy, viewChild, ChangeDetectionStrategy, afterNextRender, Injector } from '@angular/core';
 import { DecimalPipe, NgOptimizedImage, UpperCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { GameQuestionComponent, QuestionData, RevealResult } from '../../shared/game-question/game-question';
 import { ScreenComponent } from '../../shared/screen/screen';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
@@ -21,7 +21,11 @@ import { LanguageService } from '../../core/language.service';
 import { SoloApiService, NextQuestionResponse, AnswerResponse } from '../../core/solo-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AnalyticsService } from '../../core/analytics.service';
-import { getEloTier, type EloTier } from '../../core/elo-tier';
+import { getEloTier, nextTierThreshold, type EloTier, type EloTierId } from '../../core/elo-tier';
+import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
+import { deriveOutcome } from '../../shared/endscreen-scoreboard/endscreen-outcome';
+import type { EndscreenConfig } from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
+import { ToastService } from '../../core/toast.service';
 import { createGameTimer } from '../../core/game-timer';
 import { createReportCooldown } from '../../core/report-cooldown';
 import { ProfileStore } from '../../core/profile-store.service';
@@ -38,7 +42,6 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
-    RouterLink,
     GameQuestionComponent,
     ScreenComponent,
     LobbyHeaderComponent,
@@ -50,6 +53,7 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
     EloCellComponent,
     CorrectCellComponent,
     StreakBadgeComponent,
+    EndscreenScoreboardComponent,
   ],
   host: { class: 'solo-host' },
   templateUrl: './solo.html',
@@ -69,6 +73,7 @@ export class SoloComponent implements OnDestroy {
   private tierPromotion = inject(TierPromotionService);
   private shellUi = inject(ShellUiService);
   private injector = inject(Injector);
+  private toast = inject(ToastService);
   lang = inject(LanguageService);
 
   phase = signal<SoloPhase>('idle');
@@ -164,18 +169,30 @@ export class SoloComponent implements OnDestroy {
 
   eloChange = computed(() => this.currentElo() - this.startElo());
 
-  sessionVerdict = computed(() => {
-    const change = this.eloChange();
-    const acc = this.accuracy();
-    const streak = this.bestStreak();
-    if (change >= 100) return 'Dominant performance.';
-    if (change >= 50) return 'Impressive session.';
-    if (change > 0 && acc >= 80) return 'Clinical accuracy.';
-    if (change > 0) return 'Solid work.';
-    if (change === 0) return 'Held your ground.';
-    if (streak >= 5) return 'Rough session, but that streak was fire.';
-    return 'Tough questions. Come back stronger.';
-  });
+  // ── Endscreen scoreboard inputs ─────────────────────────────────────────
+  private sessionStartedAt = signal<number | null>(null);
+  private finalElapsedSec = signal(0);
+  justPromotedTo = signal<EloTierId | null>(null);
+  justDemotedTo = signal<EloTierId | null>(null);
+
+  endConfig = computed<EndscreenConfig>(() => ({
+    mode: 'solo',
+    outcome: deriveOutcome({
+      eloDelta: this.eloChange(),
+      promotedTo: this.justPromotedTo(),
+      demotedTo: this.justDemotedTo(),
+    }),
+    eloFrom: this.startElo(),
+    eloTo: this.currentElo(),
+    tierFrom: getEloTier(this.startElo()),
+    tierTo: this.eloTier(),
+    nextTierAt: nextTierThreshold(this.currentElo()),
+    correct: this.correctAnswers(),
+    total: this.questionsAnswered(),
+    timeLabel: this.formatTime(this.finalElapsedSec()),
+    feature: { kind: 'none' },
+    contextLabel: 'Sunday League · Solo',
+  }));
 
   /**
    * Difficulty mapped onto the new chrome's narrower union (EASY/MEDIUM/HARD).
@@ -217,6 +234,10 @@ export class SoloComponent implements OnDestroy {
       this.sessionId.set(res.session_id);
       this.startElo.set(res.user_elo);
       this.currentElo.set(res.user_elo);
+      // Endscreen — start session clock + clear prior tier-change flags
+      this.sessionStartedAt.set(Date.now());
+      this.justPromotedTo.set(null);
+      this.justDemotedTo.set(null);
       this.analytics.track('game_mode_started', { mode: 'solo', starting_elo: res.user_elo });
       await this.loadNextQuestion();
     } catch (err: any) {
@@ -297,11 +318,18 @@ export class SoloComponent implements OnDestroy {
         this.currentStreak.set(0);
       }
 
-      // Tier-up detection — fires the app-shell TierPromotionOverlay.
+      // Tier-up detection — fires the app-shell TierPromotionOverlay AND records
+      // the tier change for the endscreen ribbon. We track demotions too even
+      // though TierPromotionService only animates upward.
       const oldTier = getEloTier(result.elo_after - result.elo_change);
       const newTier = getEloTier(result.elo_after);
-      if (newTier.tier !== oldTier.tier && result.elo_change > 0) {
-        this.tierPromotion.show(newTier, result.elo_change);
+      if (newTier.tier !== oldTier.tier) {
+        if (result.elo_change > 0) {
+          this.tierPromotion.show(newTier, result.elo_change);
+          this.justPromotedTo.set(newTier.tier);
+        } else {
+          this.justDemotedTo.set(newTier.tier);
+        }
       }
 
       this.currentElo.set(result.elo_after);
@@ -424,6 +452,12 @@ export class SoloComponent implements OnDestroy {
       final_elo: this.currentElo(),
       accuracy: this.accuracy(),
     });
+    // Endscreen — freeze the session clock at the moment we flip to finished
+    // so the time field doesn't tick after the screen renders.
+    const startedAt = this.sessionStartedAt();
+    if (startedAt != null) {
+      this.finalElapsedSec.set(Math.floor((Date.now() - startedAt) / 1000));
+    }
     this.phase.set('finished');
     // Trigger upgrade modal at the explicit "session ended" moment rather than
     // via an effect on phase — keeps side-effects intentional and avoids
@@ -435,6 +469,24 @@ export class SoloComponent implements OnDestroy {
     this.adService.markFirstSessionComplete();
   }
 
+  formatTime(s: number): string {
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  async shareResult(): Promise<void> {
+    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ text });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        this.toast.show('Copied to clipboard', 'success');
+      }
+    } catch {
+      /* user cancelled / unsupported */
+    }
+  }
+
   resetToIdle(): void {
     this.sessionId.set(null);
     this.questionsAnswered.set(0);
@@ -444,6 +496,10 @@ export class SoloComponent implements OnDestroy {
     this.lastResult.set(null);
     this.currentQuestion.set(null);
     this.prefetchedQuestion = null;
+    this.sessionStartedAt.set(null);
+    this.finalElapsedSec.set(0);
+    this.justPromotedTo.set(null);
+    this.justDemotedTo.set(null);
     this.phase.set('idle');
   }
 

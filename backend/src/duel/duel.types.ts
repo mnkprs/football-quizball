@@ -53,6 +53,10 @@ export interface DuelQuestionResult {
   is_pro_logo?: boolean;
   host_answer?: string | null;
   guest_answer?: string | null;
+  /** Milliseconds elapsed between question_started_at and the host's submission.
+   *  null when the host never answered (timeout or opponent claimed it). */
+  host_answer_ms?: number | null;
+  guest_answer_ms?: number | null;
   tags?: AnalyticsTags;
 }
 
@@ -98,6 +102,14 @@ export interface DuelPublicView {
   /** Present when status === 'reserved' — drives the floating queue widget's
    *  match-found state on the client. Absent for any other status. */
   reservation?: DuelReservationInfo;
+  /** Endscreen-only: identifies which side abandoned, from this viewer's PoV.
+   *  null when the game finished normally; undefined on older rows. */
+  abandonedBy?: 'me' | 'opponent' | null;
+  /** Endscreen-only: viewer's ELO snapshot at finalize time. Null when the
+   *  duel ended without writing snapshots (legacy rows, pre-migration). */
+  myEloBefore?: number | null;
+  myEloAfter?: number | null;
+  opponentEloAfter?: number | null;
 }
 
 export interface DuelAnswerResult {
@@ -156,6 +168,16 @@ export interface DuelGameRow {
   /** Acceptance timestamps for the 10s tap-to-enter window. NULL = not yet accepted. */
   host_accepted_at: string | null;
   guest_accepted_at: string | null;
+  /** Endscreen fields, added in 20260516105936_duel_endscreen_fields.sql.
+   *  abandoned_by: profile id of the player who left when status flipped to abandoned.
+   *  *_elo_before / *_elo_after: snapshot of each player's profile.elo at finalize
+   *  time. Same value when the duel didn't move ELO (no per-duel ELO formula yet);
+   *  differ only on forfeit (-5 penalty path). NULL for legacy rows. */
+  abandoned_by: string | null;
+  host_elo_before: number | null;
+  host_elo_after: number | null;
+  guest_elo_before: number | null;
+  guest_elo_after: number | null;
   created_at: string;
   updated_at: string;
 }
