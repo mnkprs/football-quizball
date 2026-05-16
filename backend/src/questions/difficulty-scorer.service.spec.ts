@@ -12,7 +12,7 @@ describe('DifficultyScorer modern-era floor', () => {
   let scorer: DifficultyScorer;
 
   beforeAll(() => {
-    const answerTypeModifier = new AnswerTypeModifierService();
+    const answerTypeModifier = new AnswerTypeModifierService({} as any);
     const stubThresholds = {
       getThresholds: () => ({
         rawThresholdEasy: RAW_THRESHOLD_EASY,
@@ -56,27 +56,32 @@ describe('DifficultyScorer modern-era floor', () => {
     expect(['HARD', 'EXPERT']).toContain(result.difficulty);
   });
 
-  it('does not apply MEDIUM→HARD floor to non-HISTORY/TOP_5 categories', () => {
-    // PLAYER_ID with a pre-1990 anchor should still be allowed at EASY/MEDIUM if the
-    // raw score lands there. We assert it's not forced to HARD purely by age.
+  it('promotes pre-2000 EASY to MEDIUM for non-HISTORY/TOP_5 (EASY floor still applies)', () => {
+    // GUESS_SCORE with a pre-2000 anchor should be pushed out of EASY (the
+    // EASY floor is category-agnostic) but not further to HARD (HARD floor
+    // is HISTORY/TOP_5 only).
     const result = scorer.score(
-      baseHistoryFactors({ category: 'PLAYER_ID', event_year: 1985 }),
+      baseHistoryFactors({ category: 'GUESS_SCORE', event_year: 1985 }),
     );
-    // PLAYER_ID has its own fixed-specificity (PLAYER_HOL=6); we only assert no
-    // automatic HARD floor was applied (it can still BE HARD via raw score).
-    expect(result.difficulty).toBeDefined();
+    expect(result.difficulty).not.toBe('EASY');
   });
 
-  it('leaves rows with missing event_year alone', () => {
-    const result = scorer.score(
+  it('leaves rows with missing event_year at their raw-score difficulty', () => {
+    // Recent World Cup baseline (event_year=CURRENT_YEAR) scores EASY. Stripping
+    // event_year should keep it EASY — the floor is gated on Number.isFinite.
+    const recent = scorer.score(baseHistoryFactors({ event_year: CURRENT_YEAR }));
+    expect(recent.difficulty).toBe('EASY');
+    const missing = scorer.score(
       baseHistoryFactors({ event_year: undefined as unknown as number }),
     );
-    // Falls back to raw-score-only path; should not crash, should not auto-promote.
-    expect(result.difficulty).toBeDefined();
+    expect(missing.difficulty).toBe('EASY');
   });
 
-  it('does not apply floor to future or invalid years', () => {
-    const result = scorer.score(baseHistoryFactors({ event_year: CURRENT_YEAR + 5 }));
-    expect(result.difficulty).toBeDefined();
+  it('leaves future or invalid years at their raw-score difficulty', () => {
+    // age < 0 short-circuits inside applyModernEraFloor; difficulty matches the
+    // equivalent recent-year scoring.
+    const recent = scorer.score(baseHistoryFactors({ event_year: CURRENT_YEAR }));
+    const future = scorer.score(baseHistoryFactors({ event_year: CURRENT_YEAR + 5 }));
+    expect(future.difficulty).toBe(recent.difficulty);
   });
 });

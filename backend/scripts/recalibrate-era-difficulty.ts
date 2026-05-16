@@ -29,6 +29,11 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
 import { SupabaseService } from '../src/supabase/supabase.service';
+import {
+  MODERN_ERA_EASY_FLOOR_YEARS,
+  MODERN_ERA_HARD_FLOOR_YEARS,
+} from '../src/questions/config/difficulty-scoring.config';
+import { CURRENT_YEAR } from '../src/questions/config/difficulty.config';
 
 const PAGE_SIZE = 1000;
 const MIN_YEAR = 1900;
@@ -36,10 +41,6 @@ const MAX_YEAR = new Date().getFullYear() + 1;
 
 const SKIP_CATEGORIES = new Set(['GOSSIP', 'NEWS', 'LOGO_QUIZ']);
 const HARD_FLOOR_CATEGORIES = new Set(['HISTORY', 'TOP_5']);
-
-const MODERN_ERA_EASY_FLOOR_YEARS = 26;
-const MODERN_ERA_HARD_FLOOR_YEARS = 36;
-const CURRENT_YEAR = new Date().getFullYear();
 
 type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 
