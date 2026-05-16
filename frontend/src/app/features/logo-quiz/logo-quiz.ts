@@ -53,12 +53,6 @@ import { ToastService } from '../../core/toast.service';
 type Phase = 'idle' | 'loading' | 'question' | 'finished';
 type SubMode = 'solo' | 'duel' | 'royale';
 
-/** Animation timings (ms) used by pulseHeaderAnimations. */
-const ANIM_ELO_BUMP_MS = 400;
-const ANIM_DELTA_REFRESH_MS = 350;
-const ANIM_SCORE_TICK_MS = 300;
-const ANIM_BORDER_GLOW_STRONG_MS = 750;
-const ANIM_BORDER_GLOW_MS = 550;
 /** Per-question countdown for solo logo quiz. */
 const QUESTION_TIME_SECONDS = 30;
 
@@ -303,14 +297,7 @@ export class LogoQuizComponent implements OnDestroy {
     { id: 'royale', label: 'ROYALE', sublabel: 'Up to 20',     color: 'var(--color-pro)',    controls: 'lq-panel-royale' },
   ];
 
-  // Animation triggers
-  eloBumped = signal(false);
-  scoreTicked = signal(false);
-  deltaRefreshed = signal(false);
-  borderGlow = signal<'' | 'glow' | 'glow-strong'>('');
   private previousTier = signal<string>('');
-  /** Pending pulse-animation timers — cleared on destroy to avoid stale signal writes. */
-  private pulseTimers: Array<ReturnType<typeof setTimeout>> = [];
 
   // Timer
   private timer = createGameTimer();
@@ -349,7 +336,7 @@ export class LogoQuizComponent implements OnDestroy {
   /** Captured once on the phase → finished transition so the displayed time
    *  doesn't tick after the run is over. */
   private finalElapsedSec = signal(0);
-  /** Set by pulseHeaderAnimations when tier flips up; cleared on resetToIdle. */
+  /** Set by checkTierPromotion when tier flips up; cleared on resetToIdle. */
   justPromotedTo = signal<EloTierId | null>(null);
   justDemotedTo = signal<EloTierId | null>(null);
 
@@ -518,8 +505,6 @@ export class LogoQuizComponent implements OnDestroy {
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
-    for (const t of this.pulseTimers) clearTimeout(t);
-    this.pulseTimers.length = 0;
   }
 
   async startPlaying(): Promise<void> {
@@ -792,7 +777,7 @@ export class LogoQuizComponent implements OnDestroy {
       original_image_url: result.original_image_url,
     });
     this.revealing.set(true);
-    this.pulseHeaderAnimations(result.correct);
+    this.checkTierPromotion();
     // Free-tier upsell: fires the first time a non-pro user crosses out of
     // Sunday League (≥750 ELO / Academy tier+). One-shot per user via
     // localStorage. Pro users + already-dismissed users skip.
@@ -882,41 +867,21 @@ export class LogoQuizComponent implements OnDestroy {
     }
   }
 
-  private pulseHeaderAnimations(correct: boolean): void {
-    // ELO bump — always fires since ELO always changes
-    this.eloBumped.set(true);
-    this.pulseTimers.push(setTimeout(() => this.eloBumped.set(false), ANIM_ELO_BUMP_MS));
-
-    // Delta refresh — re-trigger pop on subsequent answers
-    this.deltaRefreshed.set(true);
-    this.pulseTimers.push(setTimeout(() => this.deltaRefreshed.set(false), ANIM_DELTA_REFRESH_MS));
-
-    // Score tick — only on correct answers
-    if (correct) {
-      this.scoreTicked.set(true);
-      this.pulseTimers.push(setTimeout(() => this.scoreTicked.set(false), ANIM_SCORE_TICK_MS));
-    }
-
-    // Tier promotion check — fires the shared TierPromotionOverlay (see app.html).
+  /** Fires the shared TierPromotionOverlay (see app.html) when an answer
+   *  crosses an ELO tier boundary, and records the direction so the endscreen
+   *  ribbon can replay it. Called on every answer regardless of correctness —
+   *  a wrong answer that costs ELO can still trigger a demotion ribbon. */
+  private checkTierPromotion(): void {
     const newTier = this.eloTier();
     const prev = this.previousTier();
     if (prev && newTier.tier !== prev) {
       const eloGained = this.currentElo() - this.startElo();
-      this.borderGlow.set('glow-strong');
-      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_STRONG_MS));
       this.tierPromotion.show(newTier, Math.max(1, eloGained));
-      // Endscreen — remember which way the tier moved so the ribbon fires.
-      // Compare against the new tier id: if currentElo went up relative to
-      // startElo we're being promoted, otherwise demoted.
       if (this.currentElo() >= this.startElo()) {
         this.justPromotedTo.set(newTier.tier);
       } else {
         this.justDemotedTo.set(newTier.tier);
       }
-    } else {
-      // Normal ELO change — subtle border glow
-      this.borderGlow.set('glow');
-      this.pulseTimers.push(setTimeout(() => this.borderGlow.set(''), ANIM_BORDER_GLOW_MS));
     }
     this.previousTier.set(newTier.tier);
   }
