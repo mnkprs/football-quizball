@@ -30,7 +30,9 @@ import {
 } from '../../shared/game-question/game-question';
 import {
   QuestionChromeComponent,
-  PlayerCellComponent,
+  ScoreCellComponent,
+  EloCellComponent,
+  AvatarScoreCellComponent,
 } from '../../shared/question-chrome';
 import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
 import type {
@@ -54,6 +56,21 @@ const COPIED_FEEDBACK_MS = 2_000;
 const ANSWER_FLASH_MS = 2_000;
 /** Coalesce resume-refresh triggers (visibility/focus/online) within this window. */
 const RESUME_REFRESH_DEBOUNCE_MS = 500;
+/** Total rounds per duel — mirrors backend's `MAX_QUESTIONS` constant in
+ *  duel.service.ts. Drives the `RND X/Y` mode label on the chrome. */
+const DUEL_MAX_ROUNDS = 10;
+
+/**
+ * Deterministic gradient palette for the avatar-score cells in Logo Duel.
+ * Same name always hashes to the same hue so a player's avatar color is
+ * stable across rounds without needing a server-side palette field.
+ */
+function paletteFromName(name: string): readonly [string, string] {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  const hue = Math.abs(hash) % 360;
+  return [`hsl(${hue}, 70%, 50%)`, `hsl(${hue}, 70%, 25%)`] as const;
+}
 
 @Component({
   selector: 'app-duel-play',
@@ -65,7 +82,9 @@ const RESUME_REFRESH_DEBOUNCE_MS = 500;
     AnswerFlashComponent,
     GameQuestionComponent,
     QuestionChromeComponent,
-    PlayerCellComponent,
+    ScoreCellComponent,
+    EloCellComponent,
+    AvatarScoreCellComponent,
     EndscreenScoreboardComponent,
   ],
   providers: [DuelStore],
@@ -128,6 +147,31 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     if (!name) return null;
     return { name, index: 1, score: this.store.opponentScore() };
   });
+
+  /** True when the active duel is the Logo-Quiz variant — switches the chrome's
+   *  meta cells from `score-cell + elo-cell` to two `avatar-score-cell`s. */
+  isLogoDuel = computed(() => this.store.gameView()?.gameType === 'logo');
+
+  /** Mode label rendered at the top of the chrome — `DUEL · RND X/10` or
+   *  `LOGO DUEL · RND X/10`, indexed from 1 to mirror the visible round. */
+  chromeModeLabel = computed(() => {
+    const round = Math.min(this.store.currentQuestionIndex() + 1, DUEL_MAX_ROUNDS);
+    const prefix = this.isLogoDuel() ? 'LOGO DUEL' : 'DUEL';
+    return `${prefix} · RND ${round}/${DUEL_MAX_ROUNDS}`;
+  });
+
+  /** Pre-game ELO snapshot for the local player — null when the server hasn't
+   *  written one yet (legacy rows / pre-finalize). Rendered on the chrome's
+   *  right cell for standard duels only. */
+  myEloForChrome = computed<number | null>(() => this.store.gameView()?.myEloBefore ?? null);
+
+  /** Stable per-name palette for the Logo-Duel avatar cells. */
+  mePalette = computed<readonly [string, string]>(() =>
+    paletteFromName(this.store.myUsername() ?? 'You'),
+  );
+  oppPalette = computed<readonly [string, string]>(() =>
+    paletteFromName(this.store.opponentUsername() ?? 'Opp'),
+  );
 
   // ── Server-authoritative countdown ─────────────────────────────────────────
   // The displayed timer is DERIVED from `questionStartedAt + questionTimeMs`

@@ -227,80 +227,63 @@
     }
 
     <!-- ═══════════════════════════════════════════ -->
-    <!-- QUESTION (unchanged — uses app-game-question) -->
+    <!-- QUESTION — chrome shell + projected body     -->
     <!-- ═══════════════════════════════════════════ -->
     @if (phase() === 'question' && currentQuestion()) {
-      <div class="lq-session-header"
-           [class.lq-session-header--glow]="borderGlow() === 'glow'"
-           [class.lq-session-header--glow-strong]="borderGlow() === 'glow-strong'"
-           role="status" aria-live="polite"
-           [style.--tier-color]="eloTier().color"
-           [style.--tier-glow]="eloTier().glow + '40'"
-           [attr.aria-label]="(isAnon() ? '' : 'ELO ' + currentElo() + ' ' + eloTier().label + ', ') + correctAnswers() + ' of ' + questionsAnswered() + ' correct'">
-        @if (!isAnon()) {
-          <div class="lq-session-elo">
-            <span class="lq-session-elo__value" [class.lq-session-elo__value--bumped]="eloBumped()">
-              {{ currentElo() | number }}
-            </span>
-            <span class="lq-session-elo__tier"
-                  [style.color]="eloTier().color">
-              {{ eloTier().label }}
-            </span>
-            @if (eloDelta() !== 0) {
-              <span class="lq-session-elo__delta"
-                    [class.lq-session-elo__delta--up]="eloDelta() > 0"
-                    [class.lq-session-elo__delta--down]="eloDelta() < 0"
-                    [class.lq-session-elo__delta--refreshed]="deltaRefreshed()">
-                {{ eloDelta() > 0 ? '+' : '' }}{{ eloDelta() }}
-              </span>
-            }
-          </div>
-        }
-        <div class="lq-session-score">
-          <span class="lq-session-score__correct" [class.lq-session-score__correct--ticked]="scoreTicked()">
-            {{ correctAnswers() }}
-          </span>
-          <span class="lq-session-score__sep">/</span>
-          <span class="lq-session-score__total">{{ questionsAnswered() }}</span>
-          <span class="lq-session-score__label">correct</span>
-        </div>
-      </div>
-
-      <app-game-question
-        mode="solo"
-        [hostsChrome]="true"
-        [question]="questionData()"
-        [timeLeft]="revealing() ? -1 : timeLeft()"
+      <so-question-chrome
+        [modeLabel]="modeLabel()"
+        [difficulty]="chromeDifficulty()"
+        [timer]="timeLeft()"
         [totalTime]="30"
-        [showPoints]="false"
-        [submitting]="loading()"
-        [heroLoading]="loadingNext()"
         [reportDisabled]="reportDisabled()"
-        [reveal]="revealing()"
-        [revealResult]="revealResultData()"
-        [teamNames]="teamNames()"
-        (answerSubmitted)="submitAnswer($event)"
-        (reportClicked)="reportQuestion()"
-        (nextClicked)="nextQuestion()"
-        (closeClicked)="endSession()"
-      />
+        (closed)="endSession()"
+        (reported)="reportQuestion()">
 
-      @if (revealing()) {
-        @if (showMasteryUpsell()) {
-          <div class="lq-mastery-upsell">
-            <p class="lq-mastery-upsell__copy">
-              You've outgrown the free pool. Unlock 1,000+ more logos with Pro.
-            </p>
-            <div class="lq-mastery-upsell__actions">
-              <so-button variant="primary" size="sm" (click)="openProUpgrade()">Upgrade</so-button>
-              <so-button variant="ghost" size="sm" (click)="dismissMasteryUpsell()">Dismiss</so-button>
+        <so-stat-cell left
+          label="SCORE"
+          [value]="correctAnswers()"
+          tone="accent" />
+        <so-stat-cell right
+          label="STREAK"
+          [value]="currentStreak()"
+          [tone]="currentStreak() >= 3 ? 'warn' : 'fg'" />
+
+        <app-game-question
+          mode="solo"
+          [hostsChrome]="true"
+          [question]="questionData()"
+          [timeLeft]="revealing() ? -1 : timeLeft()"
+          [totalTime]="30"
+          [showPoints]="false"
+          [submitting]="loading()"
+          [heroLoading]="loadingNext()"
+          [reportDisabled]="reportDisabled()"
+          [reveal]="revealing()"
+          [revealResult]="revealResultData()"
+          [teamNames]="teamNames()"
+          (answerSubmitted)="submitAnswer($event)"
+          (reportClicked)="reportQuestion()"
+          (nextClicked)="nextQuestion()"
+          (closeClicked)="endSession()"
+        />
+
+        @if (revealing()) {
+          @if (showMasteryUpsell()) {
+            <div class="lq-mastery-upsell">
+              <p class="lq-mastery-upsell__copy">
+                You've outgrown the free pool. Unlock 1,000+ more logos with Pro.
+              </p>
+              <div class="lq-mastery-upsell__actions">
+                <so-button variant="primary" size="sm" (click)="openProUpgrade()">Upgrade</so-button>
+                <so-button variant="ghost" size="sm" (click)="dismissMasteryUpsell()">Dismiss</so-button>
+              </div>
             </div>
-          </div>
+          }
+          <so-button class="lq-end-session" variant="ghost" size="sm" (click)="endSession()">
+            End Session
+          </so-button>
         }
-        <so-button class="lq-end-session" variant="ghost" size="sm" (click)="endSession()">
-          End Session
-        </so-button>
-      }
+      </so-question-chrome>
     }
 
     <!-- ═══════════════════════════════════════════ -->

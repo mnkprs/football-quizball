@@ -16,6 +16,11 @@ import { firstValueFrom } from 'rxjs';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
 import { GameQuestionComponent, type QuestionData, type RevealResult } from '../../shared/game-question/game-question';
 import {
+  QuestionChromeComponent,
+  StatCellComponent,
+  type Difficulty,
+} from '../../shared/question-chrome';
+import {
   SoTabStripComponent,
   type SoTab,
   SoButtonComponent,
@@ -68,6 +73,8 @@ const QUESTION_TIME_SECONDS = 30;
     PercentPipe,
     UpperCasePipe,
     GameQuestionComponent,
+    QuestionChromeComponent,
+    StatCellComponent,
     SoTabStripComponent,
     SoButtonComponent,
     SoChipComponent,
@@ -133,6 +140,9 @@ export class LogoQuizComponent implements OnDestroy {
   startElo = signal(1000);
   questionsAnswered = signal(0);
   correctAnswers = signal(0);
+  /** Consecutive-correct streak — resets on a wrong/timed-out answer. Drives the
+   *  chrome's right-side stat cell during the question phase. */
+  currentStreak = signal(0);
 
   // Current question
   currentQuestion = signal<LogoQuestionResponse | null>(null);
@@ -315,6 +325,23 @@ export class LogoQuizComponent implements OnDestroy {
   });
 
   eloDelta = computed(() => this.currentElo() - this.startElo());
+
+  /** Chrome mode label — `LOGO QUIZ · correct/answered`. Static `LOGO QUIZ`
+   *  on the first question so the slash separator doesn't read as 0/0. */
+  modeLabel = computed(() => {
+    const answered = this.questionsAnswered();
+    if (answered === 0) return 'LOGO QUIZ';
+    return `LOGO QUIZ · ${this.correctAnswers()}/${answered}`;
+  });
+
+  /** Narrowed to the chrome's `Difficulty` union. Backend may return lowercase
+   *  variants on legacy rows — normalize to uppercase before handing off. */
+  chromeDifficulty = computed<Difficulty | null>(() => {
+    const raw = this.currentQuestion()?.difficulty;
+    if (!raw) return null;
+    const up = raw.toUpperCase();
+    return up === 'EASY' || up === 'MEDIUM' || up === 'HARD' ? up : null;
+  });
 
   // ── Endscreen scoreboard inputs ─────────────────────────────────────────
   /** Wallclock ms when startPlaying() flipped the session into 'question'. null in idle/finished states. */
@@ -500,6 +527,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.error.set(null);
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
+    this.currentStreak.set(0);
     this.previousTier.set(this.eloTier().tier);
     // Endscreen — start the session clock and clear any prior tier-change flags
     // from the previous run.
@@ -715,7 +743,12 @@ export class LogoQuizComponent implements OnDestroy {
     if (!entry) return;
     const correct = !timedOut && userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
     this.questionsAnswered.update(v => v + 1);
-    if (correct) this.correctAnswers.update(v => v + 1);
+    if (correct) {
+      this.correctAnswers.update(v => v + 1);
+      this.currentStreak.update(v => v + 1);
+    } else {
+      this.currentStreak.set(0);
+    }
     this.revealResultData.set({
       correct,
       correct_answer: entry.correct_answer,
@@ -739,7 +772,12 @@ export class LogoQuizComponent implements OnDestroy {
     timedOut: boolean,
   ): void {
     this.questionsAnswered.update(v => v + 1);
-    if (result.correct) this.correctAnswers.update(v => v + 1);
+    if (result.correct) {
+      this.correctAnswers.update(v => v + 1);
+      this.currentStreak.update(v => v + 1);
+    } else {
+      this.currentStreak.set(0);
+    }
     this.currentElo.set(result.elo_after);
 
     this.revealResultData.set({

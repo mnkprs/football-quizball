@@ -122,28 +122,38 @@
        shell inside the chrome body slot. -->
   @if (store.phase() === 'active' || store.phase() === 'answered') {
     <so-question-chrome
-      modeLabel="1V1 RANKED"
+      [modeLabel]="chromeModeLabel()"
       [timer]="timeLeft()"
       [totalTime]="20"
       (closed)="goBack()">
 
       <ng-container left>
-        @if (currentPlayerInfo(); as me) {
-          <so-player-cell
-            [name]="me.name"
-            [score]="me.score ?? 0"
-            [active]="true"
-            accent="accent" />
+        @if (isLogoDuel()) {
+          @if (currentPlayerInfo(); as me) {
+            <so-avatar-score-cell
+              [name]="me.name"
+              [palette]="mePalette()"
+              [score]="me.score ?? 0"
+              sublabel="YOU" />
+          }
+        } @else {
+          <so-score-cell
+            [me]="store.myScore()"
+            [opp]="store.opponentScore()" />
         }
       </ng-container>
 
       <ng-container right>
-        @if (opponentPlayerInfo(); as opp) {
-          <so-player-cell
-            [name]="opp.name"
-            [score]="opp.score ?? 0"
-            [active]="false"
-            accent="ember" />
+        @if (isLogoDuel()) {
+          @if (opponentPlayerInfo(); as opp) {
+            <so-avatar-score-cell
+              [name]="opp.name"
+              [palette]="oppPalette()"
+              [score]="opp.score ?? 0"
+              [sublabel]="opp.name.toUpperCase()" />
+          }
+        } @else if (myEloForChrome(); as elo) {
+          <so-elo-cell [elo]="elo" />
         }
       </ng-container>
 
