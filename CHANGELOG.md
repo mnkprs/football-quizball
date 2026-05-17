@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.92] - 2026-05-17
+
+### Fixed — Dead vertical scroll on question screens (2-Player, Solo, Duel, Logo Quiz, Daily)
+
+Every screen wrapped by `<so-question-chrome>` scrolled past its viewport with empty space at the bottom — the user noticed it on 2-Player question screens, but the same pattern existed across all five game modes. Two root causes:
+
+- **Stacked `min-height: 100dvh`** — `frontend/src/app/shared/question-chrome/question-chrome/question-chrome.component.scss` declared `min-height: 100dvh` on both `:host` and `.qc`. Every consumer already mounts the chrome inside a parent that owns the viewport height (`.game-shell` in `game.html`, `.shell-main` in `shell.css`, the `<div class="min-h-screen pt-safe pb-safe …">` root in `duel-play.html`, etc.) AND adds safe-area padding via `pt-safe`/`pb-safe` or `env(safe-area-inset-top/bottom)`. With `box-sizing: border-box`, that padding is reserved INSIDE the parent's `100vh` floor, leaving the available content box at `100vh − safeTop − safeBottom`. Forcing the chrome to be a full `100dvh` inside that smaller box bloated the document by `safeTop + safeBottom` (~81px on a notched iPhone) — the "extra padding" the user observed. Dropped the `min-height: 100dvh` on `:host` and `.qc`; the chrome now sizes to its content and the parent's existing full-viewport container carries the visual fill.
+- **Double body padding** — `.qc__body` declared `padding: 16px 16px 16px` while the projected body (`<app-game-question>`'s `.gq` in `frontend/src/app/shared/game-question/game-question.css`) declared `padding: 1rem` of its own. Stacked, the question content was inset by 32px on every side — compressed horizontally and pushed vertically. Removed the chrome-side padding; `.gq` now owns its own 16px padding, which also re-aligns the question body with the chrome's header (`.qc__header` at `padding: 12px 16px 6px`) and footer-row (`margin: 12px 16px 0`) horizontal axis.
+- Also removed the now-redundant `min-height: 100%` on `.gq` — it was anchored to the chrome's now-removed `100dvh` and would resolve to `0` against the chrome's natural-height parent without it.
+
+No template changes — the fix is purely CSS in two files. All five game modes (`/game`, `/solo`, `/duel/:id`, `/logo-quiz`, `/daily`) inherit the fix without per-mode work because they share the same chrome.
+
 ## [0.10.0.91] - 2026-05-17
 
 ### Fixed — Solo Ranked: too many pre-1990s questions at low ELO
