@@ -563,6 +563,63 @@ export class LogoQuizService {
   async invalidateTeamNamesCache(): Promise<void> {
     await this.cacheService.del(LogoQuizService.TEAM_NAMES_CACHE_KEY);
     await this.cacheService.del(LogoQuizService.ANON_POOL_CACHE_KEY);
+    await this.cacheService.del(LogoQuizService.TEAM_LOGOS_CACHE_KEY);
+  }
+
+  private static readonly TEAM_LOGOS_CACHE_KEY = 'logo:team_logos';
+  private static readonly TEAM_LOGOS_CACHE_TTL = 3600; // 1 hour
+
+  /**
+   * Return every LOGO_QUIZ team's display name paired with its un-obscured
+   * crest URL. Consumed by surfaces that want to render a team crest from a
+   * team name without re-implementing the LOGO_QUIZ pool lookup (e.g. the
+   * GUESS_SCORE match-meta card in the 2-player board).
+   *
+   * Uses `meta.original_image_url` (the un-modified crest) rather than the
+   * obscured `image_url`, so callers always get the real logo. Cached in
+   * Redis for 1h alongside the other logo-quiz list caches.
+   */
+  async getTeamLogos(): Promise<Array<{ name: string; image_url: string }>> {
+    const cached = await this.cacheService.get<Array<{ name: string; image_url: string }>>(
+      LogoQuizService.TEAM_LOGOS_CACHE_KEY,
+    );
+    if (cached) return cached;
+
+    const client = this.supabaseService.client;
+    let allData: any[] = [];
+    const pageSize = 1000;
+    let from = 0;
+    while (true) {
+      const { data: page } = await client
+        .from('question_pool')
+        .select('image_url, correct_answer:question->correct_answer, meta:question->meta')
+        .eq('category', 'LOGO_QUIZ')
+        .range(from, from + pageSize - 1);
+      if (!page || page.length === 0) break;
+      allData = allData.concat(page);
+      if (page.length < pageSize) break;
+      from += pageSize;
+    }
+
+    const seen = new Set<string>();
+    const logos: Array<{ name: string; image_url: string }> = [];
+    for (const row of allData) {
+      const name = (row.correct_answer as string)?.trim();
+      const meta = (row.meta ?? {}) as Record<string, any>;
+      const topImg = (row.image_url as string) ?? '';
+      const url = ((meta.original_image_url as string) ?? topImg)?.trim();
+      if (!name || !url || seen.has(name)) continue;
+      seen.add(name);
+      logos.push({ name, image_url: url });
+    }
+    logos.sort((a, b) => a.name.localeCompare(b.name));
+
+    await this.cacheService.set(
+      LogoQuizService.TEAM_LOGOS_CACHE_KEY,
+      logos,
+      LogoQuizService.TEAM_LOGOS_CACHE_TTL,
+    );
+    return logos;
   }
 
   /**

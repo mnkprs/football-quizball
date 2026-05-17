@@ -66,3 +66,208 @@ describe('LogoQuizService.toPublicQuestion (leak regression)', () => {
     expect(Object.keys(out)).not.toContain('question_elo');
   });
 });
+
+/**
+ * Tests for getTeamLogos — surfaces the name→un-obscured-crest map used by
+ * non-LogoQuiz consumers (e.g. the GUESS_SCORE match-meta card in 2-player).
+ *
+ * Critical invariants:
+ *  - Uses meta.original_image_url (NOT the obscured `image_url` shown during play)
+ *  - Falls back to the top-level image_url only when original_image_url is absent
+ *  - Deduplicates by display name (prevents 2× the same team in the map)
+ *  - Returns the cached payload when present, skipping the DB hit entirely
+ *  - Writes the computed payload to cache with the configured TTL
+ *  - Paginates through the pool (handles pools >1000 rows)
+ */
+describe('LogoQuizService.getTeamLogos', () => {
+  type CacheCalls = { get: jest.Mock; set: jest.Mock; del: jest.Mock };
+  type SbCalls = { range: jest.Mock };
+
+  const buildService = (overrides: {
+    cached?: Array<{ name: string; image_url: string }> | null;
+    pages?: Array<Array<Record<string, unknown>>>;
+  } = {}) => {
+    const cacheGet = jest.fn().mockResolvedValue(overrides.cached ?? null);
+    const cacheSet = jest.fn().mockResolvedValue(undefined);
+    const cacheDel = jest.fn().mockResolvedValue(undefined);
+
+    const pages = overrides.pages ?? [[]];
+    let pageIdx = 0;
+    const rangeMock = jest.fn().mockImplementation(() => {
+      const data = pages[pageIdx] ?? [];
+      pageIdx += 1;
+      return Promise.resolve({ data });
+    });
+
+    const supabaseClient = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ range: rangeMock }),
+        }),
+      }),
+    };
+
+    const svc = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
+      { client: supabaseClient }, // supabaseService
+      null,                       // eloService
+      null,                       // achievementsService
+      { get: cacheGet, set: cacheSet, del: cacheDel }, // cacheService
+      null,                       // redisService
+      null,                       // xpService
+    ) as unknown as LogoQuizService;
+
+    return {
+      svc,
+      cache: { get: cacheGet, set: cacheSet, del: cacheDel } as CacheCalls,
+      sb: { range: rangeMock } as SbCalls,
+    };
+  };
+
+  it('returns the cached payload without hitting Supabase when cache is warm', async () => {
+    const cached = [{ name: 'Arsenal', image_url: 'https://cdn/arsenal.png' }];
+    const { svc, sb } = buildService({ cached });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out).toBe(cached);
+    expect(sb.range).not.toHaveBeenCalled();
+  });
+
+  it('prefers meta.original_image_url over the top-level (obscured) image_url', async () => {
+    const { svc } = buildService({
+      pages: [[
+        {
+          image_url: 'https://cdn/obscured.png',
+          correct_answer: 'Arsenal',
+          meta: { original_image_url: 'https://cdn/arsenal-original.png' },
+        },
+      ]],
+    });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out).toEqual([{ name: 'Arsenal', image_url: 'https://cdn/arsenal-original.png' }]);
+  });
+
+  it('falls back to the top-level image_url when meta.original_image_url is absent', async () => {
+    const { svc } = buildService({
+      pages: [[
+        {
+          image_url: 'https://cdn/top.png',
+          correct_answer: 'Chelsea',
+          meta: {},
+        },
+      ]],
+    });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out).toEqual([{ name: 'Chelsea', image_url: 'https://cdn/top.png' }]);
+  });
+
+  it('deduplicates by display name — first occurrence wins', async () => {
+    const { svc } = buildService({
+      pages: [[
+        { image_url: '', correct_answer: 'Real Madrid', meta: { original_image_url: 'https://cdn/real-1.png' } },
+        { image_url: '', correct_answer: 'Real Madrid', meta: { original_image_url: 'https://cdn/real-2.png' } },
+      ]],
+    });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out).toHaveLength(1);
+    expect(out[0]).toEqual({ name: 'Real Madrid', image_url: 'https://cdn/real-1.png' });
+  });
+
+  it('drops rows with no usable name or URL (instead of emitting empty entries)', async () => {
+    const { svc } = buildService({
+      pages: [[
+        { image_url: '', correct_answer: '', meta: { original_image_url: 'https://cdn/x.png' } },
+        { image_url: '', correct_answer: 'Liverpool', meta: { original_image_url: '' } },
+        { image_url: '', correct_answer: 'Liverpool', meta: { original_image_url: 'https://cdn/liverpool.png' } },
+      ]],
+    });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out).toEqual([{ name: 'Liverpool', image_url: 'https://cdn/liverpool.png' }]);
+  });
+
+  it('returns entries sorted alphabetically by display name', async () => {
+    const { svc } = buildService({
+      pages: [[
+        { image_url: '', correct_answer: 'Manchester United', meta: { original_image_url: 'https://cdn/m.png' } },
+        { image_url: '', correct_answer: 'Arsenal', meta: { original_image_url: 'https://cdn/a.png' } },
+        { image_url: '', correct_answer: 'Chelsea', meta: { original_image_url: 'https://cdn/c.png' } },
+      ]],
+    });
+
+    const out = await svc.getTeamLogos();
+
+    expect(out.map((r) => r.name)).toEqual(['Arsenal', 'Chelsea', 'Manchester United']);
+  });
+
+  it('paginates through the pool when more than one page is available', async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({
+      image_url: '',
+      correct_answer: `Team ${i.toString().padStart(4, '0')}`,
+      meta: { original_image_url: `https://cdn/${i}.png` },
+    }));
+    const page2 = [
+      { image_url: '', correct_answer: 'Team Last', meta: { original_image_url: 'https://cdn/last.png' } },
+    ];
+    const { svc, sb } = buildService({ pages: [page1, page2] });
+
+    const out = await svc.getTeamLogos();
+
+    expect(sb.range).toHaveBeenCalledTimes(2);
+    expect(out).toHaveLength(1001);
+    expect(out[out.length - 1]).toEqual({ name: 'Team Last', image_url: 'https://cdn/last.png' });
+  });
+
+  it('writes the computed payload to cache with the configured TTL', async () => {
+    const { svc, cache } = buildService({
+      pages: [[
+        { image_url: '', correct_answer: 'Arsenal', meta: { original_image_url: 'https://cdn/a.png' } },
+      ]],
+    });
+
+    await svc.getTeamLogos();
+
+    expect(cache.set).toHaveBeenCalledTimes(1);
+    const [key, payload, ttl] = cache.set.mock.calls[0];
+    expect(key).toBe('logo:team_logos');
+    expect(payload).toEqual([{ name: 'Arsenal', image_url: 'https://cdn/a.png' }]);
+    expect(ttl).toBe(3600);
+  });
+});
+
+/**
+ * Tests for invalidateTeamNamesCache — must purge ALL list caches that
+ * derive from the LOGO_QUIZ pool, otherwise a fresh seed of new teams
+ * stays hidden behind stale caches for up to 1h.
+ */
+describe('LogoQuizService.invalidateTeamNamesCache', () => {
+  const buildService = () => {
+    const cacheDel = jest.fn().mockResolvedValue(undefined);
+    const svc = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
+      null, null, null,
+      { get: jest.fn(), set: jest.fn(), del: cacheDel },
+      null, null,
+    ) as unknown as LogoQuizService;
+    return { svc, del: cacheDel };
+  };
+
+  it('purges the team-names, anon-pool, AND team-logos caches', async () => {
+    const { svc, del } = buildService();
+
+    await svc.invalidateTeamNamesCache();
+
+    const keys = del.mock.calls.map((c) => c[0]);
+    expect(keys).toEqual(expect.arrayContaining([
+      'logo:team_names',
+      'logo:anon_pool',
+      'logo:team_logos',
+    ]));
+  });
+});

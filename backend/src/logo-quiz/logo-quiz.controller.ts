@@ -106,4 +106,17 @@ export class LogoQuizController {
   async getTeamNames() {
     return this.logoQuizService.getTeamNames();
   }
+
+  /**
+   * GET /api/logo-quiz/team-logos
+   * Returns [{ name, image_url }] for every LOGO_QUIZ team, using the
+   * un-obscured crest. Used by other surfaces (e.g. the GUESS_SCORE match
+   * card) that want to render a team's crest from its name without
+   * re-querying the pool. Public — same sensitivity profile as /teams.
+   */
+  @Get('team-logos')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async getTeamLogos() {
+    return this.logoQuizService.getTeamLogos();
+  }
 }

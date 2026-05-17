@@ -25,6 +25,7 @@ import { GameStore } from '../../core/game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { GameApiService } from '../../core/game-api.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { TeamLogosService } from '../../core/team-logos.service';
 import { LanguageService } from '../../core/language.service';
 import { createReportCooldown } from '../../core/report-cooldown';
 
@@ -140,6 +141,7 @@ export class QuestionComponent implements OnDestroy {
   readonly lang = inject(LanguageService);
   private readonly gameApi = inject(GameApiService);
   private readonly logoApi = inject(LogoQuizApiService);
+  private readonly teamLogos = inject(TeamLogosService);
 
   /** Avatar palettes for the 2P chrome — P1 (iOS blue) / P2 (loss red) tints. */
   readonly p1Palette = ['#007AFF', '#3395FF'] as const;
@@ -183,11 +185,19 @@ export class QuestionComponent implements OnDestroy {
     meta: Record<string, unknown> | undefined,
   ): QuestionData['match_meta'] | undefined {
     if (!meta || !meta['home_team']) return undefined;
+    const homeTeam = meta['home_team'] as string;
+    const awayTeam = meta['away_team'] as string;
+    // Read the `loaded` signal so the computed re-runs once the team-logo
+    // map arrives — keeps the body's `match_meta` reactive without coupling
+    // the body to the resolver service.
+    this.teamLogos.loaded();
     return {
-      home_team: meta['home_team'] as string,
-      away_team: meta['away_team'] as string,
+      home_team: homeTeam,
+      away_team: awayTeam,
       competition: meta['competition'] as string,
       date: meta['date'] as string,
+      home_crest_url: this.teamLogos.resolveCrest(homeTeam),
+      away_crest_url: this.teamLogos.resolveCrest(awayTeam),
     };
   }
 
@@ -232,6 +242,8 @@ export class QuestionComponent implements OnDestroy {
   constructor() {
     // Cached via shareReplay(1) — second consumer pays nothing after first load.
     this.logoApi.getTeamNames().subscribe((names) => this.teamNames.set(names));
+    // Warm the team-logo map so GUESS_SCORE crests are ready on first question.
+    void this.teamLogos.ensureLoaded();
   }
 
   // ─── EVENT HANDLERS ──────────────────────────────────────────────

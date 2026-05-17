@@ -32,6 +32,11 @@ export interface LogoAnswerResponse {
   rejected_too_fast?: boolean;
 }
 
+export interface TeamLogoEntry {
+  name: string;
+  image_url: string;
+}
+
 /**
  * Anonymous (signed-out) free pool entry. Returned by GET /api/logo-quiz/anon-pool
  * with answers + image URLs baked in so the client can play the 100 free logos
@@ -59,6 +64,8 @@ export class LogoQuizApiService {
   private teamNames$: Observable<string[]> | null = null;
   /** Cached anon free pool (one network call per app session). */
   private anonPool$: Observable<LogoAnonPoolEntry[]> | null = null;
+  /** Cached team→logo map (one network call per app session). */
+  private teamLogos$: Observable<TeamLogoEntry[]> | null = null;
 
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
@@ -124,5 +131,19 @@ export class LogoQuizApiService {
         .pipe(shareReplay(1));
     }
     return this.anonPool$;
+  }
+
+  /**
+   * Full team→logo list (every LOGO_QUIZ row, un-obscured crest).
+   * Used by `TeamLogosService` to render crests on non-LogoQuiz surfaces
+   * (e.g. the GUESS_SCORE match-meta card). Cached for the app session.
+   */
+  getTeamLogos(): Observable<TeamLogoEntry[]> {
+    if (!this.teamLogos$) {
+      this.teamLogos$ = this.http
+        .get<TeamLogoEntry[]>(`${this.base}/team-logos`)
+        .pipe(shareReplay(1));
+    }
+    return this.teamLogos$;
   }
 }
