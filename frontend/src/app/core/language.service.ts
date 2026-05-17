@@ -22,7 +22,7 @@ const TRANSLATIONS = {
     endGameLabel: 'End game',
     leaveGameLabel: 'Leave',
     leaveGameShort: '← Leave',
-    leaveGameConfirm: 'Leave the game? Your progress will be lost.',
+    leaveGameConfirm: 'Leave the game? Your progress will NOT be lost.',
     answered: 'answered',
     unanswered: 'unanswered',
     // Board
