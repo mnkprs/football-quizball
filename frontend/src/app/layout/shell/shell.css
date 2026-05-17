@@ -107,7 +107,7 @@
   max-width: var(--app-max-width);
   z-index: 40;
   padding: 0.5rem 1rem;
-  padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
   transition: transform 250ms var(--ease-out-quart), opacity 200ms var(--ease-out-quart);
   /* iOS double-tap-zoom suppression for the home-indicator padding strip.
      Ancestor `touch-action: manipulation` on body (see _reset.css) is not
