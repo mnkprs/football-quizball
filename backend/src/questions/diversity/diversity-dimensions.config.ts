@@ -12,6 +12,34 @@ export const YEAR_RANGES = [
   '2020', '2021', '2022', '2023', '2024', '2025',
 ] as const;
 
+/**
+ * Difficulty-tiered year ranges. Solo ranked at low ELO was surfacing too many
+ * pre-1990s cup-final questions because YEAR_RANGES was picked uniformly
+ * regardless of target difficulty. EASY and MEDIUM now exclude deep history;
+ * HARD/EXPERT keep the full range so niche eras still appear at higher ELO.
+ */
+export const YEAR_RANGES_EASY = [
+  '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009',
+  '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
+  '2020', '2021', '2022', '2023', '2024', '2025',
+  '2000s', '2010s', '2020s',
+] as const;
+
+export const YEAR_RANGES_MEDIUM = [
+  '1990', '1991', '1992', '1993', '1994', '1995', '1996', '1997', '1998', '1999',
+  '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009',
+  '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
+  '2020', '2021', '2022', '2023', '2024', '2025',
+  '1990s', '2000s', '2010s', '2020s',
+] as const;
+
+export const YEAR_RANGES_BY_DIFFICULTY: Record<'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT', readonly string[]> = {
+  EASY: YEAR_RANGES_EASY,
+  MEDIUM: YEAR_RANGES_MEDIUM,
+  HARD: YEAR_RANGES,
+  EXPERT: YEAR_RANGES,
+};
+
 export const NATIONALITIES = [
   // South American
   'Brazilian', 'Argentine', 'Uruguayan', 'Colombian', 'Chilean', 'Ecuadorian',

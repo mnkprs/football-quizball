@@ -65,7 +65,7 @@ combinational_thinking_score 1-10: 1 = single match recall, 5 = combines teams+c
 CRITICAL: Do NOT mention the final score anywhere in question_text. Describe the match context (teams, competition, significance) without revealing the score. Example: "What was the final score when Liverpool hosted Barcelona in the 2019 Champions League semi-final second leg?" NOT "where Liverpool completed the comeback".
 AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 World Cup semi-final (7-1), Barcelona vs PSG 6-1 2017, Liverpool vs Borussia Dortmund 4-3 2016. These are already in the pool.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GUESS_SCORE', options?.slotIndex, options?.minorityScale);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GUESS_SCORE', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
     this.logConstraints('GUESS_SCORE', options?.slotIndex, constraints);
     const userPrompt = `Generate a guess-the-score question. Only use matches whose exact score you are confident about. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 

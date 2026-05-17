@@ -55,6 +55,8 @@ import {
   REJECTED_RESULT_RAW,
   RAW_SCORE_OFFSET,
   RAW_THRESHOLD_EXPERT,
+  MODERN_ERA_EASY_FLOOR_YEARS,
+  MODERN_ERA_HARD_FLOOR_YEARS,
 } from './config/difficulty-scoring.config';
 
 function computeDateScore(event_year: number): number {
@@ -134,6 +136,30 @@ function resolveDynamicDifficulty(raw: number, tier: number, category: QuestionC
   if (tier > TIER_DOWNGRADE_THRESHOLD && category !== 'GUESS_SCORE') return 'MEDIUM';
   if (raw < RAW_THRESHOLD_EXPERT) return 'HARD';
   return 'EXPERT';
+}
+
+/**
+ * Promote a difficulty upward when the underlying event is too old for the tier.
+ * Pre-2000 events feel unfair at EASY even with high fame; pre-1990 events feel
+ * unfair at MEDIUM for HISTORY/TOP_5. Leaves rows with unknown event_year alone.
+ */
+function applyModernEraFloor(
+  difficulty: Difficulty,
+  event_year: number | undefined | null,
+  category: QuestionCategory,
+): Difficulty {
+  if (!Number.isFinite(event_year as number)) return difficulty;
+  const age = CURRENT_YEAR - (event_year as number);
+  if (age < 0) return difficulty;
+  let next: Difficulty = difficulty;
+  if (next === 'EASY' && age >= MODERN_ERA_EASY_FLOOR_YEARS) {
+    next = 'MEDIUM';
+  }
+  const ageGatedCategory = category === 'HISTORY' || category === 'TOP_5';
+  if (ageGatedCategory && age >= MODERN_ERA_HARD_FLOOR_YEARS && (next === 'EASY' || next === 'MEDIUM')) {
+    next = 'HARD';
+  }
+  return next;
 }
 
 function computeRawScore(
@@ -238,7 +264,8 @@ export class DifficultyScorer {
       return getRejectedResult(rejectReason);
     }
 
-    const difficulty = resolveDynamicDifficulty(raw, tier, factors.category, t);
+    const baseDifficulty = resolveDynamicDifficulty(raw, tier, factors.category, t);
+    const difficulty = applyModernEraFloor(baseDifficulty, factors.event_year, factors.category);
     const allowedDifficulties = getAllowedDifficulties(raw, difficulty, t);
     const points = resolveQuestionPoints(factors.category, difficulty);
     return { difficulty, allowedDifficulties, points, raw };

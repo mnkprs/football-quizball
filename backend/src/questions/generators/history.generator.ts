@@ -61,7 +61,7 @@ combinational_thinking_score 1-10: 1 = single fact recall ("Who won X?"), 5 = co
 answer_type: Short description of what the question asks for (e.g. country, team, player name, year, score, shirt number, number of assists, stadium). Use lowercase, 1-3 words.
 specificity_score is 1-5: 1 = general knowledge ("Who won the 2022 World Cup?"), 3 = moderate (specific match/season detail), 5 = very specific (exact shirt number or obscure stat).`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('HISTORY', options?.slotIndex, options?.minorityScale);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta('HISTORY', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
     this.logConstraints('HISTORY', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football history trivia question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 

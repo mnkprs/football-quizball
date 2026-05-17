@@ -1,6 +1,8 @@
 import type { ExplicitConstraintsResult } from '../../common/interfaces/diversity.interface';
+import type { Difficulty } from '../question.types';
 import {
   YEAR_RANGES,
+  YEAR_RANGES_BY_DIFFICULTY,
   NATIONALITIES,
   COMPETITIONS,
   POSITIONS,
@@ -14,6 +16,24 @@ import {
   FAMOUS_PLAYERS_TO_AVOID,
   SEASON_PHASES,
 } from './diversity-dimensions.config';
+
+/** Decade buckets allowed for EASY/MEDIUM GUESS_SCORE/TOP_5 ranking paths. */
+const DECADE_BUCKETS_BY_DIFFICULTY: Record<'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT', readonly string[]> = {
+  EASY: ['2000s', '2010s', '2020s'],
+  MEDIUM: ['1990s', '2000s', '2010s', '2020s'],
+  HARD: ['1990s', '2000s', '2010s', '2020s'],
+  EXPERT: ['1990s', '2000s', '2010s', '2020s'],
+};
+
+function yearRangesFor(difficulty?: Difficulty): readonly string[] {
+  if (!difficulty) return YEAR_RANGES;
+  return YEAR_RANGES_BY_DIFFICULTY[difficulty] ?? YEAR_RANGES;
+}
+
+function decadeBucketsFor(difficulty?: Difficulty): readonly string[] {
+  if (!difficulty) return ['1990s', '2000s', '2010s', '2020s'];
+  return DECADE_BUCKETS_BY_DIFFICULTY[difficulty] ?? ['1990s', '2000s', '2010s', '2020s'];
+}
 
 function randomInRange(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -55,7 +75,12 @@ function famousPlayersAvoidText(): string {
  * descriptions because LLMs interpret numeric scales relative to their biased training distribution,
  * reliably landing on famous players even at low obscurity values.
  */
-export function pickConstraints(category: string, slotIndex?: number, minorityScale?: number): string[] {
+export function pickConstraints(
+  category: string,
+  slotIndex?: number,
+  minorityScale?: number,
+  difficulty?: Difficulty,
+): string[] {
   const constraints: string[] = [];
   const useIndex = (offset: number) =>
     slotIndex !== undefined ? (slotIndex + offset) % 100 : undefined;
@@ -84,7 +109,7 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
         `${avoidText}. Use a stat from ${competition} or equivalent.`,
       );
     } else if (category === 'GUESS_SCORE') {
-      const decades = ['1990s', '2000s', '2010s', '2020s'] as const;
+      const decades = decadeBucketsFor(difficulty);
       const decade = pick(decades, useIndex(0));
       constraints.push(
         `Pick a match from ${competition} during the ${decade}. ` +
@@ -119,7 +144,7 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
       constraints.push(`The match MUST occur ${seasonPhase}.`);
       constraints.push(`The question MUST relate to ${competition} or a comparable well-known competition.`);
     } else if (category === 'TOP_5') {
-      const yearRange = pick(['1990s', '2000s', '2010s', '2020s'] as const, useIndex(1));
+      const yearRange = pick(decadeBucketsFor(difficulty), useIndex(1));
       constraints.push(`The ranking MUST come from ${competition} during the ${yearRange}.`);
     } else {
       constraints.push(
@@ -138,7 +163,7 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
   // Path C: traditional dimension-based constraints (original logic, kept for variety)
   switch (category) {
     case 'HISTORY': {
-      constraints.push(`The question MUST be about events from ${pick(YEAR_RANGES, useIndex(0))}.`);
+      constraints.push(`The question MUST be about events from ${pick(yearRangesFor(difficulty), useIndex(0))}.`);
       constraints.push(`The topic MUST involve ${pick(COMPETITIONS, useIndex(1))}.`);
       constraints.push(`The angle MUST be: ${pick(QUESTION_ANGLES.HISTORY, useIndex(2))}.`);
       break;
@@ -162,7 +187,7 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
       break;
     }
     case 'GUESS_SCORE': {
-      constraints.push(`Prefer match from ${pick(YEAR_RANGES, useIndex(0))} — but only if you can verify the score via search.`);
+      constraints.push(`Prefer match from ${pick(yearRangesFor(difficulty), useIndex(0))} — but only if you can verify the score via search.`);
       constraints.push(`Prefer ${pick(COMPETITIONS, useIndex(1))} — relax if no verified match fits.`);
       constraints.push(`Prefer angle: ${pick(QUESTION_ANGLES.GUESS_SCORE, useIndex(2))}.`);
       constraints.push(`If constraints cannot be satisfied with a verified match, relax them and pick any match whose score is explicitly confirmed in search.`);
@@ -195,7 +220,7 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
       break;
     }
     default:
-      constraints.push(`Focus on ${pick(YEAR_RANGES, useIndex(0))} or ${pick(COMPETITIONS, useIndex(1))}.`);
+      constraints.push(`Focus on ${pick(yearRangesFor(difficulty), useIndex(0))} or ${pick(COMPETITIONS, useIndex(1))}.`);
   }
 
   return constraints;
@@ -204,15 +229,25 @@ export function pickConstraints(category: string, slotIndex?: number, minoritySc
 /**
  * Returns mandatory diversity constraints to append to the user prompt.
  */
-export function getExplicitConstraintsWithMeta(category: string, slotIndex?: number, minorityScale?: number): ExplicitConstraintsResult {
-  const constraints = pickConstraints(category, slotIndex, minorityScale);
+export function getExplicitConstraintsWithMeta(
+  category: string,
+  slotIndex?: number,
+  minorityScale?: number,
+  difficulty?: Difficulty,
+): ExplicitConstraintsResult {
+  const constraints = pickConstraints(category, slotIndex, minorityScale, difficulty);
   const promptPart = constraints.length === 0 ? '' : `\n\nMANDATORY CONSTRAINTS:\n${constraints.map((c, i) => `${i + 1}. ${c}`).join('\n')}`;
   return { promptPart, constraints };
 }
 
 /** Returns only the prompt string. */
-export function getExplicitConstraints(category: string, slotIndex?: number, minorityScale?: number): string {
-  return getExplicitConstraintsWithMeta(category, slotIndex, minorityScale).promptPart;
+export function getExplicitConstraints(
+  category: string,
+  slotIndex?: number,
+  minorityScale?: number,
+  difficulty?: Difficulty,
+): string {
+  return getExplicitConstraintsWithMeta(category, slotIndex, minorityScale, difficulty).promptPart;
 }
 
 /** @deprecated Use getExplicitConstraints. Kept for backward compatibility. */

@@ -71,7 +71,7 @@ All data must be factually accurate. Do not mention any of the 5 answer names an
 fame_score is 1-10: 10 = universally iconic ranking everyone knows, 1 = very obscure niche stat.
 specificity_score is 1-5: 1 = all-time list everyone can name, 3 = specific season/competition ranking, 5 = very obscure sub-statistic ranking.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('TOP_5', options?.slotIndex, options?.minorityScale);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta('TOP_5', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
     this.logConstraints('TOP_5', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique and interesting "Name the Top 5" football question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 

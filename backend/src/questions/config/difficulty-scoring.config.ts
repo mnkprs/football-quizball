@@ -148,6 +148,19 @@ export const REJECT_OBSCURE_FAME_MAX = 3;
 /** Tier above this triggers HARD→MEDIUM downgrade (except GUESS_SCORE). */
 export const TIER_DOWNGRADE_THRESHOLD = 1;
 
+// ─── Modern-era floors ─────────────────────────────────────────────────────
+// Events from deep history feel unfair at low ELO regardless of fame_score, so
+// we enforce an "age must match difficulty" rule on top of the raw-score map.
+// Numbers are tuned to align with YEAR_RANGES_BY_DIFFICULTY (CURRENT_YEAR=2026):
+// - EASY cutoff = 2000 → 26 years
+// - MEDIUM cutoff = 1990 → 36 years
+
+/** Events older than this (years) cannot resolve to EASY regardless of other factors. */
+export const MODERN_ERA_EASY_FLOOR_YEARS = 26;
+
+/** Events older than this push HISTORY/TOP_5 to at least HARD. */
+export const MODERN_ERA_HARD_FLOOR_YEARS = 36;
+
 // ─── Rejected result fallback ───────────────────────────────────────────────
 
 /** Difficulty returned when question is rejected. */
