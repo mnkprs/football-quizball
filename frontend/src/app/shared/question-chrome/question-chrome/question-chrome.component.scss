@@ -1,11 +1,17 @@
-/* <so-question-chrome> — top-level shell */
-
-:host { display: block; min-height: 100dvh; }
+/* <so-question-chrome> — top-level shell.
+   No `min-height: 100dvh` here. Every consumer mounts the chrome inside a
+   parent that already declares `min-h-screen` + safe-area padding
+   (`.game-shell`, `.shell-main`, `duel-play`'s root, etc.). Stacking another
+   `100dvh` on top forced the chrome to demand a full viewport INSIDE the
+   safe-area-padded content box, pushing the document height by
+   `safe-area-inset-top + safe-area-inset-bottom` and producing dead vertical
+   scroll on notched iOS devices. Letting the chrome size to its content lets
+   the parent's `min-h-screen` background carry the visual fill instead. */
+:host { display: block; }
 
 .qc {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
   color: var(--color-fg);
   font-family: var(--font-body);
 }
@@ -69,10 +75,13 @@
   gap: 10px;
 }
 
-/* ── Body ── */
+/* ── Body ──
+   No padding here — the projected body (`.gq` in <app-game-question>) owns
+   its own `1rem` padding. Doubling it up boxed the question content with
+   32px on every side, compressing it vertically and pushing chrome height
+   beyond the viewport. */
 .qc__body {
   flex: 1;
-  padding: 16px 16px 16px;
   display: flex;
   flex-direction: column;
   min-height: 0;
