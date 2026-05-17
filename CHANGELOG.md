@@ -2,6 +2,18 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.94] - 2026-05-17
+
+### Added — Team crests on 2-Player GUESS_SCORE match card
+
+The 2-Player board's "Guess the Score" question screen now renders each team's real crest in the match-meta card (in `.so-bg__crest`) instead of the generic placeholder, reusing the existing LOGO_QUIZ pool as the crest source — no separate asset pipeline. Pure auto-inference, zero alias maintenance:
+
+- **New backend endpoint `GET /api/logo-quiz/team-logos`** (`backend/src/logo-quiz/logo-quiz.controller.ts` + `logo-quiz.service.ts`). Returns `[{name, image_url}]` for every LOGO_QUIZ row, using `meta.original_image_url` (the un-obscured crest) — not the obscured `image_url` shown during play. Public endpoint (same sensitivity profile as `/api/logo-quiz/teams`), Redis-cached for 1h, invalidated alongside the existing team-names / anon-pool caches when LOGO_QUIZ rows are reseeded.
+- **New frontend resolver `TeamLogosService`** (`frontend/src/app/core/team-logos.service.ts`). Lazy-loads the team-logo list once per app session (shared via `LogoQuizApiService.getTeamLogos()` + `shareReplay(1)`) and exposes a synchronous `resolveCrest(teamName)`. Matching auto-infers across both pool and LLM naming variations via two progressive stages: (1) strict — lowercase + NFD + alnum-only, mirroring `LogoQuizService.fuzzyMatch` so behavior is consistent with how Logo Quiz already validates answers; (2) loose — same, after dropping common football affix tokens (FC, CF, AFC, AC, SC, CD, BK, SK, FK, FSV, SV, RCD, UD, CP, AS, SS, US). Together they handle "Real Madrid CF" ↔ "Real Madrid", "AC Milan" ↔ "Milan", diacritic/punctuation/casing drift, and similar — without any hand-maintained alias list. Missing matches degrade gracefully to the existing placeholder; future LOGO_QUIZ pool growth automatically extends crest coverage.
+- **2-Player question wrapper now enriches GUESS_SCORE `match_meta`** (`frontend/src/app/features/question/question.ts`). `matchMetaFromMeta` looks the home + away team names up through `TeamLogosService` and stamps `home_crest_url` / `away_crest_url` into the meta the body receives. Reads the resolver's `loaded` signal inside the `questionData` computed so the crest appears reactively on first question render even if the team-logo HTTP call lands after the first paint — no imperative refresh path, no flicker. `<so-body-guess-score>` already had crest+placeholder branches; no template changes there.
+
+Scope is intentionally the 2-Player board for v1; the same `match_meta` enrichment hook can be extended to Solo's GUESS_SCORE surface in a follow-up by routing Solo's match-meta builder through `TeamLogosService` the same way.
+
 ## [0.10.0.93] - 2026-05-17
 
 ### Fixed — Solo Ranked + Logo Quiz: typed answers lost to timer race
