@@ -53,11 +53,13 @@ export class LogoQuizService {
    * Redis's served-at timestamp.
    *
    * Window math: client UX shows a 30s timer (logo-quiz.ts:415). We allow an
-   * extra 2s of network/scheduling slack so a legitimate user submitting at
-   * t=29.5s with 600ms RTT (received at t=30.1s on the server) doesn't get
-   * incorrectly forced into timeout. Anything past 32s is unambiguously late.
+   * extra 3s of network/scheduling slack so a legitimate user submitting at
+   * t=29.5s with 1.2s mobile-cellular RTT (received at t=30.7s on the server)
+   * doesn't get incorrectly forced into timeout. Anything past 33s is
+   * unambiguously late. Grace bumped from 2s → 3s in v0.10.0.92 to absorb
+   * mobile network jitter (mirrors the solo grace bump).
    */
-  private static readonly MAX_THINK_MS = 32_000;
+  private static readonly MAX_THINK_MS = 33_000;
   /**
    * Redis key TTL for question-served tracking.
    *

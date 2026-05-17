@@ -155,7 +155,8 @@ export class SoloService {
     const timeLimit = TIME_LIMITS[question.difficulty];
     const elapsedMs = Date.now() - new Date(session.servedAt).getTime();
     const elapsed = elapsedMs / 1000;
-    const timedOut = answer === 'TIMEOUT' || elapsed > timeLimit + 2; // 2s grace
+    // 3s grace absorbs mobile cellular jitter on otherwise on-time submissions.
+    const timedOut = answer === 'TIMEOUT' || elapsed > timeLimit + 3;
 
     // Anti-bot: reject submissions below the per-difficulty minimum think time.
     // The question stays active (servedAt, currentQuestion intact), no DB

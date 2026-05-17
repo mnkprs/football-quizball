@@ -159,6 +159,14 @@ export class SoloComponent implements OnDestroy {
   timeLeft = this.timer.timeLeft;
   totalTimeLimit = signal(35);
 
+  /**
+   * Live typed-answer value bubbled up from the active text-input body
+   * (body-classic / body-logo / body-player-id). When the timer expires
+   * with non-empty text here, submit *that* instead of the bare 'TIMEOUT'
+   * sentinel — otherwise a user mid-typing loses their correct answer.
+   */
+  private typedAnswer = signal('');
+
   accuracy = computed(() => {
     const q = this.questionsAnswered();
     if (q === 0) return 0;
@@ -253,6 +261,7 @@ export class SoloComponent implements OnDestroy {
     this.loading.set(true);
     try {
       const q = await firstValueFrom(this.api.getNextQuestion(sid));
+      this.typedAnswer.set('');
       this.currentQuestion.set(q);
       this.questionsAnswered.set(q.questions_answered);
       this.currentElo.set(q.current_elo);
@@ -290,13 +299,23 @@ export class SoloComponent implements OnDestroy {
   }
 
   private async submitTimeout(): Promise<void> {
-    await this.doSubmit('TIMEOUT');
+    // If a submit is already in flight, the user beat the timer — don't
+    // pre-empt their answer with a 'TIMEOUT' sentinel.
+    if (this.submitting()) return;
+    // Auto-submit the text the user already typed. Falls back to the
+    // 'TIMEOUT' sentinel only when the input is empty.
+    const typed = this.typedAnswer().trim();
+    await this.doSubmit(typed.length > 0 ? typed : 'TIMEOUT');
   }
 
   async submitAnswer(answer: string): Promise<void> {
     if (!answer.trim() || this.submitting()) return;
     this.timer.stop();
     await this.doSubmit(answer.trim());
+  }
+
+  onTypedAnswerChanged(value: string): void {
+    this.typedAnswer.set(value);
   }
 
   private async doSubmit(answer: string): Promise<void> {
@@ -402,6 +421,7 @@ export class SoloComponent implements OnDestroy {
     // stale data.
     this.revealing.set(false);
     this.revealResultData.set(null);
+    this.typedAnswer.set('');
     this.currentQuestion.set(q);
     this.questionsAnswered.set(q.questions_answered);
     this.currentElo.set(q.current_elo);

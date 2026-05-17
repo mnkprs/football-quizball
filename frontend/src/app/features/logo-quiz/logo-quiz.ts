@@ -303,6 +303,14 @@ export class LogoQuizComponent implements OnDestroy {
   private timer = createGameTimer();
   timeLeft = this.timer.timeLeft;
 
+  /**
+   * Live typed-answer value bubbled from the body-logo text input. When the
+   * timer fires with non-empty text here, `onTimeout` submits *that* string
+   * instead of the bare `'TIMEOUT'` sentinel — mirrors the solo fix that
+   * recovered a "Manchester City" answer lost to the local timer race.
+   */
+  private typedAnswer = signal('');
+
   // Computed
   eloTier = computed<EloTier>(() => getEloTier(this.currentElo()));
 
@@ -593,6 +601,7 @@ export class LogoQuizComponent implements OnDestroy {
     });
     this.revealing.set(false);
     this.revealResultData.set(null);
+    this.typedAnswer.set('');
     this.phase.set('question');
     this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
   }
@@ -633,6 +642,7 @@ export class LogoQuizComponent implements OnDestroy {
     try {
       const q = await this.fetchQuestion();
       this.currentQuestion.set(q);
+      this.typedAnswer.set('');
       this.phase.set('question');
       this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
     } catch (err: unknown) {
@@ -671,6 +681,7 @@ export class LogoQuizComponent implements OnDestroy {
   private applyNextQuestion(q: LogoQuestionResponse): void {
     this.revealing.set(false);
     this.revealResultData.set(null);
+    this.typedAnswer.set('');
     this.currentQuestion.set(q);
     this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
   }
@@ -699,22 +710,33 @@ export class LogoQuizComponent implements OnDestroy {
 
   async onTimeout(): Promise<void> {
     const q = this.currentQuestion();
-    if (!q || this.revealing()) return;
+    // Bail if a submit is already in flight — the user beat the timer.
+    if (!q || this.revealing() || this.loading()) return;
     this.timer.stop();
 
+    // Auto-submit the text the user already typed instead of discarding it
+    // with a bare 'TIMEOUT' sentinel. Falls back to TIMEOUT only when empty.
+    const typed = this.typedAnswer().trim();
+    const hasTyped = typed.length > 0;
+    const payload = hasTyped ? typed : 'TIMEOUT';
+
     if (this.isAnon()) {
-      this.applyAnonAnswer(undefined, true);
+      this.applyAnonAnswer(hasTyped ? typed : undefined, true);
       return;
     }
 
     try {
       const result = await firstValueFrom(
-        this.api.submitAnswer(q.id, 'TIMEOUT', true, this.hardcoreMode()),
+        this.api.submitAnswer(q.id, payload, true, this.hardcoreMode()),
       );
-      this.applyAnswerResult(result, undefined, true);
+      this.applyAnswerResult(result, hasTyped ? typed : undefined, true);
     } catch {
       this.error.set('Failed to submit timeout');
     }
+  }
+
+  onTypedAnswerChanged(value: string): void {
+    this.typedAnswer.set(value);
   }
 
   /**
@@ -726,7 +748,10 @@ export class LogoQuizComponent implements OnDestroy {
   private applyAnonAnswer(userAnswer: string | undefined, timedOut: boolean): void {
     const entry = this.anonCurrent;
     if (!entry) return;
-    const correct = !timedOut && userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
+    // Validate regardless of the timeout flag — a late-but-correct answer
+    // (user typed in time but the local timer fired just as they tapped
+    // Submit) still counts. Mirrors the authed-mode + solo fix.
+    const correct = userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
     this.questionsAnswered.update(v => v + 1);
     if (correct) {
       this.correctAnswers.update(v => v + 1);

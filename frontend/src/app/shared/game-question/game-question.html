@@ -80,6 +80,7 @@
             [reveal]="reveal()"
             [revealResult]="revealResult()"
             [submitting]="submitting()"
+            (queryChange)="onTypedAnswerChange($event)"
             (submit)="onTextSubmit($event)"
             (nextClicked)="onNextClicked()" />
         }
@@ -121,6 +122,7 @@
               [reveal]="reveal()"
               [revealResult]="revealResult()"
               [submitting]="submitting()"
+              (queryChange)="onTypedAnswerChange($event)"
               (submit)="onTextSubmit($event)"
               (nextClicked)="onNextClicked()" />
           }

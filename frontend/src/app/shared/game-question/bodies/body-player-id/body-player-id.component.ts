@@ -76,6 +76,7 @@ import type { CareerEntry, QuestionData, RevealResult } from '../../game-questio
         placeholder="Player name"
         ariaLabel="Player name"
         [submitting]="submitting()"
+        (queryChange)="queryChange.emit($event)"
         (submit)="onSubmit($event)"/>
     } @else if (revealResult(); as r) {
       <app-question-reveal
@@ -98,6 +99,8 @@ export class BodyPlayerIdComponent {
 
   readonly submit = output<string>();
   readonly nextClicked = output<void>();
+  /** Bubbles the live typed value so hosts can auto-submit on timeout. */
+  readonly queryChange = output<string>();
 
   readonly query = signal<string>('');
   readonly career = computed<CareerEntry[]>(() => this.question().career_path ?? []);

@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.93] - 2026-05-17
+
+### Fixed — Solo Ranked + Logo Quiz: typed answers lost to timer race
+
+Reported case: solo ranked question `c9a2034c-…` (`"Which team did Wigan Athletic famously defeat in the 2013 FA Cup Final?"`, `correct_answer: "Manchester City"`) — user typed "Manchester City", DB recorded `correct: false, timed_out: true`. Root cause: when the client-side timer fired at the same moment the user tapped Submit, the timer-expiry handler raced ahead, posting the bare `'TIMEOUT'` sentinel to the server and discarding the typed text. The fuzzy validator was never invoked. Logo Quiz had the same latent bug.
+
+- **Frontend auto-submit on timer expiry (solo + logo-quiz).** `submitTimeout`/`onTimeout` now read the user's typed text from a new `typedAnswer` signal and submit *that* string instead of the bare `'TIMEOUT'` sentinel when the input is non-empty. New `typedAnswerChanged` output on `<app-game-question>` bubbles up from `body-classic`, `body-logo` (existing `queryChange` re-purposed), and `body-player-id` (new `queryChange` output added). `submitTimeout` and logo-quiz `onTimeout` also early-return when a submit is already in flight, so the timer interval firing on the next tick cannot pre-empt the user's submission.
+- **Anon-mode logo quiz validates regardless of timeout flag.** `applyAnonAnswer` in the local-only anon pipeline now fuzzy-matches the user's text even when the timer fired. No anti-cheat surface here (no server, no ELO), so the only question is "did they type the right thing?" — and a near-miss timer race shouldn't say "Wrong!" for a typed-in-time correct answer.
+- **Server grace bumped: solo `+2s → +3s`, logo quiz `MAX_THINK_MS 32s → 33s`.** Mobile cellular RTT jitter (1.2s+) was pushing the server-measured `elapsed` past the prior grace on otherwise-on-time submissions. The new ceiling absorbs the jitter without weakening the anti-cheat enforcement that kicks in well beyond the timer.
+
+**Anti-cheat preserved.** The server still short-circuits the validator when `timed_out=true` (whether claimed by the client within the grace, or force-set by C3 server-side enforcement past the grace). A tampered client that delays submission past the grace still gets `correct=false`. The frontend fix is sufficient because the client *now* sends the real answer string instead of `'TIMEOUT'` — so the legitimate "typed in time, race on the last tick" case is resolved before the request even leaves the device.
+
+No DB migration. No new telemetry fields. Compatible with existing `elo_history` rows (the new code only changes how the *string payload* `answer` is constructed before being posted).
+
 ## [0.10.0.92] - 2026-05-17
 
 ### Fixed — Dead vertical scroll on question screens (2-Player, Solo, Duel, Logo Quiz, Daily)
