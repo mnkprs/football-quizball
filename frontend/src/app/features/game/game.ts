@@ -38,6 +38,7 @@ export class GameComponent implements OnInit, OnDestroy {
   private theme = inject(ThemeService);
 
   showLeaveModal = signal(false);
+  showEndGameModal = signal(false);
 
   ngOnInit(): void {}
 
@@ -54,5 +55,15 @@ export class GameComponent implements OnInit, OnDestroy {
     this.showLeaveModal.set(false);
     // Direct route home — `Location.back()` exits the app entirely on deep-link entry.
     this.router.navigate(['/']);
+  }
+
+  /** Top-right pill — finalize the game now and show final results. */
+  endGame(): void {
+    this.showEndGameModal.set(true);
+  }
+
+  async onEndGameConfirm(): Promise<void> {
+    this.showEndGameModal.set(false);
+    await this.store.endGame();
   }
 }

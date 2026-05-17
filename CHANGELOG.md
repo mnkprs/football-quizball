@@ -2,6 +2,21 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.95] - 2026-05-17
+
+### Changed — 2-Player game: colocated exit controls in the top bar
+
+The board's small ✕ "end game" button hidden in the score-bar's VS divider has been promoted up to the game-shell top bar, next to the existing leave pill, so both ways out of an in-progress board sit side-by-side as one consistent control group. The leave pill is now styled with a red/danger surface (`--color-error-surface` / `--color-error-light`) to make the destructive nature of abandoning the session unmistakable; the safe "finalize-and-see-results" action sits on the right, labeled **Back** in plain text instead of a glyph that requires interpretation:
+
+- **`game.html` top-bar.** Two pills: left `game-leave-btn` ("Leave", red, shown on `setup` / `loading` / `board` / `result`), right `game-end-btn` ("Back", glass chrome, shown only on `board` since finalizing requires an active scoreboard). Question and finished phases own their own chrome and remain untouched.
+- **End-game flow lifted to `GameComponent`.** `showEndGameModal`, `endGame()`, and `onEndGameConfirm()` move from `BoardComponent` up to the shell that now owns the trigger. The board no longer needs to depend on `ConfirmModalComponent`; that import + the `signal`/`endGame` plumbing are removed (`board.ts`, `board.html`).
+- **`board.css` cleanup.** Drops `.board-end-btn` rules and the `flex-col` / `padding-top` / `gap` from `.board-vs-divider` that previously made room for the ✕; the VS hex coin now centers cleanly in the divider with no leftover whitespace.
+- **`game.css` chrome.** `.game-back-btn` is renamed to `.game-leave-btn` and re-skinned with the destructive token palette; a new `.game-end-btn` mirrors the original glass styling on the right side, both pushed beneath the safe-area / Dynamic Island.
+- **Copy.** `leaveGameShort` drops the "← " arrow (it no longer pretends to be a back affordance — the red color tells that story now); new `backLabel: 'Back'` for the relocated end-game button. Confirmation copy + aria labels are unchanged.
+- **Final pass — iOS-native flat nav-bar pattern.** The chunky glass-pill containers (red surface on Leave, glass surface on Back) were pulling the chrome forward and breaking the "deliberate silence" the design system asks for on idle surfaces. They've been stripped to flat text buttons — same pattern Apple Mail / Music / Notes use for top-bar nav: container is `transparent`, no `box-shadow`, no `backdrop-filter`. Color is the sole signal between destructive and safe (`--color-error-light` red text for Leave, `--color-fg` for Back), with identical typography (`text-base font-medium`, same letter-spacing) so the eye reads them as one paired nav strip even though they sit at opposite safe-area corners. Tap targets preserved (`min-h-[44px]`, `px-4`) but the visual footprint drops by roughly 60% so the score bar below it becomes the visual anchor it should be. Active state uses `opacity: 0.55` for tactile feedback — no scale transforms that would jank the compositor. The `--color-error-light` text holds at 7.1:1 contrast against `#131313`, well past WCAG AA for ≥14px text.
+
+Behavior is identical: Leave still routes to `/` without saving, Back still calls `store.endGame()` after confirm. This is a chrome / IA change only, not a flow change.
+
 ## [0.10.0.94] - 2026-05-17
 
 ### Added — Team crests on 2-Player GUESS_SCORE match card

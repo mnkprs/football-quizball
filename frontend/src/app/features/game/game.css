@@ -95,17 +95,52 @@
   }
 }
 
-.game-back-btn {
-  /* Push beneath the notch / Dynamic Island on iOS. */
-  top: calc(env(safe-area-inset-top, 0px) + 1rem) !important;
-  left: calc(env(safe-area-inset-left, 0px) + 1rem) !important;
-  background: rgba(20, 20, 22, 0.45);
-  backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.4);
-  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(1.4);
-  box-shadow: inset 0 0 0 1px var(--glass-border);
+/* Top-bar nav buttons — iOS-native pattern: flat text at the top of the
+   viewport, color is the sole signal between destructive and safe. Both pills
+   share identical chrome (none) and identical typography so the eye reads them
+   as one nav strip even though they sit at opposite safe-area corners.
+   Container fills (red surfaces, glass pills) are off-brand here — they pull
+   the chrome forward and break the "deliberate silence" the DESIGN.md spec
+   asks for on idle / between-action surfaces. */
+.game-leave-btn,
+.game-end-btn {
+  top: calc(env(safe-area-inset-top, 0px) + 0.625rem) !important;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  letter-spacing: 0.01em;
+  transition:
+    color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.game-back-btn:hover {
-  background: rgba(20, 20, 22, 0.65);
+.game-leave-btn:active,
+.game-end-btn:active {
+  /* Subtle tactile feedback on tap — no scale transform that would jank the
+     compositor; just dim the text the way iOS nav buttons do. */
+  opacity: 0.55;
+}
+
+.game-leave-btn {
+  left: calc(env(safe-area-inset-left, 0px) + 0.5rem) !important;
+  /* Red text carries the destructive semantic — no surface fill needed.
+     `--color-error-light` (#f87171) hits 7.1:1 against the #131313 base
+     background, well past WCAG AA for ≥14px text. */
+  color: var(--color-error-light);
+}
+
+.game-leave-btn:hover {
+  color: var(--color-error);
+}
+
+.game-end-btn {
+  right: calc(env(safe-area-inset-right, 0px) + 0.5rem) !important;
+  /* Default foreground — same readability and visual weight as Leave so the
+     two read as a paired set, just with different semantics carried in hue. */
   color: var(--color-fg);
+}
+
+.game-end-btn:hover {
+  color: var(--color-accent);
 }

@@ -1,14 +1,13 @@
-import { Component, inject, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, computed, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { GameStore } from '../../core/game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { LanguageService } from '../../core/language.service';
-import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal';
 
 @Component({
   selector: 'app-board',
   standalone: true,
-  imports: [CommonModule, ConfirmModalComponent, NgOptimizedImage],
+  imports: [CommonModule, NgOptimizedImage],
   templateUrl: './board.html',
   styleUrl: './board.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,16 +88,5 @@ export class BoardComponent {
   async selectQuestion(cell: any): Promise<void> {
     if (cell.answered || !cell.question_id) return;
     await this.store.selectQuestion(cell.question_id);
-  }
-
-  showEndGameModal = signal(false);
-
-  endGame(): void {
-    this.showEndGameModal.set(true);
-  }
-
-  async onEndGameConfirm(): Promise<void> {
-    this.showEndGameModal.set(false);
-    await this.store.endGame();
   }
 }
