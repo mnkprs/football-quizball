@@ -1,30 +1,27 @@
 <div
-  class="game-shell relative min-h-screen max-w-md mx-auto flex flex-col pt-safe pb-safe"
+  class="game-shell relative min-h-full max-w-md mx-auto flex flex-col"
   [class.game-shell--question]="store.phase() === 'question'"
 >
-  <!-- Top-bar controls — colocated exit affordances.
-       LEAVE (left, red/danger) abandons the session and returns home WITHOUT saving.
-       BACK (right) finalizes the in-progress board and routes to final results.
-       Both hidden during 'question' (chrome owns its own ✕) and 'finished' (results
-       screen has its own back-to-home CTA). BACK only shows on the board itself,
-       since finalizing requires an active board to score. -->
+  <!-- Top-bar controls — colocated exit affordances on the BOARD only.
+       The lobby (setup) has its own bottom-nav for navigation; loading/result/question/
+       finished each own their own chrome. LEAVE (left, red/danger) calls leaveGame()
+       to abandon and route home WITHOUT saving. BACK (right) calls endGame() to
+       finalize the in-progress board and show final results. -->
   @if (store.phase() === 'board') {
     <button
       (click)="leaveGame()"
+      class="game-leave-btn absolute z-20 inline-flex items-center justify-center min-h-[44px] px-4 py-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-error rounded-md text-base font-medium"
+      [attr.aria-label]="lang.t().leaveGameLabel"
+    >
+      {{ lang.t().leaveGameShort }}
+    </button>
+    <button
+      (click)="endGame()"
       class="game-end-btn absolute z-20 inline-flex items-center justify-center min-h-[44px] px-4 py-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent rounded-md text-base font-medium"
       [attr.aria-label]="lang.t().endGameLabel"
       [title]="lang.t().endGameLabel"
     >
       {{ lang.t().backLabel }}
-    </button>
-  }
-  @if (store.phase() === 'setup' || store.phase() === 'loading' || store.phase() === 'board' || store.phase() === 'result') {
-    <button
-      (click)="endGame()"
-      class="game-leave-btn absolute z-20 inline-flex items-center justify-center min-h-[44px] px-4 py-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-error rounded-md text-base font-medium"
-      [attr.aria-label]="lang.t().leaveGameLabel"
-    >
-      {{ lang.t().leaveGameShort }}
     </button>
   }
 

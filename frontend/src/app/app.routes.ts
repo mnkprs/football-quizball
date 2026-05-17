@@ -29,13 +29,13 @@ const fullRoutes: Routes = [
       // Online 1v1 lobby lives inside the shell so it gets the top-nav + bottom-nav chrome
       // (matches duel/battle-royale lobbies). The actual play route sits outside the shell.
       { path: 'online-game', loadComponent: () => import('./features/online-game/online-lobby').then(m => m.OnlineLobbyComponent) },
+      // /game lives INSIDE the shell so the 2-player lobby (setup phase) keeps the bottom-nav
+      // for cross-mode navigation. game.ts uses ShellUiService.hideBottomNav to hide the nav
+      // once the player kicks off into loading/board/etc. The component drops its own
+      // pt-safe/pb-safe — shell-main owns those insets when top-nav is hidden.
+      { path: 'game', loadComponent: () => import('./features/game/game').then(m => m.GameComponent) },
     ],
   },
-  // /game sits OUTSIDE the shell — every phase owns its own chrome (setup heading,
-  // board score-bar, question chrome, results). The shell top-nav was never visible
-  // here, and the shell's safe-area-inset-top was double-counting against the
-  // component's own `pt-safe`.
-  { path: 'game', loadComponent: () => import('./features/game/game').then(m => m.GameComponent) },
   // /notifications sits OUTSIDE the shell — its <app-lobby-header> already owns
   // safe-area-inset-top. The shell wrapped it and double-padded the notch.
   { path: 'notifications', canActivate: [authGuard], loadComponent: () => import('./features/notifications/notifications').then(m => m.NotificationsComponent) },
