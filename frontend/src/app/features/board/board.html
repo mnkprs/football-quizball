@@ -49,14 +49,9 @@
       </div>
     </div>
 
-    <!-- VS divider -->
+    <!-- VS divider — end-game control now lives in the game shell's top bar. -->
     <div class="board-vs-divider flex flex-col items-center justify-center">
       <span class="board-vs">VS</span>
-      <button (click)="endGame()" class="board-end-btn mt-2 p-3 min-h-[44px] min-w-[44px] flex items-center justify-center transition pressable" [attr.aria-label]="lang.t().endGameLabel" [title]="lang.t().endGameLabel">
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-        </svg>
-      </button>
     </div>
 
     <!-- Player 2 Score Card -->
@@ -140,13 +135,4 @@
     }
   </div>
 
-  @if (showEndGameModal()) {
-    <app-confirm-modal
-      [message]="lang.t().endGameConfirm"
-      [confirmLabel]="lang.t().endGameLabel"
-      [cancelLabel]="lang.t().cancel"
-      (confirm)="onEndGameConfirm()"
-      (cancel)="showEndGameModal.set(false)"
-    />
-  }
 </div>
