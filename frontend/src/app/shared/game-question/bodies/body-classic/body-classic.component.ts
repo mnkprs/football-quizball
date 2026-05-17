@@ -37,6 +37,7 @@ import type { QuestionData, RevealResult } from '../../game-question.types';
         placeholder="Type your answer"
         ariaLabel="Your answer"
         [submitting]="submitting()"
+        (queryChange)="queryChange.emit($event)"
         (submit)="onTextSubmit($event)"/>
     } @else if (revealResult(); as r) {
       <app-question-reveal
@@ -59,6 +60,8 @@ export class BodyClassicComponent {
 
   readonly submit = output<string>();
   readonly nextClicked = output<void>();
+  /** Bubbles the live typed value so hosts can auto-submit on timeout. */
+  readonly queryChange = output<string>();
 
   readonly answerText = signal<string>('');
 

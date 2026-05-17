@@ -184,6 +184,13 @@ export class GameQuestionComponent {
   reportClicked = output<void>();
   /** ✕/← button on the new chrome — host can show a confirm dialog or pop. */
   closeClicked = output<void>();
+  /**
+   * Live typed-answer value bubbled from body-classic / body-logo /
+   * body-player-id text inputs. Hosts use this to auto-submit the typed
+   * text when the timer expires, instead of discarding it with a bare
+   * `'TIMEOUT'` sentinel.
+   */
+  typedAnswerChanged = output<string>();
 
   // ─── LOCAL STATE ──────────────────────────────────────────────
   // Body components own their own input state; the shell only tracks
@@ -336,6 +343,12 @@ export class GameQuestionComponent {
   onLogoSearchInput(value: string): void {
     this.logoSearchQuery.set(value);
     this.logoDropdownOpen.set(value.trim().length >= 2);
+    this.typedAnswerChanged.emit(value);
+  }
+
+  /** body-{classic, player-id}'s `(queryChange)` — bubbles typed value only. */
+  onTypedAnswerChange(value: string): void {
+    this.typedAnswerChanged.emit(value);
   }
 
   onNextClicked(): void {

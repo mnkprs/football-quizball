@@ -91,6 +91,7 @@
       (answerSubmitted)="submitAnswer($event)"
       (optionSelected)="submitAnswer($event)"
       (holAnswered)="submitAnswer($event)"
+      (typedAnswerChanged)="onTypedAnswerChanged($event)"
       (reportClicked)="reportQuestion()"
       (nextClicked)="nextQuestion()"
       (closeClicked)="endSession()"

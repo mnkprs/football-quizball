@@ -262,6 +262,7 @@
           [revealResult]="revealResultData()"
           [teamNames]="teamNames()"
           (answerSubmitted)="submitAnswer($event)"
+          (typedAnswerChanged)="onTypedAnswerChanged($event)"
           (reportClicked)="reportQuestion()"
           (nextClicked)="nextQuestion()"
           (closeClicked)="endSession()"
