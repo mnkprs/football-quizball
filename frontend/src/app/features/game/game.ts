@@ -1,10 +1,11 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectionStrategy, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, OnDestroy, ChangeDetectionStrategy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { GameStore } from '../../core/game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { LanguageService } from '../../core/language.service';
 import { ThemeService } from '../../core/theme.service';
+import { ShellUiService } from '../../core/shell-ui.service';
 import { ConfirmModalComponent } from '../../shared/confirm-modal/confirm-modal';
 import { SetupComponent } from '../setup/setup';
 import { LoadingComponent } from '../setup/loading';
@@ -36,13 +37,22 @@ export class GameComponent implements OnInit, OnDestroy {
   lang = inject(LanguageService);
   private router = inject(Router);
   private theme = inject(ThemeService);
+  private shellUi = inject(ShellUiService);
 
   showLeaveModal = signal(false);
   showEndGameModal = signal(false);
 
+  // Bottom-nav stays visible on the lobby (setup) so players can navigate
+  // between modes without abandoning the form; hidden once they kick off so
+  // the board, question, and results phases own the full safe-area.
+  private readonly bottomNavEffect = effect(() => {
+    this.shellUi.hideBottomNav.set(this.store.phase() !== 'setup');
+  });
+
   ngOnInit(): void {}
 
   ngOnDestroy(): void {
+    this.shellUi.hideBottomNav.set(false);
     this.theme.resetToDark();
   }
 

@@ -2,6 +2,19 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.96] - 2026-05-17
+
+### Fixed — 2-Player lobby bottom-nav restored + Leave/Back pill correctness
+
+The 2-player game lobby (`app-setup`) lost its bottom-nav on May 12 when `/game` was lifted out of the shell to fix a notch double-padding bug. Players naming themselves and picking a kick-off no longer had a way to jump back to Today, Home, Pro, or Leaderboard without abandoning the form. Today's earlier top-bar refactor (v0.10.0.95) also shipped with **swapped click handlers**: the red "Leave" pill was calling `endGame()` (finalize → results) and the safe "Back" pill was calling `leaveGame()` (abandon → home), so the labels, colors, and confirm-modal copy all disagreed with the actual behavior. Both fixed in one branch:
+
+- **`app.routes.ts`.** `/game` moves back inside `shell.children` alongside `/online-game`. The lobby now renders inside the shell again so the bottom-nav strip is present on `setup`. The notch isn't double-padded because `.game-shell` drops its own `pt-safe pb-safe` — `shell-main` already adds `env(safe-area-inset-top)` when the top-nav is hidden, and `--bottom-nav-reserve` for the nav strip. `min-h-screen` → `min-h-full` for the same reason: the shell sizes the scroll container, the game just fills it.
+- **`game.ts`.** Injects `ShellUiService` and registers an `effect()` that sets `hideBottomNav` to `true` for every phase except `setup` — so the bottom-nav stays visible on the lobby and disappears the instant the player kicks off into loading / board / question / result / finished. `ngOnDestroy` resets `hideBottomNav` to `false` so routes navigated to after the game don't inherit a leaked hidden state.
+- **`game.html` click-handler swap (v0.10.0.95 regression).** `.game-leave-btn` (red, left, "Leave") now calls `leaveGame()` and fires the `showLeaveModal` ("Walk off the pitch?" → routes home without saving). `.game-end-btn` (default fg, right, "Back") now calls `endGame()` and fires the `showEndGameModal` ("End the game now and see final scores?" → `store.endGame()` → finalize and route to results). Labels, colors, aria-labels, and confirm-modal copy now all describe the same behavior.
+- **`game.html` phase-gating.** Both top-bar pills are now gated to `phase === 'board'` only. Showing the red destructive "Leave" pill on the `setup` lobby was nonsensical (there's no in-progress match to abandon yet — bottom-nav handles navigation now) and showing it on `loading` / `result` between rounds was redundant chrome. Question and finished phases continue to own their own exit affordances.
+
+Behavior: lobby gets bottom-nav back; pills behave exactly as their colors and labels promise; no other phases affected.
+
 ## [0.10.0.95] - 2026-05-17
 
 ### Changed — 2-Player game: colocated exit controls in the top bar
