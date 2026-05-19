@@ -2,6 +2,16 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.1.1] - 2026-05-20
+
+### Test — Characterization tests for username moderation, answer-type modifier cache, and difficulty scorer
+
+Backfills targeted Jest characterization tests for three previously under-tested pieces of core logic. No application code is modified — each spec was written, run, and adjusted to match the implementation when assertions and reality disagreed. 115 new tests, all green. Pre-existing `duel.reservation.spec.ts` failures on `main` are unrelated and out of scope.
+
+- **`backend/src/profile/username-moderation.spec.ts`** (67 tests, new). Pins the live behavior of `rejectUsername` — reserved-prefix regexes (`^admin/i`, `^moderator/i`) match at the start only so `superadmin` passes while `adminfan` blocks; exact-match patterns (`^help$`, `^root$`) do not partial-match so `helper` and `rooted` pass; the brand-impersonation regex `^stepove?r?(_?team)?$` accepts `stepov`/`stepovr`/`stepover_team` and rejects `stepoverfan`; leetspeak normalization handles only `0/1/3/4/5/7` (digits `2/6/8/9` are stripped, not substituted) so `n4z1`/`h1tler`/`p3do` resolve to deny terms; trim applies to outer whitespace only; reserved-prefix precedes the deny-term sweep when both could match.
+- **`backend/src/questions/answer-type-modifier.service.spec.ts`** (19 tests, new). Pins the cache+state behavior of `AnswerTypeModifierService`: `getModifier` returns `0` before `onModuleInit`; category-specific rows (`category:key`) win over global rows (`key`); fallback to global when the category-specific row is absent; lookups are normalized (lowercase + trim); `ensureAnswerType` short-circuits when the cache already has the key; cache refreshes after a successful upsert and after a unique-violation (`23505`) race; generic insert errors are swallowed (logged, no throw); empty/whitespace keys never touch Supabase.
+- **`backend/src/questions/difficulty-scorer.characterization.spec.ts`** (29 tests, new). Complements the existing modern-era-floor spec by pinning the surface that wasn't covered: `CATEGORY_FIXED_DIFFICULTY` (PLAYER_ID/HIGHER_OR_LOWER → MEDIUM, TOP_5 → HARD) overrides raw score and bypasses rejection; GUESS_SCORE fame-floor rejection (`fame_score < 4`); obscure-league rejection (tier ≥ 4 AND fame ≤ 3); rejected results return `difficulty: 'HARD'`, `points: 3`, `raw: 1` (not the EASY/0/0 a naive reader assumes); raw score monotonic in `fame_score` (lower fame → higher raw); robustness for `null`/whitespace competition (maps to "Unknown" → default tier 3 → **not** auto-rejected); `allowedDifficulties` expansion. Test data is self-anchored via `LEAGUE_FAMILIARITY_TIERS` guard tests so a future rebalance in `league.config.ts` surfaces drift instead of letting the rejection tests silently no-op.
+
 ## [0.10.1.0] - 2026-05-20
 
 ### Chore — Baseline test framework (Vitest FE, Jest BE, shared helpers, CI gate)
