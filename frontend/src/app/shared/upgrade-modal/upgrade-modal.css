@@ -231,6 +231,16 @@
   color: var(--color-accent-light);
 }
 
+/* Launch-offer variant — gold/pro palette so it reads as scarcity, not
+   informational. Paired with the struck-through anchor price for an obvious
+   "was X, now Y" frame. */
+.plan__badge--launch {
+  background: color-mix(in srgb, var(--color-pro) 22%, transparent);
+  color: var(--color-pro);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-pro) 35%, transparent),
+              0 0 12px color-mix(in srgb, var(--color-pro) 28%, transparent);
+}
+
 .plan__sub {
   font-size: 12.5px;
   color: var(--color-muted-foreground);
@@ -250,6 +260,27 @@
   color: var(--color-foreground);
   letter-spacing: -0.01em;
   line-height: 1;
+}
+
+/* Struck-through anchor price shown to the left of the live price during
+   the launch window. Smaller and dimmer so the live price wins the eye. */
+.plan__price-was {
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--color-muted-foreground);
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  margin-right: 6px;
+  align-self: center;
+}
+
+.plan__price-block {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0;
 }
 
 .plan__period {

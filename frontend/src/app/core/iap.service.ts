@@ -25,11 +25,20 @@ export interface IAPProduct {
   type: 'subscription' | 'non-consumable';
 }
 
-// TODO(pricing): Bump baseline lifetime to $19.99 with a $14.99 limited-time
-// "launch offer" promo for the first ~30 days post-launch. Currently $14.99
-// in ASC + Play Console — update both stores before submission and add
-// countdown messaging in the upgrade modal.
-const PRODUCT_LIFETIME = 'stepovr_pro_lifetime';
+// Pricing — launch offer $4.99 (Tier 5), anchored against a $9.99 baseline
+// (-50% "Launch Offer"). Apple does NOT support Introductory Offers on
+// non-consumables, so the discount is presented in the UI only; the
+// store-side price tier IS $4.99 for the launch window. After the window
+// closes, bump the ASC + Play Console tier to $9.99 and remove the
+// "Launch Offer" badge from the modal. Anchor string is hardcoded in
+// upgrade-modal.ts (see `anchorPrice`); the live price is read from the
+// native store via `pricing?.price`.
+// Note: the original `stepovr_pro_lifetime` SKU was deleted in ASC and Play
+// during the launch-pricing reset. Apple/Google product IDs are permanent
+// at the team/account level even after deletion, so the launch product
+// ships under a v2 suffix. Do NOT rename this back — the v1 ID can never
+// be reused for this team.
+const PRODUCT_LIFETIME = 'stepovr_pro_lifetime_v2';
 
 // Set of IAP product IDs we actually validate server-side. Anything outside
 // this set (Apple's bundle-level "application" receipt, unregistered SKUs)
@@ -315,8 +324,8 @@ export class IapService {
         id: PRODUCT_LIFETIME,
         title: lifetime.title || 'STEPOVR Pro Lifetime',
         description: lifetime.description || 'One-time purchase',
-        price: pricing?.price || '$14.99',
-        priceMicros: pricing?.priceMicros || 14990000,
+        price: pricing?.price || '$4.99',
+        priceMicros: pricing?.priceMicros || 4990000,
         currency: pricing?.currency || 'USD',
         type: 'non-consumable',
       });

@@ -2,6 +2,20 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [0.10.0.97] - 2026-05-17
+
+### Changed — Launch-offer pricing: $4.99 (was $9.99, -50%)
+
+Pro Lifetime drops from $14.99 to a **$4.99 launch offer**, anchored against a **$9.99 baseline** so the modal can frame it as "-50% LAUNCH" without violating Apple's price-honesty rules (we commit to raising to $9.99 once the launch window closes). Apple non-consumables don't support Introductory Offers — that mechanism is auto-renewable-subscription-only — so the discount narrative lives entirely in the UI; the actual ASC + Play tier price IS $4.99 for the launch window.
+
+- **`upgrade-modal.html` + `upgrade-modal.ts`.** New `anchorPrice = '$9.99'`, `launchOfferActive = true`, and `launchBadgeLabel = '-50% LAUNCH'` fields on the component drive a gated render: when the offer is active, the plan row shows a struck-through `$9.99` next to the live `$4.99`, the `BEST VALUE` badge is replaced with a gold `-50% LAUNCH` chip (uses `--color-pro` with a soft glow so it reads as scarcity, not informational), the sub-line becomes `Launch offer · one-time · keep forever`, and the CTA reads `Claim Launch Offer — $4.99` instead of plain `Continue — $X`. The price comparison and badge are wrapped in a single `aria-label` so screen readers hear "Lifetime launch offer, $4.99, 50 percent off $9.99" as one continuous statement rather than three disconnected tokens.
+- **`upgrade-modal.css`.** New `.plan__badge--launch` (gold palette + soft `box-shadow` glow) and `.plan__price-was` (smaller, dimmer, line-through with `text-decoration-thickness: 1.5px`). The `.plan__price-block` flips from column/flex-end to row/baseline so the anchor sits inline-left of the live price — the eye reads `$̶9̶.̶9̶9̶ $4.99` left to right as "was → now" without needing arrows or copy.
+- **`iap.service.ts`.** Fallback price string in `refreshProducts()` drops from `$14.99` / `14990000` micros to `$4.99` / `4990000` so browser dev mode and the no-IAP-plugin path show the launch price. Replaced the stale `TODO(pricing)` block with a current operating note documenting the launch → $9.99 cutover plan and pointing future maintainers at the `launchOfferActive` flag.
+- **Product ID migration to `stepovr_pro_lifetime_v2`.** The original `stepovr_pro_lifetime` SKU was deleted in App Store Connect during the pricing reset; Apple/Google product IDs are permanent at the team level even after deletion, so the launch product ships under a `_v2` suffix. Updated in `iap.service.ts` (`PRODUCT_LIFETIME`), `upgrade-modal.ts` (product lookup), and `iap-validation.service.ts` (both `APPLE_LIFETIME_PRODUCT` and `GOOGLE_LIFETIME_PRODUCT` — kept aligned across platforms). Any users on a prior build will continue to see "Pro" once their receipts validate against the legacy v1 row in `subscriptions` (already stored server-side); only new purchases route through v2. No DB migration needed.
+- **Operating procedure for ending the launch.** When the window closes: flip `launchOfferActive = false` in `upgrade-modal.ts`, raise the IAP tier to $9.99 USD in **App Store Connect** (In-App Purchase → `stepovr_pro_lifetime_v2` → Pricing → Tier 10) and **Google Play Console** (Monetize → In-app products → `stepovr_pro_lifetime_v2` → Manage prices → $9.99 default template), bump VERSION + ship. Re-align the hardcoded `'$4.99'` fallback in `iap.service.ts` to `'$9.99'` in the same release so dev mode reflects the new baseline.
+
+Behavior change: paywall conversion will skew higher (lower price + visible discount), but per-convert revenue drops ~67% vs. $14.99 — net depends on volume × elasticity. Track `paywall_purchase_completed` rate against the prior baseline to validate.
+
 ## [0.10.0.96] - 2026-05-17
 
 ### Fixed — 2-Player lobby bottom-nav restored + Leave/Back pill correctness

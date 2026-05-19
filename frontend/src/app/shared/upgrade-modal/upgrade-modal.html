@@ -52,23 +52,42 @@
             }
           </ul>
 
-          <!-- Lifetime — single one-time purchase. Monthly subscription was
-               removed pre-launch (see VERSION 0.10.0.66 / CHANGELOG).
-               TODO(pricing): bump to $19.99 baseline + $14.99 launch promo. -->
+          <!-- Lifetime — single one-time purchase. Apple non-consumables
+               don't support Intro Offers, so the launch discount is
+               presented in the UI only; the actual ASC + Play tier IS $4.99
+               for the launch window, with $9.99 hardcoded as the anchor.
+               When the window ends, flip `launchOfferActive` to false in
+               upgrade-modal.ts and raise the store tier to $9.99. -->
           <div class="plans" aria-label="Lifetime plan">
-            <div class="plan plan--selected plan--solo" aria-label="Lifetime, one-time purchase, keep forever">
+            <div class="plan plan--selected plan--solo"
+                 [attr.aria-label]="launchOfferActive
+                   ? ('Lifetime launch offer, ' + selectedPrice + ', 50 percent off ' + anchorPrice)
+                   : 'Lifetime, one-time purchase, keep forever'">
               <span class="plan__main">
                 <span class="plan__title-row">
                   <span class="plan__title">Lifetime</span>
-                  <span class="plan__badge">BEST VALUE</span>
+                  @if (launchOfferActive) {
+                    <span class="plan__badge plan__badge--launch">{{ launchBadgeLabel }}</span>
+                  } @else {
+                    <span class="plan__badge">BEST VALUE</span>
+                  }
                 </span>
-                <span class="plan__sub">One-time · keep forever</span>
+                <span class="plan__sub">
+                  @if (launchOfferActive) {
+                    Launch offer · one-time · keep forever
+                  } @else {
+                    One-time · keep forever
+                  }
+                </span>
               </span>
               @if (state() === 'loading') {
                 <span class="plan__price-skeleton"></span>
               } @else {
                 <span class="plan__price-block">
-                  <span class="plan__price">{{ lifetimeProduct()?.price ?? '$14.99' }}</span>
+                  @if (launchOfferActive) {
+                    <span class="plan__price-was" aria-hidden="true">{{ anchorPrice }}</span>
+                  }
+                  <span class="plan__price">{{ lifetimeProduct()?.price ?? '$4.99' }}</span>
                 </span>
               }
             </div>
