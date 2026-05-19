@@ -242,7 +242,15 @@ describe('DuelService — reservation system', () => {
 
       await service.abandonGame('host', 'g1');
 
-      expect(finalizeSpy).toHaveBeenCalledWith(row, row.scores, 'guest', 'abandon');
+      // Implementation spreads the row and tags it with abandoned_by before
+      // calling finalizeDuelGame (duel.service.ts:1023). Match on that shape
+      // rather than the pre-mutation reference.
+      expect(finalizeSpy).toHaveBeenCalledWith(
+        { ...row, abandoned_by: 'host' },
+        row.scores,
+        'guest',
+        'abandon',
+      );
       expect(updateChain.update).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'abandoned' }),
       );
@@ -261,7 +269,12 @@ describe('DuelService — reservation system', () => {
 
       await service.abandonGame('guest', 'g1');
 
-      expect(finalizeSpy).toHaveBeenCalledWith(row, row.scores, 'host', 'abandon');
+      expect(finalizeSpy).toHaveBeenCalledWith(
+        { ...row, abandoned_by: 'guest' },
+        row.scores,
+        'host',
+        'abandon',
+      );
     });
 
     it('does NOT finalize when waiting state has no guest (queue cleanup, no winner)', async () => {
