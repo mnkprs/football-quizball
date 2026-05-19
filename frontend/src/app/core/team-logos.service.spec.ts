@@ -15,11 +15,11 @@ import { LogoQuizApiService, TeamLogoEntry } from './logo-quiz-api.service';
  *    falls back to the placeholder instead of breaking.
  */
 describe('TeamLogosService', () => {
-  let api: jasmine.SpyObj<LogoQuizApiService>;
+  type LogoQuizApiSpy = { getTeamLogos: ReturnType<typeof vi.fn> };
+  let api: LogoQuizApiSpy;
 
   const setup = (response: ReturnType<LogoQuizApiService['getTeamLogos']>) => {
-    api = jasmine.createSpyObj<LogoQuizApiService>('LogoQuizApiService', ['getTeamLogos']);
-    api.getTeamLogos.and.returnValue(response);
+    api = { getTeamLogos: vi.fn().mockReturnValue(response) };
 
     TestBed.configureTestingModule({
       providers: [
