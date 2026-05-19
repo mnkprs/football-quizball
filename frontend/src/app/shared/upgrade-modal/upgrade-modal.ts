@@ -40,7 +40,7 @@ export class UpgradeModalComponent implements OnInit {
         await this.iap.initialize();
       }
       const products = this.iap.getProducts();
-      this.lifetimeProduct.set(products.find(p => p.id === 'stepovr_pro_lifetime') ?? null);
+      this.lifetimeProduct.set(products.find(p => p.id === 'stepovr_pro_lifetime_v2') ?? null);
       this.state.set('idle');
     } catch {
       // Fallback — show hardcoded prices
@@ -50,12 +50,25 @@ export class UpgradeModalComponent implements OnInit {
   }
 
   get selectedPrice(): string {
-    return this.lifetimeProduct()?.price ?? '$14.99';
+    return this.lifetimeProduct()?.price ?? '$4.99';
   }
 
+  /**
+   * Anchor (was-)price displayed crossed out next to the live price during the
+   * launch window. Hardcoded — Apple's non-consumable IAP API has no
+   * "introductory price" field, so the discount narrative lives in the UI.
+   * When the launch window ends, raise the ASC + Play tier to $9.99 and set
+   * `LAUNCH_OFFER_ACTIVE = false` to drop the anchor + badge.
+   */
+  readonly anchorPrice = '$9.99';
+  readonly launchOfferActive = true;
+  readonly launchBadgeLabel = '-50% LAUNCH';
+
   get selectedCtaLabel(): string {
-    const price = this.lifetimeProduct()?.price ?? '$14.99';
-    return `Continue — ${price}`;
+    const price = this.lifetimeProduct()?.price ?? '$4.99';
+    return this.launchOfferActive
+      ? `Claim Launch Offer — ${price}`
+      : `Continue — ${price}`;
   }
 
   async subscribe(): Promise<void> {

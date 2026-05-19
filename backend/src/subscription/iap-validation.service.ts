@@ -19,14 +19,16 @@ export interface IapValidationResult {
 }
 
 // TODO(subscription-refinement): Remove 'stepovr_pro_yearly' once all existing yearly subscriptions have fully lapsed.
-// Apple product IDs
+// Apple product IDs. Lifetime SKU moved to `_v2` after the original was
+// deleted in ASC during the launch-pricing reset — Apple product IDs are
+// permanent at the team level, so the v1 ID can never be reused.
 const APPLE_SUBSCRIPTION_PRODUCTS = ['stepovr_pro_monthly', 'stepovr_pro_yearly'];
-const APPLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime';
+const APPLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 
 // TODO(subscription-refinement): Remove 'stepovr_pro_yearly' once all existing yearly subscriptions have fully lapsed.
-// Google product IDs (same naming)
+// Google product IDs (kept aligned with Apple for cross-platform consistency).
 const GOOGLE_SUBSCRIPTION_PRODUCTS = ['stepovr_pro_monthly', 'stepovr_pro_yearly'];
-const GOOGLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime';
+const GOOGLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 
 @Injectable()
 export class IapValidationService {
