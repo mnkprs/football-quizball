@@ -8,18 +8,21 @@ import { NewsApiService, NewsMetadata } from './news-api.service';
 import { DailyApiService, DailyMetadata } from './daily-api.service';
 
 describe('NotificationsApiService — frontend-synthesized notification timestamps', () => {
+  type NewsApiSpy = { getMetadata: ReturnType<typeof vi.fn> };
+  type DailyApiSpy = { getMetadata: ReturnType<typeof vi.fn> };
+
   let service: NotificationsApiService;
-  let newsApi: jasmine.SpyObj<NewsApiService>;
-  let dailyApi: jasmine.SpyObj<DailyApiService>;
+  let newsApi: NewsApiSpy;
+  let dailyApi: DailyApiSpy;
 
   beforeEach(() => {
-    const newsSpy = jasmine.createSpyObj<NewsApiService>('NewsApiService', ['getMetadata']);
-    const dailySpy = jasmine.createSpyObj<DailyApiService>('DailyApiService', ['getMetadata']);
+    const newsSpy: NewsApiSpy = { getMetadata: vi.fn() };
+    const dailySpy: DailyApiSpy = { getMetadata: vi.fn() };
     const authStub: Partial<AuthService> = { accessToken: signal<string | null>(null) };
     // Stub HttpClient so the backend notifications path resolves to [] instead of hanging.
     const httpStub: Partial<HttpClient> = {
-      get: jasmine.createSpy('get').and.returnValue(of([])),
-      patch: jasmine.createSpy('patch').and.returnValue(of(null)),
+      get: vi.fn().mockReturnValue(of([])),
+      patch: vi.fn().mockReturnValue(of(null)),
     };
 
     TestBed.configureTestingModule({
@@ -33,11 +36,11 @@ describe('NotificationsApiService — frontend-synthesized notification timestam
     });
 
     service = TestBed.inject(NotificationsApiService);
-    newsApi = TestBed.inject(NewsApiService) as jasmine.SpyObj<NewsApiService>;
-    dailyApi = TestBed.inject(DailyApiService) as jasmine.SpyObj<DailyApiService>;
+    newsApi = TestBed.inject(NewsApiService) as unknown as NewsApiSpy;
+    dailyApi = TestBed.inject(DailyApiService) as unknown as DailyApiSpy;
 
     // Daily metadata returns 0 by default so these tests focus on the news path.
-    dailyApi.getMetadata.and.returnValue(of<DailyMetadata>({ count: 0, resetsAt: '', publishedAt: null, headline: null }));
+    dailyApi.getMetadata.mockReturnValue(of<DailyMetadata>({ count: 0, resetsAt: '', publishedAt: null, headline: null }));
   });
 
   it('uses round_created_at as the news notification createdAt (happy path)', async () => {
@@ -51,7 +54,7 @@ describe('NotificationsApiService — frontend-synthesized notification timestam
       streak: 0,
       max_streak: 0,
     };
-    newsApi.getMetadata.and.returnValue(of(meta));
+    newsApi.getMetadata.mockReturnValue(of(meta));
 
     const all = await service.fetchNotifications();
     const news = all.find((n) => n.type === 'new_news_round');
@@ -71,7 +74,7 @@ describe('NotificationsApiService — frontend-synthesized notification timestam
       streak: 0,
       max_streak: 0,
     };
-    newsApi.getMetadata.and.returnValue(of(meta));
+    newsApi.getMetadata.mockReturnValue(of(meta));
 
     const all = await service.fetchNotifications();
     const news = all.find((n) => n.type === 'new_news_round');
