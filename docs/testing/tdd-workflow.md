@@ -247,50 +247,6 @@ TDD is the default, but not every file needs a unit test:
 
 ---
 
-## Reading the codecov patch report on a PR
-
-When codecov comments on your PR:
-
-```
-Coverage Report
-Patch Coverage: 65%
-⚠️ Patch coverage is below target of 70%
-```
-
-**Patch coverage** = % of **new lines** your PR introduced that are covered by tests. It's measured only on the lines you added or changed.
-
-**How to respond:**
-
-1. **Identify the uncovered lines** — codecov shows them in red on the PR diff.
-2. **Decide if they need a test:**
-   - Unhappy paths, error conditions, edge cases → **add a test**.
-   - NestJS `@Module` decorators, route definitions → **no test needed** (framework code).
-   - Type guards that narrow to a single type → **no test needed** (TypeScript ensures it).
-   - Empty `catch` blocks or unreachable code → **remove the code** or add a test.
-
-3. **If you add the test, re-push.** Codecov re-runs automatically on the next commit.
-
-**Example:**
-```typescript
-// Your new code:
-if (user.isPro) {  // ← new line, covered ✓
-  return await supabase.fetchProFeatures();  // ← new line, covered ✓
-} else {
-  throw new Error('Not a pro user');  // ← new line, NOT covered ✗
-}
-```
-Add a test:
-```typescript
-it('throws when user is not pro', async () => {
-  expect(() => service.getProFeatures(regularUser))
-    .rejects.toThrow('Not a pro user');
-});
-```
-
-**Bypass:** If your PR is a production hotfix and adding tests would delay shipping, add the `hotfix` label to skip the patch gate. Use sparingly — tests catch regressions.
-
----
-
 ## Per-slice threshold ratcheting
 
 Coverage thresholds live in `backend/jest.config.ts` under `coverageThreshold`. The repo currently has **global thresholds at 0** — that's intentional. As we backfill tests, we raise per-directory thresholds to lock in progress.
@@ -331,7 +287,7 @@ Coverage thresholds live in `backend/jest.config.ts` under `coverageThreshold`. 
    },
    ```
 4. **Commit this change** in a separate PR with no other code changes (makes the intent clear).
-5. **New PRs touching `src/auth/` must keep coverage ≥ those thresholds.** Codecov will block PRs that drop below.
+5. **New PRs touching `src/auth/` must keep coverage ≥ those thresholds.** Jest will fail the `test:ci` job in CI if coverage drops below.
 
 ### Example multi-directory config
 

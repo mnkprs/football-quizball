@@ -11,7 +11,6 @@
 - [ ] New behavior has a spec (see [TDD workflow](../docs/testing/tdd-workflow.md))
 - [ ] If skipping a test, the "When to skip TDD" criteria in the workflow doc applies
 - [ ] `npm run test:ci` passes locally (both `backend/` and `frontend/` if touched)
-- [ ] Codecov patch coverage is ≥70% (or this PR is labeled `hotfix`)
 
 ## Manual checks
 

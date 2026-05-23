@@ -1,20 +1,24 @@
 # TDD Adoption + Critical-Path Backfill — Rollout Plan
 
-**Scope:** Auth + game/session/xp backfill. Codecov patch-coverage gate. Pure-unit (no real Supabase/Redis).
+**Scope:** Auth + game/session/xp backfill. Per-slice jest coverage thresholds (no external service). Pure-unit (no real Supabase/Redis).
 **Builds on:** PR #200/#201 baseline (jest.config.ts, vitest.config.ts, mock helpers, factories, non-blocking CI jobs).
 **Already covered (do not redo):** IAP/payments, ELO, difficulty scoring, anti-cheat anomaly flags, username moderation, throttler.
 
-## Wave 1 status (this PR)
+> **Update 2026-05-24:** Codecov was originally planned as the patch-coverage gate (Step 2) but was removed before any external upload happened. The repo relies on jest's built-in `coverageThreshold` per-directory ratcheting (Wave 3) and GitHub Actions artifact uploads for coverage retrieval. Lower-paragraph mentions of "codecov" below are historical — they describe what Step 2 ORIGINALLY built, not the current state.
+
+## Wave 1 + 2 + 3 status
 
 | Step | Status | Deliverable |
 |---|---|---|
 | 1 — Recon inventory | ✅ Complete | `docs/testing/tdd-rollout-inventory.md` |
-| 2 — Codecov gate | ✅ Complete | `.github/codecov.yml`, `.github/workflows/ci.yml` (upload steps added) |
-| 8 — Workflow doc | ✅ Complete | `docs/testing/tdd-workflow.md`, `.github/PULL_REQUEST_TEMPLATE.md` |
-| 3–6 — Backfill specs | ⏸ Deferred | Wave 2 — separate sessions, one slice per PR |
-| 7 — Promote CI gate | ⏸ Deferred | Wave 3 — after Wave 2 merged + one green CI cycle |
-
-**Manual user step required to activate Wave 1:** Add `CODECOV_TOKEN` repo secret (GitHub Settings → Secrets and variables → Actions). Without it codecov uploads silently no-op (CI does not break — `fail_ci_if_error: false`).
+| 2 — Patch-coverage gate | ❌ Removed | Was `.github/codecov.yml` + CI upload — reverted 2026-05-24. Coverage still measured by jest/vitest; jest `coverageThreshold` (Wave 3) is the gate. |
+| 8 — Workflow doc | ✅ Complete | `docs/testing/tdd-workflow.md`, `.github/PULL_REQUEST_TEMPLATE.md` (codecov section/checkbox removed) |
+| 3 — Backend auth + session specs | ✅ Complete | `auth.service.spec.ts`, `auth.guard.spec.ts`, `session-store.service.spec.ts` |
+| 4 — Backend game + xp specs | ✅ Complete | `game.service.spec.ts`, `game.controller.spec.ts`, `xp.service.spec.ts` |
+| 5 — Frontend auth + guards specs | ✅ Complete | `auth.service.spec.ts`, `auth-token.interceptor.spec.ts`, `guards/auth.guard.spec.ts` |
+| 6 — Frontend game.store + game-timer specs | ✅ Complete | `game.store.spec.ts`, `game-timer.spec.ts` |
+| Wave 2.5 — Bug fixes for the 10 issues filed | ✅ Complete | Issues #203–#212 resolved (commit 48acb92) |
+| 7 — Promote CI gate to blocking | ⏸ Deferred | After one green CI cycle on main |
 
 ## Path corrections (from Step 1 inventory)
 
