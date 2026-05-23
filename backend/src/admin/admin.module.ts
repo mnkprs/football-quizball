@@ -7,11 +7,17 @@ import { ErrorLogService } from './error-log.service';
 import { QuestionsModule } from '../questions/questions.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { BotModule } from '../bot/bot.module';
+import { PushModule } from '../push/push.module';
 
 @Module({
-  imports: [QuestionsModule, SupabaseModule, BotModule],
+  imports: [QuestionsModule, SupabaseModule, BotModule, PushModule],
   controllers: [AdminController],
-  providers: [AdminScriptsService, AdminStatsService, AdminUserService, ErrorLogService],
+  providers: [
+    AdminScriptsService,
+    AdminStatsService,
+    AdminUserService,
+    ErrorLogService,
+  ],
   exports: [ErrorLogService],
 })
 export class AdminModule {}

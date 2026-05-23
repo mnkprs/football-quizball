@@ -1,8 +1,26 @@
-import { Controller, Delete, Get, Post, Put, Query, Param, HttpCode, HttpStatus, Logger, UseGuards, Header, Body, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Post,
+  Put,
+  Query,
+  Param,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  UseGuards,
+  Header,
+  Body,
+  NotFoundException,
+} from '@nestjs/common';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { AdminScriptsService } from './admin-scripts.service';
 import { MigratePoolDifficultyService } from '../questions/migrate-pool-difficulty.service';
-import { ThresholdConfigService, type ScoreThresholds } from '../questions/threshold-config.service';
+import {
+  ThresholdConfigService,
+  type ScoreThresholds,
+} from '../questions/threshold-config.service';
 import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
 import { GENERATION_VERSION } from '../questions/config/generation-version.config';
 import { BotMatchmakerService } from '../bot/bot-matchmaker.service';
@@ -11,10 +29,17 @@ import { AdminStatsService } from './admin-stats.service';
 import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminUserService } from './admin-user.service';
+import { PushService } from '../push/push.service';
 import { PoolQuestionsQueryDto } from './dto/pool-questions-query.dto';
 import { SeedPoolQueryDto } from './dto/seed-pool-query.dto';
-import { VerifyIntegrityQueryDto, VerifyIntegrityBodyDto } from './dto/verify-integrity-query.dto';
-import { GenerationVersionQueryDto, DeleteByVersionQueryDto } from './dto/generation-version-query.dto';
+import {
+  VerifyIntegrityQueryDto,
+  VerifyIntegrityBodyDto,
+} from './dto/verify-integrity-query.dto';
+import {
+  GenerationVersionQueryDto,
+  DeleteByVersionQueryDto,
+} from './dto/generation-version-query.dto';
 
 @Controller('api/admin')
 export class AdminController {
@@ -31,6 +56,7 @@ export class AdminController {
     private readonly errorLogService: ErrorLogService,
     private readonly supabaseService: SupabaseService,
     private readonly adminUserService: AdminUserService,
+    private readonly pushService: PushService,
   ) {}
 
   /**
@@ -41,7 +67,14 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   async getPoolQuestions(@Query() dto: PoolQuestionsQueryDto) {
     return this.questionPoolService.getPoolQuestionsByRange(
-      dto.min!, dto.max!, dto.page, dto.limit, dto.search, dto.category, dto.difficulty, dto.generation_version,
+      dto.min!,
+      dto.max!,
+      dto.page,
+      dto.limit,
+      dto.search,
+      dto.category,
+      dto.difficulty,
+      dto.generation_version,
     );
   }
 
@@ -107,7 +140,8 @@ export class AdminController {
   async seedPool(@Query() dto: SeedPoolQueryDto) {
     const count = dto.target!;
     this.logger.debug(`[seed-pool] Request received: target=${count}`);
-    const { results, sessionId, questionIds } = await this.questionPoolService.seedPool(count, true);
+    const { results, sessionId, questionIds } =
+      await this.questionPoolService.seedPool(count, true);
     return {
       target: count,
       generationVersion: GENERATION_VERSION,
@@ -136,7 +170,9 @@ export class AdminController {
     const questionIds = body?.questionIds?.filter(Boolean);
     return this.questionPoolService.verifyPoolIntegrity({
       limit: query.limit,
-      category: query.category as import('../common/interfaces/question.interface').QuestionCategory | undefined,
+      category: query.category as
+        | import('../common/interfaces/question.interface').QuestionCategory
+        | undefined,
       version: query.version,
       apply: query.apply,
       questionIds: questionIds?.length ? questionIds : undefined,
@@ -154,7 +190,10 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   async deleteQuestionsByVersion(@Query() dto: DeleteByVersionQueryDto) {
     const version = dto.version ?? GENERATION_VERSION;
-    return this.questionPoolService.deleteQuestionsExceptVersion(version, !dto.apply);
+    return this.questionPoolService.deleteQuestionsExceptVersion(
+      version,
+      !dto.apply,
+    );
   }
 
   /**
@@ -358,7 +397,8 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   @HttpCode(HttpStatus.OK)
   async grantPro(@Param('id') id: string) {
-    if (!this.adminUserService.isValidUuid(id)) throw new NotFoundException('Invalid user id');
+    if (!this.adminUserService.isValidUuid(id))
+      throw new NotFoundException('Invalid user id');
     const profile = await this.supabaseService.getProfile(id);
     if (!profile) throw new NotFoundException(`User ${id} not found`);
 
@@ -373,7 +413,8 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   @HttpCode(HttpStatus.OK)
   async revokePro(@Param('id') id: string) {
-    if (!this.adminUserService.isValidUuid(id)) throw new NotFoundException('Invalid user id');
+    if (!this.adminUserService.isValidUuid(id))
+      throw new NotFoundException('Invalid user id');
     const profile = await this.supabaseService.getProfile(id);
     if (!profile) throw new NotFoundException(`User ${id} not found`);
 
@@ -388,7 +429,8 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   @HttpCode(HttpStatus.OK)
   async resetElo(@Param('id') id: string) {
-    if (!this.adminUserService.isValidUuid(id)) throw new NotFoundException('Invalid user id');
+    if (!this.adminUserService.isValidUuid(id))
+      throw new NotFoundException('Invalid user id');
     const profile = await this.supabaseService.getProfile(id);
     if (!profile) throw new NotFoundException(`User ${id} not found`);
 
@@ -432,7 +474,9 @@ export class AdminController {
   async clearErrorLogs(@Query('before') before?: string) {
     const cutoff = (before ?? '').trim() || undefined;
     await this.errorLogService.clearErrors(cutoff);
-    this.logger.warn(`[Admin] Cleared error logs${cutoff ? ` before ${cutoff}` : ' (all)'}`);
+    this.logger.warn(
+      `[Admin] Cleared error logs${cutoff ? ` before ${cutoff}` : ' (all)'}`,
+    );
     return { cleared: true };
   }
 
@@ -463,9 +507,16 @@ export class AdminController {
     ]);
 
     return {
-      duels: duelsResult.status === 'fulfilled' ? (duelsResult.value.data ?? []) : [],
-      onlineGames: onlineResult.status === 'fulfilled' ? (onlineResult.value.data ?? []) : [],
-      battleRoyale: brResult.status === 'fulfilled' ? (brResult.value.data ?? []) : [],
+      duels:
+        duelsResult.status === 'fulfilled'
+          ? (duelsResult.value.data ?? [])
+          : [],
+      onlineGames:
+        onlineResult.status === 'fulfilled'
+          ? (onlineResult.value.data ?? [])
+          : [],
+      battleRoyale:
+        brResult.status === 'fulfilled' ? (brResult.value.data ?? []) : [],
     };
   }
 
@@ -508,5 +559,24 @@ export class AdminController {
       gitSha: process.env['RAILWAY_GIT_COMMIT_SHA'] ?? 'dev',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  // ── Push Observability ────────────────────────────────────────────────────────
+
+  /**
+   * Rolling-window push delivery counters (B1 decision).
+   *
+   * Returns a snapshot from the current worker's in-process counter.
+   * Per-process quirk: at MAX_WORKERS=4 this value reflects ~¼ of true
+   * cluster-wide volume. Documented per B1; revisit when Redis-backed
+   * counter is justified.
+   *
+   * Example: GET /api/admin/push-stats
+   *          x-admin-key: <ADMIN_API_KEY>
+   */
+  @Get('push-stats')
+  @UseGuards(AdminApiKeyGuard)
+  getPushStats() {
+    return this.pushService.getStats();
   }
 }
