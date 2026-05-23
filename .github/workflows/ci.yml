@@ -28,11 +28,12 @@ jobs:
       - run: npm run build
 
   backend-test:
-    # Non-blocking during baseline rollout — flip `continue-on-error: false`
-    # once the gate has been green for a week and promote to required check.
+    # Blocking as of 2026-05-24 (TDD rollout Step 7) — green CI cycle on main
+    # validated test stability before flipping. Per-slice coverageThreshold in
+    # jest.config.ts is the regression gate.
     name: Backend test
     runs-on: ubuntu-latest
-    continue-on-error: true
+    continue-on-error: false
     defaults:
       run:
         working-directory: backend
@@ -71,10 +72,11 @@ jobs:
       - run: npm run build -- --configuration production
 
   frontend-test:
-    # Non-blocking during baseline rollout — see note on backend-test.
+    # Blocking as of 2026-05-24 (TDD rollout Step 7) — see note on backend-test.
+    # Per-file thresholds in vitest.config.ts are the regression gate.
     name: Frontend test
     runs-on: ubuntu-latest
-    continue-on-error: true
+    continue-on-error: false
     defaults:
       run:
         working-directory: frontend
