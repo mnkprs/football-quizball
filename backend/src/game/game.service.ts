@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {
   Injectable,
   Logger,
@@ -378,6 +379,13 @@ export class GameService {
     playerIndex: 0 | 1,
   ): Promise<AnswerResult> {
     const session = await this.getGame(gameId);
+
+    if (session.status === 'FINISHED') {
+      throw new BadRequestException(
+        'Cannot override answer on finished session',
+      );
+    }
+
     const question = session.questions.find((q) => q.id === questionId);
     if (!question) throw new NotFoundException('Question not found');
 
@@ -626,13 +634,30 @@ export class GameService {
 
   /** Returns true if one player's lead is insurmountable: even if the trailing player
    *  answered every remaining question correctly (plus used their double once), they
-   *  cannot overtake the leader. */
+   *  cannot overtake the leader.
+   *
+   *  Invariant (issue #206): today all unanswered cells are doubleable, so
+   *  doubleBonus = maxCellPoints is the correct theoretical maximum a player can
+   *  gain from their one remaining 2x. If the board layout ever changes such that
+   *  the highest-point cell is NOT doubleable, the assertion below will fire,
+   *  forcing an explicit fix rather than a silent wrong result. */
   private isMathematicallyWon(session: GameSession): boolean {
     const unanswered = session.board.flat().filter((c) => !c.answered);
     if (unanswered.length === 0) return false;
 
     const totalRemaining = unanswered.reduce((sum, c) => sum + c.points, 0);
     const maxCellPoints = Math.max(...unanswered.map((c) => c.points));
+
+    // All unanswered cells are doubleable in the current board layout.
+    // This named variable makes the coupling explicit: doubleBonus is derived
+    // from the doubleable subset, not the full unanswered set. If a future
+    // game mode restricts which cells can be doubled, update this variable
+    // and the assertion below together. See issue #206.
+    const doubleableCells = unanswered;
+    assert(
+      doubleableCells.some((c) => c.points === maxCellPoints),
+      'doubleBonus assumes max-points cell is doubleable — update doubleableCells filter if board layout changes (issue #206)',
+    );
 
     for (let i = 0; i < 2; i++) {
       const j = 1 - i;

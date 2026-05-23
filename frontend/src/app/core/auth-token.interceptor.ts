@@ -1,6 +1,6 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { from, switchMap } from 'rxjs';
+import { from, switchMap, catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
 
@@ -28,7 +28,28 @@ import { environment } from '../../environments/environment';
  * single source of truth for the JWT we send to our backend. (Admin endpoints
  * authenticate via `x-admin-key` instead of `Authorization`, so they aren't
  * affected.)
+ *
+ * 401 retry: when the backend returns 401, the interceptor calls freshToken()
+ * once more to force a Supabase refresh, then retries the original request
+ * with the new token. The `x-auth-retried` guard header prevents a second
+ * retry if the refreshed token is also rejected.
  */
+
+/** Sentinel header stamped on the retry request to prevent infinite 401 loops. */
+const RETRY_HEADER = 'x-auth-retried';
+
+function addToken(request: Parameters<HttpInterceptorFn>[0], token: string) {
+  return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+}
+
+function markRetried(request: Parameters<HttpInterceptorFn>[0]) {
+  return request.clone({ setHeaders: { [RETRY_HEADER]: 'true' } });
+}
+
+function isRetry(request: Parameters<HttpInterceptorFn>[0]): boolean {
+  return request.headers.has(RETRY_HEADER);
+}
+
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
 
@@ -36,10 +57,24 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
 
   return from(auth.freshToken()).pipe(
     switchMap(token => {
-      const authedReq = token
-        ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-        : req;
-      return next(authedReq);
+      const authedReq = token ? addToken(req, token) : req;
+      return next(authedReq).pipe(
+        catchError((err: unknown) => {
+          if (
+            err instanceof HttpErrorResponse &&
+            err.status === 401 &&
+            !isRetry(req)
+          ) {
+            return from(auth.freshToken()).pipe(
+              switchMap(newToken => {
+                if (!newToken) return throwError(() => err);
+                return next(markRetried(addToken(req, newToken)));
+              }),
+            );
+          }
+          return throwError(() => err);
+        }),
+      );
     }),
   );
 };

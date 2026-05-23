@@ -13,7 +13,7 @@
  *   [correct] signInWithEmail populates _session/_user signals on success
  *   [correct] signOut clears session signal
  *   [correct] freshToken returns token from getSession on success
- *   [suspected bug] freshToken falls back to cached stale token on getSession error (it.skip)
+ *   [fixed] freshToken returns null and clears session on getSession error with expired cached token
  */
 
 import { TestBed } from '@angular/core/testing';
@@ -240,21 +240,16 @@ describe('AuthService — freshToken', () => {
     expect(token).toBeNull();
   });
 
-  it.skip(
-    'returns the cached stale access_token when getSession throws (FIXME: should refresh-or-logout)',
+  it(
+    'returns null and clears the cached session when getSession throws and the cached token is expired',
     async () => {
-      // FIXME(tdd-rollout): freshToken should refresh-or-logout on getSession error,
-      // not return cached stale — see tdd-rollout-inventory.md
-      //
-      // Current (buggy) behavior documented here:
-      // When supabase.auth.getSession() throws (network blip / transient error),
-      // freshToken catches the error and falls back to this._session()?.access_token.
-      // The interceptor will then ship a potentially-expired JWT to the backend,
-      // causing a spurious 401. The correct behavior is to attempt a token refresh
-      // or log the user out if the session cannot be recovered.
+      // Arrange — build a JWT whose exp is 60 seconds in the past (expired).
+      // A real JWT is base64url(header).base64url(payload).base64url(sig).
+      // We only need the payload segment to be decodable; the sig can be a stub.
+      const expiredPayload = { sub: 'user-id-1', exp: Math.floor(Date.now() / 1000) - 60 };
+      const expiredJwt = `header.${btoa(JSON.stringify(expiredPayload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.sig`;
 
-      // Arrange — seed the _session signal by firing onAuthStateChange with a stale session
-      const staleSession = makeSession('stale-cached-token');
+      const staleSession = makeSession(expiredJwt);
       let authStateCallback: ((event: string, session: unknown) => void) | null = null;
       fakeAuth.onAuthStateChange.mockImplementation((cb: (e: string, s: unknown) => void) => {
         authStateCallback = cb;
@@ -266,12 +261,43 @@ describe('AuthService — freshToken', () => {
       const service = buildService();
       await service.sessionReady;
       authStateCallback?.('SIGNED_IN', staleSession);
+      expect(service.session()).not.toBeNull(); // confirm session was seeded
 
       // Act
       const token = await service.freshToken();
 
-      // Assert — current buggy behavior: returns stale cached token instead of refreshing
-      expect(token).toBe('stale-cached-token');
+      // Assert — expired cached token → must return null and clear the session
+      expect(token).toBeNull();
+      expect(service.session()).toBeNull();
+    },
+  );
+
+  it(
+    'returns the cached token when getSession throws but the cached token is still valid',
+    async () => {
+      // Arrange — build a JWT whose exp is 10 minutes in the future (still valid).
+      const validPayload = { sub: 'user-id-1', exp: Math.floor(Date.now() / 1000) + 600 };
+      const validJwt = `header.${btoa(JSON.stringify(validPayload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.sig`;
+
+      const validSession = makeSession(validJwt);
+      let authStateCallback: ((event: string, session: unknown) => void) | null = null;
+      fakeAuth.onAuthStateChange.mockImplementation((cb: (e: string, s: unknown) => void) => {
+        authStateCallback = cb;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      });
+      fakeAuth.getSession.mockResolvedValueOnce({ data: { session: validSession }, error: null }); // constructor
+      fakeAuth.getSession.mockRejectedValueOnce(new Error('Network blip')); // freshToken call
+
+      const service = buildService();
+      await service.sessionReady;
+      authStateCallback?.('SIGNED_IN', validSession);
+
+      // Act
+      const token = await service.freshToken();
+
+      // Assert — valid cached token → use it as an acceptable fallback
+      expect(token).toBe(validJwt);
+      expect(service.session()).not.toBeNull(); // session must NOT have been cleared
     },
   );
 });

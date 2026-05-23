@@ -14,10 +14,11 @@
  *   - endGame: delegates to GameService.endGame and shapes the response envelope
  *     ({ game_id, status, final_scores, winner }) including tie → 'Draw'
  *
- * Auth note: Only the `peekAnswer` endpoint uses a guard (AdminApiKeyGuard via
- * x-admin-key header). The remaining endpoints have NO auth guard in the current
- * implementation — the inventory claim of "AuthGuard on all endpoints" does not
- * match reality. This is surfaced as a follow-up, not tested as a passing behavior.
+ * Auth: Every endpoint now has @UseGuards(AuthGuard) applied per-method (closes
+ * #212). `peekAnswer` keeps its existing AdminApiKeyGuard. Service-delegation
+ * tests below override AuthGuard with a permissive stub so we can exercise the
+ * controller logic; the `AuthGuard enforcement` block below uses metadata
+ * reflection to verify each endpoint actually carries the guard decorator.
  *
  * DTO validation note: class-validator decorators only fire when ValidationPipe
  * is registered at the bootstrap level. Controller-unit tests (direct method
@@ -33,6 +34,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { GameController } from './game.controller';
 import { GameService } from './game.service';
 import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
+import { AuthGuard } from '../auth/auth.guard';
 import { UnauthorizedException } from '@nestjs/common';
 import type { GameSession } from './game.types';
 import type { GeneratedQuestion } from '../common/interfaces/question.interface';
@@ -105,10 +107,19 @@ async function buildController(): Promise<ControllerTestBed> {
     endGame: jest.fn(),
   };
 
+  // AuthGuard is applied to every endpoint (closes #212). Override it with a
+  // permissive stub so service-delegation tests can exercise controller logic
+  // without wiring AuthService + SupabaseService into every test module. The
+  // AuthGuard enforcement block below uses metadata reflection to assert the
+  // decorator is actually present on each route — that's where the security
+  // guarantee is verified, not here.
   const module: TestingModule = await Test.createTestingModule({
     controllers: [GameController],
     providers: [{ provide: GameService, useValue: mockGameService }],
-  }).compile();
+  })
+    .overrideGuard(AuthGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
 
   const controller = module.get<GameController>(GameController);
   const gameService = module.get<GameService>(
@@ -426,13 +437,54 @@ describe('AdminApiKeyGuard', () => {
 });
 
 // ---------------------------------------------------------------------------
+// AuthGuard enforcement — verifies that every per-user / mutating endpoint
+// carries @UseGuards(AuthGuard) (closes #212). Uses NestJS's '__guards__'
+// metadata key. If someone removes the decorator from a route, this fails.
+// ---------------------------------------------------------------------------
+
+describe('AuthGuard enforcement (closes #212)', () => {
+  // NestJS stores @UseGuards() targets under this metadata key.
+  const GUARDS_METADATA = '__guards__';
+
+  function guardsFor(methodName: keyof GameController): unknown[] {
+    return (
+      (Reflect.getMetadata(
+        GUARDS_METADATA,
+        GameController.prototype[methodName] as object,
+      ) as unknown[]) ?? []
+    );
+  }
+
+  // Endpoints that read or mutate per-user game state. Must be auth-guarded.
+  const authGuardedRoutes: Array<keyof GameController> = [
+    'createGame',
+    'getGame',
+    'getQuestion',
+    'submitAnswer',
+    'useLifeline',
+    'overrideAnswer',
+    'submitTop5Guess',
+    'stopTop5Early',
+    'endGame',
+  ];
+
+  it.each(authGuardedRoutes)(
+    '%s endpoint carries @UseGuards(AuthGuard)',
+    (method) => {
+      const guards = guardsFor(method);
+      expect(guards).toContain(AuthGuard);
+    },
+  );
+
+  it('peekAnswer keeps AdminApiKeyGuard (NOT AuthGuard) — admin-only path', () => {
+    const guards = guardsFor('peekAnswer');
+    expect(guards).toContain(AdminApiKeyGuard);
+    expect(guards).not.toContain(AuthGuard);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Note: DTO validation (missing field → 400) requires a supertest harness
 // with useGlobalPipes(new ValidationPipe()). It cannot be asserted via direct
 // controller invocation and is out of scope for this unit spec.
-//
-// Note: Only peekAnswer is guarded (AdminApiKeyGuard). The remaining endpoints
-// (createGame, submitAnswer, useLifeline, overrideAnswer, endGame, getGame)
-// have NO auth guard in the current implementation. The tdd-rollout-inventory.md
-// claim of "AuthGuard on all endpoints" does not match reality — this is a
-// follow-up for the security hardening track.
 // ---------------------------------------------------------------------------

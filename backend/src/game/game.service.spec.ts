@@ -667,7 +667,7 @@ describe('GameService — overrideAnswer', () => {
   // FIXME(tdd-rollout): add `session.status !== 'FINISHED'` guard to
   // overrideAnswer — see docs/testing/tdd-rollout-inventory.md
   // -------------------------------------------------------------------------
-  it.skip('throws BadRequestException when session is FINISHED (suspected bug — no guard exists)', async () => {
+  it('throws BadRequestException when session is FINISHED (suspected bug — no guard exists)', async () => {
     // Arrange
     const session = makeActiveSession({ status: 'FINISHED' });
     session.board[0][0].answered = true;
@@ -702,7 +702,7 @@ describe('GameService — overrideAnswer', () => {
 // FIXME(tdd-rollout): verify the doubleBonus = maxCellPoints formula is
 // intentional for all board configurations — see tdd-rollout-inventory.md
 // ---------------------------------------------------------------------------
-it.skip('isMathematicallyWon uses maxCellPoints for doubleBonus regardless of which cell is optimal (verify board-layout assumption)', async () => {
+it('isMathematicallyWon uses maxCellPoints for doubleBonus regardless of which cell is optimal (verify board-layout assumption)', async () => {
   // Arrange — board: [3, 3, 10] cells; player 1 has NOT used double yet.
   // Player 0 score = 7, player 1 score = 0. Lead = 7.
   // totalRemaining = 3 + 3 + 10 = 16. doubleBonus = maxCell = 10.

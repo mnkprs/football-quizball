@@ -132,12 +132,13 @@ describe('XpService — award', () => {
     // Act
     await service.award('user-abc', 'correct_answer', 10, { mode: 'classic' });
 
-    // Assert — verify the current call shape (no idempotency key today)
+    // Assert — verify the call shape including idempotency key
     expect(mockRpc).toHaveBeenCalledWith('award_xp', {
       p_user_id: 'user-abc',
       p_amount: 10,
       p_source: 'correct_answer',
       p_metadata: { mode: 'classic' },
+      p_idempotency_key: expect.any(String),
     });
   });
 
@@ -157,30 +158,19 @@ describe('XpService — award', () => {
       p_amount: 10,
       p_source: 'correct_answer',
       p_metadata: {},
+      p_idempotency_key: expect.any(String),
     });
   });
 
-  // -------------------------------------------------------------------------
-  // [suspected bug] No idempotency key on award_xp RPC call.
-  //
-  // Current behavior: two calls with identical semantic arguments produce two
-  // identical RPC invocations with no deduplication key. Under HTTP retry or
-  // network glitch the same XP event can be granted twice.
-  //
-  // FIXME(tdd-rollout): xp.service.award needs idempotency key — add a
-  // p_idempotency_key field to the RPC args so the database can deduplicate.
-  // When fixed: remove .skip, assert only ONE RPC call is made for duplicate
-  // events OR both calls carry a matching p_idempotency_key.
-  // See docs/testing/tdd-rollout-inventory.md
-  // -------------------------------------------------------------------------
-  it.skip('does not double-grant XP when award() is called twice for the same event (suspected bug — no idempotency key)', async () => {
+  // closes #203
+  it('passes a stable p_idempotency_key derived from match identity so the DB can deduplicate retries', async () => {
     // Arrange
     const rpcData = makeRpcSuccess({ xp_gained: 10, total_xp: 110 });
     const { service, mockRpc } = buildService(
       jest.fn().mockResolvedValue({ data: rpcData, error: null }),
     );
 
-    // Act — simulate a retry by calling award() twice with identical args
+    // Act — simulate a retry by calling award() twice with identical match-scoped args
     await service.award('user-abc', 'correct_answer', 10, {
       match_id: 'game-001',
     });
@@ -188,65 +178,39 @@ describe('XpService — award', () => {
       match_id: 'game-001',
     });
 
-    // Assert — CURRENT (buggy) behavior: two RPC calls, no idempotency key in args
-    // FIXME(tdd-rollout): The current call shape is:
-    //   rpc('award_xp', { p_user_id, p_amount, p_source, p_metadata })
-    // There is NO p_idempotency_key field. Both calls are identical:
-    expect(mockRpc).toHaveBeenCalledTimes(2); // documents the double-grant
+    // Assert — both calls carry the same deterministic key derived from
+    // userId:match_id:source so the award_xp DB function can deduplicate them.
+    const expectedKey = 'user-abc:game-001:correct_answer';
+    expect(mockRpc).toHaveBeenCalledTimes(2);
     expect(mockRpc).toHaveBeenNthCalledWith(1, 'award_xp', {
       p_user_id: 'user-abc',
       p_amount: 10,
       p_source: 'correct_answer',
       p_metadata: { match_id: 'game-001' },
-      // p_idempotency_key: '<missing>' — this field does not exist today
+      p_idempotency_key: expectedKey,
     });
     expect(mockRpc).toHaveBeenNthCalledWith(2, 'award_xp', {
       p_user_id: 'user-abc',
       p_amount: 10,
       p_source: 'correct_answer',
       p_metadata: { match_id: 'game-001' },
-      // p_idempotency_key: '<missing>' — same call, no dedup possible
+      p_idempotency_key: expectedKey,
     });
-    // After fix: assert mockRpc called once, or both calls include p_idempotency_key.
   });
 
-  // -------------------------------------------------------------------------
-  // [suspected bug] award() swallows RPC errors silently.
-  //
-  // Current behavior: on RPC error, award() returns zeros without propagating
-  // the error or emitting any telemetry. The caller has no way to know XP was
-  // not granted.
-  //
-  // FIXME(tdd-rollout): xp.service.award silently swallows RPC errors and
-  // returns zeros — caller loses XP with no signal. Consider re-throwing or
-  // emitting a metric so the caller can handle/log appropriately.
-  // See docs/testing/tdd-rollout-inventory.md
-  // -------------------------------------------------------------------------
-  it.skip('surfaces RPC error to the caller instead of returning silent zeros (suspected bug — error swallowed)', async () => {
+  // closes #204
+  it('throws InternalServerErrorException when the award_xp RPC returns an error', async () => {
     // Arrange
-    const { service, mockRpc } = buildService(
+    const { service } = buildService(
       jest
         .fn()
         .mockResolvedValue({ data: null, error: new Error('DB timeout') }),
     );
 
-    // Act
-    const result = await service.award('user-abc', 'correct_answer', 10);
-
-    // Assert — CURRENT (buggy) behavior: error swallowed, zeros returned
-    // FIXME(tdd-rollout): result should throw or return an error indicator,
-    // not silently return zeros. After fix: remove .skip and assert throw or
-    // error field on the result.
-    expect(result).toEqual({
-      xp_gained: 0,
-      total_xp: 0,
-      level: 1,
-      leveled_up: false,
-    });
-    // The above assertion documents the current silent failure — it is NOT desired behavior.
-    // When fixed, this should be: await expect(service.award(...)).rejects.toThrow()
-    // or result.error should be defined.
-    void mockRpc; // suppress unused warning
+    // Act + Assert — error must surface to the caller, not silently return zeros
+    await expect(
+      service.award('user-abc', 'correct_answer', 10),
+    ).rejects.toThrow('Failed to award XP');
   });
 });
 

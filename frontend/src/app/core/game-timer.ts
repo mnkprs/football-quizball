@@ -23,10 +23,15 @@ export function createGameTimer(): GameTimer {
     start(seconds: number, onExpire: () => void): void {
       stop();
       timeLeft.set(seconds);
+
+      const startedAt = Date.now();
+
       interval = setInterval(() => {
-        const left = timeLeft() - 1;
-        timeLeft.set(left);
-        if (left <= 0) {
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const remaining = Math.max(0, seconds - Math.floor(elapsed));
+        timeLeft.set(remaining);
+
+        if (elapsed >= seconds) {
           stop();
           onExpire();
         }

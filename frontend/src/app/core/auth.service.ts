@@ -69,16 +69,56 @@ export class AuthService {
    * supabase-js to evaluate expiry and refresh in-place when the JWT is past
    * its proactive-refresh threshold — guaranteeing the caller (our HTTP
    * interceptor) ships a token the backend will accept.
+   *
+   * Error-path behaviour (getSession() throws — network blip / transient error):
+   *   1. Decode the `exp` claim from the cached JWT using atob on the payload
+   *      segment (no external dependency required).
+   *   2. If the cached token is still valid (exp > now), return it as a safe
+   *      fallback so in-flight requests aren't unnecessarily dropped.
+   *   3. If the token is expired OR undecodable, clear both signals and return
+   *      null so the interceptor (#208) knows to skip header injection and let
+   *      the 401 surface to the caller — never ship a stale JWT to the backend.
+   *
+   * Return contract (preserved for interceptor #208):
+   *   Promise<string | null>  — null means "no usable token / treat as unauthenticated"
    */
   async freshToken(): Promise<string | null> {
     try {
       const { data } = await this.supabase.auth.getSession();
       return data.session?.access_token ?? null;
     } catch {
-      // Network blip or transient Supabase Auth error — fall back to the cached
-      // signal value rather than dropping the header entirely. Worst case, the
-      // backend returns 401 and the caller surfaces an inline error.
-      return this._session()?.access_token ?? null;
+      // Network blip or transient Supabase Auth error.
+      // Inspect the cached token's exp before deciding whether to use it.
+      const cached = this._session()?.access_token ?? null;
+      if (cached !== null && this.isJwtStillValid(cached)) {
+        return cached;
+      }
+      // Expired or undecodable — clear the stale session so the next call to
+      // any authenticated method forces a fresh login rather than retrying
+      // with a known-bad token.
+      this._session.set(null);
+      this._user.set(null);
+      return null;
+    }
+  }
+
+  /**
+   * Returns true when the JWT's `exp` claim is in the future.
+   * Uses atob on the base64url payload segment — no external JWT library needed.
+   * Returns false if the token is malformed or the exp claim is missing.
+   */
+  private isJwtStillValid(token: string): boolean {
+    try {
+      const payloadSegment = token.split('.')[1];
+      if (!payloadSegment) return false;
+      // base64url → base64: replace URL-safe chars then pad to a multiple of 4
+      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded)) as { exp?: number };
+      if (typeof payload.exp !== 'number') return false;
+      return payload.exp * 1000 > Date.now();
+    } catch {
+      return false;
     }
   }
 

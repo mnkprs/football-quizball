@@ -26,6 +26,7 @@
  */
 
 import { SessionStoreService } from './session-store.service';
+import type { SetIfNotExistsResult } from './session-store.service';
 import { makeRedisMock } from '../../test/helpers/redis.mock';
 
 function buildService(): {
@@ -209,24 +210,65 @@ describe('SessionStoreService', () => {
     });
   });
 
-  // ── Suspected-bug skips ──────────────────────────────────────────────────────
+  // ── Anti-replay / dedup via setIfNotExists (NX semantics) ──────────────────
 
-  // FIXME(tdd-rollout): SessionStoreService has no anti-replay / dedup
-  // protection. If a client submits the same game action twice (e.g. on HTTP
-  // retry), both writes succeed and the second can silently overwrite the
-  // session. This needs explicit idempotency handling — either a write-once
-  // guard or a version/CAS field. Tracked as follow-up #5 in the rollout
-  // inventory summary.
-  it.skip('[suspected bug] second write with the same key is accepted without conflict (no dedup)', async () => {
-    const { service } = buildService();
-    await service.set('session:dup', { score: 1 }, 3600);
+  describe('setIfNotExists — first-write-wins (NX semantics)', () => {
+    it('returns written:true and existing:undefined on first write', async () => {
+      // Arrange
+      const { service } = buildService();
 
-    // A replay / retry writes different data to the same key
-    await service.set('session:dup', { score: 999 }, 3600);
+      // Act
+      const result: SetIfNotExistsResult<{ score: number }> =
+        await service.setIfNotExists('session:dup', { score: 1 }, 3600);
 
-    // With dedup this should either throw or return the original value.
-    // Current behavior silently accepts the second write.
-    const result = await service.get<{ score: number }>('session:dup');
-    expect(result?.score).toBe(1); // would need dedup to pass
+      // Assert
+      expect(result).toEqual({ written: true, existing: undefined });
+    });
+
+    it('returns written:false and the original value on a replay / second write', async () => {
+      // Arrange
+      const { service } = buildService();
+      await service.setIfNotExists('session:dup', { score: 1 }, 3600);
+
+      // Act — simulates a replayed or retried request
+      const result: SetIfNotExistsResult<{ score: number }> =
+        await service.setIfNotExists('session:dup', { score: 999 }, 3600);
+
+      // Assert — second write is rejected; existing first-write value returned
+      expect(result).toEqual({ written: false, existing: { score: 1 } });
+    });
+
+    it('does not overwrite the stored value when the key already exists', async () => {
+      // Arrange
+      const { service } = buildService();
+      await service.setIfNotExists('session:dup', { score: 1 }, 3600);
+
+      // Act
+      await service.setIfNotExists('session:dup', { score: 999 }, 3600);
+
+      // Assert — the stored value is still the first write
+      const stored = await service.get<{ score: number }>('session:dup');
+      expect(stored?.score).toBe(1);
+    });
+
+    it('allows a fresh write after the key is deleted', async () => {
+      // Arrange
+      const { service } = buildService();
+      await service.setIfNotExists('session:dup', { score: 1 }, 3600);
+      await service.del('session:dup');
+
+      // Act — key is gone so NX should succeed again
+      const result = await service.setIfNotExists(
+        'session:dup',
+        { score: 2 },
+        3600,
+      );
+
+      // Assert
+      expect(result).toEqual({ written: true, existing: undefined });
+      expect(await service.get<{ score: number }>('session:dup')).toEqual({
+        score: 2,
+      });
+    });
   });
 });

@@ -256,7 +256,7 @@ describe('GameTimer — initial state', () => {
 // [suspected bug] — setInterval drift under background-tab throttling
 // ---------------------------------------------------------------------------
 
-describe.skip('GameTimer — drift under background-tab throttling', () => {
+describe('GameTimer — drift under background-tab throttling', () => {
   it('expire callback fires based on wall-clock deadline, not interval tick count — setInterval drifts under background-tab throttling', () => {
     // FIXME(tdd-rollout): game-timer.ts uses setInterval(1000) as its expiry
     // mechanism. Production callers (solo.ts → submitTimeout, blitz.ts →

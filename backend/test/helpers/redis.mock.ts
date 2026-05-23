@@ -37,6 +37,20 @@ export function makeRedisMock(
       store.clear();
       locks.clear();
     }),
+    setNX: jest.fn(
+      async <T>(
+        key: string,
+        value: T,
+        ttlSeconds: number,
+      ): Promise<boolean> => {
+        if (store.has(key)) return false;
+        store.set(key, value);
+        if (ttlSeconds !== undefined) {
+          setTimeout(() => store.delete(key), ttlSeconds * 1000).unref?.();
+        }
+        return true;
+      },
+    ),
     acquireLock: jest.fn(async (lockKey: string): Promise<boolean> => {
       if (locks.has(lockKey)) return false;
       locks.add(lockKey);

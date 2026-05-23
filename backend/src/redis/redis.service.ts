@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -8,12 +13,15 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   readonly client: Redis;
 
   constructor(private readonly configService: ConfigService) {
-    const url = this.configService.get<string>('REDIS_URL') ?? 'redis://localhost:6379';
+    const url =
+      this.configService.get<string>('REDIS_URL') ?? 'redis://localhost:6379';
     // No lazyConnect — eager connect at startup so TLS handshake (Upstash) happens once,
     // not on the first real request. maxRetriesPerRequest: null lets ioredis retry indefinitely
     // on connection errors rather than failing commands immediately.
     this.client = new Redis(url, { maxRetriesPerRequest: null });
-    this.client.on('error', (err) => this.logger.error(`Redis error: ${err.message}`));
+    this.client.on('error', (err) =>
+      this.logger.error(`Redis error: ${err.message}`),
+    );
     this.client.on('connect', () => this.logger.debug('Redis connected'));
   }
 
@@ -59,6 +67,29 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async flush(): Promise<void> {
     await this.client.flushdb();
+  }
+
+  /**
+   * Writes `value` to `key` only if the key does not already exist (Redis SET NX EX).
+   * Returns `true` if the key was written, `false` if it was already present.
+   *
+   * Use this for first-write-wins / dedup semantics. If you need the existing
+   * value when the write is rejected, call `get()` after receiving `false`.
+   *
+   * Note: the write and the subsequent read are two separate commands, so
+   * there is a narrow TOCTOU window where the key could expire between them.
+   * For session first-write-wins scenarios this is acceptable.
+   */
+  async setNX<T>(key: string, value: T, ttlSeconds: number): Promise<boolean> {
+    const serialized = JSON.stringify(value);
+    const result = await this.client.set(
+      key,
+      serialized,
+      'EX',
+      ttlSeconds,
+      'NX',
+    );
+    return result === 'OK';
   }
 
   /**

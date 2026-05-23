@@ -848,7 +848,7 @@ describe('GameStore — restoreGame() direct invocation', () => {
 // 11. [suspected bug] restoreGame destroys STORAGE_KEY on any API failure
 // ===========================================================================
 
-describe.skip('GameStore — restoreGame() transient failure bug', () => {
+describe('GameStore — restoreGame() transient failure bug', () => {
   it('should NOT remove STORAGE_KEY when API returns a transient 5xx error — currently removes it on any failure', async () => {
     // FIXME(tdd-rollout): restoreGame should not destroy storage on transient
     // API failure — see tdd-rollout-inventory.md §game.store.ts [suspected bug].

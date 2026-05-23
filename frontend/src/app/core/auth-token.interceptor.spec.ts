@@ -10,19 +10,13 @@
  * AuthService is mocked to control freshToken() return value.
  * HttpTestingController asserts headers and request count without firing real calls.
  *
- * Inventory coverage (actual interceptor behavior):
+ * Coverage:
  *   [correct] Outbound requests to environment.apiUrl get Authorization: Bearer header
  *   [correct] Requests to other URLs are NOT decorated with the header
  *   [correct] When freshToken returns null, request proceeds without Authorization header
- *
- * Inventory items flagged as NOT IMPLEMENTED in the current interceptor (it.skip):
- *   [inventory-mismatch] 401 → refresh → retry once — the interceptor has NO catchError/retry
- *   [inventory-mismatch] Second 401 propagates (no infinite loop) — no retry means no loop risk
- *
- * NOTE: The inventory described a 401-retry path that does not exist in
- * auth-token.interceptor.ts. The actual implementation is a simple header-injection
- * pipe with no error handling. The `.skip`'d tests below document the gap between
- * the inventory spec and the real implementation.
+ *   [correct] 401 → freshToken() refresh → retry once with new token
+ *   [correct] Second 401 after retry propagates to caller (no infinite loop)
+ *   [correct] Guard header x-auth-retried prevents re-entering the retry path
  */
 
 import { TestBed } from '@angular/core/testing';
@@ -216,75 +210,129 @@ describe('AuthTokenInterceptor — no header on non-API URLs', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 401 retry path — documented as NOT IMPLEMENTED in the current interceptor.
-// These tests are skipped because the behavior described in the inventory does
-// not exist in auth-token.interceptor.ts. The describe block keeps one active
-// sentinel test so Vitest does not flag the suite as empty.
+// 401 retry path — implemented via catchError + freshToken() + single retry.
+// Guard header `x-auth-retried` prevents infinite loops on repeated 401s.
 // ---------------------------------------------------------------------------
 
-describe('AuthTokenInterceptor — 401 retry path (inventory mismatch)', () => {
+describe('AuthTokenInterceptor — 401 retry path', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  it('401 response propagates to the caller with no retry (current behavior)', fakeAsync(() => {
-    // Arrange — current behavior: 401 from the backend is NOT retried by the interceptor.
-    // It propagates as-is to the subscriber.
-    const authStub = buildAuthServiceStub('valid-token');
+  it('401 response triggers a token refresh and retries the request; success on retry propagates to caller', fakeAsync(() => {
+    // Arrange — after 401 the interceptor calls freshToken() a second time (refresh)
+    // then retries. The retry succeeds so the subscriber receives the response body.
+    const authStub = buildAuthServiceStub('initial-token');
+    authStub.freshToken
+      .mockResolvedValueOnce('initial-token')  // first call: stamp original request
+      .mockResolvedValueOnce('refreshed-token'); // second call: after 401
     const { http, controller } = buildTestBed(authStub);
     const targetUrl = `${environment.apiUrl}/protected`;
 
-    let errorResponse: unknown;
+    let responseBody: unknown;
     http.get(targetUrl).subscribe({
-      error: (err) => { errorResponse = err; },
+      next: (body) => { responseBody = body; },
     });
+    tick(0); // drain freshToken() microtask → first request lands
+
+    // First attempt — backend returns 401
+    const firstReq = controller.expectOne(
+      r => r.url === targetUrl && !r.headers.has('x-auth-retried'),
+    );
+    expect(firstReq.request.headers.get('Authorization')).toBe('Bearer initial-token');
+    firstReq.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+    tick(0); // drain second freshToken() microtask → retry request lands
+
+    // Retry attempt — backend returns 200
+    const retryReq = controller.expectOne(
+      r => r.url === targetUrl && r.headers.has('x-auth-retried'),
+    );
+    expect(retryReq.request.headers.get('Authorization')).toBe('Bearer refreshed-token');
+    retryReq.flush({ ok: true });
     tick(0);
 
-    const req = controller.expectOne(targetUrl);
-    // Simulate a 401 from the backend
-    req.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
-    tick(0);
-
-    // Assert — error surfaced to caller, no retry occurred
-    expect(errorResponse).toBeDefined();
-    // freshToken was only called once (no retry triggering a second call)
-    expect(authStub.freshToken).toHaveBeenCalledTimes(1);
+    // freshToken called twice (initial stamp + refresh-on-401)
+    expect(authStub.freshToken).toHaveBeenCalledTimes(2);
+    expect(responseBody).toEqual({ ok: true });
     controller.verify();
   }));
 
-  it.skip(
-    'FIXME(tdd-rollout): 401 response should trigger token refresh and retry the original request once — interceptor has no catchError/retry logic',
+  it(
+    '401 response triggers token refresh and retries the original request once with the new token',
     fakeAsync(() => {
-      // FIXME(tdd-rollout): The inventory specified [correct] behavior where a 401
-      // response causes the interceptor to call auth.freshToken() again (forcing a
-      // Supabase refresh) and then retry the original request. The current implementation
-      // in auth-token.interceptor.ts has NO error handling — it is a simple
-      // header-injection pipe. A 401 from the backend propagates directly to the
-      // caller with no retry. This gap should be resolved before the next Wave.
-      //
-      // Expected behavior once implemented:
-      //   1. Request goes out with Bearer token.
-      //   2. Backend returns 401.
-      //   3. Interceptor calls auth.freshToken() to force a Supabase refresh.
-      //   4. Retries the original request with the new token.
-      //   5. Succeeds on the second attempt.
-      //   6. freshToken() was called exactly twice.
+      // Arrange
+      const authStub = buildAuthServiceStub('stale-token');
+      authStub.freshToken
+        .mockResolvedValueOnce('stale-token')    // initial stamp
+        .mockResolvedValueOnce('fresh-token');   // after 401 refresh
+      const { http, controller } = buildTestBed(authStub);
+      const targetUrl = `${environment.apiUrl}/api/data`;
+
+      let responseBody: unknown;
+      http.get(targetUrl).subscribe({
+        next: (body) => { responseBody = body; },
+      });
+      tick(0); // first freshToken resolves → original request lands
+
+      // Act — first request: backend returns 401
+      const originalReq = controller.expectOne(
+        r => r.url === targetUrl && !r.headers.has('x-auth-retried'),
+      );
+      expect(originalReq.request.headers.get('Authorization')).toBe('Bearer stale-token');
+      originalReq.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      tick(0); // second freshToken resolves → retry lands
+
+      // Assert — retry carries new token and the guard header
+      const retryReq = controller.expectOne(
+        r => r.url === targetUrl && r.headers.has('x-auth-retried'),
+      );
+      expect(retryReq.request.headers.get('Authorization')).toBe('Bearer fresh-token');
+      retryReq.flush({ data: 'ok' });
+      tick(0);
+
+      // freshToken called exactly twice: once to stamp the initial request, once on 401
+      expect(authStub.freshToken).toHaveBeenCalledTimes(2);
+      expect(responseBody).toEqual({ data: 'ok' });
+      controller.verify();
     }),
   );
 
-  it.skip(
-    'FIXME(tdd-rollout): second 401 after retry should propagate the error to the caller without infinite loop — interceptor has no retry logic to test',
+  it(
+    'second 401 after retry propagates the error to the caller without infinite loop',
     fakeAsync(() => {
-      // FIXME(tdd-rollout): Companion to the above. Once the 401-retry path is
-      // implemented, a second 401 (i.e. the refresh itself returned a new token that
-      // the backend still rejects) must propagate as an error to the caller. The
-      // interceptor must guard against re-entering the retry path (e.g. via a
-      // request header flag or a retry counter) to prevent an infinite loop.
-      //
-      // This test should verify:
-      //   1. Interceptor retries exactly once.
-      //   2. Second 401 is forwarded to the subscriber as an HttpErrorResponse.
-      //   3. freshToken() was called exactly twice (initial + one retry).
+      // Arrange — the refreshed token is also rejected by the backend.
+      const authStub = buildAuthServiceStub('stale-token');
+      authStub.freshToken
+        .mockResolvedValueOnce('stale-token')    // initial stamp
+        .mockResolvedValueOnce('refreshed-token'); // after first 401
+      const { http, controller } = buildTestBed(authStub);
+      const targetUrl = `${environment.apiUrl}/api/protected`;
+
+      let errorResponse: unknown;
+      http.get(targetUrl).subscribe({
+        error: (err) => { errorResponse = err; },
+      });
+      tick(0); // original request lands
+
+      // First response: 401
+      const originalReq = controller.expectOne(
+        r => r.url === targetUrl && !r.headers.has('x-auth-retried'),
+      );
+      originalReq.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      tick(0); // retry lands
+
+      // Retry also returns 401 — interceptor must NOT retry again (guard header present)
+      const retryReq = controller.expectOne(
+        r => r.url === targetUrl && r.headers.has('x-auth-retried'),
+      );
+      retryReq.flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+      tick(0);
+
+      // Assert — error propagated to subscriber, no third request made
+      expect(errorResponse).toBeDefined();
+      // freshToken called exactly twice (initial + one refresh); NOT a third time
+      expect(authStub.freshToken).toHaveBeenCalledTimes(2);
+      controller.verify(); // no unexpected pending requests
     }),
   );
 });

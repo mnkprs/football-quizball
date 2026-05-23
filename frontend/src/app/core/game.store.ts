@@ -404,8 +404,21 @@ export const GameStore = signalStore(
           totalAnswered: [0, 0],
           currentStreak: [0, 0],
         });
-      } catch {
-        localStorage.removeItem(STORAGE_KEY);
+      } catch (err: unknown) {
+        // Only clear storage for definitive 4xx client errors (e.g. 404 game
+        // not found, 410 gone, 401 unauthorized). These indicate the saved
+        // game ID is permanently invalid and should not be retried.
+        //
+        // For 5xx server errors, network failures (status 0), and any other
+        // non-HTTP exception, preserve storage so the next app boot can retry.
+        const status =
+          err !== null && typeof err === 'object' && 'status' in err
+            ? (err as { status: unknown }).status
+            : undefined;
+        const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+        if (isClientError) {
+          localStorage.removeItem(STORAGE_KEY);
+        }
         patchState(store, { loading: false, phase: 'setup' });
       }
     },
