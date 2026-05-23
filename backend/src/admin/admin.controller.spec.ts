@@ -14,6 +14,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { AdminController } from './admin.controller';
 import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
 import type { PushStatsSnapshot } from '../push/push.service';
+import type { IapStatsSnapshot } from '../subscription/iap-stats.service';
 
 // ---------------------------------------------------------------------------
 // Minimal stubs for all AdminController constructor dependencies.
@@ -41,6 +42,27 @@ const MOCK_SNAPSHOT: PushStatsSnapshot = {
   observed_at_iso: new Date().toISOString(),
 };
 
+const MOCK_IAP_SNAPSHOT: IapStatsSnapshot = {
+  window_seconds: 300,
+  attempts: 7,
+  validated_ios: 3,
+  validated_android: 2,
+  rejected_invalid_signature: 1,
+  rejected_unknown_product: 0,
+  rejected_state: 1,
+  rejected_other: 0,
+  apple_notifications_received: 4,
+  apple_notifications_rejected: 1,
+  google_notifications_received: 5,
+  google_notifications_rejected: 2,
+  attempts_by_product: { stepovr_pro_lifetime_v2: 5, stepovr_pro_anchor_v3: 2 },
+  validated_by_product: {
+    stepovr_pro_lifetime_v2: 4,
+    stepovr_pro_anchor_v3: 1,
+  },
+  observed_at_iso: new Date().toISOString(),
+};
+
 // ---------------------------------------------------------------------------
 // 6. GET /api/admin/push-stats with valid key → 200 + correct body
 // ---------------------------------------------------------------------------
@@ -49,7 +71,12 @@ describe('AdminController — GET push-stats', () => {
     const pushService = {
       getStats: jest.fn().mockReturnValue(MOCK_SNAPSHOT),
     } as any;
-    const controller = new AdminController(...STUB_DEPS, pushService);
+    const iapStatsService = { getStats: jest.fn() } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
 
     const result = controller.getPushStats();
 
@@ -61,7 +88,12 @@ describe('AdminController — GET push-stats', () => {
     const pushService = {
       getStats: jest.fn().mockReturnValue(MOCK_SNAPSHOT),
     } as any;
-    const controller = new AdminController(...STUB_DEPS, pushService);
+    const iapStatsService = { getStats: jest.fn() } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
 
     const result = controller.getPushStats();
 
@@ -70,6 +102,84 @@ describe('AdminController — GET push-stats', () => {
     expect(result).toHaveProperty('failure');
     expect(result).toHaveProperty('no_op');
     expect(result).toHaveProperty('observed_at_iso');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/admin/iap-stats with valid key → 200 + correct body
+// ---------------------------------------------------------------------------
+describe('AdminController — GET iap-stats', () => {
+  it('returns the IapStatsSnapshot from IapStatsService.getStats()', () => {
+    const pushService = { getStats: jest.fn() } as any;
+    const iapStatsService = {
+      getStats: jest.fn().mockReturnValue(MOCK_IAP_SNAPSHOT),
+    } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
+
+    const result = controller.getIapStats();
+
+    expect(result).toEqual(MOCK_IAP_SNAPSHOT);
+    expect(iapStatsService.getStats).toHaveBeenCalledTimes(1);
+  });
+
+  it('snapshot contains all required IAP fields', () => {
+    const pushService = { getStats: jest.fn() } as any;
+    const iapStatsService = {
+      getStats: jest.fn().mockReturnValue(MOCK_IAP_SNAPSHOT),
+    } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
+
+    const result = controller.getIapStats();
+
+    expect(result).toHaveProperty('window_seconds');
+    expect(result).toHaveProperty('attempts');
+    expect(result).toHaveProperty('validated_ios');
+    expect(result).toHaveProperty('validated_android');
+    expect(result).toHaveProperty('rejected_invalid_signature');
+    expect(result).toHaveProperty('rejected_unknown_product');
+    expect(result).toHaveProperty('rejected_state');
+    expect(result).toHaveProperty('rejected_other');
+    expect(result).toHaveProperty('apple_notifications_received');
+    expect(result).toHaveProperty('apple_notifications_rejected');
+    expect(result).toHaveProperty('google_notifications_received');
+    expect(result).toHaveProperty('google_notifications_rejected');
+    expect(result).toHaveProperty('attempts_by_product');
+    expect(result).toHaveProperty('validated_by_product');
+    expect(result).toHaveProperty('observed_at_iso');
+  });
+
+  it('exposes per-product mix alongside per-platform breakdown', () => {
+    const pushService = { getStats: jest.fn() } as any;
+    const iapStatsService = {
+      getStats: jest.fn().mockReturnValue(MOCK_IAP_SNAPSHOT),
+    } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
+
+    const result = controller.getIapStats();
+
+    expect(result.attempts_by_product).toEqual({
+      stepovr_pro_lifetime_v2: 5,
+      stepovr_pro_anchor_v3: 2,
+    });
+    expect(result.validated_by_product).toEqual({
+      stepovr_pro_lifetime_v2: 4,
+      stepovr_pro_anchor_v3: 1,
+    });
+    // Per-platform breakdown still present
+    expect(result.validated_ios).toBe(3);
+    expect(result.validated_android).toBe(2);
   });
 });
 

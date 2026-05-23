@@ -50,22 +50,28 @@ export class UpgradeModalComponent implements OnInit {
   }
 
   get selectedPrice(): string {
-    return this.lifetimeProduct()?.price ?? '$4.99';
+    return this.lifetimeProduct()?.price ?? '';
   }
 
+  /** Anchor multiplier: launch price is 50% off, so anchor = live × 2. */
+  private readonly LAUNCH_ANCHOR_MULTIPLIER = 2;
+
   /**
-   * Anchor (was-)price displayed crossed out next to the live price during the
-   * launch window. Hardcoded — Apple's non-consumable IAP API has no
-   * "introductory price" field, so the discount narrative lives in the UI.
-   * When the launch window ends, raise the ASC + Play tier to $9.99 and set
-   * `LAUNCH_OFFER_ACTIVE = false` to drop the anchor + badge.
+   * Derived anchor price for the launch window crossed-out display.
+   * Computed from store priceMicros so non-USD storefronts get a localized string.
+   * Returns null when store metadata is unavailable.
    */
-  readonly anchorPrice = '$9.99';
+  get anchorPrice(): string | null {
+    const p = this.lifetimeProduct();
+    if (!p?.priceMicros || !p?.currency) return null;
+    const amount = (p.priceMicros * this.LAUNCH_ANCHOR_MULTIPLIER) / 1_000_000;
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: p.currency }).format(amount);
+  }
   readonly launchOfferActive = true;
   readonly launchBadgeLabel = '-50% LAUNCH';
 
   get selectedCtaLabel(): string {
-    const price = this.lifetimeProduct()?.price ?? '$4.99';
+    const price = this.lifetimeProduct()?.price ?? '';
     return this.launchOfferActive
       ? `Claim Launch Offer — ${price}`
       : `Continue — ${price}`;
@@ -73,6 +79,7 @@ export class UpgradeModalComponent implements OnInit {
 
   async subscribe(): Promise<void> {
     if (this.state() === 'purchasing') return; // prevent double-tap
+    if (this.pro.isPro()) { this.state.set('success'); return; } // already-owned guard
     if (!this.auth.isLoggedIn()) {
       this.close();
       this.authModal.open();

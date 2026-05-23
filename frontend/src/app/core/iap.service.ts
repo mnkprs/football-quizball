@@ -19,9 +19,9 @@ export interface IAPProduct {
   id: string;
   title: string;
   description: string;
-  price: string;           // Localized price string, e.g. "$2.99"
-  priceMicros: number;
-  currency: string;
+  price: string | null;    // Localized price string from native store, null if metadata unavailable
+  priceMicros: number | null;
+  currency: string | null;
   type: 'subscription' | 'non-consumable';
 }
 
@@ -62,9 +62,18 @@ export class IapService {
   // receipt validation to complete (it runs in an event-listener callback
   // that is NOT awaited by `store.order()`). Holding the timeout id lets us
   // cancel it on the success/cancel path so we don't leak closures for 60s.
+  // `correlationId` threads through every funnel event for this attempt and
+  // is also sent to backend on /validate-receipt for cross-tier joins.
+  // `startedAt` lets the backend_recorded event report latency_ms.
   private pendingApproval = new Map<
     string,
-    { resolve: () => void; reject: (e: unknown) => void; timer: ReturnType<typeof setTimeout> }
+    {
+      resolve: () => void;
+      reject: (e: unknown) => void;
+      timer: ReturnType<typeof setTimeout>;
+      correlationId: string;
+      startedAt: number;
+    }
   >();
 
   // Auth header is attached by `auth-token.interceptor` for every request to
@@ -144,6 +153,34 @@ export class IapService {
   // Private helpers
   // ------------------------------------------------------------------
 
+  /**
+   * Emit a named IAP funnel event. Phase 5 observability: stable event names
+   * (`iap.attempt_started`, `iap.store_returned`, `iap.backend_recorded`,
+   * `iap.entitlement_granted`) plus a per-attempt `correlation_id`. Payload
+   * MUST NEVER include raw receipts, purchase tokens, or signed JWS bodies —
+   * the redaction pattern used at onApproved's debug log applies here too.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  logIapEvent(name: string, payload: Record<string, any>): void {
+    // console.info both in dev and prod: these are observability events, not
+    // diagnostics. Production reads them via attached log shippers. Callers
+    // are responsible for never passing raw receipt/token strings.
+    console.info('[iap.event]', name, payload);
+  }
+
+  private generateCorrelationId(): string {
+    // crypto.randomUUID is available in modern browsers / Capacitor WebViews.
+    // Fall back to a timestamp+random hex when not available (e.g. older
+    // browser dev mode).
+    const cryptoApi = (globalThis as any).crypto;
+    if (cryptoApi?.randomUUID) return cryptoApi.randomUUID();
+    return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+  }
+
+  private currentCorrelationId(productId: string): string | null {
+    return this.pendingApproval.get(productId)?.correlationId ?? null;
+  }
+
   private async purchase(productId: string): Promise<void> {
     if (!this.store) {
       console.error('IapService: store not initialized');
@@ -164,15 +201,39 @@ export class IapService {
       return;
     }
 
+    const platform =
+      typeof CdvPurchase !== 'undefined' &&
+      this.store.defaultPlatform &&
+      this.store.defaultPlatform() === CdvPurchase.Platform.APPLE_APPSTORE
+        ? 'ios'
+        : 'android';
+    const correlationId = this.generateCorrelationId();
+
+    // Funnel event 1/4: attempt started. Fires before store.order() so we
+    // capture user intent even when the store throws synchronously.
+    this.logIapEvent('iap.attempt_started', {
+      product_id: productId,
+      platform,
+      correlation_id: correlationId,
+      ts: Date.now(),
+    });
+
     this.purchasing.set(true);
 
+    const startedAt = Date.now();
     const approval = new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         if (this.pendingApproval.delete(productId)) {
           reject(new Error('Receipt validation timed out'));
         }
       }, 60_000);
-      this.pendingApproval.set(productId, { resolve, reject, timer });
+      this.pendingApproval.set(productId, {
+        resolve,
+        reject,
+        timer,
+        correlationId,
+        startedAt,
+      });
     });
 
     const clearPending = () => {
@@ -185,6 +246,11 @@ export class IapService {
 
     try {
       await this.store.order(offer);
+      // Funnel event 2/4: store returned (success path — no error code).
+      this.logIapEvent('iap.store_returned', {
+        correlation_id: correlationId,
+        success: true,
+      });
       // store.order() resolves when Apple/Google confirms — but receipt
       // validation runs in the `approved` event listener afterwards, so we
       // must wait for that to flip is_pro before returning to the caller.
@@ -196,11 +262,23 @@ export class IapService {
       // before hitting the 60s approval timeout.
       await this.pro.refreshStatus();
       if (this.pro.isPro()) {
+        // Funnel event 4/4: entitlement granted (idempotent short-circuit path).
+        this.logIapEvent('iap.entitlement_granted', {
+          correlation_id: correlationId,
+        });
         clearPending();
         return;
       }
       await approval;
     } catch (err: any) {
+      // Funnel event 2/4: store returned (error/cancel path). Capture the
+      // store error code (never the raw error object) so cancels and real
+      // failures are distinguishable in funnel reports.
+      this.logIapEvent('iap.store_returned', {
+        correlation_id: correlationId,
+        success: false,
+        store_error_code: err?.code ?? null,
+      });
       clearPending();
       // User-cancelled purchase is not an error
       if (err?.code === CdvPurchase.ErrorCode.PAYMENT_CANCELLED) {
@@ -240,21 +318,29 @@ export class IapService {
         return;
       }
 
+      // Resolve correlation_id from the pending-approval map (set in
+      // purchase()) so backend logs can be joined to client funnel events.
+      // Fall back to a fresh UUID for store-driven approvals that did not
+      // originate from our purchase() entrypoint (e.g. restore flow).
+      const pending = this.pendingApproval.get(productId);
+      const correlationId = pending?.correlationId ?? this.generateCorrelationId();
+      const startedAt = pending?.startedAt ?? Date.now();
+
       // iOS: cordova-plugin-purchase v13 does not expose the StoreKit 2 JWS
       // anywhere readable, so we send `transactionId` and the backend looks
       // up the signed transaction via Apple's App Store Server API.
       // Android: send the purchaseToken (Google Play receipt).
-      let body: { platform: 'ios' | 'android'; productId: string; transactionId?: string; receipt?: string };
+      let body: { platform: 'ios' | 'android'; productId: string; transactionId?: string; receipt?: string; correlation_id: string };
       if (platform === 'ios') {
         const transactionId = transaction.transactionId ?? native.transactionId ?? '';
-        body = { platform, productId, transactionId };
+        body = { platform, productId, transactionId, correlation_id: correlationId };
       } else {
         const purchaseToken =
           native.purchaseToken ??
           parent.nativeData?.purchaseToken ??
           transaction.purchaseToken ??
           '';
-        body = { platform, productId, receipt: purchaseToken };
+        body = { platform, productId, receipt: purchaseToken, correlation_id: correlationId };
       }
 
       // Diagnostic log for the iOS transactionId / Android purchaseToken extraction.
@@ -276,19 +362,33 @@ export class IapService {
         this.http.post(`${this.base}/validate-receipt`, body),
       );
 
+      // Funnel event 3/4: backend recorded the validation. Latency measured
+      // from purchase() entry (or onApproved entry for store-driven flows).
+      this.logIapEvent('iap.backend_recorded', {
+        correlation_id: correlationId,
+        latency_ms: Date.now() - startedAt,
+      });
+
       // Backend has flipped is_pro — pull the new status before the store
       // finishes the transaction so the success UI sees Pro state.
       await this.pro.refreshStatus();
+
+      if (this.pro.isPro()) {
+        // Funnel event 4/4: entitlement granted (validated path).
+        this.logIapEvent('iap.entitlement_granted', {
+          correlation_id: correlationId,
+        });
+      }
 
       // Verification succeeded — tell the store to finish
       transaction.verify();
 
       // Unblock any caller of purchase() that's awaiting receipt validation.
-      const pending = this.pendingApproval.get(productId);
-      if (pending) {
-        clearTimeout(pending.timer);
+      const pendingDone = this.pendingApproval.get(productId);
+      if (pendingDone) {
+        clearTimeout(pendingDone.timer);
         this.pendingApproval.delete(productId);
-        pending.resolve();
+        pendingDone.resolve();
       }
     } catch (err) {
       console.error('IapService: receipt validation failed', err);
@@ -324,9 +424,9 @@ export class IapService {
         id: PRODUCT_LIFETIME,
         title: lifetime.title || 'STEPOVR Pro Lifetime',
         description: lifetime.description || 'One-time purchase',
-        price: pricing?.price || '$4.99',
-        priceMicros: pricing?.priceMicros || 4990000,
-        currency: pricing?.currency || 'USD',
+        price: pricing?.price ?? null,
+        priceMicros: pricing?.priceMicros ?? null,
+        currency: pricing?.currency ?? null,
         type: 'non-consumable',
       });
     }

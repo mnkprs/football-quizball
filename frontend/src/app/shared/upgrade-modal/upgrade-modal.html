@@ -60,7 +60,7 @@
                upgrade-modal.ts and raise the store tier to $9.99. -->
           <div class="plans" aria-label="Lifetime plan">
             <div class="plan plan--selected plan--solo"
-                 [attr.aria-label]="launchOfferActive
+                 [attr.aria-label]="(launchOfferActive && anchorPrice)
                    ? ('Lifetime launch offer, ' + selectedPrice + ', 50 percent off ' + anchorPrice)
                    : 'Lifetime, one-time purchase, keep forever'">
               <span class="plan__main">
@@ -84,10 +84,10 @@
                 <span class="plan__price-skeleton"></span>
               } @else {
                 <span class="plan__price-block">
-                  @if (launchOfferActive) {
+                  @if (launchOfferActive && anchorPrice) {
                     <span class="plan__price-was" aria-hidden="true">{{ anchorPrice }}</span>
                   }
-                  <span class="plan__price">{{ lifetimeProduct()?.price ?? '$4.99' }}</span>
+                  <span class="plan__price">{{ selectedPrice }}</span>
                 </span>
               }
             </div>

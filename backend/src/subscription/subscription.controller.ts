@@ -1,8 +1,28 @@
-import { Controller, Post, Get, Req, Body, UseGuards, HttpCode, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Req,
+  Body,
+  UseGuards,
+  HttpCode,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { SubscriptionService } from './subscription.service';
-import { IapValidationService } from './iap-validation.service';
+import {
+  IapValidationService,
+  type IapValidationReason,
+} from './iap-validation.service';
+import {
+  IapStatsService,
+  type IapValidationOutcome,
+} from './iap-stats.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
+import { randomUUID } from 'crypto';
 
 @Controller('api/subscription')
 export class SubscriptionController {
@@ -12,7 +32,35 @@ export class SubscriptionController {
     private readonly subscriptionService: SubscriptionService,
     private readonly iapValidationService: IapValidationService,
     private readonly supabaseService: SupabaseService,
+    private readonly iapStatsService: IapStatsService,
+    private readonly redisService: RedisService,
   ) {}
+
+  /**
+   * Map a rejection reason (or "success" → platform) into the
+   * IapStatsService outcome bucket. Used purely for the rolling-window
+   * counter — fail-open: never affects request outcome.
+   */
+  private outcomeForResult(
+    valid: boolean,
+    platform: 'ios' | 'android',
+    reason?: IapValidationReason,
+  ): IapValidationOutcome {
+    if (valid) {
+      return platform === 'ios' ? 'validated_ios' : 'validated_android';
+    }
+    switch (reason) {
+      case 'invalid_signature':
+        return 'rejected_invalid_signature';
+      case 'unknown_product':
+        return 'rejected_unknown_product';
+      case 'state':
+        return 'rejected_state';
+      case 'other':
+      default:
+        return 'rejected_other';
+    }
+  }
 
   // ─── IAP Endpoints ──────────────────────────────────────────────────
 
@@ -20,15 +68,20 @@ export class SubscriptionController {
   @UseGuards(AuthGuard)
   async getStatus(@Req() req: any) {
     const status = await this.supabaseService.getProStatus(req.user.id);
-    const dailyDuelsRemaining = await this.supabaseService.getDailyDuelsRemaining(req.user.id);
-    const duelQueueBlockedUntil = await this.supabaseService.getDuelQueueBlockedUntil(req.user.id);
+    const dailyDuelsRemaining =
+      await this.supabaseService.getDailyDuelsRemaining(req.user.id);
+    const duelQueueBlockedUntil =
+      await this.supabaseService.getDuelQueueBlockedUntil(req.user.id);
 
     return {
       is_pro: status?.is_pro ?? false,
       purchase_type: status?.purchase_type ?? null,
       daily_duels_remaining: dailyDuelsRemaining,
       duel_queue_blocked_until: duelQueueBlockedUntil,
-      trial_battle_royale_remaining: Math.max(0, 1 - (status?.trial_battle_royale_used ?? 0)),
+      trial_battle_royale_remaining: Math.max(
+        0,
+        1 - (status?.trial_battle_royale_used ?? 0),
+      ),
     };
   }
 
@@ -36,9 +89,25 @@ export class SubscriptionController {
   @UseGuards(AuthGuard)
   async validateReceipt(
     @Req() req: any,
-    @Body() body: { platform: 'ios' | 'android'; receipt?: string; transactionId?: string; productId: string },
+    @Body()
+    body: {
+      platform: 'ios' | 'android';
+      receipt?: string;
+      transactionId?: string;
+      productId: string;
+      correlation_id?: string;
+    },
   ) {
+    // Correlation ID: accept from client (Phase 5 funnel) or generate.
+    // Threaded through every log line in this request so client funnel events
+    // can be joined to backend logs without relying on user.id + timestamp.
+    const correlationId = body?.correlation_id ?? randomUUID();
+
     const { platform, receipt, transactionId, productId } = body;
+
+    // Counter: every call counts as an attempt before any structural
+    // validation. Fail-open — counter increment never throws.
+    this.iapStatsService.incrementAttempt(productId);
 
     if (!platform || !productId || (!receipt && !transactionId)) {
       throw new HttpException(
@@ -48,31 +117,144 @@ export class SubscriptionController {
     }
 
     if (platform !== 'ios' && platform !== 'android') {
-      throw new HttpException('Platform must be ios or android', HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        'Platform must be ios or android',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     if (process.env['NODE_ENV'] !== 'production') {
       this.logger.log(
-        `validate-receipt diag: platform=${platform} productId=${productId} hasReceipt=${!!receipt} hasTxId=${!!transactionId}`,
+        `validate-receipt diag: correlation_id=${correlationId} platform=${platform} productId=${productId} hasReceipt=${!!receipt} hasTxId=${!!transactionId}`,
       );
     }
 
-    let result;
-    if (platform === 'ios') {
-      if (transactionId) {
-        result = await this.iapValidationService.validateAppleTransactionId(transactionId, productId);
-      } else {
-        result = await this.iapValidationService.validateAppleReceipt(receipt!, productId);
+    // ─── J4 cross-user enforcement + idempotency short-circuit ──────────
+    //
+    // The wire-level identifier for this purchase:
+    //   - iOS:     transactionId (StoreKit 2 originalTransactionID)
+    //   - Android: receipt       (Google Play purchaseToken)
+    //
+    // We use it to:
+    //   (a) reject a request if (platform, claimId) is already bound to a
+    //       DIFFERENT user_id in profiles → 409 TRANSACTION_ALREADY_CLAIMED.
+    //   (b) short-circuit if it's already bound to the SAME user_id and they
+    //       are already pro → return the existing entitlement WITHOUT re-
+    //       calling Apple/Google or re-writing profiles. Reuses the
+    //       findUserByTransactionId pattern from the webhook handlers.
+    const claimId = platform === 'ios' ? transactionId : receipt;
+    if (claimId) {
+      const existingOwnerId =
+        await this.subscriptionService.findUserByTransactionId(claimId);
+      if (existingOwnerId && existingOwnerId !== req.user.id) {
+        this.iapStatsService.incrementValidation('rejected_other');
+        this.logger.warn(
+          `validate-receipt cross-user reject: correlation_id=${correlationId} claim=${claimId} ownedBy=${existingOwnerId} attemptedBy=${req.user.id}`,
+        );
+        throw new HttpException(
+          {
+            error: 'TRANSACTION_ALREADY_CLAIMED',
+            message:
+              'This purchase is already associated with a different account.',
+          },
+          HttpStatus.CONFLICT,
+        );
       }
-    } else {
-      if (!receipt) {
-        throw new HttpException('Android requires receipt (purchaseToken)', HttpStatus.BAD_REQUEST);
+      if (existingOwnerId === req.user.id) {
+        const status = await this.supabaseService.getProStatus(req.user.id);
+        if (status?.is_pro) {
+          this.logger.debug(
+            `validate-receipt idempotent hit: correlation_id=${correlationId} user=${req.user.id} claim=${claimId} purchase_type=${status.purchase_type}`,
+          );
+          // Counter: same outcome bucket a fresh success would have used.
+          this.iapStatsService.incrementValidation(
+            platform === 'ios' ? 'validated_ios' : 'validated_android',
+            productId,
+          );
+          return {
+            success: true,
+            purchaseType: status.purchase_type,
+            idempotent: true,
+          };
+        }
       }
-      result = await this.iapValidationService.validateGoogleReceipt(receipt, productId);
     }
 
+    // ─── Redis-locked idempotency (concurrent dupe-request guard) ───────
+    //
+    // Reuses the same SET NX EX pattern as the apple/google notification
+    // handlers (subscription.service.ts). Lock key includes user id so two
+    // different users racing the same purchaseToken still get the J4 check
+    // above (they will not race past this lock together — one will get the
+    // lock, the other will see the cross-user owner after the first wins).
+    const lockKey = claimId
+      ? `iap:validate:${platform}:${req.user.id}:${claimId}`
+      : null;
+    if (lockKey) {
+      const acquired = await this.redisService.acquireLock(lockKey, 60);
+      if (!acquired) {
+        this.logger.debug(
+          `validate-receipt lock held — concurrent duplicate suppressed: correlation_id=${correlationId} key=${lockKey}`,
+        );
+        // Concurrent dupe: the other request is doing the work. Return
+        // current entitlement state without re-hitting Apple/Google.
+        const status = await this.supabaseService.getProStatus(req.user.id);
+        this.iapStatsService.incrementValidation(
+          platform === 'ios' ? 'validated_ios' : 'validated_android',
+          productId,
+        );
+        return {
+          success: true,
+          purchaseType: status?.purchase_type ?? null,
+          idempotent: true,
+        };
+      }
+    }
+
+    let result;
+    try {
+      if (platform === 'ios') {
+        if (transactionId) {
+          result = await this.iapValidationService.validateAppleTransactionId(
+            transactionId,
+            productId,
+          );
+        } else {
+          result = await this.iapValidationService.validateAppleReceipt(
+            receipt!,
+            productId,
+          );
+        }
+      } else {
+        if (!receipt) {
+          throw new HttpException(
+            'Android requires receipt (purchaseToken)',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+        result = await this.iapValidationService.validateGoogleReceipt(
+          receipt,
+          productId,
+        );
+      }
+    } catch (err) {
+      // Unexpected error from validation path → rejected_other counter,
+      // then rethrow so the original HTTP behavior is preserved.
+      this.iapStatsService.incrementValidation('rejected_other');
+      throw err;
+    }
+
+    // Counter: classify the outcome (per-product mix for successes).
+    this.iapStatsService.incrementValidation(
+      this.outcomeForResult(result.valid, platform, result.reason),
+      productId,
+    );
+
     if (!result.valid) {
-      throw new HttpException('Receipt validation failed', HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        'Receipt validation failed',
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     // Set pro status in DB
@@ -83,10 +265,13 @@ export class SubscriptionController {
       proLifetimeOwned: isLifetime ? true : undefined,
       proExpiresAt: result.expiresAt ?? null,
       iapPlatform: platform,
-      iapOriginalTransactionId: result.originalTransactionId ?? result.transactionId,
+      iapOriginalTransactionId:
+        result.originalTransactionId ?? result.transactionId,
     });
 
-    this.logger.debug(`User ${req.user.id} validated ${platform} receipt: ${result.purchaseType} (${result.productId})`);
+    this.logger.debug(
+      `validate-receipt success: correlation_id=${correlationId} user=${req.user.id} platform=${platform} purchase_type=${result.purchaseType} product=${result.productId}`,
+    );
 
     return {
       success: true,
@@ -97,10 +282,12 @@ export class SubscriptionController {
   @Post('apple-notification')
   @HttpCode(200)
   async handleAppleNotification(@Req() req: any) {
+    this.iapStatsService.incrementNotification('apple_received');
     try {
       await this.subscriptionService.handleAppleNotification(req.body);
       return { received: true };
     } catch (err: any) {
+      this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.error(`Apple notification handling failed: ${err.message}`);
       // Return 200 anyway to prevent Apple from retrying endlessly
       return { received: true };
@@ -110,13 +297,14 @@ export class SubscriptionController {
   @Post('google-notification')
   @HttpCode(200)
   async handleGoogleNotification(@Req() req: any) {
+    this.iapStatsService.incrementNotification('google_received');
     try {
       await this.subscriptionService.handleGoogleNotification(req.body);
       return { received: true };
     } catch (err: any) {
+      this.iapStatsService.incrementNotification('google_rejected');
       this.logger.error(`Google notification handling failed: ${err.message}`);
       return { received: true };
     }
   }
-
 }

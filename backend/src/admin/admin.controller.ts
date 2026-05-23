@@ -30,6 +30,7 @@ import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AdminUserService } from './admin-user.service';
 import { PushService } from '../push/push.service';
+import { IapStatsService } from '../subscription/iap-stats.service';
 import { PoolQuestionsQueryDto } from './dto/pool-questions-query.dto';
 import { SeedPoolQueryDto } from './dto/seed-pool-query.dto';
 import {
@@ -57,6 +58,7 @@ export class AdminController {
     private readonly supabaseService: SupabaseService,
     private readonly adminUserService: AdminUserService,
     private readonly pushService: PushService,
+    private readonly iapStatsService: IapStatsService,
   ) {}
 
   /**
@@ -578,5 +580,29 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   getPushStats() {
     return this.pushService.getStats();
+  }
+
+  // ── IAP Observability (Phase 5) ───────────────────────────────────────────────
+
+  /**
+   * Rolling-window IAP delivery counters (mirrors push-stats pattern).
+   *
+   * Returns a snapshot from the current worker's in-process counter. Tracks
+   * validate-receipt attempts/outcomes and Apple/Google server notifications
+   * over the same 5-minute window used for push-stats.
+   *
+   * Per-process quirk: at MAX_WORKERS=4 (Railway default) this value
+   * reflects ~¼ of true cluster-wide IAP volume. A single
+   * /api/admin/iap-stats call returns one worker slice only. Documented
+   * per the push-stats B1 design note; revisit when Redis-backed counter
+   * is justified.
+   *
+   * Example: GET /api/admin/iap-stats
+   *          x-admin-key: <ADMIN_API_KEY>
+   */
+  @Get('iap-stats')
+  @UseGuards(AdminApiKeyGuard)
+  getIapStats() {
+    return this.iapStatsService.getStats();
   }
 }

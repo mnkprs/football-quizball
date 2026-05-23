@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
-
+import { IapStatsService } from './iap-stats.service';
 
 @Injectable()
 export class SubscriptionService {
@@ -12,6 +12,7 @@ export class SubscriptionService {
     private readonly supabaseService: SupabaseService,
     private readonly redisService: RedisService,
     private readonly appleJws: AppleJwsVerifierService,
+    private readonly iapStatsService: IapStatsService,
   ) {}
 
   // ─── Apple Server Notifications v2 ──────────────────────────────────
@@ -24,6 +25,7 @@ export class SubscriptionService {
   async handleAppleNotification(payload: any): Promise<void> {
     const signedPayload = payload?.signedPayload;
     if (!signedPayload) {
+      this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.warn('Apple notification missing signedPayload');
       return;
     }
@@ -39,6 +41,7 @@ export class SubscriptionService {
       notificationData = await this.appleJws.verifyNotification(signedPayload);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.warn(`Apple notification JWS verification failed: ${msg}`);
       return;
     }
@@ -51,25 +54,37 @@ export class SubscriptionService {
     // originalTransactionId and revoke a different user's Pro.
     const signedTransactionInfo = notificationData.data?.signedTransactionInfo;
     if (!signedTransactionInfo) {
-      this.logger.warn(`Apple notification ${notificationType} missing signedTransactionInfo`);
+      this.iapStatsService.incrementNotification('apple_rejected');
+      this.logger.warn(
+        `Apple notification ${notificationType} missing signedTransactionInfo`,
+      );
       return;
     }
 
     let transactionInfo: any;
     try {
-      transactionInfo = await this.appleJws.verifyTransaction(signedTransactionInfo);
+      transactionInfo = await this.appleJws.verifyTransaction(
+        signedTransactionInfo,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`Apple notification inner transaction verify failed: ${msg}`);
+      this.iapStatsService.incrementNotification('apple_rejected');
+      this.logger.warn(
+        `Apple notification inner transaction verify failed: ${msg}`,
+      );
       return;
     }
-    const originalTransactionId = transactionInfo.originalTransactionId as string;
+    const originalTransactionId =
+      transactionInfo.originalTransactionId as string;
 
     // Idempotency: skip if already processed
-    const notificationUUID = notificationData.notificationUUID ?? `${notificationType}:${originalTransactionId}`;
+    const notificationUUID =
+      notificationData.notificationUUID ??
+      `${notificationType}:${originalTransactionId}`;
     const eventKey = `apple:notification:${notificationUUID}`;
     const acquired = await this.redisService.acquireLock(eventKey, 86400);
     if (!acquired) {
+      this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.debug(`Apple notification already processed: ${eventKey}`);
       return;
     }
@@ -77,11 +92,16 @@ export class SubscriptionService {
     // Look up user by original transaction ID
     const userId = await this.findUserByTransactionId(originalTransactionId);
     if (!userId) {
-      this.logger.warn(`Apple notification: no user found for originalTransactionId=${originalTransactionId}`);
+      this.iapStatsService.incrementNotification('apple_rejected');
+      this.logger.warn(
+        `Apple notification: no user found for originalTransactionId=${originalTransactionId}`,
+      );
       return;
     }
 
-    this.logger.debug(`Apple notification: type=${notificationType}, subtype=${subtype ?? 'none'}, user=${userId}`);
+    this.logger.debug(
+      `Apple notification: type=${notificationType}, subtype=${subtype ?? 'none'}, user=${userId}`,
+    );
 
     switch (notificationType) {
       case 'REFUND': {
@@ -102,14 +122,18 @@ export class SubscriptionService {
       case 'DID_RENEW': {
         // Subscription renewed — extend expiry
         const expiresDate = transactionInfo.expiresDate as number | undefined;
-        const expiresAt = expiresDate ? new Date(expiresDate).toISOString() : null;
+        const expiresAt = expiresDate
+          ? new Date(expiresDate).toISOString()
+          : null;
 
         await this.supabaseService.setProStatus(userId, {
           isPro: true,
           proSource: 'subscription',
           proExpiresAt: expiresAt,
         });
-        this.logger.debug(`User ${userId} subscription renewed via Apple DID_RENEW, expires=${expiresAt}`);
+        this.logger.debug(
+          `User ${userId} subscription renewed via Apple DID_RENEW, expires=${expiresAt}`,
+        );
         break;
       }
 
@@ -118,7 +142,9 @@ export class SubscriptionService {
         const status = await this.supabaseService.getProStatus(userId);
         if (status?.pro_lifetime_owned) {
           // Lifetime owns forever — subscription expiry doesn't affect pro status
-          this.logger.debug(`User ${userId} subscription expired but lifetime owned — staying pro`);
+          this.logger.debug(
+            `User ${userId} subscription expired but lifetime owned — staying pro`,
+          );
           await this.supabaseService.setProStatus(userId, {
             isPro: true,
             proSource: 'lifetime',
@@ -138,20 +164,26 @@ export class SubscriptionService {
         // Grace period ended — same as EXPIRED
         const status = await this.supabaseService.getProStatus(userId);
         if (status?.pro_lifetime_owned) {
-          this.logger.debug(`User ${userId} grace period expired but lifetime owned — staying pro`);
+          this.logger.debug(
+            `User ${userId} grace period expired but lifetime owned — staying pro`,
+          );
         } else {
           await this.supabaseService.setProStatus(userId, {
             isPro: false,
             proExpiresAt: null,
           });
-          this.logger.debug(`User ${userId} pro revoked via Apple GRACE_PERIOD_EXPIRED`);
+          this.logger.debug(
+            `User ${userId} pro revoked via Apple GRACE_PERIOD_EXPIRED`,
+          );
         }
         break;
       }
 
       case 'DID_CHANGE_RENEWAL_STATUS': {
         // User toggled auto-renew — informational only, no action needed
-        this.logger.debug(`User ${userId} changed renewal status: subtype=${subtype}`);
+        this.logger.debug(
+          `User ${userId} changed renewal status: subtype=${subtype}`,
+        );
         break;
       }
 
@@ -172,6 +204,7 @@ export class SubscriptionService {
     // Google RTDN comes via Pub/Sub — message is base64-encoded in payload.message.data
     const messageData = payload?.message?.data;
     if (!messageData) {
+      this.iapStatsService.incrementNotification('google_rejected');
       this.logger.warn('Google notification missing message.data');
       return;
     }
@@ -181,6 +214,7 @@ export class SubscriptionService {
       const decoded = Buffer.from(messageData, 'base64').toString('utf-8');
       notification = JSON.parse(decoded);
     } catch (err: any) {
+      this.iapStatsService.incrementNotification('google_rejected');
       this.logger.error(`Failed to decode Google notification: ${err.message}`);
       return;
     }
@@ -189,33 +223,52 @@ export class SubscriptionService {
     const oneTimeProductNotification = notification.oneTimeProductNotification;
 
     if (subscriptionNotification) {
-      await this.handleGoogleSubscriptionNotification(subscriptionNotification, notification.packageName);
+      await this.handleGoogleSubscriptionNotification(
+        subscriptionNotification,
+        notification.packageName,
+      );
     } else if (oneTimeProductNotification) {
-      await this.handleGoogleOneTimeProductNotification(oneTimeProductNotification, notification.packageName);
+      await this.handleGoogleOneTimeProductNotification(
+        oneTimeProductNotification,
+        notification.packageName,
+      );
     } else {
-      this.logger.debug('Google notification: no subscription or one-time product data');
+      this.logger.debug(
+        'Google notification: no subscription or one-time product data',
+      );
     }
   }
 
-  private async handleGoogleSubscriptionNotification(notification: any, _packageName: string): Promise<void> {
+  private async handleGoogleSubscriptionNotification(
+    notification: any,
+    _packageName: string,
+  ): Promise<void> {
     const { notificationType, purchaseToken, subscriptionId } = notification;
 
     // Idempotency
     const eventKey = `google:sub:${notificationType}:${purchaseToken}`;
     const acquired = await this.redisService.acquireLock(eventKey, 86400);
     if (!acquired) {
-      this.logger.debug(`Google subscription notification already processed: ${eventKey}`);
+      this.iapStatsService.incrementNotification('google_rejected');
+      this.logger.debug(
+        `Google subscription notification already processed: ${eventKey}`,
+      );
       return;
     }
 
     // Look up user by purchase token / transaction ID
     const userId = await this.findUserByTransactionId(purchaseToken);
     if (!userId) {
-      this.logger.warn(`Google subscription notification: no user found for purchaseToken`);
+      this.iapStatsService.incrementNotification('google_rejected');
+      this.logger.warn(
+        `Google subscription notification: no user found for purchaseToken`,
+      );
       return;
     }
 
-    this.logger.debug(`Google subscription notification: type=${notificationType}, user=${userId}, product=${subscriptionId}`);
+    this.logger.debug(
+      `Google subscription notification: type=${notificationType}, user=${userId}, product=${subscriptionId}`,
+    );
 
     // Google subscription notification types:
     // 1 = RECOVERED, 2 = RENEWED, 3 = CANCELED, 4 = PURCHASED,
@@ -230,20 +283,27 @@ export class SubscriptionService {
           isPro: true,
           proSource: 'subscription',
         });
-        this.logger.debug(`User ${userId} subscription active via Google type=${notificationType}`);
+        this.logger.debug(
+          `User ${userId} subscription active via Google type=${notificationType}`,
+        );
         break;
 
       case 12: // REVOKED (refund/chargeback)
-      case 13: { // EXPIRED
+      case 13: {
+        // EXPIRED
         const status = await this.supabaseService.getProStatus(userId);
         if (status?.pro_lifetime_owned) {
-          this.logger.debug(`User ${userId} subscription revoked/expired but lifetime owned — staying pro`);
+          this.logger.debug(
+            `User ${userId} subscription revoked/expired but lifetime owned — staying pro`,
+          );
         } else {
           await this.supabaseService.setProStatus(userId, {
             isPro: false,
             proExpiresAt: null,
           });
-          this.logger.debug(`User ${userId} pro revoked via Google type=${notificationType}`);
+          this.logger.debug(
+            `User ${userId} pro revoked via Google type=${notificationType}`,
+          );
         }
         break;
       }
@@ -251,33 +311,50 @@ export class SubscriptionService {
       case 5: // ON_HOLD
       case 6: // IN_GRACE_PERIOD
         // Keep pro active during grace period
-        this.logger.debug(`User ${userId} subscription in grace/hold period — keeping pro`);
+        this.logger.debug(
+          `User ${userId} subscription in grace/hold period — keeping pro`,
+        );
         break;
 
       case 3: // CANCELED — user won't auto-renew but still active until expiry
-        this.logger.debug(`User ${userId} canceled subscription — still active until expiry`);
+        this.logger.debug(
+          `User ${userId} canceled subscription — still active until expiry`,
+        );
         break;
 
       default:
-        this.logger.debug(`Google subscription notification unhandled: type=${notificationType}`);
+        this.logger.debug(
+          `Google subscription notification unhandled: type=${notificationType}`,
+        );
         break;
     }
   }
 
-  private async handleGoogleOneTimeProductNotification(notification: any, _packageName: string): Promise<void> {
+  private async handleGoogleOneTimeProductNotification(
+    notification: any,
+    _packageName: string,
+  ): Promise<void> {
     const { notificationType, purchaseToken, sku } = notification;
 
     const eventKey = `google:otp:${notificationType}:${purchaseToken}`;
     const acquired = await this.redisService.acquireLock(eventKey, 86400);
-    if (!acquired) return;
-
-    const userId = await this.findUserByTransactionId(purchaseToken);
-    if (!userId) {
-      this.logger.warn(`Google one-time product notification: no user found for purchaseToken`);
+    if (!acquired) {
+      this.iapStatsService.incrementNotification('google_rejected');
       return;
     }
 
-    this.logger.debug(`Google one-time product notification: type=${notificationType}, user=${userId}, sku=${sku}`);
+    const userId = await this.findUserByTransactionId(purchaseToken);
+    if (!userId) {
+      this.iapStatsService.incrementNotification('google_rejected');
+      this.logger.warn(
+        `Google one-time product notification: no user found for purchaseToken`,
+      );
+      return;
+    }
+
+    this.logger.debug(
+      `Google one-time product notification: type=${notificationType}, user=${userId}, sku=${sku}`,
+    );
 
     // One-time product notification types:
     // 1 = PURCHASED, 2 = CANCELED (voided/refunded)
@@ -302,7 +379,9 @@ export class SubscriptionService {
         break;
 
       default:
-        this.logger.debug(`Google one-time product notification unhandled: type=${notificationType}`);
+        this.logger.debug(
+          `Google one-time product notification unhandled: type=${notificationType}`,
+        );
         break;
     }
   }
@@ -312,8 +391,10 @@ export class SubscriptionService {
   /**
    * Find user by IAP original transaction ID.
    * Searches profiles table for matching iap_original_transaction_id.
+   * Public so the validate-receipt endpoint can enforce cross-user
+   * claim checks (J4) using the same lookup the webhook handlers use.
    */
-  private async findUserByTransactionId(transactionId: string): Promise<string | null> {
+  async findUserByTransactionId(transactionId: string): Promise<string | null> {
     const { data } = await this.supabaseService.client
       .from('profiles')
       .select('id')
@@ -321,5 +402,4 @@ export class SubscriptionService {
       .maybeSingle();
     return data?.id ?? null;
   }
-
 }

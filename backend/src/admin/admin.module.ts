@@ -8,9 +8,16 @@ import { QuestionsModule } from '../questions/questions.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { BotModule } from '../bot/bot.module';
 import { PushModule } from '../push/push.module';
+import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
-  imports: [QuestionsModule, SupabaseModule, BotModule, PushModule],
+  imports: [
+    QuestionsModule,
+    SupabaseModule,
+    BotModule,
+    PushModule,
+    SubscriptionModule,
+  ],
   controllers: [AdminController],
   providers: [
     AdminScriptsService,

@@ -9,6 +9,17 @@ import {
   type JWSTransactionDecodedPayload,
 } from '@apple/app-store-server-library';
 
+/**
+ * Reason for a validation rejection — used by IapStatsService to classify
+ * outcomes on the /api/admin/iap-stats endpoint. Optional and additive;
+ * existing call sites that only check `valid` remain unchanged.
+ */
+export type IapValidationReason =
+  | 'invalid_signature'
+  | 'unknown_product'
+  | 'state'
+  | 'other';
+
 export interface IapValidationResult {
   valid: boolean;
   productId: string;
@@ -16,18 +27,26 @@ export interface IapValidationResult {
   transactionId: string;
   originalTransactionId?: string;
   expiresAt?: string;
+  /** Set when valid=false. Drives the rejected_* counters. */
+  reason?: IapValidationReason;
 }
 
 // TODO(subscription-refinement): Remove 'stepovr_pro_yearly' once all existing yearly subscriptions have fully lapsed.
 // Apple product IDs. Lifetime SKU moved to `_v2` after the original was
 // deleted in ASC during the launch-pricing reset — Apple product IDs are
 // permanent at the team level, so the v1 ID can never be reused.
-const APPLE_SUBSCRIPTION_PRODUCTS = ['stepovr_pro_monthly', 'stepovr_pro_yearly'];
+const APPLE_SUBSCRIPTION_PRODUCTS = [
+  'stepovr_pro_monthly',
+  'stepovr_pro_yearly',
+];
 const APPLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 
 // TODO(subscription-refinement): Remove 'stepovr_pro_yearly' once all existing yearly subscriptions have fully lapsed.
 // Google product IDs (kept aligned with Apple for cross-platform consistency).
-const GOOGLE_SUBSCRIPTION_PRODUCTS = ['stepovr_pro_monthly', 'stepovr_pro_yearly'];
+const GOOGLE_SUBSCRIPTION_PRODUCTS = [
+  'stepovr_pro_monthly',
+  'stepovr_pro_yearly',
+];
 const GOOGLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 
 @Injectable()
@@ -47,11 +66,16 @@ export class IapValidationService {
     private readonly appleJws: AppleJwsVerifierService,
   ) {
     this.appleKeyId = this.configService.get<string>('APPLE_IAP_KEY_ID') ?? '';
-    this.appleIssuerId = this.configService.get<string>('APPLE_IAP_ISSUER_ID') ?? '';
-    this.applePrivateKey = this.configService.get<string>('APPLE_IAP_PRIVATE_KEY') ?? '';
-    this.appleBundleId = this.configService.get<string>('APPLE_BUNDLE_ID') ?? 'com.stepovr.app';
-    this.googleServiceAccountKey = this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY') ?? '';
-    this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
+    this.appleIssuerId =
+      this.configService.get<string>('APPLE_IAP_ISSUER_ID') ?? '';
+    this.applePrivateKey =
+      this.configService.get<string>('APPLE_IAP_PRIVATE_KEY') ?? '';
+    this.appleBundleId =
+      this.configService.get<string>('APPLE_BUNDLE_ID') ?? 'com.stepovr.app';
+    this.googleServiceAccountKey =
+      this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY') ?? '';
+    this.isProduction =
+      this.configService.get<string>('NODE_ENV') === 'production';
   }
 
   /**
@@ -66,7 +90,9 @@ export class IapValidationService {
         'Apple IAP credentials missing — set APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID, APPLE_IAP_PRIVATE_KEY',
       );
     }
-    const env = this.isProduction ? AppleEnvironment.PRODUCTION : AppleEnvironment.SANDBOX;
+    const env = this.isProduction
+      ? AppleEnvironment.PRODUCTION
+      : AppleEnvironment.SANDBOX;
     this.appleApiClient = new AppStoreServerAPIClient(
       this.applePrivateKey,
       this.appleKeyId,
@@ -97,7 +123,9 @@ export class IapValidationService {
       client = this.getAppleApiClient();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(`Apple IAP misconfigured (cannot construct API client): ${msg}`);
+      this.logger.error(
+        `Apple IAP misconfigured (cannot construct API client): ${msg}`,
+      );
       return this.invalidResult(expectedProductId);
     }
 
@@ -106,12 +134,16 @@ export class IapValidationService {
       const response = await client.getTransactionInfo(transactionId);
       signedTransaction = response.signedTransactionInfo ?? '';
       if (!signedTransaction) {
-        this.logger.warn(`Apple transactionInfo missing signedTransactionInfo for tx=${transactionId}`);
+        this.logger.warn(
+          `Apple transactionInfo missing signedTransactionInfo for tx=${transactionId}`,
+        );
         return this.invalidResult(expectedProductId);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(`Apple getTransactionInfo failed for tx=${transactionId}: ${msg}`);
+      this.logger.warn(
+        `Apple getTransactionInfo failed for tx=${transactionId}: ${msg}`,
+      );
       return this.invalidResult(expectedProductId);
     }
     return this.validateAppleReceipt(signedTransaction, expectedProductId);
@@ -130,14 +162,18 @@ export class IapValidationService {
    * landed in the invalid branch. The library also enforces bundleId and
    * environment internally — duplicate checks here kept as defense-in-depth.
    */
-  async validateAppleReceipt(signedTransaction: string, expectedProductId: string): Promise<IapValidationResult> {
+  async validateAppleReceipt(
+    signedTransaction: string,
+    expectedProductId: string,
+  ): Promise<IapValidationResult> {
     let decoded: JWSTransactionDecodedPayload;
     try {
       decoded = await this.appleJws.verifyTransaction(signedTransaction);
     } catch (verifyErr) {
-      const msg = verifyErr instanceof Error ? verifyErr.message : String(verifyErr);
+      const msg =
+        verifyErr instanceof Error ? verifyErr.message : String(verifyErr);
       this.logger.warn(`Apple JWS signature verification failed: ${msg}`);
-      return this.invalidResult(expectedProductId);
+      return this.invalidResult(expectedProductId, 'invalid_signature');
     }
 
     const bundleId = decoded.bundleId;
@@ -149,14 +185,18 @@ export class IapValidationService {
 
     // Verify bundle ID (defense-in-depth — the library also checks this).
     if (bundleId !== this.appleBundleId) {
-      this.logger.warn(`Apple receipt bundleId mismatch: expected ${this.appleBundleId}, got ${bundleId}`);
+      this.logger.warn(
+        `Apple receipt bundleId mismatch: expected ${this.appleBundleId}, got ${bundleId}`,
+      );
       return this.invalidResult(expectedProductId);
     }
 
     // Verify product ID — caller is asking about a specific product.
     if (productId !== expectedProductId) {
-      this.logger.warn(`Apple receipt productId mismatch: expected ${expectedProductId}, got ${productId}`);
-      return this.invalidResult(expectedProductId);
+      this.logger.warn(
+        `Apple receipt productId mismatch: expected ${expectedProductId}, got ${productId}`,
+      );
+      return this.invalidResult(expectedProductId, 'unknown_product');
     }
 
     // Verify environment. The library binds itself to one Environment at
@@ -164,7 +204,9 @@ export class IapValidationService {
     // even if our env config drifts.
     const expectedEnv = this.isProduction ? 'Production' : 'Sandbox';
     if (environment !== expectedEnv) {
-      this.logger.warn(`Apple receipt environment mismatch: expected ${expectedEnv}, got ${environment}`);
+      this.logger.warn(
+        `Apple receipt environment mismatch: expected ${expectedEnv}, got ${environment}`,
+      );
       // In development, allow sandbox receipts regardless.
       if (this.isProduction) {
         return this.invalidResult(expectedProductId);
@@ -208,7 +250,9 @@ export class IapValidationService {
     if (APPLE_SUBSCRIPTION_PRODUCTS.includes(productId)) return 'subscription';
     if (productId === APPLE_LIFETIME_PRODUCT) return 'lifetime';
     // Default to subscription for unknown products
-    this.logger.warn(`Unknown Apple productId: ${productId}, defaulting to subscription`);
+    this.logger.warn(
+      `Unknown Apple productId: ${productId}, defaulting to subscription`,
+    );
     return 'subscription';
   }
 
@@ -218,18 +262,33 @@ export class IapValidationService {
    * Validate a Google Play purchase token.
    * Uses purchases.products.get for lifetime and purchases.subscriptions.get for monthly.
    */
-  async validateGoogleReceipt(purchaseToken: string, productId: string): Promise<IapValidationResult> {
+  async validateGoogleReceipt(
+    purchaseToken: string,
+    productId: string,
+  ): Promise<IapValidationResult> {
     try {
       const auth = await this.getGoogleAuthClient();
       const androidPublisher = google.androidpublisher({ version: 'v3', auth });
-      const packageName = this.configService.get<string>('GOOGLE_PACKAGE_NAME') ?? this.appleBundleId;
+      const packageName =
+        this.configService.get<string>('GOOGLE_PACKAGE_NAME') ??
+        this.appleBundleId;
 
       const purchaseType = this.getGooglePurchaseType(productId);
 
       if (purchaseType === 'lifetime') {
-        return await this.validateGoogleProduct(androidPublisher, packageName, productId, purchaseToken);
+        return await this.validateGoogleProduct(
+          androidPublisher,
+          packageName,
+          productId,
+          purchaseToken,
+        );
       } else {
-        return await this.validateGoogleSubscription(androidPublisher, packageName, productId, purchaseToken);
+        return await this.validateGoogleSubscription(
+          androidPublisher,
+          packageName,
+          productId,
+          purchaseToken,
+        );
       }
     } catch (err: any) {
       this.logger.error(`Google receipt validation failed: ${err.message}`);
@@ -253,8 +312,10 @@ export class IapValidationService {
 
     // purchaseState: 0 = purchased, 1 = canceled, 2 = pending
     if (purchase.purchaseState !== 0) {
-      this.logger.warn(`Google product purchase not completed: state=${purchase.purchaseState}`);
-      return this.invalidResult(productId);
+      this.logger.warn(
+        `Google product purchase not completed: state=${purchase.purchaseState}`,
+      );
+      return this.invalidResult(productId, 'state');
     }
 
     return {
@@ -287,8 +348,10 @@ export class IapValidationService {
     const isActive = expiryTimeMs > now || subscription.paymentState === 1;
 
     if (!isActive) {
-      this.logger.warn(`Google subscription expired: expiryTime=${new Date(expiryTimeMs).toISOString()}`);
-      return this.invalidResult(productId);
+      this.logger.warn(
+        `Google subscription expired: expiryTime=${new Date(expiryTimeMs).toISOString()}`,
+      );
+      return this.invalidResult(productId, 'state');
     }
 
     return {
@@ -301,10 +364,14 @@ export class IapValidationService {
     };
   }
 
-  private getGooglePurchaseType(productId: string): 'subscription' | 'lifetime' {
+  private getGooglePurchaseType(
+    productId: string,
+  ): 'subscription' | 'lifetime' {
     if (GOOGLE_SUBSCRIPTION_PRODUCTS.includes(productId)) return 'subscription';
     if (productId === GOOGLE_LIFETIME_PRODUCT) return 'lifetime';
-    this.logger.warn(`Unknown Google productId: ${productId}, defaulting to subscription`);
+    this.logger.warn(
+      `Unknown Google productId: ${productId}, defaulting to subscription`,
+    );
     return 'subscription';
   }
 
@@ -334,12 +401,16 @@ export class IapValidationService {
 
   // ─── Helpers ────────────────────────────────────────────────────────
 
-  private invalidResult(productId: string): IapValidationResult {
+  private invalidResult(
+    productId: string,
+    reason: IapValidationReason = 'other',
+  ): IapValidationResult {
     return {
       valid: false,
       productId,
       purchaseType: 'subscription',
       transactionId: '',
+      reason,
     };
   }
 }
