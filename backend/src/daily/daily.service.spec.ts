@@ -1,0 +1,422 @@
+/**
+ * DailyService — characterization tests (TDD Wave 3, Step 3).
+ *
+ * What this spec proves:
+ *   1. getTodaysQuestions: returns cached questions when DB has a row; does NOT
+ *      call the generator again on a same-day second call (determinism).
+ *   2. getTodaysQuestions: falls back to generator when DB has no row; saves and
+ *      returns the generated set.
+ *   3. getTodaysQuestions: returns [] when generator produces nothing (pool
+ *      exhaustion / no events for date).
+ *   4. checkAnswer: returns null + logs warn when daily_questions row is missing.
+ *   5. checkAnswer: returns verdict without xp on duplicate (upsert ignoreDuplicates).
+ *   6. checkAnswer: returns verdict with xp on first answer.
+ *   7. getMetadata: returns count=0 and headline=null when no row exists.
+ *   8. FIXME: fetchForDate silently returns [] on Supabase error — no logger.warn.
+ *
+ * Date determinism:
+ *   jest.useFakeTimers freezes Date so getTodayDateStr() returns '2026-05-24'.
+ *   Two calls on the same frozen day must return the same question_text values
+ *   (choices may shuffle — do NOT assert on choices order).
+ */
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { DailyService } from './daily.service';
+import { TodayGenerator } from './today.generator';
+import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
+import { XpService } from '../xp/xp.service';
+import { QuestionIntegrityService } from '../questions/validators/question-integrity.service';
+
+// ─── Mock factories ───────────────────────────────────────────────────────────
+
+const FROZEN_DATE = '2026-05-24T12:00:00.000Z';
+
+function makeStoredQuestions() {
+  return [
+    {
+      question_text: 'Who scored in 1966?',
+      correct_answer: 'Geoff Hurst',
+      wrong_choices: ['Bobby Moore', 'Pele'],
+      explanation: 'He scored a hat-trick.',
+    },
+  ];
+}
+
+function makeSupabaseMock(
+  overrides: {
+    dailyQuestionsData?: object | null;
+    dailyQuestionsError?: object | null;
+    upsertResult?: object;
+    progressInsert?: object;
+    progressData?: object | null;
+  } = {},
+) {
+  const {
+    dailyQuestionsData = {
+      questions: makeStoredQuestions(),
+      created_at: FROZEN_DATE,
+      headline: 'On this day',
+    },
+    dailyQuestionsError = null,
+    upsertResult = { error: null },
+    progressInsert = { data: [{ correct: true }], error: null },
+    progressData = null,
+  } = overrides;
+
+  // Base query builder — supports chaining `.from(...).select(...).eq(...).maybeSingle()`
+  const maybeSingleDailyQuestions = jest.fn().mockResolvedValue({
+    data: dailyQuestionsData,
+    error: dailyQuestionsError,
+  });
+
+  const eqChain = {
+    eq: jest.fn().mockReturnThis(),
+    maybeSingle: maybeSingleDailyQuestions,
+    order: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+  };
+
+  const selectFromDailyQuestions = jest.fn().mockReturnValue(eqChain);
+
+  // user_daily_progress upsert chain
+  const progressSelectChain = {
+    select: jest.fn().mockResolvedValue(progressInsert),
+  };
+  const progressUpsertChain = {
+    upsert: jest.fn().mockReturnValue(progressSelectChain),
+  };
+
+  // user_daily_progress read chain (for getDailyAnswerStreak)
+  const progressReadChain = {
+    select: jest.fn().mockReturnThis(),
+    eq: jest.fn().mockReturnThis(),
+    order: jest.fn().mockResolvedValue({ data: [], error: null }),
+  };
+
+  const dailyQuestionsUpsert = jest.fn().mockResolvedValue(upsertResult);
+
+  const fromMap: Record<string, object> = {
+    daily_questions: {
+      select: selectFromDailyQuestions,
+      upsert: dailyQuestionsUpsert,
+    },
+    user_daily_progress: {
+      upsert: jest.fn().mockReturnValue(progressSelectChain),
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      order: jest.fn().mockResolvedValue({ data: [], error: null }),
+    },
+  };
+
+  return {
+    client: {
+      from: jest.fn().mockImplementation(
+        (table: string) =>
+          fromMap[table] ?? {
+            select: jest.fn().mockReturnThis(),
+            eq: jest.fn().mockReturnThis(),
+            maybeSingle: jest
+              .fn()
+              .mockResolvedValue({ data: null, error: null }),
+          },
+      ),
+    },
+  };
+}
+
+function makeTodayGenerator(questions = makeStoredQuestions()) {
+  return {
+    generateForDate: jest.fn().mockResolvedValue({
+      headline: 'Generated headline',
+      questions,
+    }),
+  };
+}
+
+function makeRedisService() {
+  return {
+    acquireLock: jest.fn().mockResolvedValue(true),
+    releaseLock: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+function makeXpService() {
+  return {
+    awardForAnswer: jest.fn().mockResolvedValue({
+      xp_gained: 10,
+      total_xp: 110,
+      level: 2,
+      leveled_up: false,
+    }),
+    awardStreakBonus: jest.fn().mockResolvedValue(null),
+  };
+}
+
+async function buildModule(
+  supabase: object,
+  generator: object,
+  xpService?: object,
+): Promise<TestingModule> {
+  return Test.createTestingModule({
+    providers: [
+      DailyService,
+      { provide: SupabaseService, useValue: supabase },
+      { provide: TodayGenerator, useValue: generator },
+      { provide: RedisService, useValue: makeRedisService() },
+      { provide: XpService, useValue: xpService ?? makeXpService() },
+      { provide: QuestionIntegrityService, useValue: { isEnabled: false } },
+    ],
+  }).compile();
+}
+
+// ─── Date determinism ─────────────────────────────────────────────────────────
+
+describe('DailyService — getTodaysQuestions (date determinism)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('returns same question_text values on two calls on the same frozen day', async () => {
+    const supabase = makeSupabaseMock();
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const first = await service.getTodaysQuestions();
+    const second = await service.getTodaysQuestions();
+
+    // choices may shuffle — assert on stable fields only
+    expect(first.map((q) => q.question_text)).toEqual(
+      second.map((q) => q.question_text),
+    );
+    expect(first.map((q) => q.correct_answer)).toEqual(
+      second.map((q) => q.correct_answer),
+    );
+  });
+
+  it('does NOT call generator when DB already has questions for today', async () => {
+    const supabase = makeSupabaseMock();
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    await service.getTodaysQuestions();
+
+    expect(generator.generateForDate).not.toHaveBeenCalled();
+  });
+});
+
+// ─── Pool exhaustion / generator fallback ─────────────────────────────────────
+
+describe('DailyService — getTodaysQuestions (pool exhaustion)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('returns [] when generator returns empty array (no events for today)', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator([]);
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.getTodaysQuestions();
+
+    expect(result).toEqual([]);
+  });
+
+  it('calls generator when DB has no row for today', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.getTodaysQuestions();
+
+    expect(generator.generateForDate).toHaveBeenCalledWith(24, 5); // day=24, month=5 for 2026-05-24
+    expect(result.length).toBeGreaterThan(0);
+    expect(result[0]).toMatchObject({
+      question_text: expect.any(String),
+      correct_answer: expect.any(String),
+    });
+  });
+});
+
+// ─── checkAnswer ──────────────────────────────────────────────────────────────
+
+describe('DailyService — checkAnswer', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('returns null and warns when daily_questions row is missing', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: null,
+      dailyQuestionsError: { message: 'not found' },
+    });
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    // Spy on the logger to confirm warn is called
+    const loggerWarn = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+
+    const result = await service.checkAnswer('user-1', 0, 'anything');
+
+    expect(result).toBeNull();
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('[checkAnswer]'),
+    );
+  });
+
+  it('returns verdict without xp when duplicate answer (upsert ignoreDuplicates returns empty)', async () => {
+    // Build a supabase where the questions exist but upsert returns empty (duplicate)
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: null,
+      },
+      progressInsert: { data: [], error: null }, // empty = duplicate
+    });
+
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.checkAnswer('user-1', 0, 'Geoff Hurst');
+
+    expect(result).not.toBeNull();
+    expect(result!.correct).toBe(true);
+    expect(result!.correct_answer).toBe('Geoff Hurst');
+    expect(result!.xp).toBeUndefined(); // no XP on duplicate
+  });
+
+  it('returns verdict with xp on first correct answer', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: null,
+      },
+      progressInsert: { data: [{ correct: true }], error: null },
+    });
+
+    const xpService = makeXpService();
+    const module = await buildModule(supabase, makeTodayGenerator(), xpService);
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.checkAnswer('user-1', 0, 'Geoff Hurst');
+
+    expect(result).not.toBeNull();
+    expect(result!.correct).toBe(true);
+    expect(result!.xp).toMatchObject({
+      xp_gained: expect.any(Number),
+      total_xp: expect.any(Number),
+      level: expect.any(Number),
+      leveled_up: expect.any(Boolean),
+    });
+    expect(xpService.awardForAnswer).toHaveBeenCalledWith(
+      'user-1',
+      true,
+      'daily',
+    );
+  });
+
+  it('is case-insensitive for answer matching', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: null,
+      },
+      progressInsert: { data: [{ correct: true }], error: null },
+    });
+
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.checkAnswer('user-1', 0, 'GEOFF HURST');
+
+    expect(result).not.toBeNull();
+    expect(result!.correct).toBe(true);
+  });
+});
+
+// ─── getMetadata ──────────────────────────────────────────────────────────────
+
+describe('DailyService — getMetadata', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('returns count=0 and headline=null when no row exists for today', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.getMetadata();
+
+    expect(result.count).toBe(0);
+    expect(result.headline).toBeNull();
+    expect(result.publishedAt).toBeNull();
+  });
+
+  it('returns count and headline when row exists', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: 'On this day in football',
+      },
+    });
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    const result = await service.getMetadata();
+
+    expect(result.count).toBe(1);
+    expect(result.headline).toBe('On this day in football');
+    expect(result.resetsAt).toContain('2026-05-25');
+  });
+});
+
+// ─── fetchForDate silent error (FIXME) ───────────────────────────────────────
+
+// FIXME(tdd-wave3): fetchForDate returns [] silently when Supabase errors —
+// no logger.warn or logger.error is called. This means a DB failure on the
+// /questions endpoint produces an empty UI with no server-side observability.
+// Should call this.logger.warn('[fetchForDate] DB error: ...') before returning [].
+describe.skip('DailyService — fetchForDate silent error (observability gap)', () => {
+  it('calls logger.warn when Supabase returns an error on daily_questions fetch', async () => {
+    // Currently: error is checked but no logger call happens before `return []`
+  });
+});

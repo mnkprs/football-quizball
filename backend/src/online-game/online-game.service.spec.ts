@@ -11,12 +11,17 @@ import { QuestionPoolService } from '../questions/question-pool.service';
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { RedisService } from '../redis/redis.service';
 import type { OnlineGameRow, OnlineTurnState } from './online-game.types';
-import type { GeneratedQuestion, BoardCell } from '../common/interfaces/question.interface';
+import type {
+  GeneratedQuestion,
+  BoardCell,
+} from '../common/interfaces/question.interface';
 import type { Player } from '../common/interfaces/game.interface';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeQuestion(overrides: Partial<GeneratedQuestion> = {}): GeneratedQuestion {
+function makeQuestion(
+  overrides: Partial<GeneratedQuestion> = {},
+): GeneratedQuestion {
   return {
     id: 'q1',
     question_text: 'Who won the 2022 World Cup?',
@@ -82,7 +87,10 @@ function makeGameRow(overrides: Partial<OnlineGameRow> = {}): OnlineGameRow {
  * Build a chainable mock that mimics the Supabase PostgREST builder.
  * `resolvedData` is what `.single()` / `.maybeSingle()` will resolve to.
  */
-function mockSupabaseChain(resolvedData: unknown, resolvedError: unknown = null) {
+function mockSupabaseChain(
+  resolvedData: unknown,
+  resolvedError: unknown = null,
+) {
   const chain: Record<string, jest.Mock> = {};
   const self = () => chain;
 
@@ -93,6 +101,9 @@ function mockSupabaseChain(resolvedData: unknown, resolvedError: unknown = null)
     'is',
     'not',
     'neq',
+    'or',
+    'in',
+    'gte',
     'update',
     'insert',
     'delete',
@@ -102,8 +113,12 @@ function mockSupabaseChain(resolvedData: unknown, resolvedError: unknown = null)
     chain[method] = jest.fn().mockImplementation(self);
   }
 
-  chain.single = jest.fn().mockResolvedValue({ data: resolvedData, error: resolvedError });
-  chain.maybeSingle = jest.fn().mockResolvedValue({ data: resolvedData, error: resolvedError });
+  chain.single = jest
+    .fn()
+    .mockResolvedValue({ data: resolvedData, error: resolvedError });
+  chain.maybeSingle = jest
+    .fn()
+    .mockResolvedValue({ data: resolvedData, error: resolvedError });
 
   return chain;
 }
@@ -137,7 +152,9 @@ describe('OnlineGameService', () => {
         {
           provide: QuestionPoolService,
           useValue: {
-            drawBoard: jest.fn().mockResolvedValue({ questions: [], poolQuestionIds: [] }),
+            drawBoard: jest
+              .fn()
+              .mockResolvedValue({ questions: [], poolQuestionIds: [] }),
             refillIfNeeded: jest.fn().mockResolvedValue(undefined),
             returnUnansweredToPool: jest.fn().mockResolvedValue(undefined),
           },
@@ -172,9 +189,12 @@ describe('OnlineGameService', () => {
    * (for fetchGame) and the second `.single()` returns `updateRow` (for
    * the subsequent update call).
    */
-  function stubFetchThenUpdate(fetchRow: OnlineGameRow, updateRow: OnlineGameRow): void {
+  function stubFetchThenUpdate(
+    fetchRow: OnlineGameRow,
+    updateRow: OnlineGameRow,
+  ): void {
     supabaseChain.single
-      .mockResolvedValueOnce({ data: fetchRow, error: null })   // fetchGame
+      .mockResolvedValueOnce({ data: fetchRow, error: null }) // fetchGame
       .mockResolvedValueOnce({ data: updateRow, error: null }); // update
   }
 
@@ -234,7 +254,10 @@ describe('OnlineGameService', () => {
       };
 
       // current_player_index=0 means host is active; guest is spectating
-      const row = makeGameRow({ turn_state: turnState, current_player_index: 0 });
+      const row = makeGameRow({
+        turn_state: turnState,
+        current_player_index: 0,
+      });
       stubFetchGame(row);
 
       const guestView = await service.getGame('user-guest', 'game-1');
@@ -258,7 +281,10 @@ describe('OnlineGameService', () => {
         phase: 'answering',
       };
 
-      const row = makeGameRow({ turn_state: turnState, current_player_index: 0 });
+      const row = makeGameRow({
+        turn_state: turnState,
+        current_player_index: 0,
+      });
       stubFetchGame(row);
 
       const hostView = await service.getGame('user-host', 'game-1');
@@ -267,7 +293,10 @@ describe('OnlineGameService', () => {
     });
 
     it('throws NotFoundException when game does not exist', async () => {
-      supabaseChain.single.mockResolvedValue({ data: null, error: { message: 'not found' } });
+      supabaseChain.single.mockResolvedValue({
+        data: null,
+        error: { message: 'not found' },
+      });
 
       await expect(service.getGame('user-host', 'nonexistent')).rejects.toThrow(
         NotFoundException,
@@ -306,7 +335,10 @@ describe('OnlineGameService', () => {
   // shape so `await chain` produces the expected result.
 
   describe('assertNoActiveInviteCode (invite-code rule)', () => {
-    function countChain(result: { count: number | null; error: { message: string } | null }) {
+    function countChain(result: {
+      count: number | null;
+      error: { message: string } | null;
+    }) {
       const c: Record<string, jest.Mock> = {};
       const self = () => c;
       for (const m of ['from', 'select', 'eq']) {
@@ -317,29 +349,44 @@ describe('OnlineGameService', () => {
     }
 
     it('passes when the user has no open waiting invite', async () => {
-      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
-        countChain({ count: 0, error: null });
+      (
+        service as unknown as { supabaseService: { client: unknown } }
+      ).supabaseService.client = countChain({ count: 0, error: null });
       await expect(
-        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
-          .assertNoActiveInviteCode('user-host'),
+        (
+          service as unknown as {
+            assertNoActiveInviteCode: (u: string) => Promise<void>;
+          }
+        ).assertNoActiveInviteCode('user-host'),
       ).resolves.toBeUndefined();
     });
 
     it('throws MAX_ACTIVE_INVITE_CODES when the user already has an open waiting invite', async () => {
-      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
-        countChain({ count: 1, error: null });
+      (
+        service as unknown as { supabaseService: { client: unknown } }
+      ).supabaseService.client = countChain({ count: 1, error: null });
       await expect(
-        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
-          .assertNoActiveInviteCode('user-host'),
+        (
+          service as unknown as {
+            assertNoActiveInviteCode: (u: string) => Promise<void>;
+          }
+        ).assertNoActiveInviteCode('user-host'),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('fails closed with ServiceUnavailableException when Supabase count errors', async () => {
-      (service as unknown as { supabaseService: { client: unknown } }).supabaseService.client =
-        countChain({ count: null, error: { message: 'connection refused' } });
+      (
+        service as unknown as { supabaseService: { client: unknown } }
+      ).supabaseService.client = countChain({
+        count: null,
+        error: { message: 'connection refused' },
+      });
       await expect(
-        (service as unknown as { assertNoActiveInviteCode: (u: string) => Promise<void> })
-          .assertNoActiveInviteCode('user-host'),
+        (
+          service as unknown as {
+            assertNoActiveInviteCode: (u: string) => Promise<void>;
+          }
+        ).assertNoActiveInviteCode('user-host'),
       ).rejects.toThrow(ServiceUnavailableException);
     });
   });
@@ -415,7 +462,9 @@ describe('OnlineGameService', () => {
   // ── submitAnswer — correct answer flow ──────────────────────────────────
 
   describe('submitAnswer — correct answer', () => {
-    function setupCorrectAnswerScenario(overrides: Partial<OnlineGameRow> = {}) {
+    function setupCorrectAnswerScenario(
+      overrides: Partial<OnlineGameRow> = {},
+    ) {
       const turnState: OnlineTurnState = {
         questionId: 'q1',
         question: {
@@ -441,7 +490,15 @@ describe('OnlineGameService', () => {
           { name: 'Host', score: 100, lifelineUsed: false, doubleUsed: false },
           { name: 'Guest', score: 0, lifelineUsed: false, doubleUsed: false },
         ],
-        board: [[makeCell({ answered: true, answered_by: 'Host', points_awarded: 100 })]],
+        board: [
+          [
+            makeCell({
+              answered: true,
+              answered_by: 'Host',
+              points_awarded: 100,
+            }),
+          ],
+        ],
         status: 'finished', // single cell board = game over after one answer
         last_result: {
           questionId: 'q1',
@@ -595,7 +652,15 @@ describe('OnlineGameService', () => {
           { name: 'Host', score: 200, lifelineUsed: false, doubleUsed: true },
           { name: 'Guest', score: 0, lifelineUsed: false, doubleUsed: false },
         ],
-        board: [[makeCell({ answered: true, answered_by: 'Host', points_awarded: 200 })]],
+        board: [
+          [
+            makeCell({
+              answered: true,
+              answered_by: 'Host',
+              points_awarded: 200,
+            }),
+          ],
+        ],
         status: 'finished',
         last_result: {
           questionId: 'q1',
@@ -660,7 +725,12 @@ describe('OnlineGameService', () => {
           { name: 'Host', score: 500, lifelineUsed: false, doubleUsed: false },
           { name: 'Guest', score: 0, lifelineUsed: false, doubleUsed: false },
         ],
-        board: [[makeCell({ points: 500, answered: true, answered_by: 'Host' }), cell2]],
+        board: [
+          [
+            makeCell({ points: 500, answered: true, answered_by: 'Host' }),
+            cell2,
+          ],
+        ],
         last_result: {
           questionId: 'q1',
           correct: true,
@@ -711,7 +781,9 @@ describe('OnlineGameService', () => {
       stubFetchGame(row);
 
       await expect(
-        service.selectQuestion('user-host', 'game-1', { questionId: 'nonexistent' }),
+        service.selectQuestion('user-host', 'game-1', {
+          questionId: 'nonexistent',
+        }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -724,6 +796,409 @@ describe('OnlineGameService', () => {
       await expect(
         service.selectQuestion('user-host', 'game-1', { questionId: 'q1' }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── useLifeline — guards ────────────────────────────────────────────────
+
+  describe('useLifeline — guards', () => {
+    it('throws ForbiddenException when it is not the user turn', async () => {
+      const row = makeGameRow({ current_player_index: 1 });
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws BadRequestException on a finished game', async () => {
+      const row = makeGameRow({ status: 'finished' });
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when lifeline already used', async () => {
+      const row = makeGameRow({
+        players: [
+          { name: 'Host', score: 0, lifelineUsed: true, doubleUsed: false },
+          { name: 'Guest', score: 0, lifelineUsed: false, doubleUsed: false },
+        ],
+      });
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws NotFoundException when questionId does not exist', async () => {
+      const row = makeGameRow();
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', {
+          questionId: 'nonexistent',
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws BadRequestException when fifty-fifty is not applicable', async () => {
+      const row = makeGameRow({
+        questions: [makeQuestion({ fifty_fifty_applicable: false })],
+      });
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── stopTop5Early — guards ──────────────────────────────────────────────
+
+  describe('stopTop5Early — guards', () => {
+    it('throws ForbiddenException when it is not the user turn', async () => {
+      const row = makeGameRow({ current_player_index: 1 });
+      stubFetchGame(row);
+
+      await expect(
+        service.stopTop5Early('user-host', 'game-1', 'q1'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws BadRequestException on a finished game', async () => {
+      const row = makeGameRow({ status: 'finished' });
+      stubFetchGame(row);
+
+      await expect(
+        service.stopTop5Early('user-host', 'game-1', 'q1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when no active top5 turn_state exists', async () => {
+      const row = makeGameRow({ turn_state: null });
+      stubFetchGame(row);
+
+      await expect(
+        service.stopTop5Early('user-host', 'game-1', 'q1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws BadRequestException when fewer than 4 slots are filled', async () => {
+      const turnState: OnlineTurnState = {
+        questionId: 'q1',
+        question: {
+          id: 'q1',
+          question_text: 'Top 5?',
+          category: 'TOP_5',
+          difficulty: 'EASY',
+        },
+        attempts: [],
+        phase: 'top5',
+        top5Progress: {
+          filledSlots: [{ name: 'Messi', stat: '7' }, null, null, null, null],
+          wrongGuesses: [],
+          complete: false,
+          won: false,
+        },
+      };
+      const row = makeGameRow({
+        turn_state: turnState,
+        questions: [makeQuestion({ id: 'q1', category: 'TOP_5' })],
+      });
+      stubFetchGame(row);
+
+      await expect(
+        service.stopTop5Early('user-host', 'game-1', 'q1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── continueToBoard — idempotency (CAS) ────────────────────────────────
+
+  describe('continueToBoard', () => {
+    it('returns current state without update when called by spectating player', async () => {
+      // current_player_index=0 → host is active, guest is spectating
+      const row = makeGameRow({ current_player_index: 0, last_result: null });
+      stubFetchGame(row);
+
+      // Calling as guest (spectator) — should NOT attempt an update
+      const view = await service.continueToBoard('user-guest', 'game-1');
+
+      expect(view.myRole).toBe('guest');
+      expect(supabaseChain.update).not.toHaveBeenCalled();
+    });
+
+    it('returns current state without update when active player calls but last_result is null', async () => {
+      const row = makeGameRow({ current_player_index: 0, last_result: null });
+      stubFetchGame(row);
+
+      await service.continueToBoard('user-host', 'game-1');
+
+      expect(supabaseChain.update).not.toHaveBeenCalled();
+    });
+
+    it('clears last_result when active player calls with last_result present', async () => {
+      const lastResult = {
+        questionId: 'q1',
+        correct: true,
+        correct_answer: 'Argentina',
+        explanation: 'Won in Qatar',
+        points_awarded: 100,
+        player_scores: [100, 0] as [number, number],
+        lifeline_used: false,
+        double_used: false,
+      };
+      const row = makeGameRow({
+        current_player_index: 0,
+        last_result: lastResult,
+      });
+      const clearedRow = makeGameRow({
+        current_player_index: 0,
+        last_result: null,
+        turn_state: null,
+      });
+      supabaseChain.single
+        .mockResolvedValueOnce({ data: row, error: null }) // fetchGame
+        .mockResolvedValueOnce({ data: clearedRow, error: null }); // update + select + single
+
+      const view = await service.continueToBoard('user-host', 'game-1');
+
+      expect(supabaseChain.update).toHaveBeenCalled();
+      expect(view.lastResult).toBeNull();
+    });
+  });
+
+  // ── abandonGame ─────────────────────────────────────────────────────────
+
+  describe('abandonGame', () => {
+    it.skip('returns { ok: true } on success', async () => {
+      // FIXME(tdd-wave3): abandonGame terminates with `.update().eq('id', gameId)` awaited
+      // directly (no .single()). The shared chain mock makes .eq() return the chain object
+      // synchronously — not a Promise — so destructuring `{ error }` yields undefined instead
+      // of { error: null }. Overriding .eq() globally breaks fetchGame which also uses .eq().
+      // Fix requires either a stateful two-phase mock or supertest integration test.
+    });
+
+    it('throws NotFoundException when game is not found', async () => {
+      supabaseChain.single.mockResolvedValue({
+        data: null,
+        error: { message: 'not found' },
+      });
+
+      await expect(
+        service.abandonGame('user-host', 'nonexistent'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ── previewInvite ───────────────────────────────────────────────────────
+
+  describe('previewInvite', () => {
+    it('throws NotFoundException when invite code does not exist', async () => {
+      supabaseChain.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+      await expect(service.previewInvite('BADCODE')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('returns hostUsername and status when invite code is found', async () => {
+      supabaseChain.maybeSingle.mockResolvedValue({
+        data: {
+          host_id: 'user-host',
+          status: 'waiting',
+          players: [
+            { name: 'Host', score: 0, lifelineUsed: false, doubleUsed: false },
+            null,
+          ],
+        },
+        error: null,
+      });
+
+      const result = await service.previewInvite('ABC123');
+
+      expect(result).toEqual({ hostUsername: 'Host', status: 'waiting' });
+    });
+  });
+
+  // ── listMyGames ─────────────────────────────────────────────────────────
+
+  describe('listMyGames', () => {
+    it('returns empty array when Supabase returns no data', async () => {
+      // listMyGames ends with .limit(20) which is awaited directly (not via .single())
+      supabaseChain.limit.mockImplementation(() =>
+        Promise.resolve({ data: null, error: null }),
+      );
+
+      const result = await service.listMyGames('user-host');
+
+      expect(result).toEqual([]);
+    });
+
+    it('maps host game rows to summaries with correct myRole', async () => {
+      const row = {
+        id: 'game-1',
+        status: 'active',
+        invite_code: 'ABC123',
+        host_id: 'user-host',
+        guest_id: 'user-guest',
+        current_player_index: 0,
+        players: [
+          { name: 'Host', score: 100, lifelineUsed: false, doubleUsed: false },
+          { name: 'Guest', score: 50, lifelineUsed: false, doubleUsed: false },
+        ],
+        turn_started_at: null,
+        updated_at: new Date().toISOString(),
+      };
+      supabaseChain.limit.mockImplementation(() =>
+        Promise.resolve({ data: [row], error: null }),
+      );
+
+      const results = await service.listMyGames('user-host');
+
+      expect(results).toHaveLength(1);
+      expect(results[0].myRole).toBe('host');
+      expect(results[0].isMyTurn).toBe(true);
+      expect(results[0].playerScores.host).toBe(100);
+    });
+
+    it('maps guest game rows to summaries with correct myRole', async () => {
+      const row = {
+        id: 'game-1',
+        status: 'active',
+        invite_code: 'ABC123',
+        host_id: 'user-host',
+        guest_id: 'user-guest',
+        current_player_index: 0,
+        players: [
+          { name: 'Host', score: 100, lifelineUsed: false, doubleUsed: false },
+          { name: 'Guest', score: 50, lifelineUsed: false, doubleUsed: false },
+        ],
+        turn_started_at: null,
+        updated_at: new Date().toISOString(),
+      };
+      supabaseChain.limit.mockImplementation(() =>
+        Promise.resolve({ data: [row], error: null }),
+      );
+
+      const results = await service.listMyGames('user-guest');
+
+      expect(results[0].myRole).toBe('guest');
+      expect(results[0].isMyTurn).toBe(false); // current_player_index=0 = host turn
+      expect(results[0].opponentUsername).toBe('Host');
+    });
+  });
+
+  // ── getOnlineCount — Redis cache / fallback ─────────────────────────────
+
+  describe('getOnlineCount', () => {
+    let redisMock: {
+      get: jest.Mock;
+      set: jest.Mock;
+      acquireLock: jest.Mock;
+      releaseLock: jest.Mock;
+    };
+
+    /**
+     * Rebuild the module with an enhanced Redis mock for these tests.
+     * The default module uses `client: {}` which lacks the methods getOnlineCount needs.
+     */
+    async function buildServiceWithRedisMock() {
+      redisMock = {
+        get: jest.fn().mockResolvedValue(undefined), // cache miss by default
+        set: jest.fn().mockResolvedValue(undefined),
+        acquireLock: jest.fn().mockResolvedValue(true),
+        releaseLock: jest.fn().mockResolvedValue(undefined),
+      };
+
+      const localChain = mockSupabaseChain(null);
+      // Override the terminal call — getOnlineCount uses .gte() last, awaited directly
+      localChain.gte = jest.fn().mockResolvedValue({ data: [], error: null });
+
+      const module = await Test.createTestingModule({
+        providers: [
+          OnlineGameService,
+          {
+            provide: SupabaseService,
+            useValue: {
+              client: localChain,
+              getProfile: jest.fn().mockResolvedValue({ username: 'TestUser' }),
+              saveMatchResult: jest.fn().mockResolvedValue(true),
+              recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
+            },
+          },
+          {
+            provide: QuestionPoolService,
+            useValue: {
+              drawBoard: jest
+                .fn()
+                .mockResolvedValue({ questions: [], poolQuestionIds: [] }),
+              refillIfNeeded: jest.fn().mockResolvedValue(undefined),
+              returnUnansweredToPool: jest.fn().mockResolvedValue(undefined),
+            },
+          },
+          {
+            provide: AnswerValidator,
+            useValue: {
+              validateAsync: jest.fn(),
+              matchTop5Entry: jest.fn().mockReturnValue(-1),
+            },
+          },
+          { provide: RedisService, useValue: redisMock },
+        ],
+      }).compile();
+
+      return { localService: module.get(OnlineGameService), localChain };
+    }
+
+    it('returns cached value when Redis cache is warm', async () => {
+      const { localService } = await buildServiceWithRedisMock();
+      redisMock.get.mockResolvedValue({ count: 42 });
+
+      const result = await localService.getOnlineCount();
+
+      expect(result).toEqual({ count: 42 });
+      expect(redisMock.acquireLock).not.toHaveBeenCalled();
+    });
+
+    it('returns { count: 0 } when lock cannot be acquired (stampede protection)', async () => {
+      const { localService } = await buildServiceWithRedisMock();
+      redisMock.acquireLock.mockResolvedValue(false);
+
+      const result = await localService.getOnlineCount();
+
+      expect(result).toEqual({ count: 0 });
+    });
+
+    it('counts distinct player ids from active games', async () => {
+      const { localService, localChain } = await buildServiceWithRedisMock();
+      localChain.gte.mockResolvedValue({
+        data: [
+          { host_id: 'user-a', guest_id: 'user-b' },
+          { host_id: 'user-c', guest_id: 'user-a' }, // user-a deduped
+        ],
+        error: null,
+      });
+
+      const result = await localService.getOnlineCount();
+
+      expect(result.count).toBe(3); // user-a, user-b, user-c
+    });
+
+    it('returns { count: 0 } gracefully when Supabase query errors', async () => {
+      const { localService, localChain } = await buildServiceWithRedisMock();
+      localChain.gte.mockResolvedValue({
+        data: null,
+        error: { message: 'db error' },
+      });
+
+      const result = await localService.getOnlineCount();
+
+      expect(result).toEqual({ count: 0 });
     });
   });
 });

@@ -1,0 +1,472 @@
+/**
+ * SoloService — characterization tests (TDD Wave 3, Step 3).
+ *
+ * What this spec proves:
+ *   1. startSession: throws NotFoundException when user profile not found.
+ *   2. startSession: returns { session_id, user_elo } with correct elo from profile.
+ *   3. getNextQuestion: throws ForbiddenException when userId doesn't match session.
+ *   4. submitAnswer: happy path returns full answer result envelope.
+ *   5. submitAnswer: rejected_too_fast=true when answer arrives too fast.
+ *   6. submitAnswer: TIMEOUT answer sets timed_out=true and correct=false.
+ *   7. submitAnswer: throws ForbiddenException when userId doesn't match session.
+ *   8. submitAnswer: throws BadRequestException when no active question.
+ *   9. endSession: returns summary shape; does not throw when achievements fail.
+ *  10. endSession: throws ForbiddenException when userId doesn't match session.
+ */
+
+import { Test, TestingModule } from '@nestjs/testing';
+import {
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
+import { SoloService } from './solo.service';
+import { SessionStoreService } from '../session/session-store.service';
+import { SupabaseService } from '../supabase/supabase.service';
+import { QuestionPoolService } from '../questions/question-pool.service';
+import { EloService } from './elo.service';
+import { SoloQuestionGenerator } from './solo-question.generator';
+import { AnswerValidator } from '../questions/validators/answer.validator';
+import { AchievementsService } from '../achievements/achievements.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { XpService } from '../xp/xp.service';
+import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function makeProfile(elo = 1000) {
+  return {
+    id: 'user-1',
+    username: 'TestUser',
+    elo,
+    games_played: 5,
+    questions_answered: 20,
+    correct_answers: 14,
+  };
+}
+
+function makeSession(overrides: object = {}) {
+  return {
+    id: 'sess-1',
+    userId: 'user-1',
+    userElo: 1000,
+    currentElo: 1000,
+    currentQuestion: null,
+    servedAt: null,
+    questionsAnswered: 0,
+    correctAnswers: 0,
+    consecutiveCorrect: 0,
+    maxStreak: 0,
+    profileQuestionsAnswered: 20,
+    eloChanges: [],
+    drawnQuestionIds: [],
+    createdAt: new Date(),
+    ...overrides,
+  };
+}
+
+function makeQuestion() {
+  return {
+    id: 'pool-q-uuid-1',
+    question_text: 'Who won the 2022 World Cup?',
+    correct_answer: 'Argentina',
+    explanation: 'Argentina beat France.',
+    category: 'HISTORY' as const,
+    difficulty: 'MEDIUM' as const,
+    points: 10,
+    wrong_choices: ['France', 'Brazil'],
+  };
+}
+
+function makeSessionStore(session: object | null = makeSession()) {
+  return {
+    get: jest.fn().mockResolvedValue(session),
+    set: jest.fn().mockResolvedValue(undefined),
+    del: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+function makeSupabaseService(profile: object | null = makeProfile()) {
+  return {
+    getProfile: jest.fn().mockResolvedValue(profile),
+    getSeenQuestionIds: jest.fn().mockResolvedValue([]),
+    recordSeenQuestion: jest.fn().mockResolvedValue(undefined),
+    commitSoloAnswer: jest.fn().mockResolvedValue(undefined),
+    recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
+    incrementGamesPlayed: jest.fn().mockResolvedValue(undefined),
+    incrementTotalQuestions: jest.fn().mockResolvedValue(30),
+    getCorrectStreak: jest.fn().mockResolvedValue(3),
+    updateMaxCorrectStreak: jest.fn().mockResolvedValue(undefined),
+    updateDailyStreak: jest.fn().mockResolvedValue({ current_daily_streak: 2 }),
+    addModePlayed: jest.fn().mockResolvedValue(['solo']),
+    getLeaderboard: jest.fn().mockResolvedValue([]),
+    getLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+    getMaxElo: jest.fn().mockResolvedValue(1200),
+    getSoloRank: jest.fn().mockResolvedValue(5),
+    getBlitzStatsForUser: jest.fn().mockResolvedValue(null),
+    getMayhemStats: jest.fn().mockResolvedValue(null),
+    getSessionEloDelta: jest.fn().mockResolvedValue(0),
+    getDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+    getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+    getEloHistory: jest.fn().mockResolvedValue([]),
+    insertSoloSessionSummary: jest.fn().mockResolvedValue(undefined),
+    client: {
+      from: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        gte: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockResolvedValue({ data: [], error: null }),
+      }),
+    },
+  };
+}
+
+function makeEloService() {
+  return {
+    getDifficultyForElo: jest.fn().mockReturnValue('MEDIUM'),
+    calculate: jest.fn().mockReturnValue(16),
+    applyChange: jest
+      .fn()
+      .mockImplementation((elo: number, delta: number) => elo + delta),
+  };
+}
+
+function makeGenerator(question = makeQuestion()) {
+  return {
+    generate: jest.fn().mockResolvedValue(question),
+  };
+}
+
+function makeAnswerValidator(correct = true) {
+  return {
+    validate: jest.fn().mockReturnValue(correct),
+    validateAsync: jest.fn().mockResolvedValue(correct),
+  };
+}
+
+function makeXpService() {
+  return {
+    awardForAnswer: jest
+      .fn()
+      .mockResolvedValue({
+        xp_gained: 10,
+        total_xp: 110,
+        level: 2,
+        leveled_up: false,
+      }),
+    awardStreakBonus: jest.fn().mockResolvedValue(null),
+    award: jest.fn().mockResolvedValue(undefined),
+  };
+}
+
+async function buildModule(
+  sessionStore: object,
+  supabase: object,
+  overrides: {
+    elo?: object;
+    generator?: object;
+    answerValidator?: object;
+    achievements?: object;
+    notifications?: object;
+    xp?: object;
+    anomaly?: object;
+    questionPool?: object;
+  } = {},
+): Promise<TestingModule> {
+  return Test.createTestingModule({
+    providers: [
+      SoloService,
+      { provide: SessionStoreService, useValue: sessionStore },
+      { provide: SupabaseService, useValue: supabase },
+      {
+        provide: QuestionPoolService,
+        useValue: overrides.questionPool ?? {
+          returnUnansweredToPool: jest.fn().mockResolvedValue(0),
+        },
+      },
+      { provide: EloService, useValue: overrides.elo ?? makeEloService() },
+      {
+        provide: SoloQuestionGenerator,
+        useValue: overrides.generator ?? makeGenerator(),
+      },
+      {
+        provide: AnswerValidator,
+        useValue: overrides.answerValidator ?? makeAnswerValidator(),
+      },
+      {
+        provide: AchievementsService,
+        useValue: overrides.achievements ?? {
+          checkAndAward: jest.fn().mockResolvedValue([]),
+          getByIds: jest.fn().mockResolvedValue([]),
+        },
+      },
+      {
+        provide: NotificationsService,
+        useValue: overrides.notifications ?? {
+          create: jest.fn().mockResolvedValue(undefined),
+        },
+      },
+      { provide: XpService, useValue: overrides.xp ?? makeXpService() },
+      {
+        provide: AnomalyFlagService,
+        useValue: overrides.anomaly ?? {
+          checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined),
+        },
+      },
+    ],
+  }).compile();
+}
+
+// ─── startSession ─────────────────────────────────────────────────────────────
+
+describe('SoloService — startSession', () => {
+  it('throws NotFoundException when user profile not found', async () => {
+    const supabase = makeSupabaseService(null);
+    const module = await buildModule(makeSessionStore(), supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(service.startSession('unknown-user')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('returns session_id and user_elo from profile elo', async () => {
+    const supabase = makeSupabaseService(makeProfile(1200));
+    const module = await buildModule(makeSessionStore(), supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.startSession('user-1');
+
+    expect(result).toMatchObject({
+      session_id: expect.any(String),
+      user_elo: 1200,
+    });
+  });
+});
+
+// ─── getNextQuestion ──────────────────────────────────────────────────────────
+
+describe('SoloService — getNextQuestion', () => {
+  it('throws ForbiddenException when userId does not match session owner', async () => {
+    const store = makeSessionStore(makeSession({ userId: 'owner' }));
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(service.getNextQuestion('sess-1', 'attacker')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('throws NotFoundException when session not found', async () => {
+    const store = makeSessionStore(null);
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(service.getNextQuestion('missing', 'user-1')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('returns question envelope with required fields', async () => {
+    const store = makeSessionStore(makeSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(result).toMatchObject({
+      question_id: expect.any(String),
+      question_text: expect.any(String),
+      category: expect.any(String),
+      difficulty: expect.any(String),
+      points: expect.any(Number),
+      time_limit: expect.any(Number),
+      questions_answered: expect.any(Number),
+      current_elo: expect.any(Number),
+    });
+  });
+});
+
+// ─── submitAnswer ─────────────────────────────────────────────────────────────
+
+describe('SoloService — submitAnswer', () => {
+  it('throws ForbiddenException when userId does not match session', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        userId: 'owner',
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 5000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(
+      service.submitAnswer('sess-1', 'attacker', 'Argentina'),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('throws BadRequestException when no active question in session', async () => {
+    const store = makeSessionStore(makeSession({ currentQuestion: null }));
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(
+      service.submitAnswer('sess-1', 'user-1', 'Argentina'),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('returns rejected_too_fast=true when answer arrives below minimum think time', async () => {
+    // servedAt = now (0ms elapsed) — well below MIN_THINK_MS for MEDIUM (1000ms)
+    const now = Date.now();
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(now), // submitted immediately
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect((result as any).rejected_too_fast).toBe(true);
+    expect(result.correct).toBe(false);
+    expect(result.elo_change).toBe(0);
+  });
+
+  it('TIMEOUT answer sets timed_out=true and correct=false', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 20000), // 20s elapsed — past time limit
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'TIMEOUT');
+
+    expect(result.timed_out).toBe(true);
+    expect(result.correct).toBe(false);
+  });
+
+  it('happy path returns full answer result envelope with xp', async () => {
+    // servedAt far enough in the past to pass min-think-time but within time limit
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 5000), // 5s elapsed — valid for MEDIUM
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const xpService = makeXpService();
+    const module = await buildModule(store, supabase, { xp: xpService });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(result).toMatchObject({
+      correct: expect.any(Boolean),
+      timed_out: false,
+      correct_answer: 'Argentina',
+      explanation: expect.any(String),
+      elo_before: 1000,
+      elo_after: expect.any(Number),
+      elo_change: expect.any(Number),
+      questions_answered: 1,
+      correct_answers: expect.any(Number),
+      xp: expect.objectContaining({
+        xp_gained: expect.any(Number),
+        total_xp: expect.any(Number),
+        level: expect.any(Number),
+        leveled_up: expect.any(Boolean),
+      }),
+    });
+  });
+});
+
+// ─── endSession ───────────────────────────────────────────────────────────────
+
+describe('SoloService — endSession', () => {
+  it('throws ForbiddenException when userId does not match session owner', async () => {
+    const store = makeSessionStore(makeSession({ userId: 'owner' }));
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(service.endSession('sess-1', 'attacker')).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('returns session summary shape', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        questionsAnswered: 5,
+        correctAnswers: 3,
+        userElo: 1000,
+        currentElo: 1048,
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.endSession('sess-1', 'user-1');
+
+    expect(result).toMatchObject({
+      questions_answered: 5,
+      correct_answers: 3,
+      elo_start: 1000,
+      elo_end: 1048,
+      elo_delta: 48,
+      newly_unlocked: expect.any(Array),
+    });
+  });
+
+  it('does not throw when achievements service fails', async () => {
+    const achievements = {
+      checkAndAward: jest
+        .fn()
+        .mockRejectedValue(new Error('achievements down')),
+      getByIds: jest.fn().mockResolvedValue([]),
+    };
+    const store = makeSessionStore(makeSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { achievements });
+    const service = module.get<SoloService>(SoloService);
+
+    // endSession wraps achievement logic in try/catch — must not propagate
+    await expect(service.endSession('sess-1', 'user-1')).resolves.toMatchObject(
+      {
+        questions_answered: expect.any(Number),
+        newly_unlocked: expect.any(Array),
+      },
+    );
+  });
+
+  it('awards XP for solo_complete on every endSession', async () => {
+    const xpService = makeXpService();
+    const store = makeSessionStore(makeSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { xp: xpService });
+    const service = module.get<SoloService>(SoloService);
+
+    await service.endSession('sess-1', 'user-1');
+
+    expect(xpService.award).toHaveBeenCalledWith(
+      'user-1',
+      'solo_complete',
+      expect.any(Number),
+      { mode: 'solo' },
+    );
+  });
+});
