@@ -15,10 +15,13 @@
  *   onBioInput()      — sets/clears bioError
  *   onInput()         — fieldError guard (needed for line coverage)
  *   submit() guard    — no-op when invalid or already loading
+ *   countryError      — H1: set on submit with blank country
+ *   aria-describedby  — H2: conditional binding on country select
  */
 
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { UsernameModalComponent } from './username-modal';
 import { UsernameModalService } from '../../core/username-modal.service';
@@ -37,9 +40,10 @@ function makeModalServiceStub() {
 }
 
 function makeProfileApiStub(resolvedValue: unknown = undefined, rejectedWith?: unknown) {
-  const impl = rejectedWith !== undefined
-    ? vi.fn().mockRejectedValue(rejectedWith)
-    : vi.fn().mockResolvedValue(resolvedValue);
+  const impl =
+    rejectedWith !== undefined
+      ? vi.fn().mockRejectedValue(rejectedWith)
+      : vi.fn().mockResolvedValue(resolvedValue);
   return { setProfileSetup: impl };
 }
 
@@ -217,9 +221,7 @@ describe('UsernameModalComponent — submit() happy path', () => {
     await component.submit();
 
     // Assert
-    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(
-      expect.objectContaining({ bio: null }),
-    );
+    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(expect.objectContaining({ bio: null }));
   });
 
   it('passes null for bio when bio is whitespace-only', async () => {
@@ -233,9 +235,7 @@ describe('UsernameModalComponent — submit() happy path', () => {
     await component.submit();
 
     // Assert
-    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(
-      expect.objectContaining({ bio: null }),
-    );
+    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(expect.objectContaining({ bio: null }));
   });
 
   it('tracks analytics.track("username_set") with has_bio true when bio is provided', async () => {
@@ -350,7 +350,7 @@ describe('UsernameModalComponent — submit() error paths', () => {
     expect(component.serverError()).toBe('Username already taken — try another');
   });
 
-  it('sets serverError containing "Couldn\'t save username" on network error', async () => {
+  it("sets serverError containing \"Couldn't save username\" on network error", async () => {
     // Arrange
     const { component } = buildComponent({ apiReject: new Error('Network failure') });
     component.username = 'alice';
@@ -537,5 +537,109 @@ describe('UsernameModalComponent — onInput()', () => {
 
     // Assert
     expect(component.serverError()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// H1: countryError signal is set on submit with blank countryCode
+// ---------------------------------------------------------------------------
+
+describe('UsernameModalComponent — countryError on submit', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('sets countryError when submit is attempted with blank countryCode', async () => {
+    // Arrange
+    const { component } = buildComponent();
+    component.username = 'validuser';
+    component.countryCode = '';
+    component.bio = '';
+
+    // Act
+    await component.submit();
+
+    // Assert
+    expect(component.countryError()).not.toBeNull();
+    expect(component.countryError()).toMatch(/country/i);
+  });
+
+  it('clears countryError when a country is subsequently selected', async () => {
+    // Arrange
+    const { component } = buildComponent();
+    component.username = 'validuser';
+    component.countryCode = '';
+    component.bio = '';
+    await component.submit();
+    expect(component.countryError()).not.toBeNull(); // pre-condition
+
+    // Act
+    component.countryCode = 'GR';
+    component.onCountryChange();
+
+    // Assert
+    expect(component.countryError()).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// H2: aria-describedby on country select is conditional
+// ---------------------------------------------------------------------------
+
+describe('UsernameModalComponent — aria-describedby on country select', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('aria-describedby is null when countryError is null', () => {
+    // Arrange
+    const { fixture, component } = buildComponent();
+    component.countryError.set(null);
+    fixture.detectChanges();
+
+    // Act
+    const select = fixture.debugElement.query(By.css('#um-country'))
+      ?.nativeElement as HTMLSelectElement | null;
+
+    // Assert
+    expect(select).not.toBeNull();
+    expect(select!.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('aria-describedby is "um-country-hint" when countryError is set', () => {
+    // Arrange
+    const { fixture, component } = buildComponent();
+    fixture.detectChanges();
+
+    // Act
+    component.countryError.set('Please select a country');
+    fixture.detectChanges();
+
+    // Assert
+    const select = fixture.debugElement.query(By.css('#um-country'))
+      ?.nativeElement as HTMLSelectElement | null;
+    expect(select).not.toBeNull();
+    expect(select!.getAttribute('aria-describedby')).toBe('um-country-hint');
+  });
+
+  it('country hint paragraph is absent when countryError is null', () => {
+    // Arrange
+    const { fixture, component } = buildComponent();
+    component.countryError.set(null);
+    fixture.detectChanges();
+
+    // Assert
+    const hint = fixture.debugElement.query(By.css('[id="um-country-hint"]'));
+    expect(hint).toBeNull();
+  });
+
+  it('country hint paragraph is present when countryError is non-null', () => {
+    // Arrange
+    const { fixture, component } = buildComponent();
+    fixture.detectChanges();
+
+    // Act
+    component.countryError.set('Please select a country');
+    fixture.detectChanges();
+
+    // Assert
+    const hint = fixture.debugElement.query(By.css('[id="um-country-hint"]'));
+    expect(hint).not.toBeNull();
   });
 });

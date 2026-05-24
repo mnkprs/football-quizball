@@ -7,6 +7,13 @@ import { AuthService } from '../../core/auth.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ScrollLockService } from '../../core/scroll-lock.service';
 import { COUNTRIES, Country } from './country-list';
+import {
+  USERNAME_PATTERN,
+  USERNAME_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  COUNTRY_PATTERN,
+  BIO_MAX_LENGTH,
+} from './profile-validation';
 
 @Component({
   selector: 'app-username-modal',
@@ -34,10 +41,8 @@ export class UsernameModalComponent {
   bioError = signal<string | null>(null);
 
   readonly countries: readonly Country[] = COUNTRIES;
-  readonly BIO_MAX = 160;
-
-  private readonly PATTERN = /^[a-zA-Z0-9_]+$/;
-  private readonly COUNTRY_PATTERN = /^[A-Z]{2}$/;
+  // Alias keeps the template binding unchanged while the source is the shared constant.
+  readonly BIO_MAX = BIO_MAX_LENGTH;
 
   constructor() {
     inject(ScrollLockService).acquireForLifetime();
@@ -46,9 +51,9 @@ export class UsernameModalComponent {
   onInput(): void {
     this.serverError.set(null);
     const v = this.username.trim();
-    if (v.length > 0 && v.length < 3) {
+    if (v.length > 0 && v.length < USERNAME_MIN_LENGTH) {
       this.fieldError.set('At least 3 characters required');
-    } else if (!this.PATTERN.test(v) && v.length > 0) {
+    } else if (!USERNAME_PATTERN.test(v) && v.length > 0) {
       this.fieldError.set('Only letters, numbers, and underscores');
     } else {
       this.fieldError.set(null);
@@ -60,8 +65,8 @@ export class UsernameModalComponent {
   }
 
   onBioInput(): void {
-    if (this.bio.length > this.BIO_MAX) {
-      this.bioError.set(`Bio must be ${this.BIO_MAX} characters or fewer`);
+    if (this.bio.length > BIO_MAX_LENGTH) {
+      this.bioError.set(`Bio must be ${BIO_MAX_LENGTH} characters or fewer`);
     } else {
       this.bioError.set(null);
     }
@@ -69,14 +74,27 @@ export class UsernameModalComponent {
 
   isValid(): boolean {
     const v = this.username.trim();
-    const usernameOk = v.length >= 3 && v.length <= 20 && this.PATTERN.test(v);
-    const countryOk = this.COUNTRY_PATTERN.test(this.countryCode);
-    const bioOk = this.bio.trim().length <= this.BIO_MAX;
+    const usernameOk =
+      v.length >= USERNAME_MIN_LENGTH &&
+      v.length <= USERNAME_MAX_LENGTH &&
+      USERNAME_PATTERN.test(v);
+    const countryOk = COUNTRY_PATTERN.test(this.countryCode);
+    const bioOk = this.bio.trim().length <= BIO_MAX_LENGTH;
     return usernameOk && countryOk && bioOk;
   }
 
   async submit(): Promise<void> {
-    if (!this.isValid() || this.loading()) return;
+    if (this.loading()) return;
+
+    // Validate country explicitly so countryError fires even when username is also invalid.
+    // isValid() is kept side-effect-free for the disabled-button binding.
+    if (!COUNTRY_PATTERN.test(this.countryCode)) {
+      this.countryError.set('Please select a country');
+      return;
+    }
+
+    if (!this.isValid()) return;
+
     this.serverError.set(null);
     this.loading.set(true);
     try {
@@ -108,7 +126,9 @@ export class UsernameModalComponent {
       } else {
         const apiMsg = e?.['error']?.['message'] ?? e?.['error']?.['error'];
         const msg = apiMsg ?? e?.['message'];
-        this.serverError.set(msg ? `Couldn't save username: ${msg}` : 'Couldn’t save username. Please try again.');
+        this.serverError.set(
+          msg ? `Couldn't save username: ${msg}` : "Couldn't save username. Please try again.",
+        );
       }
     } finally {
       this.loading.set(false);

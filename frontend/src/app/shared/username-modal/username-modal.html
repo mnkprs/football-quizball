@@ -44,7 +44,7 @@
         required
         (change)="onCountryChange()"
         [attr.aria-invalid]="countryError() ? 'true' : null"
-        aria-describedby="um-country-hint"
+        [attr.aria-describedby]="countryError() ? 'um-country-hint' : null"
       >
         <option value="" disabled>Select your country</option>
         @for (c of countries; track c.code) {
