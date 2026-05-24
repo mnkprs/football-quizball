@@ -16,10 +16,8 @@ import { AuthGuard } from '../auth/auth.guard';
 import { SupabaseService } from '../supabase/supabase.service';
 import { rejectUsername } from './username-moderation';
 import { isPostgresUniqueViolation } from './postgres-error';
-import {
-  validateOnboardingBody,
-  OnboardingBody,
-} from './onboarding-validation';
+import { validateOnboardingBody } from './onboarding-validation';
+import type { OnboardingBody } from './onboarding-validation';
 
 @Controller('api/profile')
 export class ProfileController {
