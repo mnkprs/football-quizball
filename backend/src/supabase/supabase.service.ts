@@ -1485,16 +1485,14 @@ export class SupabaseService {
 
   /** Records that a user has seen a question (fire-and-forget safe). */
   async recordSeenQuestion(userId: string, questionId: string): Promise<void> {
-    await this.client
-      .from('user_question_history')
-      .upsert(
-        {
-          user_id: userId,
-          question_id: questionId,
-          seen_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,question_id' },
-      );
+    await this.client.from('user_question_history').upsert(
+      {
+        user_id: userId,
+        question_id: questionId,
+        seen_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,question_id' },
+    );
   }
 
   async deleteUser(userId: string): Promise<void> {

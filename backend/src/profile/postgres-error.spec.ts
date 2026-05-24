@@ -7,19 +7,29 @@ describe('isPostgresUniqueViolation', () => {
   });
 
   it('returns true for { message: "unique constraint violated" }', () => {
-    expect(isPostgresUniqueViolation({ message: 'unique constraint violated' })).toBe(true);
+    expect(
+      isPostgresUniqueViolation({ message: 'unique constraint violated' }),
+    ).toBe(true);
   });
 
   it('returns true for { message: "duplicate key value violates unique" }', () => {
-    expect(isPostgresUniqueViolation({ message: 'duplicate key value violates unique' })).toBe(true);
+    expect(
+      isPostgresUniqueViolation({
+        message: 'duplicate key value violates unique',
+      }),
+    ).toBe(true);
   });
 
   it('returns true when message contains "unique" (case-insensitive)', () => {
-    expect(isPostgresUniqueViolation({ message: 'ERROR: UNIQUE constraint failed' })).toBe(true);
+    expect(
+      isPostgresUniqueViolation({ message: 'ERROR: UNIQUE constraint failed' }),
+    ).toBe(true);
   });
 
   it('returns true when message contains "duplicate" (case-insensitive)', () => {
-    expect(isPostgresUniqueViolation({ message: 'DUPLICATE entry found' })).toBe(true);
+    expect(
+      isPostgresUniqueViolation({ message: 'DUPLICATE entry found' }),
+    ).toBe(true);
   });
 
   // --- FALSE cases ---
@@ -44,7 +54,9 @@ describe('isPostgresUniqueViolation', () => {
   });
 
   it('returns false for an Error with an unrelated message', () => {
-    expect(isPostgresUniqueViolation(new Error('DB connection timeout'))).toBe(false);
+    expect(isPostgresUniqueViolation(new Error('DB connection timeout'))).toBe(
+      false,
+    );
   });
 
   it('returns false for { code: "23000" } (different PG error code)', () => {
@@ -52,6 +64,8 @@ describe('isPostgresUniqueViolation', () => {
   });
 
   it('returns false for { message: "foreign key constraint violated" }', () => {
-    expect(isPostgresUniqueViolation({ message: 'foreign key constraint violated' })).toBe(false);
+    expect(
+      isPostgresUniqueViolation({ message: 'foreign key constraint violated' }),
+    ).toBe(false);
   });
 });

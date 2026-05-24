@@ -291,9 +291,7 @@ describe('ProfileController — setOnboardingComplete', () => {
 
   it('throws ConflictException (409) when supabase returns code 23505 (dup username)', async () => {
     const { controller } = await buildController({
-      updateProfileSetup: jest
-        .fn()
-        .mockRejectedValue({ code: '23505' }),
+      updateProfileSetup: jest.fn().mockRejectedValue({ code: '23505' }),
     });
     await expect(
       controller.setOnboardingComplete(
