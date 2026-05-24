@@ -45,21 +45,24 @@ export class NewsService {
       return { added: 0, skipped: 0, roundId: null };
     }
 
-    // Check for active round
-    const activeRound = await this.getActiveRound();
-    if (activeRound) {
-      this.logger.debug(
-        `[ingestNews] Active round ${activeRound.id} exists, skipping`,
-      );
-      return { added: 0, skipped: 0, roundId: activeRound.id };
-    }
-
+    // Set guard BEFORE any await to close the race window between the
+    // isIngesting check and the first async boundary. Single-instance only —
+    // multi-instance coordination would require a Redis lock (deferred).
     this.isIngesting = true;
     let added = 0;
     let skipped = 0;
     let roundId: string | null = null;
 
     try {
+      // Check for active round
+      const activeRound = await this.getActiveRound();
+      if (activeRound) {
+        this.logger.debug(
+          `[ingestNews] Active round ${activeRound.id} exists, skipping`,
+        );
+        return { added: 0, skipped: 0, roundId: activeRound.id };
+      }
+
       // Fetch headlines with retry
       const allHeadlines = await this.fetchHeadlinesWithRetry();
       if (allHeadlines.length === 0) {
