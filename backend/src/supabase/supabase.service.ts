@@ -105,6 +105,7 @@ export class SupabaseService {
       modes_played: [],
       xp: 0,
       level: 1,
+      bio: null,
     };
   }
 
@@ -1310,6 +1311,22 @@ export class SupabaseService {
     const { error } = await this.client
       .from('profiles')
       .update({ country_code: countryCode })
+      .eq('id', userId);
+    if (error) throw error;
+  }
+
+  async updateProfileSetup(
+    userId: string,
+    input: { username: string; country_code: string; bio: string | null },
+  ): Promise<void> {
+    const { error } = await this.client
+      .from('profiles')
+      .update({
+        username: input.username,
+        username_set: true,
+        country_code: input.country_code,
+        bio: input.bio,
+      })
       .eq('id', userId);
     if (error) throw error;
   }

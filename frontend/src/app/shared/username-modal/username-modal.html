@@ -6,8 +6,11 @@
   <p class="um-subtitle">Pick a unique name to identify you on the leaderboard</p>
 
   <form (ngSubmit)="submit()" class="um-form">
+    <!-- Username field -->
     <div class="um-field">
+      <label for="um-username" class="um-label">Username</label>
       <input
+        id="um-username"
         type="text"
         class="um-input"
         [class.um-input--error]="fieldError()"
@@ -21,21 +24,68 @@
         autocapitalize="off"
         spellcheck="false"
         (input)="onInput()"
+        [attr.aria-invalid]="fieldError() ? 'true' : null"
+        aria-describedby="um-username-hint"
       />
-      <p class="um-hint" [class.um-hint--error]="fieldError()">
+      <p id="um-username-hint" class="um-hint" [class.um-hint--error]="fieldError()">
         {{ fieldError() ?? '3–20 characters, letters, numbers, underscores only' }}
       </p>
     </div>
 
+    <!-- Country field -->
+    <div class="um-field">
+      <label for="um-country" class="um-label">Country</label>
+      <select
+        id="um-country"
+        class="um-select"
+        [class.um-input--error]="countryError()"
+        [(ngModel)]="countryCode"
+        name="country"
+        required
+        (change)="onCountryChange()"
+        [attr.aria-invalid]="countryError() ? 'true' : null"
+        aria-describedby="um-country-hint"
+      >
+        <option value="" disabled>Select your country</option>
+        @for (c of countries; track c.code) {
+          <option [value]="c.code">{{ c.name }}</option>
+        }
+      </select>
+      @if (countryError()) {
+        <p id="um-country-hint" class="um-hint um-hint--error">{{ countryError() }}</p>
+      }
+    </div>
+
+    <!-- Bio field -->
+    <div class="um-field">
+      <label for="um-bio" class="um-label">Bio <span class="um-optional">(optional)</span></label>
+      <textarea
+        id="um-bio"
+        class="um-textarea"
+        [class.um-input--error]="bioError()"
+        [(ngModel)]="bio"
+        name="bio"
+        maxlength="160"
+        rows="3"
+        placeholder="A short line about yourself"
+        (input)="onBioInput()"
+        [attr.aria-invalid]="bioError() ? 'true' : null"
+        aria-describedby="um-bio-hint"
+      ></textarea>
+      <p id="um-bio-hint" class="um-hint" [class.um-hint--error]="bio.length > BIO_MAX">
+        {{ bio.length }}/{{ BIO_MAX }}
+      </p>
+    </div>
+
     @if (serverError()) {
-      <p class="um-error">{{ serverError() }}</p>
+      <p class="um-error" role="alert">{{ serverError() }}</p>
     }
 
     <button type="submit" class="um-btn" [disabled]="loading() || !isValid()">
       @if (loading()) {
         <span>Saving…</span>
       } @else {
-        <span>Save Username</span>
+        <span>Save & Continue</span>
       }
     </button>
   </form>

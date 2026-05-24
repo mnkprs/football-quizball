@@ -6,6 +6,7 @@ import { ProfileStore } from '../../core/profile-store.service';
 import { AuthService } from '../../core/auth.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ScrollLockService } from '../../core/scroll-lock.service';
+import { COUNTRIES, Country } from './country-list';
 
 @Component({
   selector: 'app-username-modal',
@@ -23,11 +24,20 @@ export class UsernameModalComponent {
   private analytics = inject(AnalyticsService);
 
   username = '';
+  countryCode = '';
+  bio = '';
+
   loading = signal(false);
   fieldError = signal<string | null>(null);
   serverError = signal<string | null>(null);
+  countryError = signal<string | null>(null);
+  bioError = signal<string | null>(null);
+
+  readonly countries: readonly Country[] = COUNTRIES;
+  readonly BIO_MAX = 160;
 
   private readonly PATTERN = /^[a-zA-Z0-9_]+$/;
+  private readonly COUNTRY_PATTERN = /^[A-Z]{2}$/;
 
   constructor() {
     inject(ScrollLockService).acquireForLifetime();
@@ -45,9 +55,24 @@ export class UsernameModalComponent {
     }
   }
 
+  onCountryChange(): void {
+    this.countryError.set(null);
+  }
+
+  onBioInput(): void {
+    if (this.bio.length > this.BIO_MAX) {
+      this.bioError.set(`Bio must be ${this.BIO_MAX} characters or fewer`);
+    } else {
+      this.bioError.set(null);
+    }
+  }
+
   isValid(): boolean {
     const v = this.username.trim();
-    return v.length >= 3 && v.length <= 20 && this.PATTERN.test(v);
+    const usernameOk = v.length >= 3 && v.length <= 20 && this.PATTERN.test(v);
+    const countryOk = this.COUNTRY_PATTERN.test(this.countryCode);
+    const bioOk = this.bio.trim().length <= this.BIO_MAX;
+    return usernameOk && countryOk && bioOk;
   }
 
   async submit(): Promise<void> {
@@ -56,8 +81,15 @@ export class UsernameModalComponent {
     this.loading.set(true);
     try {
       const trimmed = this.username.trim();
-      await this.profileApi.setUsername(trimmed);
-      this.analytics.track('username_set');
+      await this.profileApi.setProfileSetup({
+        username: trimmed,
+        country_code: this.countryCode,
+        bio: this.bio.trim() || null,
+      });
+      this.analytics.track('username_set', {
+        has_bio: this.bio.trim().length > 0,
+        country: this.countryCode,
+      });
 
       // Refresh both signals the header binds to so it updates without a page reload:
       //  - ProfileStore.profile (read by top-nav `username`)
@@ -68,14 +100,15 @@ export class UsernameModalComponent {
       ]);
 
       this.modalService.close();
-    } catch (err: any) {
-      const status = err?.status ?? err?.error?.statusCode;
+    } catch (err: unknown) {
+      const e = err as Record<string, any>;
+      const status = e?.['status'] ?? e?.['error']?.['statusCode'];
       if (status === 409) {
         this.serverError.set('Username already taken — try another');
       } else {
-        const apiMsg = err?.error?.message ?? err?.error?.error;
-        const msg = apiMsg ?? err?.message;
-        this.serverError.set(msg ? `Couldn’t save username: ${msg}` : 'Couldn’t save username. Please try again.');
+        const apiMsg = e?.['error']?.['message'] ?? e?.['error']?.['error'];
+        const msg = apiMsg ?? e?.['message'];
+        this.serverError.set(msg ? `Couldn't save username: ${msg}` : 'Couldn’t save username. Please try again.');
       }
     } finally {
       this.loading.set(false);

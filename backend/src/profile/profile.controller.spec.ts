@@ -29,6 +29,7 @@ function buildMockSupabase() {
   return {
     updateUsername: jest.fn().mockResolvedValue(undefined),
     updateCountryCode: jest.fn().mockResolvedValue(undefined),
+    updateProfileSetup: jest.fn().mockResolvedValue(undefined),
     deleteUser: jest.fn().mockResolvedValue(undefined),
     exportUserData: jest.fn().mockResolvedValue({ profile: {}, history: [] }),
   };
@@ -76,6 +77,7 @@ describe('ProfileController — AuthGuard enforcement', () => {
   const authGuardedRoutes = [
     'setUsername',
     'setCountry',
+    'setOnboardingComplete',
     'deleteAccount',
     'exportData',
   ];
@@ -264,6 +266,110 @@ describe('ProfileController — exportData', () => {
     await controller.exportData(buildReq('user-uuid-export'));
     expect(mockSupabase.exportUserData).toHaveBeenCalledWith(
       'user-uuid-export',
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /api/profile/onboarding-complete
+// ---------------------------------------------------------------------------
+
+describe('ProfileController — setOnboardingComplete', () => {
+  it('happy path: valid username + country + bio → calls updateProfileSetup once, returns void', async () => {
+    const { controller, mockSupabase } = await buildController();
+    const result = await controller.setOnboardingComplete(
+      { username: 'messi10', country_code: 'GR', bio: 'Football fan' },
+      buildReq(),
+    );
+    expect(result).toBeUndefined();
+    expect(mockSupabase.updateProfileSetup).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
+      'user-uuid-1',
+      { username: 'messi10', country_code: 'GR', bio: 'Football fan' },
+    );
+  });
+
+  it('throws ConflictException (409) when supabase returns code 23505 (dup username)', async () => {
+    const { controller } = await buildController({
+      updateProfileSetup: jest
+        .fn()
+        .mockRejectedValue({ code: '23505' }),
+    });
+    await expect(
+      controller.setOnboardingComplete(
+        { username: 'messi10', country_code: 'GR', bio: null },
+        buildReq(),
+      ),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('throws BadRequestException (400) for invalid username (too short)', async () => {
+    const { controller } = await buildController();
+    await expect(
+      controller.setOnboardingComplete(
+        { username: 'ab', country_code: 'GR', bio: null },
+        buildReq(),
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('throws BadRequestException (400) for invalid country_code ("usa" — not 2 uppercase chars)', async () => {
+    const { controller } = await buildController();
+    await expect(
+      controller.setOnboardingComplete(
+        { username: 'messi10', country_code: 'usa', bio: null },
+        buildReq(),
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('throws BadRequestException (400) when bio exceeds 160 characters', async () => {
+    const { controller } = await buildController();
+    const longBio = 'a'.repeat(161);
+    await expect(
+      controller.setOnboardingComplete(
+        { username: 'messi10', country_code: 'GR', bio: longBio },
+        buildReq(),
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('bio 160-char error message mentions bio length', async () => {
+    const { controller } = await buildController();
+    const longBio = 'a'.repeat(161);
+    try {
+      await controller.setOnboardingComplete(
+        { username: 'messi10', country_code: 'GR', bio: longBio },
+        buildReq(),
+      );
+    } catch (err: any) {
+      expect(err).toBeInstanceOf(BadRequestException);
+      const msg: string = err?.message ?? '';
+      expect(msg.toLowerCase()).toMatch(/bio|160/);
+    }
+  });
+
+  it('null bio → 204 success and service called with bio: null', async () => {
+    const { controller, mockSupabase } = await buildController();
+    await controller.setOnboardingComplete(
+      { username: 'messi10', country_code: 'GR', bio: null },
+      buildReq(),
+    );
+    expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
+      'user-uuid-1',
+      { username: 'messi10', country_code: 'GR', bio: null },
+    );
+  });
+
+  it('empty string bio → 204 success and service called with bio: null', async () => {
+    const { controller, mockSupabase } = await buildController();
+    await controller.setOnboardingComplete(
+      { username: 'messi10', country_code: 'GR', bio: '' },
+      buildReq(),
+    );
+    expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
+      'user-uuid-1',
+      { username: 'messi10', country_code: 'GR', bio: null },
     );
   });
 });
