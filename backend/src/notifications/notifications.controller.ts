@@ -19,8 +19,12 @@ export class NotificationsController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
-    const l = Math.min(Math.max(parseInt(limit ?? '50', 10) || 50, 1), 100);
-    const o = Math.max(parseInt(offset ?? '0', 10) || 0, 0);
+    const parsedLimit = Number.parseInt(limit ?? '', 10);
+    const l = Number.isFinite(parsedLimit)
+      ? Math.max(1, Math.min(100, parsedLimit))
+      : 50;
+    const parsedOffset = Number.parseInt(offset ?? '', 10);
+    const o = Number.isFinite(parsedOffset) ? Math.max(0, parsedOffset) : 0;
     return this.notificationsService.getForUser(req.user.id, l, o);
   }
 
