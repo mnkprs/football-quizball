@@ -32,19 +32,19 @@ import { XP_VALUES } from '../xp/xp.constants';
 import { RedisService } from '../redis/redis.service';
 
 /** First to WIN_TARGET correct answers wins the duel */
-const WIN_TARGET = 5;
+export const WIN_TARGET = 5;
 /** Questions pre-drawn at creation to avoid mid-game latency */
 const PREFETCH_COUNT = 30;
 /** Game ends after this many questions regardless of score (AFK safety valve) */
 export const MAX_QUESTIONS = 10;
 /** Match-found tap-to-enter window. Plan decision 1B/OV2. */
-const RESERVATION_WINDOW_MS = 10_000;
+export const RESERVATION_WINDOW_MS = 10_000;
 /** ELO penalty for a reservation no-show (plan decision OV1=B). */
 const FORFEIT_ELO_PENALTY = 5;
 /** Per-question deadline window — server-authoritative timer. Frontend
  *  derives `deadline = questionStartedAt + QUESTION_TIME_MS` and ticks
  *  against `serverNow + serverClockOffsetMs`. */
-const QUESTION_TIME_MS = 30_000;
+export const QUESTION_TIME_MS = 30_000;
 
 function generateInviteCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();

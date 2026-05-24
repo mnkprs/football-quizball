@@ -9,6 +9,7 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { RedisService } from '../redis/redis.service';
+import { makeChainable } from '../../test/helpers/supabase-chain.mock';
 
 /**
  * Focused tests for the reservation system added in v0.10.0.19 (Day 2).
@@ -22,29 +23,6 @@ import { RedisService } from '../redis/redis.service';
  * Mocks the chained supabase.client query builder via a thenable-with-update
  * style stub. Each test sets the next return value explicitly.
  */
-
-function makeChainable<T>(result: T) {
-  const chain: any = {
-    from: jest.fn().mockReturnThis(),
-    select: jest.fn().mockReturnThis(),
-    update: jest.fn().mockReturnThis(),
-    insert: jest.fn().mockReturnThis(),
-    eq: jest.fn().mockReturnThis(),
-    is: jest.fn().mockReturnThis(),
-    in: jest.fn().mockReturnThis(),
-    or: jest.fn().mockReturnThis(),
-    neq: jest.fn().mockReturnThis(),
-    lt: jest.fn().mockReturnThis(),
-    not: jest.fn().mockReturnThis(),
-    order: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockReturnThis(),
-    single: jest.fn().mockResolvedValue(result),
-    then: undefined as any,
-  };
-  // Make the chain awaitable for queries that don't end in .single()
-  chain.then = (resolve: any, reject?: any) => Promise.resolve(result).then(resolve, reject);
-  return chain;
-}
 
 describe('DuelService — reservation system', () => {
   let service: DuelService;
