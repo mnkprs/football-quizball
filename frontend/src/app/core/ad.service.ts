@@ -10,6 +10,9 @@ export interface AdConfig {
   endGame: { enabled: boolean };
   rewardedVideo: { enabled: boolean };
   firstSessionAdsDisabled: boolean;
+  minIntervalMs: number;
+  maxAdsPerSession: number;
+  preloadOnGameStart: boolean;
 }
 
 const DEFAULT_AD_CONFIG: AdConfig = {
@@ -17,6 +20,9 @@ const DEFAULT_AD_CONFIG: AdConfig = {
   endGame: { enabled: true },
   rewardedVideo: { enabled: false },
   firstSessionAdsDisabled: true,
+  minIntervalMs: 30000,
+  maxAdsPerSession: 4,
+  preloadOnGameStart: true,
 };
 
 // Google-provided test ad unit IDs — used in dev mode
@@ -27,8 +33,11 @@ const TEST_REWARDED_IOS = 'ca-app-pub-3940256099942544/1712485313';
 
 const FIRST_SESSION_KEY = 'stepovr_first_session_done';
 
-/** Minimum milliseconds between consecutive interstitial impressions. */
-const MIN_AD_INTERVAL_MS = 30_000;
+/** Which surface triggered the ad attempt. */
+type AdTrigger = 'answer_reveal' | 'game_end' | 'rewarded';
+
+/** Why an ad impression was suppressed without showing. */
+type SuppressReason = 'pro' | 'first_session' | 'throttle' | 'cap' | 'not_loaded' | 'not_initialized' | 'not_supported';
 
 @Injectable({ providedIn: 'root' })
 export class AdService {
@@ -40,6 +49,7 @@ export class AdService {
   private initialized = false;
   private adLoaded = false;
   private rewardedAdLoaded = false;
+  private adsShownThisSession = 0;
 
   // Lazy-loaded AdMob module — kept out of the web initial bundle so the
   // Google Mobile Ads JS shim only ships when actually needed (native).
@@ -75,6 +85,7 @@ export class AdService {
    * Returns true if an interstitial was shown.
    */
   async onAnswerSubmitted(): Promise<boolean> {
+    if (this.pro.isPro()) return false;
     this.questionsSinceLastAd++;
     const frequency = this.config().answerReveal.everyNthQuestion;
     if (this.questionsSinceLastAd >= frequency) {
@@ -102,15 +113,31 @@ export class AdService {
     this.questionsSinceLastAd = 0;
   }
 
+  /** Reset the per-session impression counter. Call when a new session begins. */
+  resetSession(): void {
+    this.adsShownThisSession = 0;
+  }
+
+  /**
+   * Call at the start of each new game. Resets counter and, if
+   * config().preloadOnGameStart, kicks off a preload.
+   */
+  onGameStart(): void {
+    this.resetQuestionCounter();
+    if (this.config().preloadOnGameStart && !this.adLoaded) {
+      void this.preloadInterstitial();
+    }
+  }
+
   /**
    * Show a rewarded video ad. Returns true if the user watched the full ad
    * and earned the reward (50/50, 2x points, etc.).
    * Returns false if the ad couldn't load, user dismissed early, or user is Pro.
    */
   async showRewardedAd(trigger: string): Promise<boolean> {
-    if (this.pro.isPro()) return false;
-    if (!this.initialized) return false;
-    if (!Capacitor.isNativePlatform()) return false;
+    if (this.pro.isPro()) return this.suppressRewarded(trigger, 'pro');
+    if (!Capacitor.isNativePlatform()) return this.suppressRewarded(trigger, 'not_supported');
+    if (!this.initialized) return this.suppressRewarded(trigger, 'not_initialized');
 
     try {
       await this.preloadRewardedAd();
@@ -129,21 +156,34 @@ export class AdService {
   // Private helpers
   // ------------------------------------------------------------------
 
-  private async tryShowInterstitial(trigger: 'answer_reveal' | 'game_end'): Promise<boolean> {
-    if (this.pro.isPro()) return false;
-    if (this.config().firstSessionAdsDisabled && this.isFirstSession) return false;
-    if (!this.initialized) return false;
-    if (Date.now() - this.lastAdShownAt < MIN_AD_INTERVAL_MS) return false;
+  private suppress(trigger: Exclude<AdTrigger, 'rewarded'>, reason: SuppressReason): false {
+    this.analytics.track('ad_suppressed', { trigger, reason });
+    return false;
+  }
+
+  private suppressRewarded(trigger: string, reason: SuppressReason): false {
+    this.analytics.track('ad_suppressed', { trigger, reason });
+    return false;
+  }
+
+  private async tryShowInterstitial(trigger: Exclude<AdTrigger, 'rewarded'>): Promise<boolean> {
+    if (this.pro.isPro()) return this.suppress(trigger, 'pro');
+    if (this.config().firstSessionAdsDisabled && this.isFirstSession) return this.suppress(trigger, 'first_session');
+    if (!this.initialized) return this.suppress(trigger, 'not_initialized');
+    if (Date.now() - this.lastAdShownAt < this.config().minIntervalMs) return this.suppress(trigger, 'throttle');
+    if (this.adsShownThisSession >= this.config().maxAdsPerSession) return this.suppress(trigger, 'cap');
+    if (!this.adLoaded) {
+      void this.preloadInterstitial();
+      return this.suppress(trigger, 'not_loaded');
+    }
 
     try {
-      if (!this.adLoaded) {
-        await this.preloadInterstitial();
-      }
       const { AdMob } = await this.loadAdMob();
       await AdMob.showInterstitial();
       this.lastAdShownAt = Date.now();
       this.questionsSinceLastAd = 0;
       this.adLoaded = false;
+      this.adsShownThisSession++;
       this.analytics.track('ad_interstitial_shown', { trigger });
       // Fire-and-forget preload for next impression
       void this.preloadInterstitial();
@@ -171,6 +211,7 @@ export class AdService {
       this.rewardedAdLoaded = true;
     } catch {
       this.rewardedAdLoaded = false;
+      this.analytics.track('ad_load_failed', { kind: 'rewarded' });
     }
   }
 
@@ -192,6 +233,7 @@ export class AdService {
       this.adLoaded = true;
     } catch {
       this.adLoaded = false;
+      this.analytics.track('ad_load_failed', { kind: 'interstitial' });
     }
   }
 }

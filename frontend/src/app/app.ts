@@ -115,6 +115,7 @@ export class App implements OnInit, OnDestroy {
   ngOnInit(): void {
     void this.configApi.loadAdConfig();
     void this.configApi.loadFeatureFlags();
+    this.adService.resetSession();
     void this.adService.initialize();
     void this.updateService.check();
     this.registerDeepLinkListener();

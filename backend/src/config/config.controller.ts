@@ -7,6 +7,9 @@ interface AdConfig {
   endGame: { enabled: boolean };
   rewardedVideo: { enabled: boolean };
   firstSessionAdsDisabled: boolean;
+  minIntervalMs: number;
+  maxAdsPerSession: number;
+  preloadOnGameStart: boolean;
 }
 
 const DEFAULT_AD_CONFIG: AdConfig = {
@@ -14,6 +17,9 @@ const DEFAULT_AD_CONFIG: AdConfig = {
   endGame: { enabled: true },
   rewardedVideo: { enabled: false },
   firstSessionAdsDisabled: true,
+  minIntervalMs: 30000,
+  maxAdsPerSession: 4,
+  preloadOnGameStart: true,
 };
 
 interface VersionConfig {

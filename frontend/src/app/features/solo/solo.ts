@@ -234,7 +234,7 @@ export class SoloComponent implements OnDestroy {
 
   async startSession(): Promise<void> {
     if (!this.auth.isLoggedIn()) return;
-    this.adService.resetQuestionCounter();
+    this.adService.onGameStart();
     this.loading.set(true);
     this.error.set(null);
     try {

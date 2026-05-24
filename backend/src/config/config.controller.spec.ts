@@ -367,6 +367,191 @@ describe('ConfigController — GET /api/config/feature-flags', () => {
 });
 
 // ---------------------------------------------------------------------------
+// AdConfig — new fields (Step 2)
+// Tests for minIntervalMs, maxAdsPerSession, preloadOnGameStart
+// ---------------------------------------------------------------------------
+
+describe('AdConfig — new fields (Step 2)', () => {
+  // Case 1: Defaults present in fresh response (cache miss + supabase null)
+  it('includes minIntervalMs, maxAdsPerSession, preloadOnGameStart at defaults on fresh response', async () => {
+    const ctrl = makeController();
+    const result = await ctrl.getAdConfig();
+
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.maxAdsPerSession).toBe(4);
+    expect(result.preloadOnGameStart).toBe(true);
+  });
+
+  // Case 2: Partial override — single new field, missing keys fall back to defaults
+  it('uses default minIntervalMs and preloadOnGameStart when only maxAdsPerSession is overridden', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(JSON.stringify({ maxAdsPerSession: 2 })),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.maxAdsPerSession).toBe(2);
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.preloadOnGameStart).toBe(true);
+    // Existing fields stay at defaults
+    expect(result.answerReveal.everyNthQuestion).toBe(3);
+    expect(result.endGame.enabled).toBe(true);
+    expect(result.rewardedVideo.enabled).toBe(false);
+    expect(result.firstSessionAdsDisabled).toBe(true);
+  });
+
+  // Case 3a: Single field override — minIntervalMs
+  it('overrides only minIntervalMs and keeps all other fields at defaults', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(JSON.stringify({ minIntervalMs: 60000 })),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.minIntervalMs).toBe(60000);
+    expect(result.maxAdsPerSession).toBe(4);
+    expect(result.preloadOnGameStart).toBe(true);
+  });
+
+  // Case 3b: Single field override — maxAdsPerSession
+  it('overrides only maxAdsPerSession and keeps all other fields at defaults', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(JSON.stringify({ maxAdsPerSession: 10 })),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.maxAdsPerSession).toBe(10);
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.preloadOnGameStart).toBe(true);
+  });
+
+  // Case 3c: Single field override — preloadOnGameStart
+  it('overrides only preloadOnGameStart and keeps all other fields at defaults', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(JSON.stringify({ preloadOnGameStart: false })),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.preloadOnGameStart).toBe(false);
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.maxAdsPerSession).toBe(4);
+  });
+
+  // Case 4: All three new fields overridden together; existing defaults preserved
+  it('applies all three new field overrides while preserving existing defaults', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(
+            JSON.stringify({
+              minIntervalMs: 45000,
+              maxAdsPerSession: 6,
+              preloadOnGameStart: false,
+            }),
+          ),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.minIntervalMs).toBe(45000);
+    expect(result.maxAdsPerSession).toBe(6);
+    expect(result.preloadOnGameStart).toBe(false);
+    // Existing defaults must survive
+    expect(result.answerReveal.everyNthQuestion).toBe(3);
+    expect(result.endGame.enabled).toBe(true);
+    expect(result.rewardedVideo.enabled).toBe(false);
+    expect(result.firstSessionAdsDisabled).toBe(true);
+  });
+
+  // Case 5: Mixed override — one old field + one new field
+  it('overrides an old field and a new field while keeping remaining fields at defaults', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest
+          .fn()
+          .mockResolvedValue(
+            JSON.stringify({
+              answerReveal: { everyNthQuestion: 5 },
+              maxAdsPerSession: 1,
+            }),
+          ),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.answerReveal.everyNthQuestion).toBe(5);
+    expect(result.maxAdsPerSession).toBe(1);
+    // Other new fields at defaults
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.preloadOnGameStart).toBe(true);
+    // Other existing fields at defaults
+    expect(result.endGame.enabled).toBe(true);
+    expect(result.rewardedVideo.enabled).toBe(false);
+    expect(result.firstSessionAdsDisabled).toBe(true);
+  });
+
+  // Case 6: Bad JSON falls back to full defaults — new fields included
+  it('falls back to defaults for all three new fields when Supabase returns invalid JSON', async () => {
+    const ctrl = new ConfigController(
+      makeSupabase({
+        getSetting: jest.fn().mockResolvedValue('{not json'),
+      }) as any,
+      makeRedis() as any,
+    );
+    const result = await ctrl.getAdConfig();
+
+    expect(result.minIntervalMs).toBe(30000);
+    expect(result.maxAdsPerSession).toBe(4);
+    expect(result.preloadOnGameStart).toBe(true);
+  });
+
+  // Case 7: Cache hit returns new fields faithfully without calling Supabase
+  // (Partially overlaps with existing cache-hit test at line 115; narrowed to assert new fields.)
+  it('returns cached values for new fields from Redis without calling Supabase', async () => {
+    const cachedConfig = {
+      answerReveal: { everyNthQuestion: 3 },
+      endGame: { enabled: true },
+      rewardedVideo: { enabled: false },
+      firstSessionAdsDisabled: true,
+      maxAdsPerSession: 8,
+      minIntervalMs: 15000,
+      preloadOnGameStart: false,
+    };
+    const supabase = makeSupabase();
+    const redis = makeRedis({ get: jest.fn().mockResolvedValue(cachedConfig) });
+    const ctrl = new ConfigController(supabase as any, redis as any);
+
+    const result = await ctrl.getAdConfig();
+
+    expect(result.maxAdsPerSession).toBe(8);
+    expect(result.minIntervalMs).toBe(15000);
+    expect(result.preloadOnGameStart).toBe(false);
+    expect(supabase.getSetting).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Auth-optional verification
 // The config endpoints must NOT carry AuthGuard — they are public.
 // Clients call them on cold start before logging in.
