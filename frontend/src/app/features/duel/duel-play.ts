@@ -449,6 +449,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
       if (this.inQueueMode()) this.startQueueTimer();
+      this.adService.onGameStart();
       // Snapshot the user's rank at mount time so the end screen can show
       // a delta. We do this AFTER loadGame so we know the gameType. Logged
       // out users skip this entirely (the end-screen stats hide too).

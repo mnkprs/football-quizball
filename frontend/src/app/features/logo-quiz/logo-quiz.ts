@@ -516,7 +516,7 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   async startPlaying(): Promise<void> {
-    this.adService.resetQuestionCounter();
+    this.adService.onGameStart();
     this.error.set(null);
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
