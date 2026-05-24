@@ -11,8 +11,10 @@
  */
 
 import 'reflect-metadata';
+import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { DailyController } from './daily.controller';
+import { SubmitAnswerDto } from './dto/submit-answer.dto';
 
 // ─── Guard metadata helper ────────────────────────────────────────────────────
 
@@ -94,17 +96,69 @@ describe('DailyController — guard metadata', () => {
 
 // ─── DTO validation ───────────────────────────────────────────────────────────
 
-// FIXME(tdd-wave3): no DTO + ValidationPipe on POST /answer — body schema is
-// a plain TypeScript interface (SubmitAnswerBody). Missing `question_index` or
-// `answer` fields are passed to service as `undefined` rather than rejected with
-// HTTP 400. No class-validator decorators present.
-describe.skip('DailyController — DTO validation (POST /answer)', () => {
-  it('returns 400 when question_index is missing', () => {
-    // Would require ValidationPipe + class-validator DTO
+describe('DailyController — DTO validation (POST /answer)', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  });
+  const meta: ArgumentMetadata = {
+    type: 'body',
+    metatype: SubmitAnswerDto,
+    data: '',
+  };
+
+  it('accepts a well-formed body', async () => {
+    const result = await pipe.transform(
+      { question_index: 0, answer: 'A1' },
+      meta,
+    );
+    expect(result).toBeInstanceOf(SubmitAnswerDto);
+    expect(result.question_index).toBe(0);
+    expect(result.answer).toBe('A1');
   });
 
-  it('returns 400 when answer is missing', () => {
-    // Would require ValidationPipe + class-validator DTO
+  it('rejects when question_index is missing', async () => {
+    await expect(pipe.transform({ answer: 'A1' }, meta)).rejects.toThrow();
+  });
+
+  it('rejects when answer is missing', async () => {
+    await expect(
+      pipe.transform({ question_index: 0 }, meta),
+    ).rejects.toThrow();
+  });
+
+  it('rejects when question_index is negative', async () => {
+    await expect(
+      pipe.transform({ question_index: -1, answer: 'A1' }, meta),
+    ).rejects.toThrow();
+  });
+
+  it('rejects when question_index is not an integer', async () => {
+    await expect(
+      pipe.transform({ question_index: 'zero', answer: 'A1' }, meta),
+    ).rejects.toThrow();
+  });
+
+  it('rejects when answer is empty', async () => {
+    await expect(
+      pipe.transform({ question_index: 0, answer: '' }, meta),
+    ).rejects.toThrow();
+  });
+
+  it('rejects when answer exceeds 64 characters', async () => {
+    await expect(
+      pipe.transform({ question_index: 0, answer: 'a'.repeat(65) }, meta),
+    ).rejects.toThrow();
+  });
+
+  it('rejects extra unknown fields (forbidNonWhitelisted)', async () => {
+    await expect(
+      pipe.transform(
+        { question_index: 0, answer: 'A1', extra: 'nope' },
+        meta,
+      ),
+    ).rejects.toThrow();
   });
 });
 
