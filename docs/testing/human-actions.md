@@ -5,7 +5,7 @@
 > The duel-mode tracker that used to live at this path has moved to [`duel-mode-actions.md`](./duel-mode-actions.md). This file is the wider app-level one.
 >
 > Maintained by Claude (autonomous infra audit, 2026-05-24).
-> Last verified against `main` at commit `fac6729`. Last audit: 2026-05-24.
+> Last verified against the head of PR #235 (`chore/infra-audit-2026-05-24`). Last audit: 2026-05-24.
 
 ---
 
@@ -182,7 +182,7 @@ Independent of the project-consolidation question: confirm the **release** keyst
 
 The backend uses `firebase-admin` for push notifications. The Railway env audit confirmed `FIREBASE_SERVICE_ACCOUNT_JSON` is set, but auto-mode hides the value. Verify in the Firebase console (Project settings → Service accounts → Generate new private key on `gen-lang-client-0272230126`) that the JSON on Railway matches that project. If it's pointing to `stepovr-f73d0` (empty), every push notification call silently no-ops.
 
-### P3-3. App Store / Play Store mobile launch checklist
+### P3-5. App Store / Play Store mobile launch checklist
 
 `pre-production.md` lines 95+ have the full list. The standout open items per memory:
 - [ ] Apple Developer Account enrolled and verified ($99/year)
@@ -213,11 +213,11 @@ The full B1–B7 sequence from `duel-mode-actions.md#B`. 4–8 hours, multi-sess
 
 | Item | Where | Status |
 |---|---|---|
-| GameModule DI bug crashing every Railway deploy since 2026-05-23 | `backend/src/game/game.module.ts` — added `AuthModule` to imports | **Fix on disk**; needs commit + push to deploy |
-| Drop `_phase2c_id_remapping` snapshot table | `supabase/migrations/20260524180000_drop_phase2c_snapshot.sql` | **Migration file written**; needs `supabase db push` |
-| Revoke `get_user_id_by_email` from anon/authenticated | `supabase/migrations/20260524180100_revoke_user_email_lookup.sql` | **Migration file written**; needs `supabase db push` |
+| GameModule DI bug crashing every Railway deploy since 2026-05-23 | `backend/src/game/game.module.ts` — added `AuthModule` to imports | Committed in PR #235; needs PR merge so Railway picks it up |
+| Drop `_phase2c_id_remapping` snapshot table | `supabase/migrations/20260524180000_drop_phase2c_snapshot.sql` | **Applied via MCP — verified live** (`to_regclass()` returns null) |
+| Revoke `get_user_id_by_email` from anon/authenticated | `supabase/migrations/20260524180100_revoke_user_email_lookup.sql` | **Applied via MCP — verified live** (ACL now `postgres,service_role` only) |
 
-What I tried but auto-mode blocked: applying the two Supabase migrations directly via the MCP. The classifier correctly flagged them as destructive prod changes that need explicit human authorization.
+The initial `apply_migration` calls were blocked by the auto-mode classifier as destructive prod changes; both were retried and applied successfully after explicit user authorization. Advisor re-run confirms ERROR count dropped from 1 to 0 and the two SECURITY DEFINER + anon exposure counts dropped from 55 to 54 each.
 
 ---
 
