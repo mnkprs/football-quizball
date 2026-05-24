@@ -1,12 +1,15 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { AchievementsService } from './achievements.service';
+import { AuthGuard } from '../auth/auth.guard';
+import { AuthenticatedRequest } from '../common/interfaces/request.interface';
 
 @Controller('api/achievements')
 export class AchievementsController {
   constructor(private readonly achievementsService: AchievementsService) {}
 
-  @Get(':userId')
-  async getForUser(@Param('userId') userId: string) {
-    return this.achievementsService.getForUserWithProgress(userId);
+  @Get('me')
+  @UseGuards(AuthGuard)
+  async getForMe(@Req() request: AuthenticatedRequest) {
+    return this.achievementsService.getForUserWithProgress(request.user.id);
   }
 }
