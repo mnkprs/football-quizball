@@ -1,6 +1,6 @@
 # Duel Mode — Test Coverage Baseline
 
-Captured `2026-05-24` against `main` at commit `a365b9e` (PR #233 merged). This document records the floor that the existing test suite establishes for duel-related production code. Use it when proposing coverage gates (see `human-actions.md` D1) or when investigating regressions.
+Captured `2026-05-24` against `main` at commit `a365b9e` (PR #233 merged). This document records the floor that the existing test suite establishes for duel-related production code. Use it when proposing coverage gates (see `duel-mode-actions.md` D1) or when investigating regressions.
 
 ---
 
