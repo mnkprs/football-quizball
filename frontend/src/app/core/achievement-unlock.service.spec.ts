@@ -13,6 +13,7 @@
  *   rapid repeat calls — double-celebration possible.
  */
 
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AchievementUnlockService } from './achievement-unlock.service';
 import type { UnlockedAchievement } from './solo-api.service';
@@ -98,42 +99,51 @@ describe('AchievementUnlockService — show()', () => {
     expect(svc.achievements()).toHaveLength(1);
   });
 
-  it.skip(
-    'rapid back-to-back show() calls do NOT trigger double-celebration — dedup by content equality',
-    () => {
-      // FIXME(tdd-wave3): AchievementUnlockService.show() always calls
-      // signal.set(unlocked) with the incoming array reference. Because
-      // signal equality in Angular uses `===`, a new array (even with the
-      // same contents) is treated as a new value and triggers dependents
-      // twice — causing a double-celebration in the overlay component.
-      // Fix: guard with a content-equality check or a "busy" flag while
-      // the modal is open. See tdd-wave3-player-features.md §Step 6.
+  it('rapid back-to-back show() calls with identical contents are deduped (single emission)', () => {
+    // Dedup acceptance gate (#228): show() must guard against re-emitting
+    // the same achievement set so the overlay does not restart its modal
+    // animation. Counted via an Angular effect over achievements().
+    const svc = buildService();
+    let emissions = 0;
 
-      const svc = buildService();
-      let effectRunCount = 0;
-      // Track how many times showModal transitions from false → true.
-      // With dedup this should be 1; currently it may be 2 due to set() twice.
-      const ach = [makeAchievement('dup')];
-
-      TestBed.runInInjectionContext(() => {
-        let last = svc.showModal();
-        // Simple poll: count leading-edge transitions
-        const check = () => {
-          const now = svc.showModal();
-          if (now && !last) effectRunCount++;
-          last = now;
-        };
-        svc.show(ach);
-        check();
-        svc.dismiss();
-        check();
-        svc.show(ach); // second call — should be deduped
-        check();
+    TestBed.runInInjectionContext(() => {
+      effect(() => {
+        svc.achievements(); // track
+        emissions++;
       });
+    });
 
-      expect(effectRunCount).toBe(1);
-    },
-  );
+    // Flush the initial effect run so the baseline excludes it.
+    TestBed.flushEffects();
+    const baseline = emissions;
+
+    const ach = [makeAchievement('dup-a'), makeAchievement('dup-b')];
+    svc.show(ach);
+    TestBed.flushEffects();
+    // Second call with a NEW array reference but identical contents.
+    svc.show([makeAchievement('dup-a'), makeAchievement('dup-b')]);
+    TestBed.flushEffects();
+
+    expect(emissions - baseline).toBe(1);
+    expect(svc.achievements()).toHaveLength(2);
+  });
+
+  it('show() after dismiss() with same content still emits (dedup only against current state)', () => {
+    // Sanity check: dedup compares against the CURRENT signal value. After
+    // dismiss(), the signal is empty, so a fresh show() must emit again.
+    const svc = buildService();
+    const ach = [makeAchievement('again')];
+
+    svc.show(ach);
+    expect(svc.showModal()).toBe(true);
+
+    svc.dismiss();
+    expect(svc.showModal()).toBe(false);
+
+    svc.show([makeAchievement('again')]);
+    expect(svc.showModal()).toBe(true);
+    expect(svc.achievements()[0].id).toBe('again');
+  });
 });
 
 // ---------------------------------------------------------------------------

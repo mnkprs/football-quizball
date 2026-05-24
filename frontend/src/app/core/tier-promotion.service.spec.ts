@@ -13,6 +13,7 @@
  *   new object, so overlays may flash/restart on duplicate events.
  */
 
+import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TierPromotionService } from './tier-promotion.service';
 import { getEloTier } from './elo-tier';
@@ -120,38 +121,35 @@ describe('TierPromotionService — show()', () => {
     expect(svc.active()!.eloGained).toBe(0);
   });
 
-  it.skip(
-    'rapid back-to-back show() with same tier does NOT trigger double-celebration',
-    () => {
-      // FIXME(tdd-wave3): TierPromotionService.show() always calls
-      // `this.active.set({ tier, eloGained })` with a new object literal.
-      // Angular signals compare by reference (`===`), so two consecutive
-      // calls each set a distinct object reference — the signal fires twice,
-      // causing the overlay component to restart the entrance animation
-      // (double-flash). Fix: guard with an "already showing same tier"
-      // check before set(), or coerce to a stable reference.
-      // See tdd-wave3-player-features.md §Step 6 dedup acceptance gate.
+  it('rapid back-to-back show() with same tier does NOT trigger double-celebration', () => {
+    // Dedup acceptance gate (#228): show() must guard against re-emitting an
+    // identical TierPromotionEvent so the overlay does not restart its
+    // animation. Counted via an Angular effect over active().
+    const svc = buildService();
+    let emissions = 0;
 
-      const svc = buildService();
-      let setCount = 0;
-
-      // Wrap active() in a tracking effect to count distinct signal emissions.
-      // Using a manual effect here requires injection context.
-      TestBed.runInInjectionContext(() => {
-        let prev = svc.active();
-        const checkChange = () => {
-          const curr = svc.active();
-          if (curr !== prev) { setCount++; prev = curr; }
-        };
-
-        svc.show(PRO_TIER, 50); checkChange(); // first call
-        svc.show(PRO_TIER, 50); checkChange(); // immediate repeat
+    TestBed.runInInjectionContext(() => {
+      effect(() => {
+        svc.active(); // track
+        emissions++;
       });
+    });
 
-      // With dedup: setCount === 1. Without dedup: setCount === 2.
-      expect(setCount).toBe(1);
-    },
-  );
+    // Flush the initial effect run so it's not counted as a show() emission.
+    TestBed.flushEffects();
+    const baseline = emissions;
+
+    svc.show(PRO_TIER, 50);
+    TestBed.flushEffects();
+    svc.show(PRO_TIER, 50); // identical — should be deduped
+    TestBed.flushEffects();
+
+    // Exactly ONE emission from the two show() calls.
+    expect(emissions - baseline).toBe(1);
+    // And the active state still reflects the first event.
+    expect(svc.active()!.tier.tier).toBe(PRO_TIER.tier);
+    expect(svc.active()!.eloGained).toBe(50);
+  });
 });
 
 // ---------------------------------------------------------------------------
