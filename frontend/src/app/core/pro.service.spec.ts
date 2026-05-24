@@ -338,30 +338,66 @@ describe('ProService — network failure (safe-default behavior)', () => {
 // FIXME(tdd-wave3): No time-based TTL for web builds
 // ---------------------------------------------------------------------------
 
-describe('ProService — FIXME: no time-based TTL (web builds)', () => {
+describe('ProService — time-based TTL (web builds)', () => {
+  let http: HttpTestingController;
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.clearAllMocks();
     TestBed.resetTestingModule();
   });
 
-  // FIXME(tdd-wave3): ProService has no client-side TTL. Once loaded, the
-  // subscription status is never re-fetched on web builds unless:
-  //   (a) the user explicitly calls refreshStatus(), or
-  //   (b) the user signs out and back in.
-  // A pro subscription that expires while the tab is open will continue
-  // showing isPro=true until page reload. The acceptance criterion asks for
-  // "expiry → refresh" — this behaviour does not exist for web. GH issue pending.
-  it.skip('should re-fetch status when subscriptionExpiresAt passes on web', async () => {
-    // This test is a sentinel. Implement once a TTL/polling mechanism is added.
-    expect(true).toBe(false);
+  it('ensureLoaded re-fetches status when TTL has expired on web', async () => {
+    // Arrange — start with a fixed system time so we can advance it past TTL
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const auth = buildAuthStub('user-1');
+    configureTestBed(auth);
+    const service = TestBed.inject(ProService);
+    http = TestBed.inject(HttpTestingController);
+
+    // First load — flush response so loadedAt is stamped
+    const first = service.loadStatus();
+    http.expectOne(STATUS_URL).flush(makeStatusResponse({ is_pro: true }));
+    await first;
+    expect(service.isPro()).toBe(true);
+
+    // Act — advance past 5-minute TTL, then ensureLoaded must re-fetch
+    vi.setSystemTime(new Date('2026-01-01T00:06:00.000Z'));
+
+    const refresh = service.ensureLoaded();
+    // A new HTTP request must be in flight because TTL expired
+    http.expectOne(STATUS_URL).flush(makeStatusResponse({ is_pro: false }));
+    await refresh;
+    http.verify();
+
+    // Assert — cancellation reflected without sign-out
+    expect(service.isPro()).toBe(false);
   });
 
-  // Sentinel: confirms no TTL mechanism exists in current code (behaviour locked in).
-  it('has no automatic time-based TTL refresh on web (current behavior locked in)', () => {
-    // ProService.bindForegroundRefresh() returns early for non-native platforms.
-    // There is no setInterval, setTimeout, or RxJS timer that re-fetches status.
-    // This test documents the gap rather than asserting code state.
-    expect(true).toBe(true);
+  it('ensureLoaded does NOT re-fetch when within TTL window on web', async () => {
+    // Arrange
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const auth = buildAuthStub('user-1');
+    configureTestBed(auth);
+    const service = TestBed.inject(ProService);
+    http = TestBed.inject(HttpTestingController);
+
+    const first = service.loadStatus();
+    http.expectOne(STATUS_URL).flush(makeStatusResponse({ is_pro: true }));
+    await first;
+
+    // Act — advance only 1 minute (well under TTL_MS = 5 min)
+    vi.setSystemTime(new Date('2026-01-01T00:01:00.000Z'));
+    await service.ensureLoaded();
+
+    // Assert — no new request fired
+    http.expectNone(STATUS_URL);
+    http.verify();
+    expect(service.isPro()).toBe(true);
   });
 });
 
