@@ -409,14 +409,63 @@ describe('DailyService — getMetadata', () => {
   });
 });
 
-// ─── fetchForDate silent error (FIXME) ───────────────────────────────────────
+// ─── fetchForDate observability ──────────────────────────────────────────────
 
-// FIXME(tdd-wave3): fetchForDate returns [] silently when Supabase errors —
-// no logger.warn or logger.error is called. This means a DB failure on the
-// /questions endpoint produces an empty UI with no server-side observability.
-// Should call this.logger.warn('[fetchForDate] DB error: ...') before returning [].
-describe.skip('DailyService — fetchForDate silent error (observability gap)', () => {
-  it('calls logger.warn when Supabase returns an error on daily_questions fetch', async () => {
-    // Currently: error is checked but no logger call happens before `return []`
+describe('DailyService — fetchForDate observability', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('calls logger.warn and returns [] when Supabase returns an error on daily_questions fetch', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: null,
+      dailyQuestionsError: { message: 'connection refused', code: '08006' },
+    });
+    // Generator returns [] so getTodaysQuestions does not save/regenerate
+    const generator = makeTodayGenerator([]);
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const warnSpy = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+
+    const result = await service.getTodaysQuestions();
+
+    expect(result).toEqual([]);
+    expect(warnSpy).toHaveBeenCalled();
+    const firstCallArgs = warnSpy.mock.calls[0];
+    expect(String(firstCallArgs[0])).toContain('[fetchForDate]');
+    expect(String(firstCallArgs[0])).toContain('2026-05-24');
+    expect(String(firstCallArgs[0])).toContain('connection refused');
+  });
+
+  it('does NOT call logger.warn when Supabase returns no row (data=null, error=null)', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: null,
+      dailyQuestionsError: null,
+    });
+    const generator = makeTodayGenerator([]);
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const warnSpy = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+
+    await service.getTodaysQuestions();
+
+    const fetchForDateWarn = warnSpy.mock.calls.find((args) =>
+      String(args[0]).includes('[fetchForDate]'),
+    );
+    expect(fetchForDateWarn).toBeUndefined();
   });
 });

@@ -1,11 +1,7 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { DailyService } from './daily.service';
-
-interface SubmitAnswerBody {
-  question_index: number;
-  answer: string;
-}
+import { SubmitAnswerDto } from './dto/submit-answer.dto';
 
 interface AuthedRequest {
   user: { id: string };
@@ -43,7 +39,7 @@ export class DailyController {
   @UseGuards(AuthGuard)
   async submitAnswer(
     @Req() req: AuthedRequest,
-    @Body() body: SubmitAnswerBody,
+    @Body() body: SubmitAnswerDto,
   ) {
     return this.dailyService.checkAnswer(
       req.user.id,
