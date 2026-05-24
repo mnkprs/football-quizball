@@ -15,12 +15,13 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
 import { SupabaseService } from '../supabase/supabase.service';
 import { rejectUsername } from './username-moderation';
+import { isPostgresUniqueViolation } from './postgres-error';
+import { validateOnboardingBody } from './onboarding-validation';
+import type { OnboardingBody } from './onboarding-validation';
 
 @Controller('api/profile')
 export class ProfileController {
-  constructor(
-    private readonly supabaseService: SupabaseService,
-  ) {}
+  constructor(private readonly supabaseService: SupabaseService) {}
 
   @Patch('username')
   @UseGuards(AuthGuard)
@@ -43,7 +44,9 @@ export class ProfileController {
     }
 
     if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) {
-      throw new BadRequestException('Username may only contain letters, numbers, and underscores');
+      throw new BadRequestException(
+        'Username may only contain letters, numbers, and underscores',
+      );
     }
 
     const moderationError = rejectUsername(trimmed);
@@ -53,11 +56,31 @@ export class ProfileController {
 
     try {
       await this.supabaseService.updateUsername(req.user.id, trimmed);
-    } catch (err: any) {
-      // Unique constraint violation (Postgres error code 23505)
-      if (err?.code === '23505' || err?.message?.includes('unique') || err?.message?.includes('duplicate')) {
+    } catch (err: unknown) {
+      if (isPostgresUniqueViolation(err))
         throw new ConflictException('Username already taken');
-      }
+      throw err;
+    }
+  }
+
+  @Patch('onboarding-complete')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 3600000 } })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async setOnboardingComplete(
+    @Body() body: OnboardingBody,
+    @Request() req: { user: { id: string } },
+  ): Promise<void> {
+    const { username, country_code, bio } = validateOnboardingBody(body);
+    try {
+      await this.supabaseService.updateProfileSetup(req.user.id, {
+        username,
+        country_code,
+        bio,
+      });
+    } catch (err: unknown) {
+      if (isPostgresUniqueViolation(err))
+        throw new ConflictException('Username already taken');
       throw err;
     }
   }
@@ -76,7 +99,9 @@ export class ProfileController {
     }
 
     if (!/^[A-Z]{2}$/.test(country_code)) {
-      throw new BadRequestException('country_code must be a 2-character uppercase string (ISO 3166-1 alpha-2)');
+      throw new BadRequestException(
+        'country_code must be a 2-character uppercase string (ISO 3166-1 alpha-2)',
+      );
     }
 
     await this.supabaseService.updateCountryCode(req.user.id, country_code);
@@ -91,7 +116,9 @@ export class ProfileController {
 
   @Get('export')
   @UseGuards(AuthGuard)
-  async exportData(@Request() req: { user: { id: string } }): Promise<Record<string, unknown>> {
+  async exportData(
+    @Request() req: { user: { id: string } },
+  ): Promise<Record<string, unknown>> {
     return this.supabaseService.exportUserData(req.user.id);
   }
 }

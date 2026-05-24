@@ -10,6 +10,7 @@ export interface Profile {
   questions_answered: number;
   correct_answers: number;
   country_code: string | null;
+  bio: string | null;
   max_correct_streak: number;
   logo_quiz_correct: number;
   duel_wins: number;

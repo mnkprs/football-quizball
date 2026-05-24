@@ -21,4 +21,25 @@ export class ProfileApiService {
       ),
     );
   }
+
+  async setProfileSetup({
+    username,
+    country_code,
+    bio,
+  }: {
+    username: string;
+    country_code: string;
+    bio: string | null;
+  }): Promise<void> {
+    const token = this.auth.accessToken();
+    if (!token) throw new Error('Not authenticated');
+
+    await firstValueFrom(
+      this.http.patch(
+        `${environment.apiUrl}/api/profile/onboarding-complete`,
+        { username, country_code, bio },
+        { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) },
+      ),
+    );
+  }
 }
