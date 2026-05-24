@@ -41,6 +41,13 @@ export class TierPromotionService {
 
   /** Show the celebration. Auto-dismisses after 3.5s. */
   show(tier: EloTier, eloGained: number): void {
+    // Dedup: if the same tier + eloGained is already active, do nothing.
+    // Angular signals compare references with `===` — without this guard,
+    // a fresh object literal would re-emit and restart the overlay animation.
+    const current = this.active();
+    if (current && current.tier.tier === tier.tier && current.eloGained === eloGained) {
+      return;
+    }
     if (this.dismissTimer) clearTimeout(this.dismissTimer);
     this.active.set({ tier, eloGained });
     this.dismissTimer = setTimeout(() => this.active.set(null), 3500);
