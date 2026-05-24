@@ -2,6 +2,9 @@ import { Controller, Post, Get, Body, Param, NotFoundException, Query, UseGuards
 import { MayhemService } from './mayhem.service';
 import { MayhemSessionService } from './mayhem-session.service';
 import { AuthGuard } from '../auth/auth.guard';
+import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
+import { CheckAnswerDto } from './dto/check-answer.dto';
+import { SubmitSessionAnswerDto } from './dto/submit-session-answer.dto';
 
 @Controller('api/mayhem')
 export class MayhemController {
@@ -11,11 +14,13 @@ export class MayhemController {
   ) {}
 
   @Post('ingest')
+  @UseGuards(AdminApiKeyGuard)
   async ingest() {
     return this.mayhemService.ingestMayhem();
   }
 
   @Post('expire')
+  @UseGuards(AdminApiKeyGuard)
   async expire() {
     const deleted = await this.mayhemService.expireOldMayhem();
     return { deleted };
@@ -30,7 +35,7 @@ export class MayhemController {
 
   @Post('mode/answer')
   @UseGuards(AuthGuard)
-  async checkAnswer(@Body() body: { questionId: string; selectedAnswer: string }) {
+  async checkAnswer(@Body() body: CheckAnswerDto) {
     const result = await this.mayhemService.checkMayhemAnswer(body.questionId, body.selectedAnswer);
     if (!result) throw new NotFoundException('Question not found or expired');
     return result;
@@ -51,7 +56,7 @@ export class MayhemController {
   async submitAnswer(
     @Request() req: { user: { id: string } },
     @Param('id') sessionId: string,
-    @Body() body: { questionId: string; selectedAnswer: string },
+    @Body() body: SubmitSessionAnswerDto,
   ) {
     return this.mayhemSessionService.submitAnswer(
       sessionId, req.user.id, body.questionId, body.selectedAnswer,

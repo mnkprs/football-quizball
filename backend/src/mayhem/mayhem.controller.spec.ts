@@ -11,9 +11,12 @@
  */
 
 import 'reflect-metadata';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
 import { MayhemController } from './mayhem.controller';
+import { CheckAnswerDto } from './dto/check-answer.dto';
+import { SubmitSessionAnswerDto } from './dto/submit-session-answer.dto';
 
 // ─── Guard metadata helpers ───────────────────────────────────────────────────
 
@@ -144,20 +147,19 @@ describe('MayhemController — guard metadata', () => {
   });
 });
 
-// FIXME(tdd-wave3): POST /ingest and POST /expire have NO @UseGuards decorator.
-// Any unauthenticated client can trigger mayhem question generation or deletion.
-// These should be protected by AdminApiKeyGuard.
-describe('MayhemController — unguarded admin endpoints (CRITICAL)', () => {
-  it('POST /ingest has NO guard (CRITICAL: unauthenticated ingestion possible)', () => {
+// Post-fix (tdd-wave3): POST /ingest and POST /expire are now protected by
+// AdminApiKeyGuard. Lifts the prior .skip / broken-behavior locks.
+describe('MayhemController — admin endpoints guarded by AdminApiKeyGuard', () => {
+  it('POST /ingest applies AdminApiKeyGuard', () => {
     const guards = getMethodGuards(MayhemController.prototype, 'ingest');
-    // Lock current (broken) behavior: no guard present
-    expect(guards).toBeUndefined();
+    expect(guards).toBeDefined();
+    expect(guards).toContain(AdminApiKeyGuard);
   });
 
-  it('POST /expire has NO guard (CRITICAL: unauthenticated deletion possible)', () => {
+  it('POST /expire applies AdminApiKeyGuard', () => {
     const guards = getMethodGuards(MayhemController.prototype, 'expire');
-    // Lock current (broken) behavior: no guard present
-    expect(guards).toBeUndefined();
+    expect(guards).toBeDefined();
+    expect(guards).toContain(AdminApiKeyGuard);
   });
 });
 
@@ -279,10 +281,65 @@ describe('MayhemController — success envelope shapes', () => {
 
 // ─── DTO validation ───────────────────────────────────────────────────────────
 
-// FIXME(tdd-wave3): POST /mode/answer and POST /session/:id/answer use plain
-// TypeScript interfaces, not class-validator DTOs. Missing fields are not
-// rejected with HTTP 400.
-describe.skip('MayhemController — DTO validation', () => {
-  it('returns 400 when questionId is missing from POST /mode/answer', () => {});
-  it('returns 400 when selectedAnswer is missing from POST /session/:id/answer', () => {});
+// Post-fix (tdd-wave3): POST /mode/answer and POST /session/:id/answer now use
+// class-validator DTOs. The global ValidationPipe (configured in main.ts) will
+// reject missing or non-string fields with a BadRequestException (HTTP 400).
+describe('MayhemController — DTO validation', () => {
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  });
+
+  it('returns 400 when questionId is missing from POST /mode/answer', async () => {
+    await expect(
+      pipe.transform(
+        { selectedAnswer: 'Brazil' },
+        { type: 'body', metatype: CheckAnswerDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns 400 when selectedAnswer is missing from POST /mode/answer', async () => {
+    await expect(
+      pipe.transform(
+        { questionId: 'q1' },
+        { type: 'body', metatype: CheckAnswerDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns 400 when questionId is missing from POST /session/:id/answer', async () => {
+    await expect(
+      pipe.transform(
+        { selectedAnswer: 'Brazil' },
+        { type: 'body', metatype: SubmitSessionAnswerDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns 400 when selectedAnswer is missing from POST /session/:id/answer', async () => {
+    await expect(
+      pipe.transform(
+        { questionId: 'q1' },
+        { type: 'body', metatype: SubmitSessionAnswerDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepts a fully populated CheckAnswerDto', async () => {
+    const out = await pipe.transform(
+      { questionId: 'q1', selectedAnswer: 'Brazil' },
+      { type: 'body', metatype: CheckAnswerDto },
+    );
+    expect(out).toBeInstanceOf(CheckAnswerDto);
+  });
+
+  it('accepts a fully populated SubmitSessionAnswerDto', async () => {
+    const out = await pipe.transform(
+      { questionId: 'q1', selectedAnswer: 'Brazil' },
+      { type: 'body', metatype: SubmitSessionAnswerDto },
+    );
+    expect(out).toBeInstanceOf(SubmitSessionAnswerDto);
+  });
 });
