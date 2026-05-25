@@ -68,7 +68,7 @@
     "@angular/cli": "^20.0.2",
     "@angular/compiler-cli": "^20.0.0",
     "@capacitor/assets": "^3.0.5",
-    "@playwright/test": "^1.59.1",
+    "@playwright/test": "^1.60.0",
     "@vitest/coverage-v8": "^4.1.6",
     "@vitest/ui": "^4.1.6",
     "autoprefixer": "^10.4.27",
