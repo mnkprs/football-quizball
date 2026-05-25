@@ -13,7 +13,7 @@
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { MayhemSessionService } from './mayhem-session.service';
 import { SessionStoreService } from '../session/session-store.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -264,7 +264,7 @@ describe('MayhemSessionService — submitAnswer', () => {
     const service = module.get<MayhemSessionService>(MayhemSessionService);
 
     const loggerWarn = jest
-      .spyOn((service as any).logger, 'warn')
+      .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
 
     // Should not throw — XP is fire-and-forget
@@ -278,6 +278,8 @@ describe('MayhemSessionService — submitAnswer', () => {
       expect.stringContaining('[mayhem] XP award failed'),
     );
   });
+
+  afterEach(() => jest.restoreAllMocks());
 });
 
 // ─── endSession ───────────────────────────────────────────────────────────────
@@ -406,7 +408,7 @@ describe('MayhemSessionService — submitAnswer (streak bonus failure)', () => {
     const module = await buildModule(store, supabase, { xp: xpService });
     const service = module.get<MayhemSessionService>(MayhemSessionService);
     const loggerWarn = jest
-      .spyOn((service as any).logger, 'warn')
+      .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => {});
 
     // Correct answer triggers consecutiveCorrect++ and awardStreakBonus
@@ -418,4 +420,6 @@ describe('MayhemSessionService — submitAnswer (streak bonus failure)', () => {
       expect.stringContaining('[mayhem] streak bonus failed'),
     );
   });
+
+  afterEach(() => jest.restoreAllMocks());
 });
