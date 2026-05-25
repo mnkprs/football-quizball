@@ -14,9 +14,11 @@
  *  10. route.path detection vs url fallback for queue-route check.
  *  11. dailyDuelCount arithmetic: proStatus.dailyDuelCount = 1 - remaining.
  *
- * FIXME items (see .skip tests):
- *   A. getProStatus rejection is unhandled — raw error propagates (potential 500).
- *   B. checkDuelQuota rejection is unhandled — raw error propagates.
+ * Fixed (Wave 3 / #223):
+ *   A. getProStatus rejection now caught → HttpException(FORBIDDEN) "Entitlement unavailable".
+ *   B. checkDuelQuota rejection now caught → HttpException(FORBIDDEN) "Entitlement unavailable".
+ *
+ * Remaining FIXME items:
  *   C. Guard accepts remaining=0.5 (float) as still-remaining — math may mislead.
  */
 
@@ -480,15 +482,11 @@ describe('DuelProGuard — getProStatus returns null (missing entitlement row)',
 });
 
 // ---------------------------------------------------------------------------
-// FIXME(tdd-wave3): getProStatus rejection is unhandled
+// Wave3 #223: getProStatus rejection → fail-closed with structured 403
 // ---------------------------------------------------------------------------
 
-describe('DuelProGuard — getProStatus rejection (unhandled)', () => {
-  // FIXME(tdd-wave3): duel-pro.guard.ts has no try/catch around getProStatus().
-  // If Supabase rejects, the raw error propagates and NestJS surfaces a 500.
-  // The acceptance criterion requires missing/invalid entitlement → ForbiddenException
-  // (not 500). GH issue pending.
-  it.skip('should throw ForbiddenException (not 500) when getProStatus rejects', async () => {
+describe('DuelProGuard — getProStatus rejection (fail-closed)', () => {
+  it('throws HttpException(FORBIDDEN) when getProStatus rejects', async () => {
     const validateToken = jest.fn().mockResolvedValue(FAKE_USER);
     const guard = buildGuard(validateToken, {
       getProStatus: jest.fn().mockRejectedValue(new Error('DB timeout')),
@@ -497,35 +495,38 @@ describe('DuelProGuard — getProStatus rejection (unhandled)', () => {
       headers: { authorization: 'Bearer valid-jwt' },
     });
 
+    await expect(guard.canActivate(context)).rejects.toThrow(HttpException);
     await expect(guard.canActivate(context)).rejects.toMatchObject({
       status: HttpStatus.FORBIDDEN,
     });
   });
 
-  it('propagates the raw error when getProStatus rejects (current behavior locked in)', async () => {
-    const dbError = new Error('DB timeout');
+  it('uses "Entitlement unavailable" message and does not leak underlying error', async () => {
     const validateToken = jest.fn().mockResolvedValue(FAKE_USER);
     const guard = buildGuard(validateToken, {
-      getProStatus: jest.fn().mockRejectedValue(dbError),
+      getProStatus: jest.fn().mockRejectedValue(new Error('DB timeout')),
     });
     const { context } = buildContext({
       headers: { authorization: 'Bearer valid-jwt' },
     });
 
-    await expect(guard.canActivate(context)).rejects.toThrow('DB timeout');
+    try {
+      await guard.canActivate(context);
+      fail('should have thrown');
+    } catch (e: unknown) {
+      const exc = e as HttpException;
+      expect(exc.getStatus()).toBe(HttpStatus.FORBIDDEN);
+      expect(exc.message).toBe('Entitlement unavailable');
+    }
   });
 });
 
 // ---------------------------------------------------------------------------
-// FIXME(tdd-wave3): checkDuelQuota rejection is unhandled
+// Wave3 #223: checkDuelQuota rejection → fail-closed with structured 403
 // ---------------------------------------------------------------------------
 
-describe('DuelProGuard — checkDuelQuota rejection (unhandled)', () => {
-  // FIXME(tdd-wave3): duel-pro.guard.ts has no try/catch around checkDuelQuota().
-  // A quota-service failure (network/DB) will propagate as a raw 500 instead of
-  // a clean 429 or 403. Should fail-closed (deny entry) with a structured error.
-  // GH issue pending.
-  it.skip('should throw ForbiddenException (not 500) when checkDuelQuota rejects', async () => {
+describe('DuelProGuard — checkDuelQuota rejection (fail-closed)', () => {
+  it('throws HttpException(FORBIDDEN) when checkDuelQuota rejects', async () => {
     const validateToken = jest.fn().mockResolvedValue(FAKE_USER);
     const guard = buildGuard(validateToken, {
       getProStatus: jest.fn().mockResolvedValue({ is_pro: false }),
@@ -537,12 +538,13 @@ describe('DuelProGuard — checkDuelQuota rejection (unhandled)', () => {
       headers: { authorization: 'Bearer valid-jwt' },
     });
 
+    await expect(guard.canActivate(context)).rejects.toThrow(HttpException);
     await expect(guard.canActivate(context)).rejects.toMatchObject({
       status: HttpStatus.FORBIDDEN,
     });
   });
 
-  it('propagates the raw error when checkDuelQuota rejects (current behavior locked in)', async () => {
+  it('uses "Entitlement unavailable" message and does not leak underlying error', async () => {
     const validateToken = jest.fn().mockResolvedValue(FAKE_USER);
     const guard = buildGuard(validateToken, {
       getProStatus: jest.fn().mockResolvedValue({ is_pro: false }),
@@ -554,9 +556,14 @@ describe('DuelProGuard — checkDuelQuota rejection (unhandled)', () => {
       headers: { authorization: 'Bearer valid-jwt' },
     });
 
-    await expect(guard.canActivate(context)).rejects.toThrow(
-      'Quota service down',
-    );
+    try {
+      await guard.canActivate(context);
+      fail('should have thrown');
+    } catch (e: unknown) {
+      const exc = e as HttpException;
+      expect(exc.getStatus()).toBe(HttpStatus.FORBIDDEN);
+      expect(exc.message).toBe('Entitlement unavailable');
+    }
   });
 });
 
