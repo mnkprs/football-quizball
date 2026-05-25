@@ -205,4 +205,432 @@ describe('AchievementsService', () => {
       );
     });
   });
+
+  // ── Accuracy ────────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — accuracy achievements', () => {
+    it.each([
+      ['accuracy_80', 80],
+      ['accuracy_90', 90],
+    ])('awards %s when soloAccuracy >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { soloAccuracy: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award accuracy_80 when soloAccuracy = 79', async () => {
+      const awarded = await service.checkAndAward('user-1', { soloAccuracy: 79 });
+      expect(awarded).not.toContain('accuracy_80');
+    });
+
+    it('does not award accuracy_90 when soloAccuracy = 89', async () => {
+      const awarded = await service.checkAndAward('user-1', { soloAccuracy: 89 });
+      expect(awarded).not.toContain('accuracy_90');
+    });
+  });
+
+  // ── Blitz scores ────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — blitz score achievements', () => {
+    it.each([
+      ['blitz_50', 50],
+      ['blitz_100', 100],
+      ['blitz_150', 150],
+    ])('awards %s when blitzBestScore >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { blitzBestScore: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award blitz_50 when blitzBestScore = 49', async () => {
+      const awarded = await service.checkAndAward('user-1', { blitzBestScore: 49 });
+      expect(awarded).not.toContain('blitz_50');
+    });
+
+    it('awards blitz_50 and blitz_100 but not blitz_150 when score = 100', async () => {
+      const awarded = await service.checkAndAward('user-1', { blitzBestScore: 100 });
+      expect(awarded).toContain('blitz_50');
+      expect(awarded).toContain('blitz_100');
+      expect(awarded).not.toContain('blitz_150');
+    });
+  });
+
+  // ── Mayhem ──────────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — mayhem achievements', () => {
+    it('awards mayhem_master when mayhemGamesPlayed >= 10', async () => {
+      const awarded = await service.checkAndAward('user-1', { mayhemGamesPlayed: 10 });
+      expect(awarded).toContain('mayhem_master');
+    });
+
+    it('does not award mayhem_master when mayhemGamesPlayed = 9', async () => {
+      const awarded = await service.checkAndAward('user-1', { mayhemGamesPlayed: 9 });
+      expect(awarded).not.toContain('mayhem_master');
+    });
+  });
+
+  // ── Match wins ──────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — match win achievements', () => {
+    it.each([
+      ['match_winner', 1],
+      ['match_10_wins', 10],
+      ['match_50_wins', 50],
+    ])('awards %s when matchWins >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { matchWins: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award match_winner when matchWins = 0', async () => {
+      const awarded = await service.checkAndAward('user-1', { matchWins: 0 });
+      expect(awarded).not.toContain('match_winner');
+    });
+
+    it('does not award match_10_wins when matchWins = 9', async () => {
+      const awarded = await service.checkAndAward('user-1', { matchWins: 9 });
+      expect(awarded).not.toContain('match_10_wins');
+    });
+
+    it('does not award match_50_wins when matchWins = 49', async () => {
+      const awarded = await service.checkAndAward('user-1', { matchWins: 49 });
+      expect(awarded).not.toContain('match_50_wins');
+    });
+  });
+
+  // ── Duel achievements ───────────────────────────────────────────────────────
+
+  describe('checkAndAward — duel achievements', () => {
+    it.each([
+      ['first_duel', { duelGamesPlayed: 1 }, undefined],
+      ['duel_5_wins', { duelWins: 5 }, undefined],
+      ['duel_50_wins', { duelWins: 50 }, undefined],
+      ['duel_100_wins', { duelWins: 100 }, undefined],
+    ])('awards %s on happy path', async (id, ctx) => {
+      const awarded = await service.checkAndAward('user-1', ctx);
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award first_duel when duelGamesPlayed = 0', async () => {
+      const awarded = await service.checkAndAward('user-1', { duelGamesPlayed: 0 });
+      expect(awarded).not.toContain('first_duel');
+    });
+
+    it('does not award duel_5_wins when duelWins = 4', async () => {
+      const awarded = await service.checkAndAward('user-1', { duelWins: 4 });
+      expect(awarded).not.toContain('duel_5_wins');
+    });
+
+    it('does not award duel_50_wins when duelWins = 49', async () => {
+      const awarded = await service.checkAndAward('user-1', { duelWins: 49 });
+      expect(awarded).not.toContain('duel_50_wins');
+    });
+
+    it('does not award duel_100_wins when duelWins = 99', async () => {
+      const awarded = await service.checkAndAward('user-1', { duelWins: 99 });
+      expect(awarded).not.toContain('duel_100_wins');
+    });
+  });
+
+  // ── Logo quiz ───────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — logo quiz achievements', () => {
+    it.each([
+      ['first_logo', 1],
+      ['logo_50', 50],
+      ['logo_250', 250],
+    ])('awards %s when logoQuizCorrect >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { logoQuizCorrect: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award first_logo when logoQuizCorrect = 0', async () => {
+      const awarded = await service.checkAndAward('user-1', { logoQuizCorrect: 0 });
+      expect(awarded).not.toContain('first_logo');
+    });
+
+    it('does not award logo_50 when logoQuizCorrect = 49', async () => {
+      const awarded = await service.checkAndAward('user-1', { logoQuizCorrect: 49 });
+      expect(awarded).not.toContain('logo_50');
+    });
+
+    it('does not award logo_250 when logoQuizCorrect = 249', async () => {
+      const awarded = await service.checkAndAward('user-1', { logoQuizCorrect: 249 });
+      expect(awarded).not.toContain('logo_250');
+    });
+  });
+
+  // ── Battle Royale ───────────────────────────────────────────────────────────
+
+  describe('checkAndAward — battle royale achievements', () => {
+    it('awards first_battle_royale when brGamesPlayed >= 1', async () => {
+      const awarded = await service.checkAndAward('user-1', { brGamesPlayed: 1 });
+      expect(awarded).toContain('first_battle_royale');
+    });
+
+    it('does not award first_battle_royale when brGamesPlayed = 0', async () => {
+      const awarded = await service.checkAndAward('user-1', { brGamesPlayed: 0 });
+      expect(awarded).not.toContain('first_battle_royale');
+    });
+
+    it.each([
+      ['br_wins_10', 10],
+      ['br_wins_50', 50],
+    ])('awards %s when brWins >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { brWins: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award br_wins_10 when brWins = 9', async () => {
+      const awarded = await service.checkAndAward('user-1', { brWins: 9 });
+      expect(awarded).not.toContain('br_wins_10');
+    });
+
+    it('does not award br_wins_50 when brWins = 49', async () => {
+      const awarded = await service.checkAndAward('user-1', { brWins: 49 });
+      expect(awarded).not.toContain('br_wins_50');
+    });
+  });
+
+  // ── Daily streak ────────────────────────────────────────────────────────────
+
+  describe('checkAndAward — daily streak achievements', () => {
+    it.each([
+      ['daily_3', 3],
+      ['daily_7', 7],
+      ['daily_30', 30],
+    ])('awards %s when dailyStreak >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { dailyStreak: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award daily_3 when dailyStreak = 2', async () => {
+      const awarded = await service.checkAndAward('user-1', { dailyStreak: 2 });
+      expect(awarded).not.toContain('daily_3');
+    });
+
+    it('does not award daily_7 when dailyStreak = 6', async () => {
+      const awarded = await service.checkAndAward('user-1', { dailyStreak: 6 });
+      expect(awarded).not.toContain('daily_7');
+    });
+
+    it('does not award daily_30 when dailyStreak = 29', async () => {
+      const awarded = await service.checkAndAward('user-1', { dailyStreak: 29 });
+      expect(awarded).not.toContain('daily_30');
+    });
+  });
+
+  // ── All modes (Explorer) ────────────────────────────────────────────────────
+
+  describe('checkAndAward — all_modes (Explorer) achievement', () => {
+    it('awards all_modes when modesPlayed has 6 or more entries', async () => {
+      const awarded = await service.checkAndAward('user-1', {
+        modesPlayed: ['solo', 'duel', 'blitz', 'mayhem', 'battle_royale', 'logo'],
+      });
+      expect(awarded).toContain('all_modes');
+    });
+
+    it('does not award all_modes when modesPlayed has only 5 entries', async () => {
+      const awarded = await service.checkAndAward('user-1', {
+        modesPlayed: ['solo', 'duel', 'blitz', 'mayhem', 'battle_royale'],
+      });
+      expect(awarded).not.toContain('all_modes');
+    });
+
+    it('does not award all_modes when modesPlayed is empty', async () => {
+      const awarded = await service.checkAndAward('user-1', { modesPlayed: [] });
+      expect(awarded).not.toContain('all_modes');
+    });
+  });
+
+  // ── Total questions ─────────────────────────────────────────────────────────
+
+  describe('checkAndAward — total questions achievements', () => {
+    it.each([
+      ['first_correct', 1],
+      ['questions_1000', 1000],
+      ['questions_5000', 5000],
+    ])('awards %s when totalQuestionsAllModes >= %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { totalQuestionsAllModes: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award first_correct when totalQuestionsAllModes = 0', async () => {
+      const awarded = await service.checkAndAward('user-1', { totalQuestionsAllModes: 0 });
+      expect(awarded).not.toContain('first_correct');
+    });
+
+    it('does not award questions_1000 when totalQuestionsAllModes = 999', async () => {
+      const awarded = await service.checkAndAward('user-1', { totalQuestionsAllModes: 999 });
+      expect(awarded).not.toContain('questions_1000');
+    });
+
+    it('does not award questions_5000 when totalQuestionsAllModes = 4999', async () => {
+      const awarded = await service.checkAndAward('user-1', { totalQuestionsAllModes: 4999 });
+      expect(awarded).not.toContain('questions_5000');
+    });
+  });
+
+  // ── Perfect solo round ──────────────────────────────────────────────────────
+
+  describe('checkAndAward — perfect_solo_round achievement', () => {
+    it('awards perfect_solo_round when perfectSoloSession = true', async () => {
+      const awarded = await service.checkAndAward('user-1', { perfectSoloSession: true });
+      expect(awarded).toContain('perfect_solo_round');
+    });
+
+    it('does not award perfect_solo_round when perfectSoloSession = false', async () => {
+      const awarded = await service.checkAndAward('user-1', { perfectSoloSession: false });
+      expect(awarded).not.toContain('perfect_solo_round');
+    });
+
+    it('does not award perfect_solo_round when perfectSoloSession is omitted', async () => {
+      const awarded = await service.checkAndAward('user-1', {});
+      expect(awarded).not.toContain('perfect_solo_round');
+    });
+  });
+
+  // ── Level milestones ────────────────────────────────────────────────────────
+
+  describe('checkAndAward — level milestones', () => {
+    it.each([
+      ['level_5', 5],
+      ['level_10', 10],
+      ['level_25', 25],
+      ['level_50', 50],
+      ['level_100', 100],
+    ])('awards %s when currentLevel >= %i (totalXp also supplied)', async (id, threshold) => {
+      // Supply both currentLevel and totalXp to avoid triggering the lazy getProfile fetch
+      const awarded = await service.checkAndAward('user-1', {
+        currentLevel: threshold,
+        totalXp: 0,
+      });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award level_5 when currentLevel = 4', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 4, totalXp: 0 });
+      expect(awarded).not.toContain('level_5');
+    });
+
+    it('does not award level_10 when currentLevel = 9', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 9, totalXp: 0 });
+      expect(awarded).not.toContain('level_10');
+    });
+
+    it('does not award level_100 when currentLevel = 99', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 99, totalXp: 0 });
+      expect(awarded).not.toContain('level_100');
+    });
+  });
+
+  // ── Cumulative XP milestones ────────────────────────────────────────────────
+
+  describe('checkAndAward — XP milestones', () => {
+    it.each([
+      ['xp_1000', 1000],
+      ['xp_10000', 10000],
+      ['xp_50000', 50000],
+    ])('awards %s when totalXp >= %i (currentLevel also supplied)', async (id, threshold) => {
+      // Supply both to avoid triggering the lazy getProfile fetch
+      const awarded = await service.checkAndAward('user-1', {
+        currentLevel: 1,
+        totalXp: threshold,
+      });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award xp_1000 when totalXp = 999', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 1, totalXp: 999 });
+      expect(awarded).not.toContain('xp_1000');
+    });
+
+    it('does not award xp_10000 when totalXp = 9999', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 1, totalXp: 9999 });
+      expect(awarded).not.toContain('xp_10000');
+    });
+
+    it('does not award xp_50000 when totalXp = 49999', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentLevel: 1, totalXp: 49999 });
+      expect(awarded).not.toContain('xp_50000');
+    });
+  });
+
+  // ── Legacy ELO thresholds ───────────────────────────────────────────────────
+
+  describe('checkAndAward — legacy ELO thresholds', () => {
+    it.each([
+      ['elo_1200', 1200],
+      ['elo_1400', 1400],
+      ['elo_1600', 1600],
+      ['elo_1800', 1800],
+    ])('awards %s when currentElo >= %i (boundary)', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award elo_1200 when currentElo = 1199', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1199 });
+      expect(awarded).not.toContain('elo_1200');
+    });
+
+    it('does not award elo_1400 when currentElo = 1399', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1399 });
+      expect(awarded).not.toContain('elo_1400');
+    });
+
+    it('does not award elo_1600 when currentElo = 1599', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1599 });
+      expect(awarded).not.toContain('elo_1600');
+    });
+
+    it('does not award elo_1800 when currentElo = 1799', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1799 });
+      expect(awarded).not.toContain('elo_1800');
+    });
+  });
+
+  // ── New-tier ELO thresholds not yet in earlier suite ───────────────────────
+
+  describe('checkAndAward — new ELO tier thresholds (boundary exact match)', () => {
+    it.each([
+      ['elo_1650', 1650],
+      ['elo_2000', 2000],
+      ['elo_2400', 2400],
+    ])('awards %s when currentElo exactly = %i', async (id, threshold) => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: threshold });
+      expect(awarded).toContain(id);
+    });
+
+    it('does not award elo_1650 when currentElo = 1649', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1649 });
+      expect(awarded).not.toContain('elo_1650');
+    });
+
+    it('does not award elo_2000 when currentElo = 1999', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 1999 });
+      expect(awarded).not.toContain('elo_2000');
+    });
+
+    it('does not award elo_2400 when currentElo = 2399', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentElo: 2399 });
+      expect(awarded).not.toContain('elo_2400');
+    });
+  });
+
+  // ── streak_bonus_15 ─────────────────────────────────────────────────────────
+
+  describe('checkAndAward — streak_bonus_15', () => {
+    it('awards streak_bonus_15 when bestStreak >= 15', async () => {
+      const awarded = await service.checkAndAward('user-1', { maxCorrectStreak: 15 });
+      expect(awarded).toContain('streak_bonus_15');
+    });
+
+    it('awards streak_bonus_15 via currentStreak when maxCorrectStreak is absent', async () => {
+      const awarded = await service.checkAndAward('user-1', { currentStreak: 15 });
+      expect(awarded).toContain('streak_bonus_15');
+    });
+
+    it('does not award streak_bonus_15 when bestStreak = 14', async () => {
+      const awarded = await service.checkAndAward('user-1', { maxCorrectStreak: 14 });
+      expect(awarded).not.toContain('streak_bonus_15');
+    });
+  });
 });

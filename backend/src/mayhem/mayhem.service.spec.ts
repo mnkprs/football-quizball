@@ -322,12 +322,10 @@ describe('MayhemService — getMayhemQuestions (error path)', () => {
         from: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
         gt: jest.fn().mockReturnThis(),
-        limit: jest
-          .fn()
-          .mockResolvedValue({
-            data: null,
-            error: { message: 'DB connection lost' },
-          }),
+        limit: jest.fn().mockResolvedValue({
+          data: null,
+          error: { message: 'DB connection lost' },
+        }),
       };
       return { client: chainWithError };
     }
@@ -373,6 +371,465 @@ describe('MayhemService — expireOldMayhem (error path)', () => {
     expect(result).toBe(0);
     expect(loggerError).toHaveBeenCalledWith(
       expect.stringContaining('[expireOldMayhem]'),
+    );
+  });
+});
+
+// Step 18: runIngestBatch full branch coverage
+
+function buildIngestSupabase(
+  opts: {
+    existingRows?: object[];
+    existingError?: { message: string } | null;
+    insertError?: { message: string } | null;
+  } = {},
+) {
+  const { existingRows = [], existingError = null, insertError = null } = opts;
+  const insertFn = jest.fn().mockResolvedValue({ error: insertError });
+  const selectFn = jest
+    .fn()
+    .mockResolvedValue({ data: existingRows, error: existingError });
+  const fromFn = jest.fn().mockReturnValue({
+    select: selectFn,
+    insert: insertFn,
+    gt: jest.fn().mockReturnThis(),
+  });
+  return { client: { from: fromFn } };
+}
+
+async function buildIngestModule(
+  supabase: object,
+  generator: object,
+  overrides: { validator?: object; integrity?: object } = {},
+): Promise<TestingModule> {
+  return Test.createTestingModule({
+    providers: [
+      MayhemService,
+      { provide: MayhemQuestionGenerator, useValue: generator },
+      {
+        provide: MayhemStatGuessGenerator,
+        useValue: { generateBatch: jest.fn().mockResolvedValue([]) },
+      },
+      { provide: SupabaseService, useValue: supabase },
+      {
+        provide: QuestionValidator,
+        useValue: overrides.validator ?? {
+          validate: jest.fn().mockReturnValue({ valid: true }),
+        },
+      },
+      {
+        provide: QuestionIntegrityService,
+        useValue: overrides.integrity ?? { isEnabled: false },
+      },
+      {
+        provide: DifficultyScorer,
+        useValue: { score: jest.fn().mockReturnValue({ raw: 42 }) },
+      },
+    ],
+  }).compile();
+}
+
+describe('MayhemService — forceIngestBatch', () => {
+  it('runs batch and returns added: 1 on success', async () => {
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Force Q?', 'Force A')]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    const result = await service.forceIngestBatch();
+    expect(result).toEqual({ added: 1, skipped: 0 });
+  });
+
+  it('returns { added: 0, skipped: 0 } when already ingesting', async () => {
+    let resolveHang!: () => void;
+    const hang = new Promise<object[]>((res) => {
+      resolveHang = () => res([]);
+    });
+    const generator = { generateBatch: jest.fn().mockReturnValueOnce(hang) };
+    const module = await buildIngestModule(buildIngestSupabase(), generator);
+    const service = module.get<MayhemService>(MayhemService);
+    const first = service.forceIngestBatch();
+    const second = await service.forceIngestBatch();
+    expect(second).toEqual({ added: 0, skipped: 0 });
+    resolveHang();
+    await first;
+  });
+
+  it('logs warn on forceIngestBatch concurrency guard', async () => {
+    let resolveHang!: () => void;
+    const hang = new Promise<object[]>((res) => {
+      resolveHang = () => res([]);
+    });
+    const generator = { generateBatch: jest.fn().mockReturnValueOnce(hang) };
+    const module = await buildIngestModule(buildIngestSupabase(), generator);
+    const service = module.get<MayhemService>(MayhemService);
+    const loggerWarn = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+    const first = service.forceIngestBatch();
+    await service.forceIngestBatch();
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('[forceIngestBatch] Already ingesting'),
+    );
+    resolveHang();
+    await first;
+  });
+});
+
+describe('MayhemService — runIngestBatch (validator rejects)', () => {
+  it('increments skipped and returns added: 0 when all questions fail validation', async () => {
+    const validator = {
+      validate: jest
+        .fn()
+        .mockReturnValue({ valid: false, reason: 'bad format' }),
+    };
+    const module = await buildIngestModule(
+      buildIngestSupabase(),
+      buildGenerator([makeQuestion()]),
+      { validator },
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const result = await service.ingestMayhem();
+    expect(result).toEqual({ added: 0, skipped: 1 });
+  });
+
+  it('logs debug for each rejected question', async () => {
+    const validator = {
+      validate: jest
+        .fn()
+        .mockReturnValue({ valid: false, reason: 'missing fields' }),
+    };
+    const module = await buildIngestModule(
+      buildIngestSupabase(),
+      buildGenerator([makeQuestion()]),
+      { validator },
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerDebug = jest
+      .spyOn((service as any).logger, 'debug')
+      .mockImplementation(() => {});
+    await service.ingestMayhem();
+    expect(loggerDebug).toHaveBeenCalledWith(
+      expect.stringContaining('[ingestMayhem] Rejected by validator'),
+    );
+  });
+});
+
+describe('MayhemService — runIngestBatch (duplicate dedup)', () => {
+  it('skips question whose text+answer key already exists in DB', async () => {
+    const existingRows = [
+      { question: { question_text: 'Q?', correct_answer: 'A' } },
+    ];
+    const supabase = buildIngestSupabase({ existingRows });
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Q?', 'A')]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const result = await service.ingestMayhem();
+    expect(result.added).toBe(0);
+    expect(result.skipped).toBeGreaterThanOrEqual(1);
+  });
+
+  it('logs warn when all valid questions are duplicates', async () => {
+    const existingRows = [
+      { question: { question_text: 'Q?', correct_answer: 'A' } },
+    ];
+    const supabase = buildIngestSupabase({ existingRows });
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Q?', 'A')]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerWarn = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+    await service.ingestMayhem();
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('[ingestMayhem] No valid questions to insert'),
+    );
+  });
+});
+
+describe('MayhemService — runIngestBatch (insert success)', () => {
+  it('returns added: 1 on successful insert', async () => {
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Fresh Q?', 'Fresh A')]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const result = await service.ingestMayhem();
+    expect(result).toEqual({ added: 1, skipped: 0 });
+  });
+
+  it('sets raw_score to null when question has no difficulty_factors', async () => {
+    const q = {
+      question_text: 'No factors?',
+      correct_answer: 'X',
+      wrong_choices: ['Y', 'Z', 'W'],
+      explanation: 'E.',
+      category: 'SPORT',
+      difficulty: 'EASY',
+    };
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(supabase, buildGenerator([q]));
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    await service.ingestMayhem();
+    const insertFn = (supabase as any).client.from().insert;
+    expect(insertFn).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ raw_score: null })]),
+    );
+  });
+
+  it('computes raw_score via difficultyScorer when difficulty_factors present', async () => {
+    const q = {
+      ...makeQuestion('Factors Q?', 'Factors A'),
+      difficulty_factors: { contestFactor: 2 },
+    };
+    const difficultyScorer = { score: jest.fn().mockReturnValue({ raw: 99 }) };
+    const supabase = buildIngestSupabase();
+    const module = await Test.createTestingModule({
+      providers: [
+        MayhemService,
+        { provide: MayhemQuestionGenerator, useValue: buildGenerator([q]) },
+        {
+          provide: MayhemStatGuessGenerator,
+          useValue: { generateBatch: jest.fn().mockResolvedValue([]) },
+        },
+        { provide: SupabaseService, useValue: supabase },
+        {
+          provide: QuestionValidator,
+          useValue: { validate: jest.fn().mockReturnValue({ valid: true }) },
+        },
+        { provide: QuestionIntegrityService, useValue: { isEnabled: false } },
+        { provide: DifficultyScorer, useValue: difficultyScorer },
+      ],
+    }).compile();
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    await service.ingestMayhem();
+    expect(difficultyScorer.score).toHaveBeenCalledWith({ contestFactor: 2 });
+  });
+});
+
+describe('MayhemService — runIngestBatch (insert error)', () => {
+  it('returns added: 0 and logs error when Supabase insert returns error', async () => {
+    const supabase = buildIngestSupabase({
+      insertError: { message: 'constraint violation' },
+    });
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Err Q?', 'Err A')]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerError = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+    const result = await service.ingestMayhem();
+    expect(result.added).toBe(0);
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('[ingestMayhem] Insert error'),
+    );
+  });
+});
+
+describe('MayhemService — runIngestBatch (unexpected error)', () => {
+  it('catches generator throws, logs error, returns { added: 0, skipped: 0 }', async () => {
+    const generator = {
+      generateBatch: jest.fn().mockRejectedValue(new Error('LLM timed out')),
+    };
+    const module = await buildIngestModule(buildIngestSupabase(), generator);
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerError = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+    const result = await service.ingestMayhem();
+    expect(result).toEqual({ added: 0, skipped: 0 });
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('[runIngestBatch] Unexpected error'),
+    );
+  });
+});
+
+describe('MayhemService — getExistingQuestionKeys (error path)', () => {
+  it('logs error and falls back to empty key set so ingest continues', async () => {
+    const supabase = buildIngestSupabase({
+      existingError: { message: 'select failed' },
+    });
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion()]),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerError = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+    await service.ingestMayhem();
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('[getExistingQuestionKeys]'),
+    );
+  });
+});
+
+describe('MayhemService — getMayhemPoolCount (direct call)', () => {
+  function makeCountSupabase(
+    count: number | null,
+    error: { message: string } | null = null,
+  ) {
+    return {
+      client: {
+        from: jest.fn().mockReturnValue({
+          select: jest.fn().mockReturnThis(),
+          gt: jest.fn().mockResolvedValue({ count, error }),
+        }),
+        rpc: jest.fn().mockResolvedValue({ data: 0, error: null }),
+      },
+    };
+  }
+
+  it('returns count from Supabase', async () => {
+    const module = await buildIngestModule(
+      makeCountSupabase(7),
+      buildGenerator(),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    expect(await service.getMayhemPoolCount()).toBe(7);
+  });
+
+  it('returns 0 when count is null (uses ?? 0 fallback)', async () => {
+    const module = await buildIngestModule(
+      makeCountSupabase(null),
+      buildGenerator(),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    expect(await service.getMayhemPoolCount()).toBe(0);
+  });
+
+  it('logs error and returns 0 on Supabase error', async () => {
+    const module = await buildIngestModule(
+      makeCountSupabase(null, { message: 'count failed' }),
+      buildGenerator(),
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    const loggerError = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+    expect(await service.getMayhemPoolCount()).toBe(0);
+    expect(loggerError).toHaveBeenCalledWith(
+      expect.stringContaining('[getMayhemPoolCount]'),
+    );
+  });
+});
+
+describe('MayhemService — expireOldMayhem (deletions > 0)', () => {
+  it('returns deleted count and logs debug when RPC deletes rows', async () => {
+    const supabase = {
+      client: { rpc: jest.fn().mockResolvedValue({ data: 5, error: null }) },
+    };
+    const module = await buildIngestModule(supabase, buildGenerator());
+    const service = module.get<MayhemService>(MayhemService);
+    const loggerDebug = jest
+      .spyOn((service as any).logger, 'debug')
+      .mockImplementation(() => {});
+    expect(await service.expireOldMayhem()).toBe(5);
+    expect(loggerDebug).toHaveBeenCalledWith(
+      expect.stringContaining('[expireOldMayhem] Deleted 5 MAYHEM questions'),
+    );
+  });
+
+  it('returns 0 without debug log when nothing deleted', async () => {
+    const supabase = {
+      client: { rpc: jest.fn().mockResolvedValue({ data: 0, error: null }) },
+    };
+    const module = await buildIngestModule(supabase, buildGenerator());
+    const service = module.get<MayhemService>(MayhemService);
+    const loggerDebug = jest
+      .spyOn((service as any).logger, 'debug')
+      .mockImplementation(() => {});
+    expect(await service.expireOldMayhem()).toBe(0);
+    expect(loggerDebug).not.toHaveBeenCalled();
+  });
+});
+
+describe('MayhemService — runIngestBatch (integrity check enabled)', () => {
+  it('passes questions through when integrity check returns valid', async () => {
+    const integrity = {
+      isEnabled: true,
+      verify: jest.fn().mockResolvedValue({ valid: true }),
+    };
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Int Q?', 'Int A')]),
+      { integrity },
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    jest.useFakeTimers();
+    const promise = service.ingestMayhem();
+    await jest.runAllTimersAsync();
+    const result = await promise;
+    jest.useRealTimers();
+    expect(result.added).toBe(1);
+    expect(integrity.verify).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips and increments skipped for questions that fail integrity check', async () => {
+    const integrity = {
+      isEnabled: true,
+      verify: jest.fn().mockResolvedValue({ valid: false }),
+    };
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Bad Q?', 'Bad A')]),
+      { integrity },
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    jest.useFakeTimers();
+    const promise = service.ingestMayhem();
+    await jest.runAllTimersAsync();
+    const result = await promise;
+    jest.useRealTimers();
+    expect(result.added).toBe(0);
+    expect(result.skipped).toBeGreaterThanOrEqual(1);
+  });
+
+  it('logs debug when integrity rejects at least one question', async () => {
+    const integrity = {
+      isEnabled: true,
+      verify: jest.fn().mockResolvedValue({ valid: false }),
+    };
+    const supabase = buildIngestSupabase();
+    const module = await buildIngestModule(
+      supabase,
+      buildGenerator([makeQuestion('Rej Q?', 'Rej A')]),
+      { integrity },
+    );
+    const service = module.get<MayhemService>(MayhemService);
+    jest.spyOn(service as any, 'getMayhemPoolCount').mockResolvedValue(0);
+    const loggerDebug = jest
+      .spyOn((service as any).logger, 'debug')
+      .mockImplementation(() => {});
+    jest.useFakeTimers();
+    const promise = service.ingestMayhem();
+    await jest.runAllTimersAsync();
+    await promise;
+    jest.useRealTimers();
+    expect(loggerDebug).toHaveBeenCalledWith(
+      expect.stringContaining('[ingestMayhem] Integrity rejected'),
     );
   });
 });

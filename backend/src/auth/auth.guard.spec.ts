@@ -190,4 +190,62 @@ describe('AuthGuard', () => {
       expect(validateToken).toHaveBeenCalledWith('');
     });
   });
+
+  describe('canActivate — malformed token body (garbage after Bearer prefix)', () => {
+    it('rejects malformed token without crashing — returns 401 not 500', async () => {
+      // Arrange — header has valid 'Bearer ' prefix but the token body is garbage.
+      // validateToken is the service boundary; guard must not blow up before reaching it.
+      const validateToken = jest
+        .fn()
+        .mockRejectedValue(
+          new UnauthorizedException('Invalid or expired token'),
+        );
+      const guard = buildGuard(validateToken);
+      const { context, request } = buildContext({
+        authorization: 'Bearer ###@@@!!!not-a-real-jwt',
+      });
+
+      // Act & Assert
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      // Guard must not attach user on failure
+      expect(request['user']).toBeUndefined();
+      // Guard must have forwarded the garbage string — no pre-rejection
+      expect(validateToken).toHaveBeenCalledWith('###@@@!!!not-a-real-jwt');
+    });
+  });
+
+  describe('canActivate — Supabase outage (AuthService throws non-Unauthorized error)', () => {
+    it('fails closed when AuthService throws a non-HTTP error — rejects and does not attach user', async () => {
+      // Arrange — simulate infra-level failure: service throws a raw Error
+      // (not an UnauthorizedException). Guard must still reject the request
+      // and must NOT silently allow it through.
+      // IMPORTANT: current auth.guard.ts propagates the raw Error as-is because
+      // it has no try/catch. This test verifies the guard does not silently allow
+      // the request. If the error surfaces as a non-UnauthorizedException, see
+      // "Real bugs surfaced" in the coverage report.
+      const validateToken = jest
+        .fn()
+        .mockRejectedValue(new Error('ECONNRESET: Supabase unreachable'));
+      const guard = buildGuard(validateToken);
+      const { context, request } = buildContext({
+        authorization: 'Bearer valid-looking-jwt',
+      });
+
+      // Act & Assert — guard must reject (fail closed), regardless of error type
+      await expect(guard.canActivate(context)).rejects.toThrow();
+      // user must never be attached when the service throws
+      expect(request['user']).toBeUndefined();
+    });
+  });
+
+  describe('canActivate — user_id claim vs request body mismatch', () => {
+    // SECURITY BUG: AuthGuard does NOT compare the JWT's user id against
+    // req.body.user_id. This check does not exist anywhere in AuthGuard.
+    // Any controller accepting a body with user_id must perform this check
+    // themselves (or a dedicated guard must be added).
+    // Tracked as a security finding — see Step 4 coverage report.
+    it.todo('rejects when JWT user_id does not match request body user_id');
+  });
 });

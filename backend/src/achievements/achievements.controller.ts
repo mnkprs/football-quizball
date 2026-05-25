@@ -1,7 +1,7 @@
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { AchievementsService } from './achievements.service';
 import { AuthGuard } from '../auth/auth.guard';
-import { AuthenticatedRequest } from '../common/interfaces/request.interface';
+import type { AuthenticatedRequest } from '../common/interfaces/request.interface';
 
 @Controller('api/achievements')
 export class AchievementsController {
