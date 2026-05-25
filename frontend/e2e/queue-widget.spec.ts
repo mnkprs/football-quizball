@@ -1,12 +1,15 @@
-import { test, expect, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures/queue-debug';
 
 /**
  * Floating duel queue widget — visual contract tests.
  *
- * Strategy: this test file uses the dev-only `window.__queueDebug` API
- * (exposed by `QueueStateService` constructor when `!environment.production`)
- * to drive the widget through its three states WITHOUT needing a real
- * matchmaking session, two test users, or a running backend.
+ * Strategy: this test file uses the `window.__queueDebug` API exposed by
+ * `QueueStateService` to drive the widget through its three states WITHOUT
+ * needing a real matchmaking session, two test users, or a running backend.
+ * In dev builds the service exposes it automatically; in CI prod builds the
+ * `queue-debug` fixture above flips an opt-in flag via `addInitScript()`
+ * before the app boots so the same API is available (see #265).
  *
  * That covers the visual contract — the part most likely to regress on
  * design-system refactors. The full multi-player happy path is documented
@@ -17,7 +20,7 @@ import { test, expect, Page } from '@playwright/test';
  * Test plan: ~/.gstack/projects/mnkprs-football-quizball/instashop-main-eng-review-test-plan-20260426-115500.md
  */
 
-/** Open the home page and assert __queueDebug is exposed (dev mode sanity). */
+/** Open the home page and wait for __queueDebug to be exposed. */
 async function openWithDebug(page: Page): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => {
@@ -26,11 +29,6 @@ async function openWithDebug(page: Page): Promise<void> {
 }
 
 test.describe('so-queue-widget — visual contract (driven via __queueDebug)', () => {
-  // CI builds with `--configuration production`, which tree-shakes the
-  // `window.__queueDebug` driver these tests depend on. Run them locally
-  // against `npm run start` (dev build) instead. Tracked in #265.
-  test.skip(!!process.env.CI, 'Requires dev build with __queueDebug API — see #265');
-
   test('searching state: glass background + pulse dot + elapsed counter + Leave button', async ({ page }) => {
     await openWithDebug(page);
 

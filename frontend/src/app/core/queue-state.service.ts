@@ -97,7 +97,14 @@ export class QueueStateService {
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(e => this.currentUrlPath.set(this.stripQuery(e.urlAfterRedirects)));
 
-    if (!environment.production) {
+    // Expose the dev-only debug driver when running a non-production build OR
+    // when a Playwright fixture set the opt-in flag before app boot. The latter
+    // lets CI run these visual-contract tests against a real prod bundle
+    // without shipping a separate `--configuration ci`. See #265.
+    const playwrightOptIn =
+      typeof window !== 'undefined' &&
+      (window as { __exposeQueueDebug?: boolean }).__exposeQueueDebug === true;
+    if (!environment.production || playwrightOptIn) {
       (window as unknown as { __queueDebug: object }).__queueDebug = {
         showSearching: () => this.mockSearching(),
         showReserved: (name = 'Sarah_K') => this.mockReserved(name),
