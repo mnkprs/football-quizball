@@ -1,19 +1,22 @@
 /**
  * NewsController — characterization tests (TDD Wave 3, Step 3).
  *
- * What this spec proves:
- *   1. AuthGuard is applied to /ingest, /expire, /mode/questions, /mode/answer.
- *   2. GET /metadata is publicly accessible (no guard).
- *   3. CRITICAL: /ingest and /expire are documented as "Admin only" but use
- *      only AuthGuard — any logged-in user can trigger them. Flagged as FIXME.
- *   4. Success envelope shapes for metadata, questions, answer paths.
- *   5. POST /mode/answer throws NotFoundException when service returns null.
+ * What this spec proves (post-fix):
+ *   1. AdminApiKeyGuard is applied to /ingest and /expire (admin-only enforcement).
+ *   2. AuthGuard is applied to /mode/questions and /mode/answer.
+ *   3. GET /metadata is publicly accessible (no guard).
+ *   4. POST /mode/answer body uses CheckNewsAnswerDto and is rejected by
+ *      ValidationPipe when questionId or answer is missing.
+ *   5. Success envelope shapes for metadata, questions, answer paths.
+ *   6. POST /mode/answer throws NotFoundException when service returns null.
  */
 
 import 'reflect-metadata';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ValidationPipe, BadRequestException } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
 import { NewsController } from './news.controller';
+import { CheckNewsAnswerDto } from './dto/check-news-answer.dto';
 
 // ─── Guard metadata helpers ───────────────────────────────────────────────────
 
@@ -71,16 +74,18 @@ function makeAuthService() {
 // ─── Guard presence tests ─────────────────────────────────────────────────────
 
 describe('NewsController — guard metadata', () => {
-  it('applies AuthGuard to POST /ingest', () => {
+  it('applies AdminApiKeyGuard (NOT AuthGuard) to POST /ingest', () => {
     const guards = getMethodGuards(NewsController.prototype, 'ingest');
     expect(guards).toBeDefined();
-    expect(guards).toContain(AuthGuard);
+    expect(guards).toContain(AdminApiKeyGuard);
+    expect(guards).not.toContain(AuthGuard);
   });
 
-  it('applies AuthGuard to POST /expire', () => {
+  it('applies AdminApiKeyGuard (NOT AuthGuard) to POST /expire', () => {
     const guards = getMethodGuards(NewsController.prototype, 'expire');
     expect(guards).toBeDefined();
-    expect(guards).toContain(AuthGuard);
+    expect(guards).toContain(AdminApiKeyGuard);
+    expect(guards).not.toContain(AuthGuard);
   });
 
   it('applies AuthGuard to GET /mode/questions', () => {
@@ -105,16 +110,20 @@ describe('NewsController — guard metadata', () => {
   });
 });
 
-// FIXME(tdd-wave3): /ingest and /expire are commented "Admin only" but only
-// have AuthGuard — any authenticated user can trigger news ingestion/expiry.
-// Should be protected by AdminApiKeyGuard or a role check.
-describe.skip('NewsController — admin-only guard enforcement (CRITICAL)', () => {
-  it('/ingest should require admin-level guard, not just AuthGuard', () => {
-    // Currently any logged-in user can POST /ingest and trigger generation
+// Closes #220 / #221: /ingest and /expire were documented "Admin only" but
+// previously only had AuthGuard — any authenticated user could trigger them.
+// Now protected by AdminApiKeyGuard.
+describe('NewsController — admin-only guard enforcement (CRITICAL)', () => {
+  it('/ingest requires admin-level guard, not just AuthGuard', () => {
+    const guards = getMethodGuards(NewsController.prototype, 'ingest') ?? [];
+    expect(guards).toContain(AdminApiKeyGuard);
+    expect(guards).not.toContain(AuthGuard);
   });
 
-  it('/expire should require admin-level guard, not just AuthGuard', () => {
-    // Currently any logged-in user can POST /expire and delete content
+  it('/expire requires admin-level guard, not just AuthGuard', () => {
+    const guards = getMethodGuards(NewsController.prototype, 'expire') ?? [];
+    expect(guards).toContain(AdminApiKeyGuard);
+    expect(guards).not.toContain(AuthGuard);
   });
 });
 
@@ -182,7 +191,7 @@ describe('NewsController — success envelope shapes', () => {
 
   it('POST /mode/answer returns correct envelope on valid answer', async () => {
     const req = { user: { id: 'user-1' } };
-    const body = { questionId: 'q1', answer: 'Messi' };
+    const body = { questionId: 'q1', answer: 'Messi' } as CheckNewsAnswerDto;
     const result = await controller.checkAnswer(req as any, body);
     expect(result).toMatchObject({
       correct: true,
@@ -194,7 +203,7 @@ describe('NewsController — success envelope shapes', () => {
   it('POST /mode/answer throws NotFoundException when service returns null', async () => {
     svc.checkNewsAnswer.mockResolvedValueOnce(null);
     const req = { user: { id: 'user-1' } };
-    const body = { questionId: 'expired-q', answer: 'anything' };
+    const body = { questionId: 'expired-q', answer: 'anything' } as CheckNewsAnswerDto;
     await expect(controller.checkAnswer(req as any, body)).rejects.toThrow(
       NotFoundException,
     );
@@ -203,10 +212,49 @@ describe('NewsController — success envelope shapes', () => {
 
 // ─── DTO validation ───────────────────────────────────────────────────────────
 
-// FIXME(tdd-wave3): POST /mode/answer body is a plain TypeScript interface
-// { questionId: string; answer: string } — no class-validator DTO + ValidationPipe.
-// Missing fields are passed as undefined to the service rather than rejected with 400.
-describe.skip('NewsController — DTO validation', () => {
-  it('returns 400 when questionId is missing from POST /mode/answer', () => {});
-  it('returns 400 when answer is missing from POST /mode/answer', () => {});
+// Closes #227 (news portion): POST /mode/answer body is now CheckNewsAnswerDto
+// with class-validator decorators. Missing/empty fields are rejected via
+// ValidationPipe before reaching the controller method.
+describe('NewsController — DTO validation', () => {
+  const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
+  const metatype = { metatype: CheckNewsAnswerDto, type: 'body' as const, data: '' };
+
+  it('accepts a valid CheckNewsAnswerDto payload', async () => {
+    const valid = { questionId: 'q1', answer: 'Messi' };
+    await expect(pipe.transform(valid, metatype)).resolves.toMatchObject(valid);
+  });
+
+  it('returns 400 when questionId is missing from POST /mode/answer', async () => {
+    const invalid = { answer: 'Messi' };
+    await expect(pipe.transform(invalid, metatype)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('returns 400 when answer is missing from POST /mode/answer', async () => {
+    const invalid = { questionId: 'q1' };
+    await expect(pipe.transform(invalid, metatype)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('returns 400 when questionId is empty string', async () => {
+    const invalid = { questionId: '', answer: 'Messi' };
+    await expect(pipe.transform(invalid, metatype)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('returns 400 when answer is empty string', async () => {
+    const invalid = { questionId: 'q1', answer: '' };
+    await expect(pipe.transform(invalid, metatype)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('returns 400 when both fields are missing', async () => {
+    await expect(pipe.transform({}, metatype)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
 });
