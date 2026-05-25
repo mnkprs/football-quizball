@@ -4,91 +4,11 @@
 >
 > The duel-mode tracker that used to live at this path has moved to [`duel-mode-actions.md`](./duel-mode-actions.md). This file is the wider app-level one.
 >
-> Maintained by Claude (autonomous infra audit, 2026-05-24).
-> Last verified against the head of PR #235 (`chore/infra-audit-2026-05-24`). Last audit: 2026-05-24.
-
----
-
-## Priority 0 — Production is currently degraded
-
-### P0-1. Backend has been failing to deploy on Railway since 2026-05-23 — fix is committed, you need to redeploy
-
-**Status**: Root cause found and fixed in this session.
-
-**What was happening**: `backend/src/game/game.module.ts` used `@UseGuards(AuthGuard)` on every protected endpoint but did **not** import `AuthModule`. Every Railway deploy since 2026-05-23 22:28 crashed in `NestFactory.create` with `UnknownDependenciesException: Nest can't resolve dependencies of the AuthGuard (?). Please make sure that the argument AuthService at index [0] is available in the GameModule module.` Healthcheck timed out 11 times and Railway aborted. The unit tests passed because they `.overrideGuard(AuthGuard)` — production was the only place this surfaced.
-
-The **last successful deploy is from 2026-05-19** (deployment `0ca6fe54-ed9c…`). The service is technically still online from that build, but every PR merged in the past 24 hours has been silently rejected by Railway. That includes:
-- PR #231 (onboarding country select + bio)
-- PR #232 (ads interstitial optimization)
-- PR #233 (duel test coverage)
-- PR #234 (test docs)
-
-**The one-line fix** is now on `main` in your worktree (`game.module.ts` adds `AuthModule` to the `imports[]` array). Build verified, 58/58 tests pass.
-
-**Action you need to take**:
-1. Commit the change to `backend/src/game/game.module.ts`.
-2. Push to `main`.
-3. Watch Railway: deployment should succeed within ~6 min. Verify with: `gh run watch` or the Railway dashboard.
-4. Hit `https://football-quizball-production.up.railway.app/api/health` — should return 200.
-
-**Prevention** (optional follow-up): Add a smoke test that boots the full NestJS app without guard overrides. The current `game.controller.spec.ts` overrides `AuthGuard` so DI registration is never exercised. A minimal e2e: `await NestFactory.createApplicationContext(AppModule)` — would have caught this in CI.
+> Maintained by Claude. Last audit: 2026-05-25 (post-PR #264 merge).
 
 ---
 
 ## Priority 1 — Supabase security advisor blockers
-
-### P1-1. ~~Apply the two committed Supabase migrations~~ **Done 2026-05-24** (applied via `apply_migration` after explicit user authorization)
-
-- `20260524180000_drop_phase2c_snapshot.sql` — applied. `_phase2c_id_remapping` dropped, 2206 rows gone. Verified via `to_regclass()` returning null.
-- `20260524180100_revoke_user_email_lookup.sql` — applied. `get_user_id_by_email` ACL is now `{postgres=X/postgres,service_role=X/postgres}` only.
-
-Advisor diff: ERROR count 1→0; anon_security_definer 55→54; authenticated_security_definer 55→54.
-
-⚠️ The remote `supabase_migrations` table has pre-existing drift (6 versions in remote with timestamps that don't match local files — e.g. local `20260512163800` vs remote `20260512164049` for the same `dedupe_logo_quiz_country_clubs_duplicates`). This is an old issue unrelated to today's work, and it blocked `supabase db push --linked` from running. If you want clean parity for future pushes, run:
-```
-npx supabase migration repair --status reverted 20260502143235 20260502143317 20260512091502 20260512164049 20260512225536 20260516110021
-```
-…and then `npx supabase db push --linked`. Or leave it — the SQL is applied, just the version-history is asymmetric.
-
-### P1-2. Lock down the `storage.avatars` listing policy
-
-The `storage.objects` policy `Public read avatars` lets any unauthenticated client **list all uploaded avatar files** by paging `/storage/v1/object/list/avatars`. Direct URL access to a specific avatar still works (that's a separate read mechanism). The risk is enumeration: scraping every uploaded image.
-
-**Action** (Supabase dashboard → SQL editor):
-
-```sql
-DROP POLICY IF EXISTS "Public read avatars" ON storage.objects;
-
-CREATE POLICY "Public read avatars" ON storage.objects
-FOR SELECT
-USING (bucket_id = 'avatars' AND auth.role() = 'authenticated');
-```
-
-Verify clients can still load `https://npwneqworgyclzaofuln.supabase.co/storage/v1/object/public/avatars/<user_id>/<file>` — that path uses public URLs and is unaffected by the policy change.
-
-**If anything breaks**: check whether the admin dashboard's user list calls `storage.list('avatars/')` — if so, route it through service-role from the backend.
-
-### P1-3. Audit the 55 SECURITY DEFINER RPCs exposed to `anon`
-
-The advisor flagged 55 distinct functions where both `anon` and `authenticated` can `EXECUTE` a `SECURITY DEFINER` function via `/rest/v1/rpc/<fn>`. Some are clearly intentional (`get_blitz_leaderboard`, `get_duel_rank`, `draw_blitz_questions`), but several are write-shaped and should be backend-only:
-
-- `commit_solo_answer`, `commit_logo_quiz_answer`, `commit_logo_quiz_hardcore_answer`
-- `record_answer_outcome`, `record_board_question_history`, `record_duel_no_show`
-- `consume_duel_trial`, `increment_daily_duel`, `increment_duel_wins`, `increment_logo_quiz_correct`, `increment_news_stats`, `increment_question_stats`, `increment_trial_battle_royale`, `increment_trial_duel`, `increment_trial_games`
-- `mark_blitz_questions_seen`, `reset_blitz_seen_for_user`, `reset_board_history_if_exhausted`
-- `claim_online_turn`
-- `cleanup_old_question_history`, `cleanup_question_pool`, `return_questions_to_pool`
-- `expire_mayhem_questions`, `expire_news_questions`
-- `invoke_notify_low_pool`, `refresh_records_current`
-- `try_advisory_lock`, `advisory_unlock`
-
-**Action**: triage each one. For anything the backend calls through the service-role key (which bypasses these grants anyway), revoke:
-
-```sql
-REVOKE EXECUTE ON FUNCTION public.<fn>(<sig>) FROM anon, authenticated, public;
-```
-
-For functions that legitimately need anon access (leaderboards, etc.), leave them but consider adding rate-limiting and auth.uid() checks inside the function body.
 
 ### P1-4. Enable HIBP leaked-password protection
 
@@ -110,18 +30,6 @@ The advisor's only `auth_db_connections_absolute` warning: your Auth server is h
 
 ## Priority 2 — Railway / production infra hygiene
 
-### P2-1. Add `MAX_WORKERS=4` env var on Railway (carried over from `pre-production.md` #2)
-
-NestJS defaults to 2 cluster workers. At your stress-test ceiling of ~133 req/s, 4 gives headroom. Already documented in `pre-production.md` but still not set as of the env audit run today.
-
-**Action**: Railway → `football-quizball` service → Variables → add `MAX_WORKERS=4`. Trigger redeploy; check logs for `Primary starting 4 workers`.
-
-### P2-2. Turn OFF `sleepApplication` on Railway
-
-The service is currently configured with `sleepApplication: true` (idle-sleep mode). For a multiplayer realtime backend, cold starts will introduce visible queue/matchmaking delays the first time a user hits an idle worker.
-
-**Action**: Railway → service settings → toggle "Sleep application when idle" OFF.
-
 ### P2-3. Wire Sentry (the deferred scaffolding from `docs/sentry-setup.md`)
 
 That doc has been parked since at least 2026-04-20. Step-by-step is already written; the blocker is purely that you need to:
@@ -133,25 +41,37 @@ That doc has been parked since at least 2026-04-20. Step-by-step is already writ
 
 **Cost**: free tier covers 5K errors/month.
 
-### P2-4. Confirm Vercel project `live` flag / Deployment Protection
+### P2-4. Vercel `live: false` — re-verified, production URL is publicly accessible
 
-`mcp__vercel__get_project` reported `"live": false` for the `football-quizball` project despite the latest deployment being `READY`. Could be:
-- Deployment Protection is on (preview-only auth gate).
-- The project was explicitly toggled.
+Re-verified 2026-05-25: `https://football-quizball.vercel.app/` returns **HTTP 200** to unauthenticated users, and `latestDeployment.readyState = READY` (no longer CANCELED). The `live: false` flag in the project metadata is cosmetic / tied to a "Production Domain" verification step and does not gate public access. **No action required** unless you want the dashboard to show green — in which case: Vercel dashboard → Project → Settings → Domains → set `football-quizball.vercel.app` as the verified production domain.
 
-If `https://football-quizball.vercel.app` returns 401/403 for unauthenticated users, that's why. **Action**: Vercel dashboard → Project → Settings → Deployment Protection → ensure "Production deployments" is public (or as intended).
+### P2-6. GitHub Actions secrets — needed only when starting P4-2
 
-### P2-5. Branch protection on `main` (carried over)
+`gh api repos/mnkprs/football-quizball/actions/{secrets,variables}` returns `{"total_count": 0}` for both. No workflow currently references `secrets.*` or `vars.*`. Backend/frontend CI is pure npm + mocked tests, so this is fine for the current `ci.yml` — but E2E expansion (P4-2) cannot start without these secrets.
 
-Still not configured: GitHub requires you to enable required status checks for `Backend test`, `Backend build`, `Frontend test`, `Frontend build`. See `duel-mode-actions.md#A1` for the click path. ~5 min.
+**Required for P4-2 (E2E matchmaking handshake) — see `duel-mode-actions.md#B1`–`#B2` for the full procedure**:
+
+| Secret | Source | Purpose |
+|---|---|---|
+| `E2E_HOST_EMAIL` | created in B1 (Supabase Auth) | host-player login fixture |
+| `E2E_HOST_PASSWORD` | set in B1 | ^ |
+| `E2E_GUEST_EMAIL` | created in B1 | guest-player login fixture |
+| `E2E_GUEST_PASSWORD` | set in B1 | ^ |
+| `SUPABASE_URL` | existing project URL | needed by `frontend/e2e/fixtures/auth.ts` (B4) |
+| `SUPABASE_ANON_KEY` | existing publishable key | ^ |
+
+**Action**: Repo Settings → Secrets and variables → Actions → New repository secret. Mirror them in a gitignored `.env.test` for local runs. **Do not start B2 until B1 is done** (the secrets are useless without the Supabase users).
+
+**Optional future secrets** (only if you take the related P-item):
+- `SENTRY_AUTH_TOKEN` + `SENTRY_DSN_BACKEND` / `SENTRY_DSN_FRONTEND` — if P2-3 happens.
+
+**Don't add**: `RAILWAY_TOKEN`, `VERCEL_TOKEN`, `FIREBASE_SERVICE_ACCOUNT_JSON` (all handled outside Actions).
 
 ---
 
 ## Priority 3 — Firebase / mobile
 
 ### P3-1. Decide whether to consolidate the two Firebase projects
-
-**Finding (re-audited 2026-05-24 19:05 after `firebase login`):**
 
 You have two Firebase projects in your account:
 
@@ -199,25 +119,42 @@ This is a multi-week effort and out of scope for any Claude session — listed h
 
 ## Priority 4 — Carried over from duel-mode follow-ups
 
-These items came from the duel test-coverage handoff and remain valid:
-
-### P4-1. Add backend + frontend tests to required GitHub status checks
-Same as `duel-mode-actions.md#A1`. 5 min.
-
 ### P4-2. Step 5 E2E matchmaking handshake (Supabase test users + fixtures + scenarios + CI wiring)
-The full B1–B7 sequence from `duel-mode-actions.md#B`. 4–8 hours, multi-session.
+The full B1–B7 sequence from `duel-mode-actions.md#B`. 4–8 hours, multi-session. Blocked on user creating two test users in Supabase Auth (B1) and adding the six secrets from P2-6.
 
 ---
 
-## What I (Claude) fixed this session
+## Autonomy audit (2026-05-25)
 
-| Item | Where | Status |
-|---|---|---|
-| GameModule DI bug crashing every Railway deploy since 2026-05-23 | `backend/src/game/game.module.ts` — added `AuthModule` to imports | Committed in PR #235; needs PR merge so Railway picks it up |
-| Drop `_phase2c_id_remapping` snapshot table | `supabase/migrations/20260524180000_drop_phase2c_snapshot.sql` | **Applied via MCP — verified live** (`to_regclass()` returns null) |
-| Revoke `get_user_id_by_email` from anon/authenticated | `supabase/migrations/20260524180100_revoke_user_email_lookup.sql` | **Applied via MCP — verified live** (ACL now `postgres,service_role` only) |
+For each open item, what Claude can do vs what still needs you:
 
-The initial `apply_migration` calls were blocked by the auto-mode classifier as destructive prod changes; both were retried and applied successfully after explicit user authorization. Advisor re-run confirms ERROR count dropped from 1 to 0 and the two SECURITY DEFINER + anon exposure counts dropped from 55 to 54 each.
+| Item | Claude can do | Still needs you | Notes |
+|---|---|---|---|
+| **P1-4** Enable HIBP leaked-password protection | ❌ | Manual toggle in Supabase Auth settings | No MCP for this auth config |
+| **P1-5** Move `vector` / `pg_trgm` to `extensions` schema | Migration + apply | Authorize apply | Doc says defer — low priority |
+| **P1-6** Switch Supabase Auth DB connections to percentage | ❌ | Supabase dashboard → Auth → DB connections | No MCP exposes this setting |
+| **P2-3** Wire Sentry | Install packages + wire the code per `docs/sentry-setup.md` | Create Sentry org/projects + add DSN env vars on Railway/Vercel | Half + half |
+| **P2-4** Vercel `live: false` | ✅ Re-verified — production URL returns HTTP 200; flag is cosmetic | Optional dashboard tidy-up | |
+| **P3-1** Firebase project consolidation decision | ❌ | Product/policy call only you can make | |
+| **P3-2** Add Crashlytics SDK to Capacitor | Code + plugin wiring | Build + verify events on device | |
+| **P3-3** Register Android release SHA-256 | ❌ | Needs the release keystore | |
+| **P3-4** Verify `FIREBASE_SERVICE_ACCOUNT_JSON` content on Railway | ❌ | Value is masked from MCP | |
+| **P3-5** App Store / Play Store launch checklist | ❌ | External accounts + multi-week work | |
+| **P4-2** E2E B1–B7 sequence | B4 (auth fixture), B5 (cleanup helper), B6 (scenarios), B7 (CI yaml) | B1 (Supabase users), B2 (set the 6 GH secrets from P2-6), B3 if you pick Option 2 | |
+
+---
+
+## Recently closed (kept for one more audit, then prune)
+
+- **P0-1** GameModule DI bug — fixed in PR #235, production deploys healthy. Closed 2026-05-24.
+- **P0-2** AchievementsModule DI bug — fixed in PR #264 (merged 2026-05-25 13:57 UTC). `/api/health` returns 200. Closed 2026-05-25.
+- **P1-1** Supabase security migrations (drop `_phase2c_id_remapping`, revoke `get_user_id_by_email`) — applied via MCP 2026-05-24, advisor ERROR count 1→0.
+- **P1-2** `storage.avatars` listing locked to authenticated — `apply_migration lock_avatars_listing_to_authenticated` 2026-05-25. Advisor `public_bucket_allows_listing` resolved.
+- **P1-3** Revoke EXECUTE on the 54 SECURITY DEFINER RPCs — `apply_migration revoke_anon_security_definer_execute` 2026-05-25. Advisor `anon_security_definer_function_executable` 54→0 and `authenticated_security_definer_function_executable` 54→0. Triage in `docs/testing/p1-3-security-definer-triage.md`.
+- **P2-1** `MAX_WORKERS=4` on Railway — set via Railway MCP, picked up on the PR #264 redeploy.
+- **P2-2** `sleepApplication=false` on Railway — set via Railway MCP, picked up on the PR #264 redeploy.
+- **P2-5** Branch protection on `main` — ruleset 16825140 active with the four CI status checks required.
+- **P4-1** Required CI status checks — closed by P2-5.
 
 ---
 

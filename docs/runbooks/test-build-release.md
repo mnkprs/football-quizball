@@ -92,60 +92,110 @@ Rules:
 
 ### 2b. iOS (`frontend/ios/App/App.xcodeproj/project.pbxproj`)
 
-Easier path: open Xcode and edit in the UI.
+> No Xcode on Windows — edit `project.pbxproj` directly with a text editor.
 
-```powershell
-cd frontend
-npm run cap:ios   # opens ios/App/App.xcworkspace
+Open `frontend/ios/App/App.xcodeproj/project.pbxproj` and search for both keys.
+**Each appears twice** (once for Debug, once for Release configuration) — you
+must bump **both occurrences**.
+
+```diff
+- MARKETING_VERSION = 2.3.2;
++ MARKETING_VERSION = 2.3.3;
+- CURRENT_PROJECT_VERSION = 29;
++ CURRENT_PROJECT_VERSION = 30;
 ```
 
-In Xcode:
-- Select the **App** target → **General** tab.
-- Set **Version** (= `MARKETING_VERSION`) to match Android `versionName`.
-- Set **Build** (= `CURRENT_PROJECT_VERSION`) to a value strictly greater than
-  the last TestFlight upload for this marketing version.
+Sanity check before committing:
 
-Or edit `project.pbxproj` directly and bump both `MARKETING_VERSION` and
-`CURRENT_PROJECT_VERSION` (they appear twice — once per build configuration).
+```powershell
+# Should print 2 lines for each key
+Select-String -Path "frontend/ios/App/App.xcodeproj/project.pbxproj" `
+  -Pattern "MARKETING_VERSION|CURRENT_PROJECT_VERSION"
+```
+
+Both lines per key should show your new values. If only one line shows the new
+value, you missed the second build configuration and the archive job will
+build with the *old* version.
 
 > 💡 Recommended convention: align iOS `CURRENT_PROJECT_VERSION` to the
 > Android `versionCode`. One mental model for both stores.
 
 ---
 
-## 3. iOS — archive & upload to TestFlight
+## 3. iOS — Xcode Cloud → TestFlight
 
-Pre-flight:
-- You need a Mac with Xcode — archive cannot run from Windows.
-- Confirm your **App Store Connect API key** or Apple ID is signed in:
-  Xcode → Settings → Accounts.
-- Confirm the **signing team** under target → Signing & Capabilities is the
-  same team that owns the App Store Connect app record.
+Xcode Cloud is **already wired up** in this repo (one-time Mac setup done).
+The Mac runner reproduces the local `npm run cap:sync` pipeline via
+`frontend/ios/App/ci_scripts/ci_post_clone.sh`:
 
-Steps:
+| Step | What the runner does | Local equivalent |
+|---|---|---|
+| 1 | `npm ci` in `frontend/` (applies `patch-package` patches) | (postinstall) |
+| 2 | `npm run build -- --configuration production` (auto-runs `prebuild` → `sync-build-info.js` → reads `/VERSION`) | `ng build` |
+| 3 | `npx cap sync ios` | (inside `cap:sync`) |
+| 4 | `sed` patch on `Podfile` → `CapacitorFirebaseAnalytics/Analytics` subspec | (inside `cap:sync`) |
+| 5 | `pod install` in `ios/App/` | (inside `cap:sync`) |
+| 6 | Xcode Cloud archives, signs, and uploads to TestFlight | (Xcode Organizer) |
 
-1. **Select device target:** top bar → device dropdown → **Any iOS Device
-   (arm64)**. Archiving against a simulator will fail.
-2. **Product → Archive.** This kicks off a Release build using the
-   `App.Release.entitlements` (production APNs — see
-   `docs/runbooks/launch-checklist.md`). Takes 3–8 minutes.
-3. When the **Organizer** window opens with the new archive:
-   - **Distribute App** → **App Store Connect** → **Upload**.
-   - Choose **Automatically manage signing** unless you have a reason to do
-     manual.
-   - **Strip Swift symbols / Upload symbols:** keep symbols enabled so
-     Crashlytics symbolication works.
-4. Wait for the "Upload successful" toast. The build appears in
-   App Store Connect → **TestFlight** → **iOS Builds** with status
-   *Processing* (5–30 minutes — Apple's queue, not yours).
-5. Once processing finishes, Apple emails you. The build will then need:
-   - **Export Compliance** (set "Uses non-exempt encryption: No" if true,
-     otherwise fill out the encryption exemption form) — required before
-     internal testers can install.
-   - **Test Details** for external groups (only required for External
-     Testing).
-6. Add the build to your **Internal Testing** group (testers see it in
-   TestFlight on-device within ~1 minute).
+> 💡 You do **not** need to run `npm run cap:sync` locally just for an iOS
+> build — the runner does it. Run it locally only when you want to test the
+> Angular build on Windows before burning Xcode Cloud minutes, or when you're
+> *also* building Android in the same push (Android Studio packages whatever
+> is in `android/app/src/main/assets/public` *as-is*, so for Android you do
+> need a fresh local sync).
+
+### 3a. Trigger a build (manual only)
+
+This workflow is configured as **manual trigger only** — pushing to `main`
+does **not** automatically start a TestFlight build. You must explicitly
+click **Start Build** in App Store Connect every time you want one.
+
+Why this matters: nothing happens between your `git push` and a TestFlight
+build appearing. If you forget Step 3, you'll wait days wondering where the
+build is.
+
+To kick off a build:
+
+1. Push the version-bump commit to `main` (Steps 1–2 above + `git push`).
+2. Open https://appstoreconnect.apple.com → your app → **Xcode Cloud** tab.
+3. Pick your workflow → **Start Build** → confirm the source is `main`
+   (or the branch you just pushed) → **Start**.
+4. Watch the live log stream in the browser (~10–15 min for archive +
+   upload).
+
+> 💡 If you'd rather have pushes to `main` auto-trigger builds later (to
+> save the manual click), edit the workflow in App Store Connect →
+> Xcode Cloud → workflow → **Settings** → **Start Conditions** → add a
+> **Branch Changes** condition for `main`. You can keep the manual button
+> alongside the auto-trigger.
+
+### 3b. What must be committed before pushing
+
+The Mac runner only sees what's in the git push. Before pushing:
+
+- [ ] `/VERSION` bumped (Step 1)
+- [ ] `frontend/ios/App/App.xcodeproj/project.pbxproj` — both
+      `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` bumped in **both**
+      Debug + Release blocks (Step 2b)
+- [ ] Any new Capacitor plugins must be in `package.json` (the runner runs
+      `npm ci` — anything only in your local `node_modules` won't be on the
+      Mac)
+- [ ] No edits to `ci_post_clone.sh` itself unless you've tested them — a
+      broken script silently produces an empty-webview .ipa
+
+### 3c. Monitor + distribute
+
+1. App Store Connect → **Xcode Cloud** → workflow run page. Live log streams
+   to the browser (~10–15 min total).
+2. On success, the archive appears in **TestFlight** → **iOS Builds** with
+   status *Processing* (another 5–30 min on Apple's side).
+3. Set **Export Compliance** once per `MARKETING_VERSION` ("Uses non-exempt
+   encryption: No" or fill out the form). Subsequent builds with the same
+   `MARKETING_VERSION` inherit the answer.
+4. Confirm the build is attached to your **Internal Testing** group (this
+   should be automatic if your workflow's post-action includes TestFlight
+   distribution — verify in the workflow settings).
+5. Testers see it on-device within ~1 minute.
 
 Sanity check on-device:
 - Open the app → Settings → footer should show **build `0.10.1.x`** matching
@@ -227,13 +277,14 @@ break test builds before testers ever notice them.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Xcode archive: "No signing certificate" | Apple Dev account signed out, or wrong team selected | Xcode → Settings → Accounts → re-add; on target → Signing → reselect team |
-| Xcode archive: missing `CapacitorFirebaseAnalytics/Analytics` symbols | `pod install` ran before the Podfile patch | Re-run `npm run cap:sync` (don't skip — the patch is part of that script) |
-| App Store Connect: "build number already exists" | Forgot to bump `CURRENT_PROJECT_VERSION` | Bump it, re-archive, re-upload |
+| Xcode Cloud archive fails on signing | App's bundle ID / team in `project.pbxproj` doesn't match what's registered in App Store Connect | Confirm `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in `project.pbxproj` match the team + bundle ID in App Store Connect → App Information |
+| Xcode Cloud `ci_post_clone.sh` exits non-zero | `npm ci` failed (e.g. native build deps), or `pod install` choked on a stale `Podfile.lock` | Check the live log in App Store Connect → Xcode Cloud → run page. Reproduce locally on a Mac before re-pushing |
+| App Store Connect: "build number already exists" | Forgot to bump `CURRENT_PROJECT_VERSION` (both Debug + Release blocks) | Bump it in **both** occurrences in `project.pbxproj`, re-push, re-trigger workflow |
+| Xcode Cloud build succeeds but app launches to blank/white webview | `ci_post_clone.sh` was modified and Angular build step silently failed, OR a new plugin wasn't added to `package.json` | Re-check the runner's `npm run build` output in the Xcode Cloud log for warnings/errors; confirm all `@capacitor/*` and Capacitor community plugins are in `frontend/package.json` |
 | Play Console: "Version code 33 has already been used" | Forgot to bump `versionCode` | Bump it, regenerate AAB, re-upload |
 | Push notifications don't arrive on TestFlight build | `App.Release.entitlements` not wired to Release config | See `docs/runbooks/launch-checklist.md` § Push notifications |
-| Settings footer shows old build number after install | `prebuild` skipped or build-info wasn't regenerated | Re-run `npm run cap:sync` — never run `ng build` directly without the prebuild step |
-| `pod install` hangs on macOS | CocoaPods spec repo out of date | `pod repo update` then re-run `cap:sync` |
+| Settings footer shows old build number after Xcode Cloud install | `/VERSION` wasn't bumped, or bump wasn't committed/pushed | Confirm `git log -p VERSION` shows the bump in the commit Xcode Cloud built from |
+| Android: Settings footer shows old build number | `prebuild` skipped or local `cap:sync` not run | Re-run `npm run cap:sync` before regenerating the AAB — never run `ng build` directly without the prebuild step |
 
 ---
 
@@ -249,11 +300,13 @@ notepad VERSION
 cd frontend
 npm run cap:sync
 
-# 4a. iOS: open, archive, upload to TestFlight (Xcode UI)
-npm run cap:ios
-
-# 4b. Android: open, generate signed AAB, upload to Play (Android Studio UI)
+# 4a. Android: open, generate signed AAB, upload to Play (Android Studio UI)
 npm run cap:android
+
+# 4b. iOS: commit version bumps + push to main
+#     Xcode Cloud picks up the push, ci_post_clone.sh rebuilds the JS bundle
+#     on the Mac runner, archives, and uploads to TestFlight automatically.
+#     Monitor at https://appstoreconnect.apple.com → Xcode Cloud.
 
 # 5. commit + tag
 git add VERSION frontend/android/app/build.gradle frontend/ios/App/App.xcodeproj/project.pbxproj
