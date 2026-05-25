@@ -1,8 +1,19 @@
-import { Injectable, Logger, UnauthorizedException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  UnauthorizedException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { CacheService } from '../cache/cache.service';
-import type { MatchDetail, MatchDetailSnapshot, BRQuestionDetail, BRPlayerAnswer } from '../common/interfaces/match.interface';
+import type {
+  MatchDetail,
+  MatchDetailSnapshot,
+  BRQuestionDetail,
+  BRPlayerAnswer,
+} from '../common/interfaces/match.interface';
 import type { GameSession } from '../common/interfaces/game.interface';
 import { CATEGORY_LABELS } from '../questions/question.types';
 
@@ -26,14 +37,24 @@ export class MatchHistoryService {
       winner_id: string | null;
       player1_score: number;
       player2_score: number;
-      match_mode: 'local' | 'online' | 'duel' | 'logo_duel' | 'battle_royale' | 'team_logo_battle';
+      match_mode:
+        | 'local'
+        | 'online'
+        | 'duel'
+        | 'logo_duel'
+        | 'battle_royale'
+        | 'team_logo_battle';
       game_ref_id?: string;
       game_ref_type?: string;
     },
   ): Promise<void> {
-    if (match.player1_id !== requestingUserId) throw new UnauthorizedException();
+    if (match.player1_id !== requestingUserId)
+      throw new UnauthorizedException();
 
-    const detail_snapshot = await this.buildSnapshot(match.match_mode, match.game_ref_id);
+    const detail_snapshot = await this.buildSnapshot(
+      match.match_mode,
+      match.game_ref_id,
+    );
 
     const saved = await this.supabaseService.saveMatchResult({
       ...match,
@@ -42,33 +63,58 @@ export class MatchHistoryService {
       detail_snapshot,
     });
     if (!saved) {
-      this.logger.error(`[saveMatch] Failed to save match for user ${requestingUserId}`);
+      this.logger.error(
+        `[saveMatch] Failed to save match for user ${requestingUserId}`,
+      );
       return;
     }
 
     // Always check achievements after saving (win count query is efficient)
     const wins = await this.supabaseService.getMatchWinCount(requestingUserId);
-    this.logger.debug(`[saveMatch] User ${requestingUserId} has ${wins} match wins — checking achievements`);
-    const { current_daily_streak: dailyStreak } = await this.supabaseService.updateDailyStreak(requestingUserId);
-    await this.achievementsService.checkAndAward(requestingUserId, { matchWins: wins, dailyStreak });
+    this.logger.debug(
+      `[saveMatch] User ${requestingUserId} has ${wins} match wins — checking achievements`,
+    );
+    const { current_daily_streak: dailyStreak } =
+      await this.supabaseService.updateDailyStreak(requestingUserId);
+    await this.achievementsService.checkAndAward(requestingUserId, {
+      matchWins: wins,
+      dailyStreak,
+    });
   }
 
+  /**
+   * @public-contract: match history lists are public-profile data.
+   * Any authenticated caller can read any userId's list (Steam/FIFA-style discovery).
+   * The detail endpoint (getMatchDetail) enforces participant-only access — only the
+   * list is public. Pro depth (100 vs 10 entries) is the only ownership-dependent
+   * behavior here. If a future restriction is added (owner-only or per-user privacy
+   * flag), flip the locked spec at match-history.service.spec.ts deliberately —
+   * do not delete it.
+   */
   async getHistory(userId: string, requestingUserId?: string) {
     // Pro depth applies only when a user views their own history.
     // Viewing another user's profile returns the standard (free-tier) limit.
     const isOwnHistory = !!requestingUserId && requestingUserId === userId;
     const proUserId = isOwnHistory ? userId : null;
-    const proStatus = proUserId ? await this.supabaseService.getProStatus(proUserId) : null;
+    const proStatus = proUserId
+      ? await this.supabaseService.getProStatus(proUserId)
+      : null;
     const limit = proStatus?.is_pro ? 100 : 10;
     return this.supabaseService.getMatchHistory(userId, limit);
   }
 
-  async getMatchDetail(matchId: string, requestingUserId: string): Promise<MatchDetail> {
+  async getMatchDetail(
+    matchId: string,
+    requestingUserId: string,
+  ): Promise<MatchDetail> {
     const match = await this.supabaseService.getMatchById(matchId);
     if (!match) throw new NotFoundException('Match not found');
 
     // Only participants can view details
-    if (match.player1_id !== requestingUserId && match.player2_id !== requestingUserId) {
+    if (
+      match.player1_id !== requestingUserId &&
+      match.player2_id !== requestingUserId
+    ) {
       throw new ForbiddenException();
     }
 
@@ -86,7 +132,9 @@ export class MatchHistoryService {
       try {
         switch (match.game_ref_type) {
           case 'duel': {
-            const game = await this.supabaseService.getDuelGameById(match.game_ref_id);
+            const game = await this.supabaseService.getDuelGameById(
+              match.game_ref_id,
+            );
             if (game) {
               const results = game.question_results ?? [];
               // Logo duels: fold the obscured image_url from game.questions[i]
@@ -94,7 +142,9 @@ export class MatchHistoryService {
               // the logo the players saw. Standard duels have no image_url
               // to fold — they fall through unchanged.
               if (game.game_type === 'logo' && Array.isArray(game.questions)) {
-                const questionsById = game.questions as Array<{ image_url?: string }>;
+                const questionsById = game.questions as Array<{
+                  image_url?: string;
+                }>;
                 detail.question_results = results.map((r) => {
                   const q = questionsById[r.index];
                   return q?.image_url ? { ...r, image_url: q.image_url } : r;
@@ -106,7 +156,9 @@ export class MatchHistoryService {
             break;
           }
           case 'online': {
-            const game = await this.supabaseService.getOnlineGameById(match.game_ref_id);
+            const game = await this.supabaseService.getOnlineGameById(
+              match.game_ref_id,
+            );
             if (game) {
               detail.players = game.players;
               detail.board = (game.board as any[][]).map((row: any[]) =>
@@ -119,19 +171,25 @@ export class MatchHistoryService {
               );
               // Derive categories from first row of board
               const seen = new Set<string>();
-              detail.categories = (game.board as any[][]).map((row: any[]) => {
-                const cat = row[0]?.category ?? '';
-                if (seen.has(cat)) return null;
-                seen.add(cat);
-                return { key: cat, label: cat };
-              }).filter(Boolean) as Array<{ key: string; label: string }>;
+              detail.categories = (game.board as any[][])
+                .map((row: any[]) => {
+                  const cat = row[0]?.category ?? '';
+                  if (seen.has(cat)) return null;
+                  seen.add(cat);
+                  return { key: cat, label: cat };
+                })
+                .filter(Boolean) as Array<{ key: string; label: string }>;
             }
             break;
           }
           case 'local': {
-            const session = await this.cacheService.get<GameSession>(`game:${match.game_ref_id}`);
+            const session = await this.cacheService.get<GameSession>(
+              `game:${match.game_ref_id}`,
+            );
             if (session) {
-              const questionById = new Map(session.questions.map((q) => [q.id, q]));
+              const questionById = new Map(
+                session.questions.map((q) => [q.id, q]),
+              );
               detail.players = session.players.map((p) => ({
                 name: p.name,
                 score: p.score,
@@ -153,18 +211,23 @@ export class MatchHistoryService {
                 }),
               );
               const seen = new Set<string>();
-              detail.categories = session.board.map((row) => {
-                const cat = row[0]?.category ?? '';
-                if (seen.has(cat)) return null;
-                seen.add(cat);
-                return { key: cat, label: CATEGORY_LABELS[cat] ?? cat };
-              }).filter(Boolean) as Array<{ key: string; label: string }>;
+              detail.categories = session.board
+                .map((row) => {
+                  const cat = row[0]?.category ?? '';
+                  if (seen.has(cat)) return null;
+                  seen.add(cat);
+                  return { key: cat, label: CATEGORY_LABELS[cat] ?? cat };
+                })
+                .filter(Boolean) as Array<{ key: string; label: string }>;
             }
             break;
           }
           case 'battle_royale':
           case 'team_logo_battle': {
-            const { room, players } = await this.supabaseService.getBRRoomWithPlayers(match.game_ref_id);
+            const { room, players } =
+              await this.supabaseService.getBRRoomWithPlayers(
+                match.game_ref_id,
+              );
             if (players.length > 0) {
               detail.br_players = players.map((p, i) => ({
                 username: p.username,
@@ -179,15 +242,35 @@ export class MatchHistoryService {
             // Per-question breakdown: combine room.questions with per-player answer entries.
             // Server-computed is_correct avoids the frontend re-doing fuzzy matching incorrectly.
             if (room && players.length > 0) {
-              const roomQuestions = ((room as { questions?: unknown[] }).questions ?? []) as Array<{ question_text?: string; correct_answer?: string }>;
-              const maxAnswers = Math.max(0, ...players.map((p: { player_answers?: unknown[] }) => (p.player_answers ?? []).length));
+              const roomQuestions = ((room as { questions?: unknown[] })
+                .questions ?? []) as Array<{
+                question_text?: string;
+                correct_answer?: string;
+              }>;
+              const maxAnswers = Math.max(
+                0,
+                ...players.map(
+                  (p: { player_answers?: unknown[] }) =>
+                    (p.player_answers ?? []).length,
+                ),
+              );
               const br_questions: BRQuestionDetail[] = [];
               for (let i = 0; i < maxAnswers; i++) {
                 const q = roomQuestions[i];
                 const per_player_answers: Record<string, BRPlayerAnswer> = {};
-                for (const p of players as Array<{ user_id: string; player_answers?: Array<{ answer: string; is_correct: boolean }> }>) {
+                for (const p of players as Array<{
+                  user_id: string;
+                  player_answers?: Array<{
+                    answer: string;
+                    is_correct: boolean;
+                  }>;
+                }>) {
                   const entry = (p.player_answers ?? [])[i];
-                  if (entry) per_player_answers[p.user_id] = { answer: entry.answer, is_correct: !!entry.is_correct };
+                  if (entry)
+                    per_player_answers[p.user_id] = {
+                      answer: entry.answer,
+                      is_correct: !!entry.is_correct,
+                    };
                 }
                 br_questions.push({
                   index: i,
@@ -199,20 +282,26 @@ export class MatchHistoryService {
               if (br_questions.length > 0) detail.br_questions = br_questions;
             }
             // Team scores: aggregate from players
-            if (match.game_ref_type === 'team_logo_battle' && players.length > 0) {
+            if (
+              match.game_ref_type === 'team_logo_battle' &&
+              players.length > 0
+            ) {
               const team1 = players.filter((p) => p.team_id === 1);
               const team2 = players.filter((p) => p.team_id === 2);
               const sum = (arr: any[]) => arr.reduce((s, p) => s + p.score, 0);
               detail.team_scores = { team1: sum(team1), team2: sum(team2) };
               // MVP: highest individual score
               const top = players[0];
-              if (top) detail.mvp = { username: top.username, score: top.score };
+              if (top)
+                detail.mvp = { username: top.username, score: top.score };
             }
             break;
           }
         }
       } catch (e) {
-        this.logger.warn(`[getMatchDetail] Failed to fetch game details for ${match.game_ref_type}/${match.game_ref_id}: ${(e as Error)?.message}`);
+        this.logger.warn(
+          `[getMatchDetail] Failed to fetch game details for ${match.game_ref_type}/${match.game_ref_id}: ${(e as Error)?.message}`,
+        );
       }
     }
 
@@ -268,7 +357,9 @@ export class MatchHistoryService {
   ): Promise<MatchDetailSnapshot | undefined> {
     if (!game_ref_id || match_mode !== 'local') return undefined;
 
-    const session = await this.cacheService.get<GameSession>(`game:${game_ref_id}`);
+    const session = await this.cacheService.get<GameSession>(
+      `game:${game_ref_id}`,
+    );
     if (!session) return undefined;
 
     const seen = new Set<string>();

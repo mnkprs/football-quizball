@@ -78,11 +78,13 @@ describe('MatchHistoryService', () => {
     });
   });
 
-  describe('getHistory — cross-user access (public-profile design)', () => {
-    // Design intent: match history lists are treated as public profile data.
+  describe('getHistory — cross-user access (public-profile design — LOCKED)', () => {
+    // @public-contract — LOCKED: match history lists are treated as public profile data.
     // User A reading user B's list is PERMITTED — not an IDOR — but the rows
     // returned must be for the TARGET user, never the requester.
-    // Product owner should confirm whether this public-profile model is acceptable.
+    // Any future restriction (owner-only guard or per-user privacy flag) must FLIP
+    // these assertions deliberately — do not delete this block silently.
+    // See match-history.service.ts getHistory @public-contract for the matching note.
 
     it('queries the TARGET user rows, not the requesting user rows, on cross-user read', async () => {
       const targetUserId = 'u2';
