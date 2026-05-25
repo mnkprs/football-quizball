@@ -245,6 +245,146 @@ describe('PushNotificationsService — native platform bootstrap', () => {
     await expect(svc.init()).resolves.toBeUndefined();
   });
 
+  it('handles subscribeToTopic error gracefully — does not throw', async () => {
+    // Arrange — getToken returns a token, so registerToken() will fire an HTTP POST.
+    // Spy on HttpClient.post directly (instead of HttpTestingController) to avoid
+    // Zone.js tracking a pending HTTP macro-task that never gets flushed.
+    const authStub = makeAuthStub(true);
+    mockFirebaseMessaging.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    mockFirebaseMessaging.getToken.mockResolvedValue({ token: 'fcm-tok' });
+    mockFirebaseMessaging.subscribeToTopic.mockRejectedValue({ code: 'UNIMPLEMENTED', message: 'Not impl' });
+    mockFirebaseMessaging.addListener.mockResolvedValue(undefined);
+
+    const { svc } = buildTestBed(authStub);
+    const http = TestBed.inject(HttpClient);
+    const { of } = await import('rxjs');
+    vi.spyOn(http, 'post').mockReturnValue(of({}) as ReturnType<typeof http.post>);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // Act + Assert — subscribeToTopic error is caught and swallowed
+    await expect(svc.init()).resolves.toBeUndefined();
+  });
+
+  it('handles addListener tokenReceived error gracefully — does not throw', async () => {
+    // Arrange — tokenReceived addListener rejects; notificationActionPerformed resolves.
+    // Spy on http.post to absorb the registerToken POST from getToken returning a token.
+    const authStub = makeAuthStub(true);
+    mockFirebaseMessaging.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    mockFirebaseMessaging.getToken.mockResolvedValue({ token: 'fcm-tok' });
+    mockFirebaseMessaging.subscribeToTopic.mockResolvedValue(undefined);
+    mockFirebaseMessaging.addListener.mockImplementation((event: string) => {
+      if (event === 'tokenReceived') return Promise.reject({ code: 'UNIMPLEMENTED', message: 'Not impl' });
+      return Promise.resolve(undefined);
+    });
+
+    const { svc } = buildTestBed(authStub);
+    const http = TestBed.inject(HttpClient);
+    const { of } = await import('rxjs');
+    vi.spyOn(http, 'post').mockReturnValue(of({}) as ReturnType<typeof http.post>);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // Act + Assert
+    await expect(svc.init()).resolves.toBeUndefined();
+  });
+
+  it('handles addListener notificationActionPerformed error gracefully — does not throw', async () => {
+    // Arrange — tokenReceived resolves, notificationActionPerformed rejects.
+    // Spy on http.post to absorb the registerToken POST.
+    const authStub = makeAuthStub(true);
+    mockFirebaseMessaging.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    mockFirebaseMessaging.getToken.mockResolvedValue({ token: 'fcm-tok' });
+    mockFirebaseMessaging.subscribeToTopic.mockResolvedValue(undefined);
+    mockFirebaseMessaging.addListener.mockImplementation((event: string) => {
+      if (event === 'notificationActionPerformed') return Promise.reject({ code: 'UNIMPLEMENTED', message: 'Not impl' });
+      return Promise.resolve(undefined);
+    });
+
+    const { svc } = buildTestBed(authStub);
+    const http = TestBed.inject(HttpClient);
+    const { of } = await import('rxjs');
+    vi.spyOn(http, 'post').mockReturnValue(of({}) as ReturnType<typeof http.post>);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // Act + Assert
+    await expect(svc.init()).resolves.toBeUndefined();
+  });
+
+  it('invokes registerToken when tokenReceived fires with a new token', async () => {
+    // Arrange — capture the tokenReceived callback via addListener mock
+    const authStub = makeAuthStub(true);
+    mockFirebaseMessaging.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    mockFirebaseMessaging.getToken.mockResolvedValue({ token: 'initial-tok' });
+    mockFirebaseMessaging.subscribeToTopic.mockResolvedValue(undefined);
+
+    let tokenReceivedCallback: ((event: { token: string }) => Promise<void>) | undefined;
+    mockFirebaseMessaging.addListener.mockImplementation(
+      (event: string, cb: (event: unknown) => unknown) => {
+        if (event === 'tokenReceived') tokenReceivedCallback = cb as (event: { token: string }) => Promise<void>;
+        return Promise.resolve(undefined);
+      },
+    );
+
+    const { svc, controller } = buildTestBed(authStub);
+
+    // Spy on HttpClient.post to bypass the async microtask chain issue documented
+    // in the FIXME above — test controller fights dynamic imports in bootstrap().
+    const http = TestBed.inject(HttpClient);
+    const { of } = await import('rxjs');
+    const postSpy = vi.spyOn(http, 'post').mockReturnValue(of({}) as ReturnType<typeof http.post>);
+
+    await svc.init();
+
+    // Verify the callback was registered
+    expect(tokenReceivedCallback).toBeDefined();
+
+    // Fire the rotation event
+    await tokenReceivedCallback!({ token: 'NEW-TOKEN' });
+
+    // registerToken should POST the new token to /api/push/register
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/register'),
+      expect.objectContaining({ token: 'NEW-TOKEN' }),
+      expect.any(Object),
+    );
+
+    controller.verify();
+  });
+
+  it('navigates to route when notificationActionPerformed fires with data.route', async () => {
+    // Arrange — capture the notificationActionPerformed callback
+    const authStub = makeAuthStub(true);
+    mockFirebaseMessaging.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    mockFirebaseMessaging.getToken.mockResolvedValue({ token: 'fcm-tok' });
+    mockFirebaseMessaging.subscribeToTopic.mockResolvedValue(undefined);
+
+    let navCallback: ((event: { notification: { data: { route?: string } } }) => void) | undefined;
+    mockFirebaseMessaging.addListener.mockImplementation(
+      (event: string, cb: (event: unknown) => unknown) => {
+        if (event === 'notificationActionPerformed')
+          navCallback = cb as (event: { notification: { data: { route?: string } } }) => void;
+        return Promise.resolve(undefined);
+      },
+    );
+
+    const { svc, routerStub } = buildTestBed(authStub);
+
+    // Absorb the initial token registration POST
+    const http = TestBed.inject(HttpClient);
+    const { of } = await import('rxjs');
+    vi.spyOn(http, 'post').mockReturnValue(of({}) as ReturnType<typeof http.post>);
+
+    await svc.init();
+
+    // Verify callback was registered
+    expect(navCallback).toBeDefined();
+
+    // Fire the action with a deep-link route
+    navCallback!({ notification: { data: { route: '/duel/abc' } } });
+
+    expect(routerStub.navigateByUrl).toHaveBeenCalledOnce();
+    expect(routerStub.navigateByUrl).toHaveBeenCalledWith('/duel/abc');
+  });
+
   it.skip('registerToken silently swallows HTTP errors — see FIXME on register test above', fakeAsync(() => {
     // Arrange
     const authStub = makeAuthStub(true);
