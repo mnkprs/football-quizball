@@ -42,8 +42,17 @@ echo "▸ Tool versions: node=$(node --version), npm=$(npm --version), pod=$(pod
 
 cd "$FRONTEND_DIR"
 
-echo "▸ Installing npm dependencies (postinstall applies patch-package patches)…"
-npm ci
+echo "▸ Installing npm dependencies with --ignore-scripts…"
+# Why --ignore-scripts: @capacitor/assets transitively depends on sharp@0.32.6,
+# whose postinstall tries to download a prebuilt libvips binary from
+# release-assets.githubusercontent.com — unreachable from Xcode Cloud's network
+# (DNS ENOTFOUND). Sharp is only used by @capacitor/assets to regenerate
+# iOS/Android icons locally; the generated icons are already committed, so
+# sharp is never invoked at iOS build time and a failed sharp install is fine.
+npm ci --ignore-scripts
+
+echo "▸ Applying patch-package patches manually (would normally run via postinstall)…"
+npx patch-package
 
 echo "▸ Building Angular production web bundle…"
 # The `prebuild` hook (scripts/sync-build-info.js) runs automatically and reads
