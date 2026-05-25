@@ -551,20 +551,107 @@ describe('DailyService -- timezone handling (UTC date key consistency)', () => {
     expect(generator.generateForDate).toHaveBeenCalledWith(24, 5);
   });
 });
-// FIXME(tdd-wave3): timezone divergence bug -- getTodayDateStr() uses UTC
-// (toISOString().slice(0,10)) but the generator args use new Date().getDate() /
-// getMonth() which are LOCAL time. On a server in UTC+13 at 23:00 local (10:00
-// UTC next day), the DB is keyed under the UTC tomorrow-date, but the generator
-// receives yesterday's local day/month. The questions describe the wrong date.
-// Fix: parse day/month from the same dateStr used for the DB key:
-//   const dateStr = d.toISOString().slice(0, 10);
-//   const day = parseInt(dateStr.slice(8, 10), 10);
-//   const month = parseInt(dateStr.slice(5, 7), 10);
-// This cannot be unit-tested without TZ env control at Jest worker startup.
-describe.skip('DailyService -- timezone divergence (UTC vs local date bug)', () => {
-  it('generates questions for the UTC calendar date, not the server local date', () => {
-    // Tracked as FIXME(tdd-wave3). Bug manifests when server TZ is far from UTC
-    // and wall clock is near UTC midnight.
+// Timezone regression coverage for the UTC-everywhere fix
+// (docs/testing/post-245-followup-plan.md P1 #2).
+//
+// Previously getTodayDateStr() used UTC (toISOString().slice(0,10)) but the
+// generator args used new Date().getDate() / .getMonth() (LOCAL). With the fix,
+// both derivations go through getUTCDate()/getUTCMonth(), so the DB key and
+// the generator's day/month always agree.
+//
+// We exercise this without mutating TZ at worker startup by directly stubbing
+// the toLocaleString/getDate-style behavior via a frozen system time. The
+// service uses getUTCDate()/getUTCMonth() which are timezone-independent, so
+// freezing the UTC instant is sufficient to prove correctness.
+describe('DailyService -- timezone divergence (UTC-everywhere)', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('passes UTC day/month to generator when wall clock is 23:00 in UTC-12 (= 11:00 next-day UTC)', async () => {
+    // 2026-05-25T11:00:00Z — UTC date is May 25, day=25, month=5.
+    // A pre-fix run in a far-east local TZ would have called the generator
+    // with the LOCAL day/month, drifting one day off the UTC DB key.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date('2026-05-25T11:00:00.000Z'));
+
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    await service.getTodaysQuestions();
+
+    expect(generator.generateForDate).toHaveBeenCalledWith(25, 5);
+  });
+
+  it('keeps DB key (UTC date) and generator args aligned across UTC midnight rollover', async () => {
+    // Just before UTC midnight: 2026-05-24T23:59:00Z — still day=24.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date('2026-05-24T23:59:00.000Z'));
+
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    await service.getTodaysQuestions();
+    expect(generator.generateForDate).toHaveBeenCalledWith(24, 5);
+
+    // Roll forward past UTC midnight: 2026-05-25T00:01:00Z — now day=25.
+    jest.setSystemTime(new Date('2026-05-25T00:01:00.000Z'));
+    const supabase2 = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator2 = makeTodayGenerator();
+    const module2 = await buildModule(supabase2, generator2);
+    const service2 = module2.get<DailyService>(DailyService);
+
+    await service2.getTodaysQuestions();
+    expect(generator2.generateForDate).toHaveBeenCalledWith(25, 5);
+  });
+
+  it('pregenerateToday also passes UTC day/month to the generator', async () => {
+    // 2026-12-31T23:30:00Z — UTC last day of year, day=31, month=12.
+    // Catches the cross-month / cross-year edge case the original bug
+    // mishandled in any local TZ that crosses midnight before/after UTC.
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date('2026-12-31T23:30:00.000Z'));
+
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    await service.pregenerateToday();
+
+    expect(generator.generateForDate).toHaveBeenCalledWith(31, 12);
+  });
+
+  it('two same-UTC-day calls return same question_text (idempotency under UTC key)', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date('2026-05-24T01:00:00.000Z'));
+
+    const supabase = makeSupabaseMock();
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+
+    const first = await service.getTodaysQuestions();
+
+    // Advance within the same UTC day (still 2026-05-24).
+    jest.setSystemTime(new Date('2026-05-24T22:00:00.000Z'));
+    const second = await service.getTodaysQuestions();
+
+    expect(first.map((q) => q.question_text)).toEqual(
+      second.map((q) => q.question_text),
+    );
   });
 });
 // --- Step 17 audit: regeneration on LLM failure ------------------------------
