@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -1022,6 +1023,127 @@ describe('OnlineGameService', () => {
       const result = await service.previewInvite('ABC123');
 
       expect(result).toEqual({ hostUsername: 'Host', status: 'waiting' });
+    });
+  });
+
+  // ── joinByCode — invite-code security + CAS race guard ──────────────────
+  //
+  // Security invariants verified here:
+  //   1. Invite-code spoofing: a forged / unknown code is rejected (NotFoundException).
+  //   2. Host-joins-own-game: host submitting their own code is rejected (BadRequestException).
+  //   3. Guest-slot CAS race: two concurrent joins to the same game — the
+  //      loser's CAS update returns no row → ConflictException. The guard is
+  //      `.is('guest_id', null)` on the UPDATE, which Supabase evaluates
+  //      atomically. Only one transaction can win that condition.
+  //   4. Happy path: valid join returns an OnlinePublicView for the guest.
+
+  describe('joinByCode', () => {
+    let capSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      // Bypass the concurrent-game cap check — it is tested separately in its
+      // own describe block and has its own Supabase count query which conflicts
+      // with the chain mocks used here.
+      capSpy = jest
+        .spyOn(service, 'getGameCount')
+        .mockResolvedValue({ count: 0, isPro: false, max: 2 });
+    });
+
+    afterEach(() => {
+      capSpy.mockRestore();
+    });
+
+    it('throws NotFoundException when invite code does not exist (spoofing guard)', async () => {
+      // Lookup by invite_code returns nothing — forged or expired code
+      supabaseChain.maybeSingle.mockResolvedValue({ data: null, error: null });
+
+      await expect(
+        service.joinByCode('user-guest', { inviteCode: 'FORGED' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws BadRequestException when the host tries to join their own game', async () => {
+      const waitingGame = makeGameRow({
+        status: 'waiting',
+        host_id: 'user-host',
+        guest_id: null,
+        players: [
+          { name: 'Host', score: 0, lifelineUsed: false, doubleUsed: false },
+          { name: '???', score: 0, lifelineUsed: false, doubleUsed: false },
+        ],
+      });
+
+      supabaseChain.maybeSingle.mockResolvedValue({
+        data: waitingGame,
+        error: null,
+      });
+
+      await expect(
+        service.joinByCode('user-host', { inviteCode: 'ABC123' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws ConflictException when CAS update returns no row (race loser)', async () => {
+      // Two concurrent guests raced; by the time this request's UPDATE runs,
+      // guest_id is already set → the IS NULL guard rejects the update.
+      const waitingGame = makeGameRow({
+        status: 'waiting',
+        host_id: 'user-host',
+        guest_id: null,
+        players: [
+          { name: 'Host', score: 0, lifelineUsed: false, doubleUsed: false },
+          { name: '???', score: 0, lifelineUsed: false, doubleUsed: false },
+        ],
+      });
+
+      supabaseChain.maybeSingle.mockResolvedValue({
+        data: waitingGame,
+        error: null,
+      });
+
+      // CAS update finds guest_id is already filled → returns no row
+      supabaseChain.single.mockResolvedValue({ data: null, error: null });
+
+      await expect(
+        service.joinByCode('user-guest', { inviteCode: 'ABC123' }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('returns public view for the guest on successful join', async () => {
+      const waitingGame = makeGameRow({
+        status: 'waiting',
+        host_id: 'user-host',
+        guest_id: null,
+        players: [
+          { name: 'Host', score: 0, lifelineUsed: false, doubleUsed: false },
+          { name: '???', score: 0, lifelineUsed: false, doubleUsed: false },
+        ],
+      });
+
+      const joinedGame = makeGameRow({
+        status: 'waiting',
+        host_id: 'user-host',
+        guest_id: 'user-guest',
+        players: [
+          { name: 'Host', score: 0, lifelineUsed: false, doubleUsed: false },
+          { name: 'TestUser', score: 0, lifelineUsed: false, doubleUsed: false },
+        ],
+      });
+
+      // Lookup resolves via maybeSingle; CAS update resolves via single
+      supabaseChain.maybeSingle.mockResolvedValue({
+        data: waitingGame,
+        error: null,
+      });
+      supabaseChain.single.mockResolvedValue({ data: joinedGame, error: null });
+
+      const view = await service.joinByCode('user-guest', {
+        inviteCode: 'ABC123',
+      });
+
+      expect(view.myRole).toBe('guest');
+      expect(view.myPlayerIndex).toBe(1);
+      expect(view.players[1].name).toBe('TestUser');
     });
   });
 

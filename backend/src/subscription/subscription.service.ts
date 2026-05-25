@@ -120,11 +120,19 @@ export class SubscriptionService {
       }
 
       case 'DID_RENEW': {
-        // Subscription renewed — extend expiry
+        // Subscription renewed — extend expiry.
+        // expiresDate is required for DID_RENEW: granting Pro with a null
+        // proExpiresAt would give the user indefinite access until another
+        // notification fires. Reject malformed renewals that omit it.
         const expiresDate = transactionInfo.expiresDate as number | undefined;
-        const expiresAt = expiresDate
-          ? new Date(expiresDate).toISOString()
-          : null;
+        if (!expiresDate) {
+          this.iapStatsService.incrementNotification('apple_rejected');
+          this.logger.warn(
+            `Apple DID_RENEW missing expiresDate for user=${userId} — rejecting to avoid indefinite Pro grant`,
+          );
+          return;
+        }
+        const expiresAt = new Date(expiresDate).toISOString();
 
         await this.supabaseService.setProStatus(userId, {
           isPro: true,

@@ -63,29 +63,25 @@ function makeSupabaseService(questionRow: object | null = makeQuestion()) {
     .fn()
     .mockResolvedValue({ data: questionRow, error: null });
   return {
-    getMayhemStats: jest
-      .fn()
-      .mockResolvedValue({
-        current_elo: 1200,
-        games_played: 5,
-        max_elo: 1300,
-        best_session_score: 7,
-      }),
+    getMayhemStats: jest.fn().mockResolvedValue({
+      current_elo: 1200,
+      games_played: 5,
+      max_elo: 1300,
+      best_session_score: 7,
+    }),
     upsertMayhemStats: jest.fn().mockResolvedValue(undefined),
     incrementQuestionStats: jest.fn().mockResolvedValue(undefined),
     updateDailyStreak: jest.fn().mockResolvedValue({ current_daily_streak: 2 }),
     addModePlayed: jest.fn().mockResolvedValue(['mayhem', 'solo']),
-    getMayhemLeaderboard: jest
-      .fn()
-      .mockResolvedValue([
-        {
-          user_id: 'u1',
-          username: 'Alice',
-          current_elo: 1500,
-          max_elo: 1600,
-          games_played: 10,
-        },
-      ]),
+    getMayhemLeaderboard: jest.fn().mockResolvedValue([
+      {
+        user_id: 'u1',
+        username: 'Alice',
+        current_elo: 1500,
+        max_elo: 1600,
+        games_played: 10,
+      },
+    ]),
     getMayhemRank: jest.fn().mockResolvedValue(1),
     getProfile: jest.fn().mockResolvedValue({ username: 'Alice' }),
     client: {
@@ -117,14 +113,12 @@ function makeAchievementsService() {
 
 function makeXpService() {
   return {
-    awardForAnswer: jest
-      .fn()
-      .mockResolvedValue({
-        xp_gained: 10,
-        total_xp: 200,
-        level: 3,
-        leveled_up: false,
-      }),
+    awardForAnswer: jest.fn().mockResolvedValue({
+      xp_gained: 10,
+      total_xp: 200,
+      level: 3,
+      leveled_up: false,
+    }),
     awardStreakBonus: jest.fn().mockResolvedValue(null),
   };
 }
@@ -387,5 +381,41 @@ describe('MayhemSessionService — leaderboard', () => {
       current_elo: expect.any(Number),
       rank: expect.any(Number),
     });
+  });
+});
+
+// Step 18 addition: streak bonus failure warn (line 136 in source)
+
+describe('MayhemSessionService — submitAnswer (streak bonus failure)', () => {
+  it('logs warn when awardStreakBonus rejects on a correct answer (fire-and-forget)', async () => {
+    const xpService = {
+      awardForAnswer: jest
+        .fn()
+        .mockResolvedValue({
+          xp_gained: 10,
+          total_xp: 200,
+          level: 3,
+          leveled_up: false,
+        }),
+      awardStreakBonus: jest
+        .fn()
+        .mockRejectedValue(new Error('streak service down')),
+    };
+    const store = makeSessionStore(makeSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { xp: xpService });
+    const service = module.get<MayhemSessionService>(MayhemSessionService);
+    const loggerWarn = jest
+      .spyOn((service as any).logger, 'warn')
+      .mockImplementation(() => {});
+
+    // Correct answer triggers consecutiveCorrect++ and awardStreakBonus
+    await service.submitAnswer('sess-1', 'user-1', 'q1', 'Brazil');
+
+    // Allow fire-and-forget to settle
+    await new Promise((r) => setImmediate(r));
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('[mayhem] streak bonus failed'),
+    );
   });
 });

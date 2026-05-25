@@ -470,3 +470,113 @@ describe('SoloService — endSession', () => {
     );
   });
 });
+
+// --- Edge cases: forfeit, disconnect, double-submit (Step 8 audit) ---
+
+describe('SoloService forfeit endSession mid-game', () => {
+  it('returns summary with partial answers and returns drawn questions to pool', async () => {
+    const drawnQuestionIds = ['q-1', 'q-2', 'q-3'];
+    const questionPool = { returnUnansweredToPool: jest.fn().mockResolvedValue(1) };
+    const store = makeSessionStore(
+      makeSession({
+        questionsAnswered: 2,
+        correctAnswers: 1,
+        userElo: 1000,
+        currentElo: 1012,
+        drawnQuestionIds,
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { questionPool });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.endSession('sess-1', 'user-1');
+
+    expect(result).toMatchObject({
+      questions_answered: 2,
+      correct_answers: 1,
+      elo_start: 1000,
+      elo_end: 1012,
+      elo_delta: 12,
+    });
+
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith(drawnQuestionIds);
+  });
+
+  it('increments games_played even when session had zero answered questions', async () => {
+    const supabase = makeSupabaseService();
+    const store = makeSessionStore(makeSession({ questionsAnswered: 0, correctAnswers: 0 }));
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await service.endSession('sess-1', 'user-1');
+
+    expect(supabase.incrementGamesPlayed).toHaveBeenCalledWith('user-1', 0, 0);
+  });
+});
+// ─── disconnect mid-game (Step 8 audit) ──────────────────────────────────────
+
+describe('SoloService — disconnect mid-game (session expiry)', () => {
+  it('submitAnswer throws NotFoundException when session has expired (TTL elapsed)', async () => {
+    // Simulates Redis TTL eviction after a connection drop
+    const store = makeSessionStore(null);
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(
+      service.submitAnswer('expired-sess', 'user-1', 'Argentina'),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('getNextQuestion throws NotFoundException when session has expired (TTL elapsed)', async () => {
+    const store = makeSessionStore(null);
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(
+      service.getNextQuestion('expired-sess', 'user-1'),
+    ).rejects.toThrow(NotFoundException);
+  });
+});
+
+// ─── double-submit (Step 8 audit) ────────────────────────────────────────────
+
+describe('SoloService — double-submit (same answer submitted twice)', () => {
+  it('second submit throws BadRequestException; commitSoloAnswer called exactly once (no double-score)', async () => {
+    // After the first submit the service nulls currentQuestion in the stored
+    // session. The store mock returns the pre-answer state on the first get()
+    // and the post-answer state (null question) on the second get().
+    const supabase = makeSupabaseService();
+
+    const sessionWithQuestion = makeSession({
+      currentQuestion: makeQuestion(),
+      servedAt: new Date(Date.now() - 5000),
+    });
+    const sessionAfterAnswer = makeSession({ currentQuestion: null });
+
+    const store = {
+      get: jest.fn()
+        .mockResolvedValueOnce(sessionWithQuestion)
+        .mockResolvedValueOnce(sessionAfterAnswer),
+      set: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+    };
+
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    // First submit succeeds
+    const firstResult = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+    expect(firstResult.rejected_too_fast).toBeUndefined();
+
+    // Second submit is rejected — question slot has been cleared
+    await expect(
+      service.submitAnswer('sess-1', 'user-1', 'Argentina'),
+    ).rejects.toThrow(BadRequestException);
+
+    // DB commit happened exactly once — answer was not double-scored
+    expect(supabase.commitSoloAnswer).toHaveBeenCalledTimes(1);
+  });
+});

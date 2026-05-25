@@ -121,4 +121,25 @@ describe('AuthService', () => {
       await expect(rejection).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
+
+  describe('validateToken — Supabase outage (upstream throws)', () => {
+    it('fails closed when Supabase client throws — rejects with UnauthorizedException, not raw Error', async () => {
+      // Arrange — simulate network outage / timeout: getUser rejects entirely
+      // (distinct from returning {data:{user:null}, error:{...}} — that is an
+      // application-level failure; this is a transport/infra-level thrown error).
+      const getUser = jest
+        .fn()
+        .mockRejectedValue(new Error('Network timeout: ECONNRESET'));
+      const service = buildService(getUser);
+
+      // Act & Assert
+      // IMPORTANT: current auth.service.ts has NO try/catch around getUser().
+      // If this test fails with 'Error: Network timeout: ECONNRESET' instead of
+      // UnauthorizedException, that is a real bug — the service leaks a 500
+      // instead of failing closed with a 401.
+      await expect(service.validateToken('any-jwt')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+  });
 });

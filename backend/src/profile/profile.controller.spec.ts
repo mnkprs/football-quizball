@@ -67,7 +67,7 @@ describe('ProfileController — AuthGuard enforcement', () => {
     return (
       (Reflect.getMetadata(
         GUARDS_METADATA,
-        (ProfileController.prototype as Record<string, unknown>)[
+        (ProfileController.prototype as unknown as Record<string, unknown>)[
           method
         ] as object,
       ) as unknown[]) ?? []
@@ -368,6 +368,67 @@ describe('ProfileController — setOnboardingComplete', () => {
     expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
       'user-uuid-1',
       { username: 'messi10', country_code: 'GR', bio: null },
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Concurrent username claim — race condition
+// ---------------------------------------------------------------------------
+
+describe('ProfileController — setUsername (concurrent claim race)', () => {
+  it('exactly one of two concurrent claims for the same username wins; the loser throws ConflictException', async () => {
+    // Simulate DB uniqueness enforcement: the first call succeeds, the
+    // second (concurrent loser) gets a 23505 violation.
+    let callCount = 0;
+    const updateUsername = jest.fn().mockImplementation(() => {
+      callCount += 1;
+      if (callCount === 1) return Promise.resolve(undefined);
+      return Promise.reject({ code: '23505' });
+    });
+
+    const { controller } = await buildController({ updateUsername });
+
+    const results = await Promise.allSettled([
+      controller.setUsername({ username: 'alice' }, buildReq('user-A')),
+      controller.setUsername({ username: 'alice' }, buildReq('user-B')),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+
+    const loser = rejected[0] as PromiseRejectedResult;
+    expect(loser.reason).toBeInstanceOf(ConflictException);
+    // The loser must receive a domain error (ConflictException),
+    // not the raw postgres code object.
+    expect((loser.reason as ConflictException).message).toBeDefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Country-update authorization — authenticated user id is always used
+// ---------------------------------------------------------------------------
+
+describe('ProfileController — setCountry (authorization)', () => {
+  it('ignores any user_id field in the body and always updates the authenticated user', async () => {
+    // If a caller tried to smuggle a target user_id through the body,
+    // the controller must still call updateCountryCode with req.user.id only.
+    const { controller, mockSupabase } = await buildController();
+
+    // Cast to any to simulate a client sending an extra body field.
+    await controller.setCountry(
+      { country_code: 'DE', user_id: 'user-B-attacker' } as any,
+      buildReq('user-A'),
+    );
+
+    expect(mockSupabase.updateCountryCode).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.updateCountryCode).toHaveBeenCalledWith('user-A', 'DE');
+    expect(mockSupabase.updateCountryCode).not.toHaveBeenCalledWith(
+      'user-B-attacker',
+      expect.anything(),
     );
   });
 });

@@ -426,6 +426,35 @@ describe('PushService — token management', () => {
     );
   });
 
+  it('re-register of same token uses onConflict to avoid duplicate row', async () => {
+    // Arrange — simulate a device re-registering its already-stored token
+    // (same device logs out and back in, or app restarts and calls registerToken again).
+    // The implementation uses .upsert({ onConflict: 'token' }) which treats the token
+    // column as the unique key and updates the existing row rather than inserting a new one.
+    const chain = buildChain();
+    chain.upsert
+      .mockResolvedValueOnce({ error: null }) // first registration
+      .mockResolvedValueOnce({ error: null }); // second registration (re-register)
+    const svc = makeService(chain);
+
+    // Act — register the same token twice (re-register scenario)
+    await svc.registerToken('user-1', 'fcm-token', 'ios');
+    await svc.registerToken('user-1', 'fcm-token', 'ios');
+
+    // Assert — upsert called twice, both times with onConflict: 'token' to prevent duplicates
+    expect(chain.upsert).toHaveBeenCalledTimes(2);
+    expect(chain.upsert).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ user_id: 'user-1', token: 'fcm-token' }),
+      expect.objectContaining({ onConflict: 'token' }),
+    );
+    expect(chain.upsert).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ user_id: 'user-1', token: 'fcm-token' }),
+      expect.objectContaining({ onConflict: 'token' }),
+    );
+  });
+
   it('throws when registerToken DB call fails', async () => {
     const chain = buildChain();
     chain.upsert.mockResolvedValueOnce({ error: { message: 'constraint' } });

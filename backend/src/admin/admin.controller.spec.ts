@@ -8,11 +8,31 @@
  * AdminApiKeyGuard is tested at the HTTP level via the guard's own unit logic
  * (last two tests below). For the integration-level guard enforcement test we
  * spy on the guard's canActivate method.
+ *
+ * Guard-enforcement tests (bottom of file):
+ *   - Metadata-reflection: every method on AdminController.prototype must carry
+ *     AdminApiKeyGuard. Removing the decorator from any one route fails the test.
+ *   - Integration 401: hitting any admin route without the API key header returns 401.
  */
 
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import request from 'supertest';
 import { AdminController } from './admin.controller';
 import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
+import { QuestionPoolService } from '../questions/question-pool.service';
+import { AdminScriptsService } from './admin-scripts.service';
+import { MigratePoolDifficultyService } from '../questions/migrate-pool-difficulty.service';
+import { ThresholdConfigService } from '../questions/threshold-config.service';
+import { BotMatchmakerService } from '../bot/bot-matchmaker.service';
+import { BotOnlineGameRunner } from '../bot/bot-online-game-runner.service';
+import { AdminStatsService } from './admin-stats.service';
+import { ErrorLogService } from './error-log.service';
+import { SupabaseService } from '../supabase/supabase.service';
+import { AdminUserService } from './admin-user.service';
+import { PushService } from '../push/push.service';
+import { IapStatsService } from '../subscription/iap-stats.service';
 import type { PushStatsSnapshot } from '../push/push.service';
 import type { IapStatsSnapshot } from '../subscription/iap-stats.service';
 
@@ -233,5 +253,111 @@ describe('AdminApiKeyGuard', () => {
     expect(() => guard.canActivate(buildMockContext('any-value'))).toThrow(
       UnauthorizedException,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AdminApiKeyGuard enforcement — metadata reflection
+//
+// NestJS writes @UseGuards() targets to the decorated method function under
+// the '__guards__' metadata key (1-arg Reflect.getMetadata on the function).
+// This block enumerates EVERY method on AdminController.prototype at runtime
+// and asserts each one carries AdminApiKeyGuard.
+//
+// If any route is added without the decorator this test fails automatically —
+// no manual list maintenance required.
+// ---------------------------------------------------------------------------
+
+describe('AdminApiKeyGuard enforcement — metadata reflection', () => {
+  const GUARDS_METADATA = '__guards__';
+
+  // Enumerate all route handler methods: every own key on the prototype that
+  // is a function (excluding the constructor).
+  const methods = Reflect.ownKeys(AdminController.prototype).filter(
+    (k): k is string =>
+      k !== 'constructor' &&
+      typeof (AdminController.prototype as Record<PropertyKey, unknown>)[k] ===
+        'function',
+  );
+
+  it('enumerates at least 32 methods on AdminController.prototype', () => {
+    // Sanity guard: if the controller is somehow empty something is very wrong.
+    expect(methods.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it.each(methods)(
+    'method "%s" carries @UseGuards(AdminApiKeyGuard)',
+    (methodName) => {
+      const fn = (
+        AdminController.prototype as unknown as Record<PropertyKey, unknown>
+      )[methodName] as object;
+      const guards: unknown[] =
+        (Reflect.getMetadata(GUARDS_METADATA, fn) as unknown[]) ?? [];
+
+      expect(guards).toContain(AdminApiKeyGuard);
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Integration 401 — no API key header → guard rejects at HTTP layer
+//
+// Spins up a minimal NestJS application with all 12 AdminController deps
+// stubbed as empty objects. The guard fires before any handler, so stubs are
+// never invoked. Asserts that a request without x-admin-key returns 401.
+// ---------------------------------------------------------------------------
+
+describe('AdminController — integration: missing API key → 401', () => {
+  let app: INestApplication;
+  const ORIG_KEY = process.env.ADMIN_API_KEY;
+
+  beforeAll(async () => {
+    process.env.ADMIN_API_KEY = 'integration-test-secret';
+
+    const module = await Test.createTestingModule({
+      controllers: [AdminController],
+      providers: [
+        { provide: QuestionPoolService, useValue: {} },
+        { provide: AdminScriptsService, useValue: {} },
+        { provide: MigratePoolDifficultyService, useValue: {} },
+        { provide: ThresholdConfigService, useValue: {} },
+        { provide: BotMatchmakerService, useValue: {} },
+        { provide: BotOnlineGameRunner, useValue: {} },
+        { provide: AdminStatsService, useValue: {} },
+        { provide: ErrorLogService, useValue: {} },
+        { provide: SupabaseService, useValue: {} },
+        { provide: AdminUserService, useValue: {} },
+        { provide: PushService, useValue: {} },
+        { provide: IapStatsService, useValue: {} },
+      ],
+    }).compile();
+
+    app = module.createNestApplication();
+    await app.init();
+  });
+
+  afterAll(async () => {
+    process.env.ADMIN_API_KEY = ORIG_KEY;
+    await app.close();
+  });
+
+  it('GET /api/admin/system-info without x-admin-key returns 401', async () => {
+    await request(app.getHttpServer())
+      .get('/api/admin/system-info')
+      .expect(401);
+  });
+
+  it('GET /api/admin/system-info with wrong x-admin-key returns 401', async () => {
+    await request(app.getHttpServer())
+      .get('/api/admin/system-info')
+      .set('x-admin-key', 'wrong-key')
+      .expect(401);
+  });
+
+  it('GET /api/admin/system-info with correct x-admin-key is NOT blocked by the guard (200)', async () => {
+    await request(app.getHttpServer())
+      .get('/api/admin/system-info')
+      .set('x-admin-key', 'integration-test-secret')
+      .expect(200);
   });
 });

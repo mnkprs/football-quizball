@@ -6,7 +6,13 @@ export class AuthService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   async validateToken(token: string): Promise<{ id: string; email: string }> {
-    const { data, error } = await this.supabaseService.client.auth.getUser(token);
+    let result: Awaited<ReturnType<typeof this.supabaseService.client.auth.getUser>>;
+    try {
+      result = await this.supabaseService.client.auth.getUser(token);
+    } catch {
+      throw new UnauthorizedException('Authentication service unavailable');
+    }
+    const { data, error } = result;
     if (error || !data.user) throw new UnauthorizedException('Invalid or expired token');
     return { id: data.user.id, email: data.user.email ?? '' };
   }
