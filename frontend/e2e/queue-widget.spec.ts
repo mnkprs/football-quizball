@@ -26,6 +26,11 @@ async function openWithDebug(page: Page): Promise<void> {
 }
 
 test.describe('so-queue-widget — visual contract (driven via __queueDebug)', () => {
+  // CI builds with `--configuration production`, which tree-shakes the
+  // `window.__queueDebug` driver these tests depend on. Run them locally
+  // against `npm run start` (dev build) instead. Tracked in #265.
+  test.skip(!!process.env.CI, 'Requires dev build with __queueDebug API — see #265');
+
   test('searching state: glass background + pulse dot + elapsed counter + Leave button', async ({ page }) => {
     await openWithDebug(page);
 
