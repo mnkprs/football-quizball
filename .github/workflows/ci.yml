@@ -117,7 +117,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        # `--with-deps` (no browser arg) installs all configured browsers.
+        # Required because playwright.config.ts uses devices['iPhone 14'],
+        # which resolves to webkit — not just chromium.
+        run: npx playwright install --with-deps
       - name: Build Angular app
         run: npm run build -- --configuration production
       - name: Serve built app and run Playwright tests
