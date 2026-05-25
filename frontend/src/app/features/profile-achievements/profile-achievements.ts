@@ -64,7 +64,7 @@ export class ProfileAchievementsComponent implements OnInit {
     const userId = this.route.snapshot.paramMap.get('userId') ?? this.auth.user()?.id ?? null;
     if (!userId) { this.loading.set(false); return; }
     try {
-      const data = await firstValueFrom(this.api.getForUser(userId));
+      const data = await firstValueFrom(this.api.getForMe());
       this.achievements.set(data);
     } catch {
       this.achievements.set([]);

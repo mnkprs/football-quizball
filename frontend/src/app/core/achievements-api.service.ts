@@ -18,7 +18,7 @@ export class AchievementsApiService {
   private http = inject(HttpClient);
   private base = `${environment.apiUrl}/api/achievements`;
 
-  getForUser(userId: string) {
-    return this.http.get<Achievement[]>(`${this.base}/${userId}`);
+  getForMe() {
+    return this.http.get<Achievement[]>(`${this.base}/me`);
   }
 }
