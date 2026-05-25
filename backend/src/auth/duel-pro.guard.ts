@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
@@ -10,6 +10,8 @@ import { SupabaseService } from '../supabase/supabase.service';
  */
 @Injectable()
 export class DuelProGuard implements CanActivate {
+  private readonly logger = new Logger(DuelProGuard.name);
+
   constructor(
     private readonly authService: AuthService,
     private readonly supabaseService: SupabaseService,
@@ -27,7 +29,14 @@ export class DuelProGuard implements CanActivate {
       request.user = await this.authService.validateToken(authHeader.slice(7));
     }
 
-    const status = await this.supabaseService.getProStatus(request.user.id);
+    let status: Awaited<ReturnType<SupabaseService['getProStatus']>>;
+    try {
+      status = await this.supabaseService.getProStatus(request.user.id);
+    } catch (err) {
+      const e = err as Error;
+      this.logger.warn(`getProStatus() failed: ${e.message}`, e.stack);
+      throw new HttpException('Entitlement unavailable', HttpStatus.FORBIDDEN);
+    }
     const isPro = status?.is_pro ?? false;
 
     // Pro users get unlimited duels and bypass the cooldown.
@@ -36,7 +45,15 @@ export class DuelProGuard implements CanActivate {
       return true;
     }
 
-    const { remaining, blockedUntil } = await this.supabaseService.checkDuelQuota(request.user.id);
+    let remaining: number;
+    let blockedUntil: string | null;
+    try {
+      ({ remaining, blockedUntil } = await this.supabaseService.checkDuelQuota(request.user.id));
+    } catch (err) {
+      const e = err as Error;
+      this.logger.warn(`checkDuelQuota() failed: ${e.message}`, e.stack);
+      throw new HttpException('Entitlement unavailable', HttpStatus.FORBIDDEN);
+    }
 
     // Cooldown takes precedence — surface its retry_after so the frontend
     // countdown rehydrates against the same wall-clock the server used.

@@ -122,13 +122,10 @@ describe('NotificationsController — getNotifications', () => {
     expect(notifService.getForUser).toHaveBeenCalledWith('user-abc', 100, 0);
   });
 
-  it.skip('clamps limit to min 1', async () => {
-    // FIXME(tdd-wave3): limit='0' produces 50 (not 1) because the controller
-    // uses `parseInt(limit) || 50` — falsy-zero triggers the default instead
-    // of the min-clamp. Actual behavior: limit=0 → 50 (behaves as "missing").
-    // The `|| 50` guard was intended to handle NaN but also swallows 0.
-    // Bug: zero is a valid sentinel for "no results" in some pagination APIs.
-    // Locked as-is; fix would change the || to a NaN-only check.
+  it('clamps limit=0 to min 1 (treats 0 as valid input, not falsy)', async () => {
+    // Bug #229 fix: parseInt('0') || 50 used to swallow 0 as falsy and return
+    // 50. The corrected logic uses Number.isFinite so 0 is recognized as a
+    // valid parsed value and clamped to the min boundary (1).
     const { controller, notifService } = await buildController();
     notifService.getForUser.mockResolvedValue([]);
 
@@ -137,12 +134,29 @@ describe('NotificationsController — getNotifications', () => {
     expect(notifService.getForUser).toHaveBeenCalledWith('user-abc', 1, 0);
   });
 
-  it('limit=0 falls back to default 50 (falsy-zero quirk — see FIXME above)', async () => {
-    // Characterization of current behavior: parseInt('0') || 50 → 50
+  it('clamps negative limit to min 1', async () => {
     const { controller, notifService } = await buildController();
     notifService.getForUser.mockResolvedValue([]);
 
-    await controller.getNotifications(makeReq(), '0');
+    await controller.getNotifications(makeReq(), '-5');
+
+    expect(notifService.getForUser).toHaveBeenCalledWith('user-abc', 1, 0);
+  });
+
+  it('clamps limit=200 to max 100', async () => {
+    const { controller, notifService } = await buildController();
+    notifService.getForUser.mockResolvedValue([]);
+
+    await controller.getNotifications(makeReq(), '200');
+
+    expect(notifService.getForUser).toHaveBeenCalledWith('user-abc', 100, 0);
+  });
+
+  it('falls back to default limit=50 when limit is non-numeric (NaN)', async () => {
+    const { controller, notifService } = await buildController();
+    notifService.getForUser.mockResolvedValue([]);
+
+    await controller.getNotifications(makeReq(), 'abc');
 
     expect(notifService.getForUser).toHaveBeenCalledWith('user-abc', 50, 0);
   });

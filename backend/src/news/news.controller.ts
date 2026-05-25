@@ -2,6 +2,8 @@ import { Controller, Post, Get, Body, NotFoundException, Req, UseGuards } from '
 import { NewsService } from './news.service';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
+import { AdminApiKeyGuard } from '../common/guards/admin-api-key.guard';
+import { CheckNewsAnswerDto } from './dto/check-news-answer.dto';
 
 @Controller('api/news')
 export class NewsController {
@@ -13,7 +15,7 @@ export class NewsController {
   /**
    * Manually trigger news ingestion. Admin only.
    */
-  @UseGuards(AuthGuard)
+  @UseGuards(AdminApiKeyGuard)
   @Post('ingest')
   async ingest() {
     const result = await this.newsService.ingestNews();
@@ -23,7 +25,7 @@ export class NewsController {
   /**
    * Manually expire old NEWS questions. Admin only.
    */
-  @UseGuards(AuthGuard)
+  @UseGuards(AdminApiKeyGuard)
   @Post('expire')
   async expire() {
     const deleted = await this.newsService.expireOldNews();
@@ -65,7 +67,7 @@ export class NewsController {
   @Post('mode/answer')
   async checkAnswer(
     @Req() req: { user: { id: string } },
-    @Body() body: { questionId: string; answer: string },
+    @Body() body: CheckNewsAnswerDto,
   ) {
     const result = await this.newsService.checkNewsAnswer(req.user.id, body.questionId, body.answer);
     if (!result) throw new NotFoundException('Question not found, expired, or already answered');

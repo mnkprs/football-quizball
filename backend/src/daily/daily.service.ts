@@ -320,7 +320,15 @@ export class DailyService implements OnModuleInit {
       .eq('question_date', dateStr)
       .maybeSingle();
 
-    if (error || !data?.questions) {
+    if (error) {
+      this.logger.warn(
+        `[fetchForDate] DB error for date=${dateStr}: ${error.message}`,
+        error.code ?? error,
+      );
+      return [];
+    }
+
+    if (!data?.questions) {
       return [];
     }
 

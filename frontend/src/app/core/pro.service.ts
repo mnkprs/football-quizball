@@ -55,6 +55,13 @@ export class ProService {
    *  switches (sign-out → sign-in as different user) and clear stale state
    *  so the previous user's Pro signals don't bleed across. */
   private loadedForUserId: string | null = null;
+  /** Wall-clock timestamp (ms) of the last successful status load. Used to
+   *  enforce a client-side TTL on web builds so subscription cancellations
+   *  or upgrades reflect within TTL_MS instead of requiring re-login. */
+  private loadedAt: number | null = null;
+  /** Client-side TTL for cached Pro status on web builds (5 minutes).
+   *  Native builds rely on bindForegroundRefresh() instead. */
+  private static readonly TTL_MS = 5 * 60 * 1000;
 
   constructor() {
     effect(() => {
@@ -81,11 +88,33 @@ export class ProService {
     this.duelQuota.reset();
     this.inflight = null;
     this.loadedForUserId = null;
+    this.loadedAt = null;
   }
 
   async ensureLoaded(): Promise<void> {
     if (this.inflight) return this.inflight;
+    if (this.isWebTtlExpired()) return this.refreshStatus();
+    // Already loaded once and still within TTL — serve from cache, do not
+    // re-fetch. This is the web-build entitlement freshness guarantee:
+    // cancellations/upgrades reflect within TTL_MS without a new HTTP hit
+    // on every ensureLoaded() call.
+    if (this.loadedAt !== null) return;
     return this.loadStatus();
+  }
+
+  /**
+   * Web-only TTL check. Returns true when:
+   *   - we are on a web (non-native) build,
+   *   - a successful load has already occurred (loadedAt is set), AND
+   *   - more than TTL_MS has elapsed since that load.
+   *
+   * Native builds always return false because bindForegroundRefresh()
+   * already covers the cancellation/upgrade-mid-session case.
+   */
+  private isWebTtlExpired(): boolean {
+    if (Capacitor.isNativePlatform()) return false;
+    if (this.loadedAt === null) return false;
+    return Date.now() - this.loadedAt > ProService.TTL_MS;
   }
 
   async loadStatus(): Promise<void> {
@@ -130,6 +159,7 @@ export class ProService {
       this.purchaseType.set(status.purchase_type ?? null);
       this.subscriptionExpiresAt.set(status.subscription_expires_at ?? null);
       this.duelQuota.applyStatus(status);
+      this.loadedAt = Date.now();
     } catch {
       // Non-fatal: defaults stay. Foreground refresh will retry on next
       // app activation, which covers transient network blips.

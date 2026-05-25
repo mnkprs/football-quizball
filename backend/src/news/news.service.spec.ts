@@ -288,16 +288,52 @@ describe('NewsService — ingestNews (active round exists)', () => {
   });
 });
 
-// FIXME(tdd-wave3): concurrency guard test requires `isIngesting` to be set
-// before the async DB call for `getActiveRound` returns. In the current source,
-// `isIngesting` is set AFTER the active-round check, so a non-resolving fetcher
-// mock cannot keep it true long enough for a synchronous second call. The guard
-// IS exercised by the existing mayhem.service.spec.ts pattern (where pool count
-// is checked before isIngesting). Skipping here to avoid flaky timing dependency.
-describe.skip('NewsService — ingestNews (concurrency guard)', () => {
-  it('returns { added:0, skipped:0, roundId:null } when already ingesting', async () => {
-    // isIngesting guard is set inside the try-block after activeRound check —
-    // requires injectable delay or restructuring to test in isolation
+describe('NewsService — ingestNews (concurrency guard)', () => {
+  it('second concurrent call returns early while first is still in flight', async () => {
+    // Hold getActiveRound() unresolved so the first ingestNews() parks past
+    // the isIngesting=true assignment but before completing. The second call
+    // must observe isIngesting === true and bail out immediately.
+    const client = makeSupabaseClient();
+    let resolveActiveRound: (value: {
+      data: object | null;
+      error: object | null;
+    }) => void = () => {};
+    const pendingActiveRound = new Promise<{
+      data: object | null;
+      error: object | null;
+    }>((resolve) => {
+      resolveActiveRound = resolve;
+    });
+    // Override the news_rounds.maybeSingle to return our controllable promise
+    const newsRoundsChain = (client.from as jest.Mock)('news_rounds') as {
+      maybeSingle: jest.Mock;
+    };
+    newsRoundsChain.maybeSingle.mockReturnValueOnce(pendingActiveRound);
+
+    const fetcher = makeNewsFetcher();
+    const generator = makeNewsGenerator();
+    const module = await buildModule(client, fetcher, generator);
+    const service = module.get<NewsService>(NewsService);
+
+    const loggerWarn = jest
+      .spyOn((service as unknown as { logger: { warn: jest.Mock } }).logger, 'warn')
+      .mockImplementation(() => {});
+
+    // Fire the first call — it will park awaiting getActiveRound
+    const firstCall = service.ingestNews();
+    // Yield so the first call advances to the awaited getActiveRound
+    await Promise.resolve();
+
+    // Now the second call should hit the isIngesting guard and return early
+    const secondResult = await service.ingestNews();
+    expect(secondResult).toEqual({ added: 0, skipped: 0, roundId: null });
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('Already ingesting'),
+    );
+
+    // Resolve the first call by having an active round exist (early return path)
+    resolveActiveRound({ data: makeActiveRound(), error: null });
+    await firstCall;
   });
 });
 
