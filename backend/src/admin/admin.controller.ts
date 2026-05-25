@@ -13,7 +13,10 @@ import {
   Header,
   Body,
   NotFoundException,
+  Req,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Request } from 'express';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { AdminScriptsService } from './admin-scripts.service';
 import { MigratePoolDifficultyService } from '../questions/migrate-pool-difficulty.service';
@@ -41,6 +44,7 @@ import {
   GenerationVersionQueryDto,
   DeleteByVersionQueryDto,
 } from './dto/generation-version-query.dto';
+import { AdminTestPushDto } from '../push/dto/admin-test-push.dto';
 
 @Controller('api/admin')
 export class AdminController {
@@ -580,6 +584,58 @@ export class AdminController {
   @UseGuards(AdminApiKeyGuard)
   getPushStats() {
     return this.pushService.getStats();
+  }
+
+  /**
+   * Trigger a real FCM push to a specified user's devices.
+   * Intended for TestFlight smoke-testing — confirms APNs delivery end-to-end
+   * without needing a second test account to queue a duel.
+   *
+   * Gated by AdminApiKeyGuard (x-admin-key header) and rate-limited to
+   * 10 requests per 60 s to mitigate spam if the key is ever leaked.
+   * Every invocation is logged at WARN level: caller IP, userId, title.
+   *
+   * Returns { tokensFound, successCount, failureCount } so the caller knows
+   * whether any tokens were registered and whether FCM accepted them.
+   * tokensFound: 0 means the user never registered a device — re-check that
+   * the app completed requestPermissions before trying again.
+   *
+   * Example:
+   *   POST /api/admin/push-test
+   *   x-admin-key: <ADMIN_API_KEY>
+   *   { "userId": "<uuid>", "title": "Smoke", "body": "hello", "route": "/profile" }
+   */
+  @Post('push-test')
+  @UseGuards(AdminApiKeyGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  async testPush(
+    @Body() dto: AdminTestPushDto,
+    @Req() req: Request,
+  ): Promise<{ tokensFound: number; successCount: number; failureCount: number }> {
+    this.logger.warn(
+      `[admin/push-test] caller=${req.ip} userId=${dto.userId} title="${dto.title}"`,
+    );
+
+    const tokens = await this.pushService.getTokensForUser(dto.userId);
+    if (tokens.length === 0) {
+      return { tokensFound: 0, successCount: 0, failureCount: 0 };
+    }
+
+    const before = this.pushService.getStats();
+    await this.pushService.sendPush(dto.userId, {
+      title: dto.title,
+      body: dto.body,
+      route: dto.route,
+      metadata: { source: 'admin-test-push' },
+    });
+    const after = this.pushService.getStats();
+
+    return {
+      tokensFound: tokens.length,
+      successCount: after.success - before.success,
+      failureCount: after.failure - before.failure,
+    };
   }
 
   // ── IAP Observability (Phase 5) ───────────────────────────────────────────────

@@ -273,6 +273,18 @@ break test builds before testers ever notice them.
 
 ---
 
+## 6.5 Smoke push delivery on the new build
+
+Once Step 6 confirms the build launches and sign-in works:
+
+1. Find your `user_id` in Supabase → Auth → Users (filter by the email you signed in with).
+2. Run the admin push-test curl from `docs/runbooks/launch-checklist.md` § Smoke push via admin endpoint.
+3. Confirm the push arrives on the device within 30s and the Railway log line shows `successCount: N, failureCount: 0`.
+
+If push fails on this step, do NOT promote the build to External Testing — fix and ship a new test build instead.
+
+---
+
 ## 7. Common failure modes
 
 | Symptom | Likely cause | Fix |
