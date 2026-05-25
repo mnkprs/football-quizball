@@ -72,11 +72,9 @@ export class DailyService implements OnModuleInit {
     this.logger.debug(
       `[getTodaysQuestions] No questions for ${today}, generating...`,
     );
+    const { day, month } = this.getTodayUtcParts();
     const { headline, questions: generated } =
-      await this.todayGenerator.generateForDate(
-        new Date().getDate(),
-        new Date().getMonth() + 1,
-      );
+      await this.todayGenerator.generateForDate(day, month);
 
     if (generated.length === 0) {
       return [];
@@ -112,11 +110,9 @@ export class DailyService implements OnModuleInit {
     }
 
     this.logger.debug(`[pregenerateToday] generating for ${today}`);
+    const { day, month } = this.getTodayUtcParts();
     const { headline, questions: generated } =
-      await this.todayGenerator.generateForDate(
-        new Date().getDate(),
-        new Date().getMonth() + 1,
-      );
+      await this.todayGenerator.generateForDate(day, month);
 
     if (generated.length > 0) {
       await this.saveForDate(today, generated, headline);
@@ -285,9 +281,35 @@ export class DailyService implements OnModuleInit {
     return streak;
   }
 
+  /**
+   * Returns today's date as a YYYY-MM-DD string in UTC. This is the canonical
+   * key used for daily_questions rows.
+   *
+   * UTC-everywhere: the generator's day/month args (see getTodayUtcParts) must
+   * be derived from the SAME UTC date so that the DB lookup key and the
+   * generator's "events on this date in history" prompt always agree. Mixing
+   * UTC (toISOString) with local time (getDate/getMonth) caused the timezone
+   * bug tracked in docs/testing/post-245-followup-plan.md (P1 #2):
+   * east-of-UTC users got yesterday's content after local midnight, and
+   * west-of-UTC users got tomorrow's before UTC midnight.
+   *
+   * Note: a fully user-timezone-aware version would key on the user's local
+   * date, which requires a user-supplied timezone (profile or request header)
+   * and is out of scope here.
+   */
   private getTodayDateStr(): string {
     const d = new Date();
     return d.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Returns the UTC calendar day (1-31) and month (1-12) for today, derived
+   * from the SAME source as getTodayDateStr() to keep DB key and generator
+   * args consistent across timezones.
+   */
+  private getTodayUtcParts(): { day: number; month: number } {
+    const d = new Date();
+    return { day: d.getUTCDate(), month: d.getUTCMonth() + 1 };
   }
 
   private buildQuestionRefs(
