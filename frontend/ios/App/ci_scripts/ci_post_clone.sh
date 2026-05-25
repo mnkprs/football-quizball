@@ -10,14 +10,21 @@
 #
 # Runtime context (per Apple's "Writing custom build scripts" docs):
 #   - Xcode Cloud runs this from the ci_scripts/ directory.
-#   - $CI_WORKSPACE is the absolute path to the cloned repository root.
 #   - Node.js and CocoaPods are preinstalled on the Xcode Cloud macOS image.
+#   - $CI_WORKSPACE is documented as the repo root but is unreliable on newer
+#     Xcode Cloud images (macOS Tahoe 26.x). We derive the frontend dir from
+#     this script's own location instead — see Apple Developer Forums #744645.
 
 set -e
 
-echo "▸ ci_post_clone starting (CI_WORKSPACE=$CI_WORKSPACE)"
+# Resolve frontend dir from this script's own location, not $CI_WORKSPACE.
+# Script lives at: <repo>/frontend/ios/App/ci_scripts/ci_post_clone.sh
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+FRONTEND_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
-cd "$CI_WORKSPACE/frontend"
+echo "▸ ci_post_clone starting (FRONTEND_DIR=$FRONTEND_DIR, CI_WORKSPACE=$CI_WORKSPACE)"
+
+cd "$FRONTEND_DIR"
 
 echo "▸ Installing npm dependencies (postinstall applies patch-package patches)…"
 npm ci
