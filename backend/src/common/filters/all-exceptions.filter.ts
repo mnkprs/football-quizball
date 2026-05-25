@@ -1,12 +1,13 @@
 import {
   ExceptionFilter,
   Catch,
-  ArgumentsHost,
   HttpException,
   HttpStatus,
   Logger,
   Optional,
 } from '@nestjs/common';
+import type { ArgumentsHost } from '@nestjs/common';
+import { SentryExceptionCaptured } from '@sentry/nestjs';
 import { Request, Response } from 'express';
 import { ErrorLogService } from '../../admin/error-log.service';
 
@@ -16,6 +17,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   constructor(@Optional() private errorLogService?: ErrorLogService) {}
 
+  // The decorator wraps `catch` so Sentry captures the exception before
+  // our handler runs — no behavioral change, no second global filter.
+  // No-op when Sentry.init was skipped (DSN unset).
+  @SentryExceptionCaptured()
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
