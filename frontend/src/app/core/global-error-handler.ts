@@ -1,4 +1,5 @@
 import { ErrorHandler, Injectable, inject } from '@angular/core';
+import * as Sentry from '@sentry/angular';
 import { CrashlyticsService } from './crashlytics.service';
 
 @Injectable()
@@ -12,6 +13,9 @@ export class GlobalErrorHandler implements ErrorHandler {
     console.error('[GlobalErrorHandler]', unwrapped);
 
     void this.crashlytics.recordException(unwrapped);
+    // Sentry.captureException is a no-op when the SDK was not initialised
+    // (DSN empty), so dev/test runs incur zero network cost.
+    Sentry.captureException(unwrapped);
   }
 
   private unwrap(error: unknown): unknown {

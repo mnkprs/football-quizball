@@ -72,59 +72,63 @@ import { APP_FILTER } from '@nestjs/core';
 
 ## 4. Frontend wiring
 
-### Create `frontend/src/sentry.ts`
+> **Shipped 2026-05-26** in `feat/sentry-frontend-wiring`. Files referenced
+> below exist on disk — this section is the maintenance reference, not a
+> set of steps to redo. Open a fresh PR if you change the wiring.
 
-```ts
-import * as Sentry from '@sentry/angular';
-import { environment } from './environments/environment';
+### `frontend/src/sentry.ts`
 
-export function initSentry(): void {
-  if (!environment.sentryDsn) return;
+`initSentry()` is invoked from `main.ts` before `bootstrapApplication`.
+Empty DSN → silent no-op (dev, tests, misconfigured builds).
 
-  Sentry.init({
-    dsn: environment.sentryDsn,
-    environment: environment.production ? 'production' : 'development',
-    release: environment.appVersion,
-    tracesSampleRate: environment.production ? 0.1 : 1.0,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-    ],
-  });
-}
-```
+Config notes:
+- `sendDefaultPii: true` — sends IP + request headers. Already covered by
+  the existing analytics privacy declaration; revisit if Apple privacy
+  nutrition labels narrow.
+- `replayIntegration` with `replaysSessionSampleRate: 0` +
+  `replaysOnErrorSampleRate: 1.0` — errors-only replay, no idle recording.
+  Predictable replay quota, minimal privacy surface.
+- `tracesSampleRate: 0.1` in prod, `1.0` in dev.
 
-### Add `sentryDsn` to environments
+### `frontend/src/environments/environment*.ts`
 
-`frontend/src/environments/environment.ts` + `environment.prod.ts`:
+`sentryDsn` is a public client identifier (designed to ship in JS bundles),
+committed to `environment.prod.ts` next to `supabaseAnonKey`. Empty in
+`environment.ts` so local dev stays out of the Sentry project.
 
-```ts
-export const environment = {
-  // ...existing fields
-  sentryDsn: '', // paste frontend DSN into environment.prod.ts only
-};
-```
-
-### Wire into `frontend/src/main.ts`
+### `frontend/src/main.ts`
 
 ```ts
 import { initSentry } from './sentry';
 initSentry();
-// ... rest of bootstrap
+bootstrapApplication(App, appConfig).catch(...);
 ```
 
-### Register error handler in `app.config.ts`
+### `frontend/src/app/app.config.ts`
+
+We keep `GlobalErrorHandler` registered (it ships to Crashlytics on
+native) and chain Sentry inside it via `Sentry.captureException` —
+**do not** replace it with `Sentry.createErrorHandler()` or you lose the
+mobile crash pipeline. Router tracing is wired separately:
 
 ```ts
-import * as Sentry from '@sentry/angular';
-import { ErrorHandler } from '@angular/core';
-
-export const appConfig: ApplicationConfig = {
-  providers: [
-    // ...existing
-    { provide: ErrorHandler, useValue: Sentry.createErrorHandler() },
-  ],
-};
+{ provide: Sentry.TraceService, deps: [Router] },
+provideAppInitializer(() => { inject(Sentry.TraceService); }),
 ```
+
+### `frontend/src/app/core/global-error-handler.ts`
+
+`handleError` now calls both `crashlytics.recordException` and
+`Sentry.captureException`. Both no-op gracefully when their respective
+SDK isn't initialised — failures stay independent.
+
+### Not yet shipped — source-map upload
+
+`@sentry/wizard -i sourcemaps` would patch `angular.json` to upload
+source maps during build. Skipped in this PR because it requires a
+`SENTRY_AUTH_TOKEN` repo secret + interactive wizard run. Until done,
+stack traces in Sentry will reference minified bundle names. Track as a
+follow-up under P2-3.
 
 ## 5. Env vars
 
