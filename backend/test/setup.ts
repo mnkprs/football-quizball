@@ -6,6 +6,11 @@
 export default async function globalSetup(): Promise<void> {
   const defaults: Record<string, string> = {
     NODE_ENV: 'test',
+    // Pin worker timezone to UTC so date-derived tests
+    // (e.g. daily.service.spec.ts timezone block) are stable across
+    // host machines. Developers can still override TZ explicitly to
+    // reproduce timezone-sensitive source bugs.
+    TZ: 'UTC',
     SUPABASE_URL: 'https://test.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'test-service-role-key',
     REDIS_URL: 'redis://localhost:6379/15',
