@@ -54,4 +54,6 @@ export const environment = {
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepovr.app',
     appStoreId: '6762849377',
   },
+  /** Sentry DSN for the frontend project. Empty in dev so `initSentry()` no-ops locally. */
+  sentryDsn: '' as string,
 };

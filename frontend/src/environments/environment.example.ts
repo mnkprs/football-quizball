@@ -26,4 +26,6 @@ export const environment = {
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepovr.app',
     appStoreId: 'XXXXXXXX',
   },
+  /** Sentry DSN — paste from Sentry → Project Settings → Client Keys (DSN). Leave empty to disable. */
+  sentryDsn: '',
 };
