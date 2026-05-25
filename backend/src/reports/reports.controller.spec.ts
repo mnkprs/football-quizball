@@ -7,20 +7,23 @@
  * during gameplay. The DTO schema was deliberately designed without a reporter
  * identity field. Abuse-resistance relies on: (a) class-validator MaxLength
  * bounds on every free-text field, (b) ValidationPipe whitelist/forbidNonWhitelisted
- * globally, and (c) IP-based rate limiting (TODO — see skipped test below).
+ * globally, and (c) IP-based rate limiting — closed by wave3 #217 /
+ * post-245-followup #4 via IpThrottlerGuard + @Throttle({ default: { limit: 5,
+ * ttl: 60_000 } }) on POST /api/reports/problem.
  *
- * Method: lock CURRENT behavior — no source changes.
- * Anomalies → .skip + // FIXME(tdd-wave3).
+ * Method: lock CURRENT behavior — only the rate-limit gap was closed; the
+ * anonymous-by-design contract is preserved.
  *
  * Endpoints:
- *   POST /api/reports/problem — NO AuthGuard (INTENTIONAL), NO @Throttle decorator
+ *   POST /api/reports/problem — NO AuthGuard (INTENTIONAL),
+ *                               IpThrottlerGuard + @Throttle 5/min/IP.
  *
  * Remaining anomalies:
- *   1. No @Throttle decorator on the controller or method — rate limiting
- *      is absent at the HTTP layer (UserThrottlerGuard keys by user id, which
- *      is undefined for anonymous callers → single shared bucket → DoS risk).
+ *   1. (resolved) IP-based rate limiting now wired — see Throttle enforcement
+ *      and IpThrottlerGuard wiring describes below.
  *   2. No reporter identity is attached to the DTO or persisted to the DB —
- *      deduplication by (reporter, target) is structurally impossible.
+ *      deduplication by (reporter, target) is structurally impossible. This
+ *      is by design (anonymous endpoint) and out of scope for #217.
  */
 
 import { validate } from 'class-validator';
@@ -30,6 +33,7 @@ import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 import { ReportProblemDto } from './dto/report-problem.dto';
 import { AuthGuard } from '../auth/auth.guard';
+import { IpThrottlerGuard } from '../common/throttler/ip-throttler.guard';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -57,10 +61,19 @@ async function buildController(
 ) {
   const mockService = { ...buildMockService(), ...overrides };
 
+  // IpThrottlerGuard is referenced by @UseGuards on POST /problem. The real
+  // implementation needs the ThrottlerModule's DI tokens (options, storage,
+  // reflector) which we don't wire in this unit test — substitute a no-op
+  // guard that always allows the request through. Guard metadata reflection
+  // tests below still target the REAL class (Reflect.getMetadata is unaffected
+  // by overrideGuard).
   const module: TestingModule = await Test.createTestingModule({
     controllers: [ReportsController],
     providers: [{ provide: ReportsService, useValue: mockService }],
-  }).compile();
+  })
+    .overrideGuard(IpThrottlerGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
 
   const controller = module.get<ReportsController>(ReportsController);
   return { controller, mockService };
@@ -105,31 +118,51 @@ describe('ReportsController — AuthGuard enforcement', () => {
 // ---------------------------------------------------------------------------
 
 describe('ReportsController — Throttle enforcement', () => {
-  const THROTTLE_METADATA = 'throttler:limit';
+  // @nestjs/throttler v6 stores @Throttle config as flat metadata keys per
+  // throttler name (e.g. THROTTLER:LIMITdefault, THROTTLER:TTLdefault).
+  // Verifying the metadata is present + sane is the standard way to assert
+  // decorator wiring without spinning up the full ThrottlerGuard storage stack.
 
-  // FIXME(tdd-wave3): POST /api/reports/problem has no @Throttle decorator.
-  // Unlike profile/setUsername which has @Throttle({ default: { limit: 5, ttl: 3600000 } }),
-  // the reports endpoint has zero rate-limit protection — a single unauthenticated
-  // caller can flood the problem_reports table without restriction.
-  it.skip('reportProblem carries @Throttle decorator — MISSING, no rate limit on report submission', () => {
-    // FIXME(tdd-wave3): No @Throttle on POST /problem. Add throttling to prevent spam.
-    const meta = Reflect.getMetadata(
-      THROTTLE_METADATA,
-      (ReportsController.prototype as unknown as Record<string, unknown>)[
-        'reportProblem'
-      ] as object,
+  function methodTarget(): object {
+    return (ReportsController.prototype as unknown as Record<string, unknown>)[
+      'reportProblem'
+    ] as object;
+  }
+
+  it('reportProblem carries @Throttle decorator (IP-keyed abuse-resistance leg)', () => {
+    // wave3 #217 / post-245-followup #4: anonymous POST /problem requires an
+    // IP-based rate limit. This test asserts the decorator wiring exists.
+    const keys = Reflect.getMetadataKeys(methodTarget()) as string[];
+    const limitKey = keys.find(
+      (k) => typeof k === 'string' && k.startsWith('THROTTLER:LIMIT'),
     );
-    expect(meta).toBeDefined();
+    expect(limitKey).toBeDefined();
   });
 
-  it('reportProblem currently has NO Throttle metadata (characterization — locks current behavior)', () => {
-    const meta = Reflect.getMetadata(
-      THROTTLE_METADATA,
-      (ReportsController.prototype as unknown as Record<string, unknown>)[
-        'reportProblem'
-      ] as object,
-    );
-    expect(meta).toBeUndefined();
+  it('reportProblem Throttle limit is 5 requests per 60 seconds (per-IP)', () => {
+    // The chosen budget: 5 reports/minute/IP. Generous for any legitimate
+    // user, tight enough that automated spam is expensive. A regression that
+    // loosens this without explicit review should turn this test red.
+    const target = methodTarget();
+    const limit = Reflect.getMetadata('THROTTLER:LIMITdefault', target);
+    const ttl = Reflect.getMetadata('THROTTLER:TTLdefault', target);
+    expect(limit).toBe(5);
+    expect(ttl).toBe(60_000);
+  });
+});
+
+describe('ReportsController — IpThrottlerGuard wiring', () => {
+  const GUARDS_METADATA = '__guards__';
+
+  it('reportProblem applies @UseGuards(IpThrottlerGuard) (anonymous-endpoint IP keying)', () => {
+    const guards =
+      (Reflect.getMetadata(
+        GUARDS_METADATA,
+        (ReportsController.prototype as unknown as Record<string, unknown>)[
+          'reportProblem'
+        ] as object,
+      ) as unknown[]) ?? [];
+    expect(guards).toContain(IpThrottlerGuard);
   });
 });
 
@@ -385,24 +418,27 @@ describe('ReportProblemDto — MaxLength bounds (oversized-payload / content inj
 // IP-based rate limiting gap — documented TODO
 // ---------------------------------------------------------------------------
 
-describe('ReportsController — IP-based rate limiting (abuse-resistance gap)', () => {
-  // TODO(security): POST /problem is anonymous by design but currently has no
-  // per-IP rate limiting. UserThrottlerGuard keys by user id; for anonymous
-  // callers userId is undefined, collapsing all anonymous requests into one
-  // shared bucket — a trivial DoS amplifier.
-  //
-  // Required fix (separate PR):
-  //   1. Add a ThrottlerGuard variant that keys by IP address (req.ip) for
-  //      unauthenticated endpoints.
-  //   2. Apply @Throttle({ default: { limit: 5, ttl: 60000 } }) to this
-  //      controller or at minimum to the reportProblem method.
-  //   3. Replace this skipped test with a metadata-reflection assertion
-  //      (same pattern as the AuthGuard tests above).
-  it.skip('reportProblem applies IP-based rate limiting — MISSING, gap documented (see TODO above)', () => {
-    // When the IP throttler is wired, assert here that the @Throttle metadata
-    // is present on reportProblem and that the TTL/limit values are sane.
-    // Example assertion shape:
-    //   const meta = Reflect.getMetadata('throttler:limit', ReportsController.prototype.reportProblem);
-    //   expect(meta).toBeDefined();
+describe('ReportsController — IP-based rate limiting (abuse-resistance)', () => {
+  // Closed by wave3 #217 / post-245-followup #4. The anonymous POST /problem
+  // endpoint now keys its rate-limit bucket off the client IP via
+  // IpThrottlerGuard + @Throttle({ default: { limit: 5, ttl: 60_000 } }).
+  // Detailed metadata + guard-wiring assertions live in the
+  // "Throttle enforcement" and "IpThrottlerGuard wiring" describes above;
+  // this block is retained as the canonical anchor for the abuse-resistance
+  // requirement so future regressions are obvious in test output.
+
+  it('has both IpThrottlerGuard and a per-IP @Throttle decorator wired on reportProblem', () => {
+    const target = (ReportsController.prototype as unknown as Record<string, unknown>)[
+      'reportProblem'
+    ] as object;
+
+    const guards = (Reflect.getMetadata('__guards__', target) as unknown[]) ?? [];
+    expect(guards).toContain(IpThrottlerGuard);
+
+    const keys = Reflect.getMetadataKeys(target) as string[];
+    const throttleKey = keys.find(
+      (k) => typeof k === 'string' && k.startsWith('THROTTLER:LIMIT'),
+    );
+    expect(throttleKey).toBeDefined();
   });
 });
