@@ -10,7 +10,8 @@
 #
 # Runtime context (per Apple's "Writing custom build scripts" docs):
 #   - Xcode Cloud runs this from the ci_scripts/ directory.
-#   - Node.js and CocoaPods are preinstalled on the Xcode Cloud macOS image.
+#   - Homebrew IS preinstalled, but Node.js and CocoaPods are NOT on the
+#     newer macOS Tahoe 26.x images. We install both via brew below.
 #   - $CI_WORKSPACE is documented as the repo root but is unreliable on newer
 #     Xcode Cloud images (macOS Tahoe 26.x). We derive the frontend dir from
 #     this script's own location instead — see Apple Developer Forums #744645.
@@ -23,6 +24,21 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FRONTEND_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
 echo "▸ ci_post_clone starting (FRONTEND_DIR=$FRONTEND_DIR, CI_WORKSPACE=$CI_WORKSPACE)"
+
+# Ensure Homebrew's bin dir is on PATH (Apple Silicon: /opt/homebrew/bin,
+# Intel fallback: /usr/local/bin). Xcode Cloud's CI shell doesn't include
+# either by default.
+if [ -d /opt/homebrew/bin ]; then
+  export PATH="/opt/homebrew/bin:$PATH"
+fi
+if [ -d /usr/local/bin ]; then
+  export PATH="/usr/local/bin:$PATH"
+fi
+
+echo "▸ Installing Node.js and CocoaPods via Homebrew (not preinstalled on Tahoe 26.x)…"
+brew install node cocoapods
+
+echo "▸ Tool versions: node=$(node --version), npm=$(npm --version), pod=$(pod --version)"
 
 cd "$FRONTEND_DIR"
 
