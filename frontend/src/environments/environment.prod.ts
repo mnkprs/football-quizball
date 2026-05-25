@@ -55,4 +55,13 @@ export const environment = {
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepovr.app',
     appStoreId: '6762849377',
   },
+  /**
+   * Sentry DSN for the frontend project.
+   * Source: Sentry → Project `stepovr-frontend` → Client Keys (DSN).
+   * Captured from the setup wizard on 2026-05-26 — if init logs an
+   * "invalid DSN" warning, verify against the dashboard and correct here.
+   * DSNs are public client identifiers (designed to ship in JS bundles),
+   * so committing them follows the same pattern as `supabaseAnonKey` above.
+   */
+  sentryDsn: 'https://6e1b65a6b6cdf2b97b6f8b6c45a0b96e@o4511604538245121.ingest.de.sentry.io/4511604544098385',
 };

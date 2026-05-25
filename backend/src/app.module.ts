@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule } from '@nestjs/config';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -44,6 +45,10 @@ import { RecordsModule } from './records/records.module';
 
 @Module({
   imports: [
+    // Must be registered before any other module that handles errors so
+    // Sentry sees them. SentryModule itself is a no-op when `instrument.ts`
+    // didn't call `Sentry.init` (DSN unset).
+    SentryModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true }),
     RedisModule,
     ScheduleModule.forRoot(),

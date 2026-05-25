@@ -1,3 +1,6 @@
+// MUST be the first import — instruments http/fetch/process before
+// NestJS loads any module. Anything above this line is not captured.
+import './instrument';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
