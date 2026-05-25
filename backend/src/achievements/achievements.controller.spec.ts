@@ -1,21 +1,20 @@
 /**
- * AchievementsController characterization tests (Wave 3 Step 4).
- *
- * Method: lock CURRENT behavior — no source changes.
- * Anomalies → .skip + // FIXME(tdd-wave3).
+ * AchievementsController tests.
  *
  * Endpoints:
- *   GET /api/achievements/:userId — NO AuthGuard (public by implementation)
+ *   GET /api/achievements/me — guarded by AuthGuard, scoped to req.user.id
  *
- * CRITICAL anomaly: GET /:userId is fully unguarded. Any caller can fetch
- * achievement data for any user by UUID. This leaks user activity/progress
- * data without authentication.
+ * Wave 3 fix (#219): previously GET /api/achievements/:userId was fully
+ * unguarded, allowing anonymous enumeration of any user's achievements by
+ * UUID. The endpoint is now guarded with AuthGuard and only returns data
+ * for the authenticated caller (req.user.id).
  */
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { AchievementsController } from './achievements.controller';
 import { AchievementsService } from './achievements.service';
 import { AuthGuard } from '../auth/auth.guard';
+import { AuthenticatedRequest } from '../common/interfaces/request.interface';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -27,6 +26,10 @@ function buildMockService() {
   };
 }
 
+function buildRequest(userId = 'user-abc'): AuthenticatedRequest {
+  return { user: { id: userId } } as AuthenticatedRequest;
+}
+
 async function buildController(
   overrides: Partial<ReturnType<typeof buildMockService>> = {},
 ) {
@@ -35,7 +38,10 @@ async function buildController(
   const module: TestingModule = await Test.createTestingModule({
     controllers: [AchievementsController],
     providers: [{ provide: AchievementsService, useValue: mockService }],
-  }).compile();
+  })
+    .overrideGuard(AuthGuard)
+    .useValue({ canActivate: () => true })
+    .compile();
 
   const controller = module.get<AchievementsController>(AchievementsController);
   return { controller, mockService };
@@ -59,31 +65,20 @@ describe('AchievementsController — AuthGuard enforcement', () => {
     );
   }
 
-  // FIXME(tdd-wave3): CRITICAL — GET /api/achievements/:userId has NO AuthGuard.
-  // Any unauthenticated client can enumerate achievements for any user by UUID.
-  // This leaks user progress data (games played, ELO tier reached, streaks, etc.)
-  // without authentication. An AuthGuard should be added, or the endpoint
-  // should only return data for the requesting user.
-  it.skip('getForUser carries @UseGuards(AuthGuard) — MISSING, endpoint is fully public', () => {
-    // FIXME(tdd-wave3): CRITICAL — unguarded read endpoint leaks user activity by UUID.
-    const guards = guardsFor('getForUser');
+  it('getForMe carries @UseGuards(AuthGuard)', () => {
+    const guards = guardsFor('getForMe');
     expect(guards).toContain(AuthGuard);
-  });
-
-  it('getForUser currently has NO AuthGuard (characterization — locks current behavior)', () => {
-    const guards = guardsFor('getForUser');
-    expect(guards).not.toContain(AuthGuard);
   });
 });
 
 // ---------------------------------------------------------------------------
-// GET /api/achievements/:userId — delegation and envelope
+// GET /api/achievements/me — delegation and envelope
 // ---------------------------------------------------------------------------
 
-describe('AchievementsController — getForUser', () => {
-  it('delegates to achievementsService.getForUserWithProgress with userId param', async () => {
+describe('AchievementsController — getForMe', () => {
+  it('delegates to achievementsService.getForUserWithProgress with authenticated user id', async () => {
     const { controller, mockService } = await buildController();
-    await controller.getForUser('user-abc');
+    await controller.getForMe(buildRequest('user-abc'));
     expect(mockService.getForUserWithProgress).toHaveBeenCalledWith('user-abc');
   });
 
@@ -94,7 +89,7 @@ describe('AchievementsController — getForUser', () => {
     const { controller } = await buildController({
       getForUserWithProgress: jest.fn().mockResolvedValue(achievements),
     });
-    const result = await controller.getForUser('user-abc');
+    const result = await controller.getForMe(buildRequest('user-abc'));
     expect(result).toBe(achievements);
   });
 
@@ -102,7 +97,7 @@ describe('AchievementsController — getForUser', () => {
     const { controller } = await buildController({
       getForUserWithProgress: jest.fn().mockResolvedValue([]),
     });
-    const result = await controller.getForUser('user-abc');
+    const result = await controller.getForMe(buildRequest('user-abc'));
     expect(result).toEqual([]);
   });
 
@@ -112,15 +107,19 @@ describe('AchievementsController — getForUser', () => {
         .fn()
         .mockRejectedValue(new Error('supabase error')),
     });
-    await expect(controller.getForUser('user-abc')).rejects.toThrow(
+    await expect(controller.getForMe(buildRequest('user-abc'))).rejects.toThrow(
       'supabase error',
     );
   });
 
-  it('passes arbitrary userId param through to service without modification', async () => {
+  it('ignores any client-supplied identifier and uses only req.user.id', async () => {
     const { controller, mockService } = await buildController();
-    const weirdId = 'user-with-special_chars-123';
-    await controller.getForUser(weirdId);
-    expect(mockService.getForUserWithProgress).toHaveBeenCalledWith(weirdId);
+    await controller.getForMe(buildRequest('authenticated-caller-id'));
+    expect(mockService.getForUserWithProgress).toHaveBeenCalledWith(
+      'authenticated-caller-id',
+    );
+    expect(mockService.getForUserWithProgress).not.toHaveBeenCalledWith(
+      'attacker-target-id',
+    );
   });
 });
