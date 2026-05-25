@@ -208,4 +208,18 @@ describe('EloService', () => {
       expect(wrongChange).toBeLessThan(0);
     });
   });
+
+  describe('MAX rating clamp — current behavior (Step 8 audit)', () => {
+    it('permits unbounded upward growth — no ceiling enforced (no overflow at realistic ELO ranges)', () => {
+      // applyChange only floors at MIN (500); there is no upper MAX bound.
+      // This test documents the current contract so that any future attempt
+      // to add a ceiling will be caught: the test must be updated to reflect
+      // the new contract rather than silently breaking callers.
+      expect(service.applyChange(3000, 100)).toBe(3100);
+      expect(service.applyChange(5000, 50)).toBe(5050);
+      // JS integers do not wrap at these ranges — growth is purely arithmetic
+      expect(service.applyChange(10_000, 1)).toBe(10_001);
+    });
+  });
+
 });

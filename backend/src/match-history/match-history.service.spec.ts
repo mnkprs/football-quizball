@@ -15,7 +15,9 @@ function buildMockSupabase() {
     getMatchById: jest.fn().mockResolvedValue(null),
     getDuelGameById: jest.fn().mockResolvedValue(null),
     getOnlineGameById: jest.fn().mockResolvedValue(null),
-    getBRRoomWithPlayers: jest.fn().mockResolvedValue({ room: null, players: [] }),
+    getBRRoomWithPlayers: jest
+      .fn()
+      .mockResolvedValue({ room: null, players: [] }),
   };
 }
 
@@ -76,6 +78,83 @@ describe('MatchHistoryService', () => {
     });
   });
 
+  describe('getHistory — cross-user access (public-profile design)', () => {
+    // Design intent: match history lists are treated as public profile data.
+    // User A reading user B's list is PERMITTED — not an IDOR — but the rows
+    // returned must be for the TARGET user, never the requester.
+    // Product owner should confirm whether this public-profile model is acceptable.
+
+    it('queries the TARGET user rows, not the requesting user rows, on cross-user read', async () => {
+      const targetUserId = 'u2';
+      const requestingUserId = 'u1';
+      supabase.getMatchHistory = jest.fn().mockResolvedValue([]);
+      await service.getHistory(targetUserId, requestingUserId);
+      // Must be called with 'u2', never 'u1'
+      expect(supabase.getMatchHistory).toHaveBeenCalledWith(targetUserId, 10);
+      const calls = (supabase.getMatchHistory as jest.Mock).mock.calls;
+      expect(
+        calls.every((call: unknown[]) => call[0] !== requestingUserId),
+      ).toBe(true);
+    });
+
+    it('returns rows that belong to the target user, not the requester', async () => {
+      const targetUserId = 'u2';
+      const requestingUserId = 'u1';
+      const targetRows = [
+        { id: 'm1', player1_id: 'u2', match_mode: 'duel' },
+        { id: 'm2', player1_id: 'u2', match_mode: 'local' },
+      ];
+      supabase.getMatchHistory = jest.fn().mockResolvedValue(targetRows);
+      const result = await service.getHistory(targetUserId, requestingUserId);
+      expect(result).toBe(targetRows);
+    });
+  });
+
+  describe('getHistory — result boundaries', () => {
+    it('returns an empty array without error when the target user has no matches', async () => {
+      supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: false });
+      supabase.getMatchHistory = jest.fn().mockResolvedValue([]);
+      const result = await service.getHistory('u1', 'u1');
+      expect(result).toEqual([]);
+    });
+
+    it('returns a partial result (fewer rows than limit) without padding or error', async () => {
+      const threeRows = [
+        { id: 'm1', match_mode: 'duel' },
+        { id: 'm2', match_mode: 'local' },
+        { id: 'm3', match_mode: 'online' },
+      ];
+      supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: false });
+      supabase.getMatchHistory = jest.fn().mockResolvedValue(threeRows);
+      const result = await service.getHistory('u1', 'u1');
+      // 3 rows returned even though limit is 10 — no padding
+      expect(result).toHaveLength(3);
+      expect(result).toBe(threeRows);
+    });
+
+    it('returns exactly limit rows (10) when Supabase delivers exactly the free-tier cap', async () => {
+      const tenRows = Array.from({ length: 10 }, (_, i) => ({
+        id: `m${i}`,
+        match_mode: 'duel',
+      }));
+      supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: false });
+      supabase.getMatchHistory = jest.fn().mockResolvedValue(tenRows);
+      const result = await service.getHistory('u1', 'u1');
+      expect(result).toHaveLength(10);
+    });
+
+    it('returns exactly limit rows (100) when a pro user is at the pro cap', async () => {
+      const hundredRows = Array.from({ length: 100 }, (_, i) => ({
+        id: `m${i}`,
+        match_mode: 'duel',
+      }));
+      supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: true });
+      supabase.getMatchHistory = jest.fn().mockResolvedValue(hundredRows);
+      const result = await service.getHistory('u1', 'u1');
+      expect(result).toHaveLength(100);
+    });
+  });
+
   describe('getMatchDetail — pro gating', () => {
     const userId = 'u1';
     const matchId = 'm1';
@@ -89,7 +168,14 @@ describe('MatchHistoryService', () => {
         game_ref_id: 'g1',
         game_ref_type: 'duel',
         detail_snapshot: {
-          duel_questions: [{ index: 0, winner: 'host', question_text: 'Q', correct_answer: 'A' }],
+          duel_questions: [
+            {
+              index: 0,
+              winner: 'host',
+              question_text: 'Q',
+              correct_answer: 'A',
+            },
+          ],
         },
       });
       supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: true });
@@ -109,7 +195,14 @@ describe('MatchHistoryService', () => {
         game_ref_id: 'g1',
         game_ref_type: 'duel',
         detail_snapshot: {
-          duel_questions: [{ index: 0, winner: 'host', question_text: 'Q', correct_answer: 'A' }],
+          duel_questions: [
+            {
+              index: 0,
+              winner: 'host',
+              question_text: 'Q',
+              correct_answer: 'A',
+            },
+          ],
         },
       });
       supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: false });
@@ -138,24 +231,26 @@ describe('MatchHistoryService', () => {
             { name: 'A', score: 5, lifelineUsed: false, doubleUsed: false },
             { name: 'B', score: 3, lifelineUsed: false, doubleUsed: false },
           ],
-          board: [[
-            {
-              category: 'HISTORY',
-              difficulty: 'easy',
-              points: 2,
-              answered_by: 'A',
-              question_text: 'Leaked?',
-              correct_answer: 'secret',
-              given_answer: 'wrong',
-            },
-          ]],
+          board: [
+            [
+              {
+                category: 'HISTORY',
+                difficulty: 'easy',
+                points: 2,
+                answered_by: 'A',
+                question_text: 'Leaked?',
+                correct_answer: 'secret',
+                given_answer: 'wrong',
+              },
+            ],
+          ],
         },
       });
       supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: false });
 
       const detail = await service.getMatchDetail(matchId, userId);
       expect(detail.questionsLocked).toBe(true);
-      const cell = detail.board?.[0]?.[0] as Record<string, unknown>;
+      const cell = detail.board?.[0]?.[0] as unknown as Record<string, unknown>;
       expect(cell?.category).toBe('HISTORY');
       expect(cell?.question_text).toBeUndefined();
       expect(cell?.correct_answer).toBeUndefined();
@@ -192,8 +287,18 @@ describe('MatchHistoryService', () => {
         id: 'g1',
         game_type: 'logo',
         question_results: [
-          { index: 0, winner: 'host', question_text: 'Identify this club', correct_answer: 'Arsenal' },
-          { index: 1, winner: 'guest', question_text: 'Identify this club', correct_answer: 'Chelsea' },
+          {
+            index: 0,
+            winner: 'host',
+            question_text: 'Identify this club',
+            correct_answer: 'Arsenal',
+          },
+          {
+            index: 1,
+            winner: 'guest',
+            question_text: 'Identify this club',
+            correct_answer: 'Chelsea',
+          },
         ],
         questions: [
           { image_url: 'https://cdn/arsenal-obscured.png' },
@@ -203,8 +308,12 @@ describe('MatchHistoryService', () => {
       supabase.getProStatus = jest.fn().mockResolvedValue({ is_pro: true });
 
       const detail = await service.getMatchDetail(matchId, userId);
-      expect(detail.question_results?.[0]?.image_url).toBe('https://cdn/arsenal-obscured.png');
-      expect(detail.question_results?.[1]?.image_url).toBe('https://cdn/chelsea-obscured.png');
+      expect(detail.question_results?.[0]?.image_url).toBe(
+        'https://cdn/arsenal-obscured.png',
+      );
+      expect(detail.question_results?.[1]?.image_url).toBe(
+        'https://cdn/chelsea-obscured.png',
+      );
     });
 
     it('leaves question_results unchanged for standard (non-logo) duels', async () => {
@@ -221,7 +330,12 @@ describe('MatchHistoryService', () => {
         id: 'g1',
         game_type: 'standard',
         question_results: [
-          { index: 0, winner: 'host', question_text: 'Who scored?', correct_answer: 'Messi' },
+          {
+            index: 0,
+            winner: 'host',
+            question_text: 'Who scored?',
+            correct_answer: 'Messi',
+          },
         ],
         questions: [
           // Standard duels may still carry question objects, but they have no image_url
@@ -249,7 +363,12 @@ describe('MatchHistoryService', () => {
         id: 'g1',
         game_type: 'logo',
         question_results: [
-          { index: 0, winner: 'host', question_text: 'Identify this club', correct_answer: 'Arsenal' },
+          {
+            index: 0,
+            winner: 'host',
+            question_text: 'Identify this club',
+            correct_answer: 'Arsenal',
+          },
         ],
         questions: [{ image_url: 'https://cdn/arsenal-obscured.png' }],
       });
@@ -257,7 +376,9 @@ describe('MatchHistoryService', () => {
 
       const detail = await service.getMatchDetail(matchId, userId);
       // question_results deleted entirely for non-pro — image_url implicitly gone.
-      expect((detail as unknown as { question_results?: unknown }).question_results).toBeUndefined();
+      expect(
+        (detail as unknown as { question_results?: unknown }).question_results,
+      ).toBeUndefined();
     });
   });
 });
