@@ -33,7 +33,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const message =
       exception instanceof HttpException
-        ? (exception.getResponse() as Record<string, unknown>)?.message ?? exception.message
+        ? ((exception.getResponse() as Record<string, unknown>)?.message ??
+          exception.message)
         : 'Internal server error';
 
     if (status >= 500) {
@@ -49,8 +50,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
             level: 'error',
             context: AllExceptionsFilter.name,
             message: `[${request.method}] ${request.url} → ${status}`,
-            stack: exception instanceof Error ? exception.stack : String(exception),
-            metadata: { method: request.method, url: request.url, statusCode: status },
+            stack:
+              exception instanceof Error ? exception.stack : String(exception),
+            metadata: {
+              method: request.method,
+              url: request.url,
+              statusCode: status,
+            },
           });
         } catch (e) {
           console.error('[AllExceptionsFilter] Failed to buffer error:', e);
