@@ -19,16 +19,26 @@
  *   request.
  */
 
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ExecutionContext } from '@nestjs/common';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { UserIdMatchGuard } from './user-id-match.guard';
 
-function buildContext(headers: Record<string, string | undefined>): {
+function buildContext(
+  headers: Record<string, string | undefined>,
+  body?: Record<string, unknown>,
+): {
   context: ExecutionContext;
   request: Record<string, unknown>;
 } {
   const request: Record<string, unknown> = { headers };
+  if (body !== undefined) {
+    request['body'] = body;
+  }
   const context = {
     switchToHttp: () => ({
       getRequest: () => request,
@@ -241,11 +251,96 @@ describe('AuthGuard', () => {
   });
 
   describe('canActivate — user_id claim vs request body mismatch', () => {
-    // SECURITY BUG: AuthGuard does NOT compare the JWT's user id against
-    // req.body.user_id. This check does not exist anywhere in AuthGuard.
-    // Any controller accepting a body with user_id must perform this check
-    // themselves (or a dedicated guard must be added).
-    // Tracked as a security finding — see Step 4 coverage report.
-    it.todo('rejects when JWT user_id does not match request body user_id');
+    // HORIZONTAL PRIV-ESC defense: AuthGuard itself does not compare the
+    // JWT's user id against req.body.user_id — by design. That enforcement
+    // lives in UserIdMatchGuard, which runs AFTER AuthGuard and reads the
+    // request.user object that AuthGuard populated.
+    //
+    // These tests exercise the real chain: same request object handed to
+    // AuthGuard first (which sets request.user from the JWT), then to
+    // UserIdMatchGuard (which compares request.user.id to the body claim).
+    // Verifies the ordering contract and closes the it.todo that previously
+    // tracked this gap.
+
+    it('chain passes when body.user_id matches the JWT user id', async () => {
+      // Arrange
+      const jwtUser = { id: 'real-user-1', email: 'alice@example.com' };
+      const validateToken = jest.fn().mockResolvedValue(jwtUser);
+      const authGuard = buildGuard(validateToken);
+      const matchGuard = new UserIdMatchGuard();
+      const { context, request } = buildContext(
+        { authorization: 'Bearer valid-jwt' },
+        { user_id: 'real-user-1', answer: 'foo' },
+      );
+
+      // Act — AuthGuard runs first, populates request.user
+      const authResult = await authGuard.canActivate(context);
+      // Then UserIdMatchGuard reads request.user and compares
+      const matchResult = matchGuard.canActivate(context);
+
+      // Assert
+      expect(authResult).toBe(true);
+      expect(matchResult).toBe(true);
+      expect(request['user']).toEqual(jwtUser);
+    });
+
+    it('chain rejects with ForbiddenException when body.user_id !== JWT user id (snake_case)', async () => {
+      // Arrange — JWT says caller is 'attacker', body claims 'victim'
+      const jwtUser = { id: 'attacker', email: 'evil@example.com' };
+      const validateToken = jest.fn().mockResolvedValue(jwtUser);
+      const authGuard = buildGuard(validateToken);
+      const matchGuard = new UserIdMatchGuard();
+      const { context } = buildContext(
+        { authorization: 'Bearer valid-jwt' },
+        { user_id: 'victim', answer: 'foo' },
+      );
+
+      // Act — AuthGuard succeeds (token is valid)
+      await expect(authGuard.canActivate(context)).resolves.toBe(true);
+
+      // Assert — UserIdMatchGuard rejects the mismatch
+      expect(() => matchGuard.canActivate(context)).toThrow(
+        ForbiddenException,
+      );
+      expect(() => matchGuard.canActivate(context)).toThrow(
+        'user_id mismatch',
+      );
+    });
+
+    it('chain rejects with ForbiddenException when body.userId !== JWT user id (camelCase)', async () => {
+      // Arrange
+      const jwtUser = { id: 'attacker', email: 'evil@example.com' };
+      const validateToken = jest.fn().mockResolvedValue(jwtUser);
+      const authGuard = buildGuard(validateToken);
+      const matchGuard = new UserIdMatchGuard();
+      const { context } = buildContext(
+        { authorization: 'Bearer valid-jwt' },
+        { userId: 'victim', answer: 'foo' },
+      );
+
+      // Act
+      await expect(authGuard.canActivate(context)).resolves.toBe(true);
+
+      // Assert
+      expect(() => matchGuard.canActivate(context)).toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('chain allows when body has no user_id / userId claim', async () => {
+      // Most endpoints derive user from JWT and never read body.user_id.
+      // The guard must be a no-op in that case.
+      const jwtUser = { id: 'real-user-1', email: 'alice@example.com' };
+      const validateToken = jest.fn().mockResolvedValue(jwtUser);
+      const authGuard = buildGuard(validateToken);
+      const matchGuard = new UserIdMatchGuard();
+      const { context } = buildContext(
+        { authorization: 'Bearer valid-jwt' },
+        { answer: 'foo' },
+      );
+
+      await expect(authGuard.canActivate(context)).resolves.toBe(true);
+      expect(matchGuard.canActivate(context)).toBe(true);
+    });
   });
 });
