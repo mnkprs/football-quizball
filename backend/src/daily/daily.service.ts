@@ -72,11 +72,10 @@ export class DailyService implements OnModuleInit {
     this.logger.debug(
       `[getTodaysQuestions] No questions for ${today}, generating...`,
     );
+    const day = parseInt(today.slice(8, 10), 10);
+    const month = parseInt(today.slice(5, 7), 10);
     const { headline, questions: generated } =
-      await this.todayGenerator.generateForDate(
-        new Date().getDate(),
-        new Date().getMonth() + 1,
-      );
+      await this.todayGenerator.generateForDate(day, month);
 
     if (generated.length === 0) {
       return [];
@@ -112,11 +111,10 @@ export class DailyService implements OnModuleInit {
     }
 
     this.logger.debug(`[pregenerateToday] generating for ${today}`);
+    const day = parseInt(today.slice(8, 10), 10);
+    const month = parseInt(today.slice(5, 7), 10);
     const { headline, questions: generated } =
-      await this.todayGenerator.generateForDate(
-        new Date().getDate(),
-        new Date().getMonth() + 1,
-      );
+      await this.todayGenerator.generateForDate(day, month);
 
     if (generated.length > 0) {
       await this.saveForDate(today, generated, headline);
