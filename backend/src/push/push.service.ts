@@ -252,9 +252,24 @@ export class PushService implements OnModuleInit {
     try {
       const response = await admin.messaging().sendEachForMulticast(message);
 
+      // Per-failure diagnostic: capture each per-token error code + message +
+      // platform + token prefix. Required to diagnose APNs auth / token-route
+      // failures that don't trigger the invalid-token cleanup path.
+      const failureDetails: string[] = [];
+      response.responses.forEach((resp, idx) => {
+        if (!resp.success && resp.error) {
+          const platform = tokens[idx]?.platform ?? 'unknown';
+          const tokenPrefix = (tokens[idx]?.token ?? '').slice(0, 12);
+          failureDetails.push(
+            `${platform}:${tokenPrefix}…=${resp.error.code}(${resp.error.message})`,
+          );
+        }
+      });
+
       // Part A: per-send result log (satisfies Phase 4 acceptance criterion).
       this.logger.log(
-        `[PushService] sendPush userId=${userId} successCount=${response.successCount} failureCount=${response.failureCount}`,
+        `[PushService] sendPush userId=${userId} successCount=${response.successCount} failureCount=${response.failureCount}` +
+          (failureDetails.length > 0 ? ` failures=[${failureDetails.join('; ')}]` : ''),
       );
 
       // Rolling-window counter: increment per-entry.

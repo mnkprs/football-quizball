@@ -19,6 +19,22 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     // Playwright lives under e2e/ and has its own runner — exclude it.
     exclude: ['node_modules', 'dist', 'e2e/**'],
+    // Force-inline native bridge + Supabase modules so `vi.mock(...)` can
+    // intercept them. Without this, Vite pre-bundles these as externals on
+    // some CI runners, the worker loads the real module into its cache, and
+    // file-level `vi.mock` factories never replace it — producing the
+    // "Multiple GoTrueClient instances detected" warning and real
+    // Supabase auth calls inside otherwise-mocked specs.
+    server: {
+      deps: {
+        inline: [
+          '@supabase/supabase-js',
+          '@supabase/auth-js',
+          '@capacitor/core',
+          '@capacitor/app',
+        ],
+      },
+    },
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'html', 'lcov'],

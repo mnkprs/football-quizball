@@ -25,7 +25,11 @@ export class AnalyticsService {
   // whose `resetAnalyticsData()` throws CapacitorException{code:'UNIMPLEMENTED'}.
   private canDispatch(): boolean {
     if (!Capacitor.isNativePlatform()) return false;
-    if (Capacitor.isPluginAvailable('FirebaseAnalytics')) return true;
+    // Defensive: `isPluginAvailable` is part of the native bridge surface and
+    // can be absent in partially-polyfilled environments (e.g. jsdom test
+    // shims that expose Capacitor without the full plugin registry). Treat a
+    // missing method as "plugin not available" rather than crashing.
+    if (typeof Capacitor.isPluginAvailable === 'function' && Capacitor.isPluginAvailable('FirebaseAnalytics')) return true;
     if (!this.bridgeMissingWarned) {
       this.bridgeMissingWarned = true;
       const platform = Capacitor.getPlatform();
