@@ -26,6 +26,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
   backend-test:
     # Blocking as of 2026-05-24 (TDD rollout Step 7) — green CI cycle on main
