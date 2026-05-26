@@ -18,58 +18,70 @@
 
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { AuthService } from './auth.service';
 
 // ---------------------------------------------------------------------------
-// Module-level mocks — must appear before any import that pulls @supabase/supabase-js
+// Module-level mocks — `vi.hoisted` is required so the fake objects exist
+// BEFORE the `vi.mock` factories run during module resolution. Without it,
+// the factories close over `const` bindings that are still in the temporal
+// dead zone when the mocked module is first imported, which on some CI
+// runners caused Vitest to silently fall back to the real
+// `@supabase/supabase-js` module (visible as "Multiple GoTrueClient instances
+// detected" warnings counting up `:1`, `:2`, … in the worker log).
 // ---------------------------------------------------------------------------
 
-/** Shared mutable fake Supabase auth object. Tests mutate its methods as needed. */
-const fakeAuth = {
-  getSession: vi.fn(),
-  onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
-  signInWithPassword: vi.fn(),
-  signUp: vi.fn(),
-  resend: vi.fn(),
-  signInWithOtp: vi.fn(),
-  signInWithOAuth: vi.fn(),
-  signInWithIdToken: vi.fn(),
-  signOut: vi.fn(),
-  getUser: vi.fn(),
-  updateUser: vi.fn(),
-  resetPasswordForEmail: vi.fn(),
-  startAutoRefresh: vi.fn().mockResolvedValue(undefined),
-  stopAutoRefresh: vi.fn().mockResolvedValue(undefined),
-};
-
-/** Fake Supabase client returned by the mocked createClient factory. */
-const fakeClient: any = {
-  auth: fakeAuth,
-  from: vi.fn().mockReturnValue({
-    select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    single: vi.fn().mockResolvedValue({ data: null, error: null }),
-    update: vi.fn().mockReturnThis(),
-  }),
-  storage: {
+const { fakeAuth, fakeClient } = vi.hoisted(() => {
+  const fakeAuth = {
+    getSession: vi.fn(),
+    onAuthStateChange: vi.fn().mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } }),
+    signInWithPassword: vi.fn(),
+    signUp: vi.fn(),
+    resend: vi.fn(),
+    signInWithOtp: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    signInWithIdToken: vi.fn(),
+    signOut: vi.fn(),
+    getUser: vi.fn(),
+    updateUser: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    startAutoRefresh: vi.fn().mockResolvedValue(undefined),
+    stopAutoRefresh: vi.fn().mockResolvedValue(undefined),
+  };
+  const fakeClient: any = {
+    auth: fakeAuth,
     from: vi.fn().mockReturnValue({
-      upload: vi.fn().mockResolvedValue({ error: null }),
-      getPublicUrl: vi.fn().mockReturnValue({ data: { publicUrl: 'https://cdn.example.com/avatar.jpg' } }),
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: null, error: null }),
+      update: vi.fn().mockReturnThis(),
     }),
-  },
-};
+    storage: {
+      from: vi.fn().mockReturnValue({
+        upload: vi.fn().mockResolvedValue({ error: null }),
+        getPublicUrl: vi.fn().mockReturnValue({ data: { publicUrl: 'https://cdn.example.com/avatar.jpg' } }),
+      }),
+    },
+  };
+  return { fakeAuth, fakeClient };
+});
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => fakeClient),
 }));
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: vi.fn().mockReturnValue(false) },
+  Capacitor: {
+    isNativePlatform: vi.fn().mockReturnValue(false),
+    isPluginAvailable: vi.fn().mockReturnValue(false),
+    getPlatform: vi.fn().mockReturnValue('web'),
+  },
+  registerPlugin: vi.fn(),
 }));
 
 vi.mock('@capacitor/app', () => ({
   App: { addListener: vi.fn().mockResolvedValue(undefined) },
 }));
+
+import { AuthService } from './auth.service';
 
 // ---------------------------------------------------------------------------
 // Helpers
