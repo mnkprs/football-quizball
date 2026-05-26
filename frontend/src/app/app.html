@@ -1,4 +1,4 @@
-<div class="app-container" [class.app-container--full]="isAdminRoute()">
+<div class="app-container" [class.app-container--full]="isAdminRoute() || isLandingRoute()">
   <router-outlet />
   @defer (when achievementUnlock.showModal(); prefetch on idle) {
     @if (achievementUnlock.showModal()) {

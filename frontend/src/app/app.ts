@@ -29,6 +29,7 @@ import { CrashlyticsService } from './core/crashlytics.service';
 import { ParticleBurstService } from './core/particle-burst.service';
 import { BackButtonService } from './core/back-button.service';
 import { KeyboardLayoutService } from './core/keyboard-layout.service';
+import { environment } from '../environments/environment';
 
 @Component({
   selector: 'app-root',
@@ -61,6 +62,10 @@ export class App implements OnInit, OnDestroy {
   private keyboardLayout = inject(KeyboardLayoutService);
   private injector = inject(Injector);
   isAdminRoute = signal(false);
+  /** True when the marketing landing page is showing (route `/` while
+   *  environment.landingMode is on). Lets app.html opt the container out of
+   *  the 480 px --app-max-width so the landing renders full-bleed. */
+  isLandingRoute = signal(false);
   private lastUsernameCheckUserId: string | null = null;
 
   showSplash = signal(true);
@@ -121,10 +126,12 @@ export class App implements OnInit, OnDestroy {
     this.registerDeepLinkListener();
     void this.backButton.register();
     this.isAdminRoute.set(this.router.url.startsWith('/admin'));
+    this.isLandingRoute.set(isLandingUrl(this.router.url));
     this.navSub = this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe((e) => {
         this.isAdminRoute.set(e.urlAfterRedirects.startsWith('/admin'));
+        this.isLandingRoute.set(isLandingUrl(e.urlAfterRedirects));
       });
 
     if (this.swUpdate?.isEnabled) {
@@ -375,4 +382,14 @@ export class App implements OnInit, OnDestroy {
       return null;
     }
   }
+}
+
+/** True for the marketing landing route. Landing only exists when
+ *  environment.landingMode is on, and it's exclusively mounted at `/`
+ *  (any `?query` / `#fragment` still counts). Legal pages mounted under
+ *  /terms, /privacy, /delete-account keep the constrained 480 px width. */
+function isLandingUrl(url: string): boolean {
+  if (!environment.landingMode) return false;
+  const path = url.split(/[?#]/, 1)[0];
+  return path === '/' || path === '';
 }
