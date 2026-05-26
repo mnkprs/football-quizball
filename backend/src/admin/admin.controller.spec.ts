@@ -204,6 +204,110 @@ describe('AdminController — GET iap-stats', () => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /api/admin/push-test — testPush handler unit tests
+// ---------------------------------------------------------------------------
+describe('AdminController — POST push-test', () => {
+  const VALID_DTO = {
+    userId: '550e8400-e29b-41d4-a716-446655440000',
+    title: 'Smoke',
+    body: 'hello',
+    route: '/profile',
+  };
+
+  const MOCK_REQ = { ip: '127.0.0.1' } as any;
+
+  function buildController(pushOverrides: Partial<{
+    getTokensForUser: jest.Mock;
+    getStats: jest.Mock;
+    sendPush: jest.Mock;
+  }> = {}) {
+    const pushService = {
+      getTokensForUser: jest.fn().mockResolvedValue([
+        { token: 'tok-1', platform: 'ios' },
+        { token: 'tok-2', platform: 'android' },
+      ]),
+      getStats: jest.fn()
+        .mockReturnValueOnce({ success: 10, failure: 0, no_op: 0, window_seconds: 300, observed_at_iso: '' })
+        .mockReturnValueOnce({ success: 12, failure: 0, no_op: 0, window_seconds: 300, observed_at_iso: '' }),
+      sendPush: jest.fn().mockResolvedValue(undefined),
+      ...pushOverrides,
+    } as any;
+    const iapStatsService = { getStats: jest.fn() } as any;
+    const controller = new AdminController(
+      ...STUB_DEPS,
+      pushService,
+      iapStatsService,
+    );
+    return { controller, pushService };
+  }
+
+  it('happy path: user has 2 tokens → returns tokensFound:2, successCount:2, failureCount:0', async () => {
+    const { controller } = buildController();
+
+    const result = await controller.testPush(VALID_DTO as any, MOCK_REQ);
+
+    expect(result).toEqual({ tokensFound: 2, successCount: 2, failureCount: 0 });
+  });
+
+  it('no tokens: user has 0 tokens → returns all-zero result and does NOT call sendPush', async () => {
+    const sendPush = jest.fn();
+    const { controller } = buildController({
+      getTokensForUser: jest.fn().mockResolvedValue([]),
+      sendPush,
+    });
+
+    const result = await controller.testPush(VALID_DTO as any, MOCK_REQ);
+
+    expect(result).toEqual({ tokensFound: 0, successCount: 0, failureCount: 0 });
+    expect(sendPush).not.toHaveBeenCalled();
+  });
+
+  it('sendPush called with correct payload including source metadata', async () => {
+    const sendPush = jest.fn().mockResolvedValue(undefined);
+    const { controller } = buildController({ sendPush });
+
+    await controller.testPush(VALID_DTO as any, MOCK_REQ);
+
+    expect(sendPush).toHaveBeenCalledWith(VALID_DTO.userId, {
+      title: VALID_DTO.title,
+      body: VALID_DTO.body,
+      route: VALID_DTO.route,
+      metadata: { source: 'admin-test-push' },
+    });
+  });
+
+  it('logger.warn is called with caller IP and userId and title', async () => {
+    const { controller } = buildController();
+    const warnSpy = jest.spyOn((controller as any).logger, 'warn');
+
+    await controller.testPush(VALID_DTO as any, MOCK_REQ);
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('127.0.0.1'),
+    );
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(VALID_DTO.userId),
+    );
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(VALID_DTO.title),
+    );
+  });
+
+  it('failureCount reflects stat delta when FCM returns failures', async () => {
+    const getStats = jest.fn()
+      .mockReturnValueOnce({ success: 5, failure: 0, no_op: 0, window_seconds: 300, observed_at_iso: '' })
+      .mockReturnValueOnce({ success: 5, failure: 2, no_op: 0, window_seconds: 300, observed_at_iso: '' });
+    const { controller } = buildController({ getStats });
+
+    const result = await controller.testPush(VALID_DTO as any, MOCK_REQ);
+
+    expect(result.failureCount).toBe(2);
+    expect(result.successCount).toBe(0);
+    expect(result.tokensFound).toBe(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 7. AdminApiKeyGuard — missing or wrong key → UnauthorizedException (401)
 // ---------------------------------------------------------------------------
 describe('AdminApiKeyGuard', () => {
@@ -280,9 +384,9 @@ describe('AdminApiKeyGuard enforcement — metadata reflection', () => {
         'function',
   );
 
-  it('enumerates at least 32 methods on AdminController.prototype', () => {
+  it('enumerates at least 33 methods on AdminController.prototype', () => {
     // Sanity guard: if the controller is somehow empty something is very wrong.
-    expect(methods.length).toBeGreaterThanOrEqual(32);
+    expect(methods.length).toBeGreaterThanOrEqual(33);
   });
 
   it.each(methods)(

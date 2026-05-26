@@ -40,6 +40,22 @@ arrive.
       inspected the same way; for the actual store binary, use the archive
       bundle as above.
 
+### Smoke push via admin endpoint
+
+After the TestFlight build installs on a real device and you've signed in (so a `device_tokens` row exists for the test account):
+
+```powershell
+curl -X POST `
+  https://football-quizball-production.up.railway.app/api/admin/push-test `
+  -H "x-admin-key: $env:ADMIN_API_KEY" `
+  -H "Content-Type: application/json" `
+  -d '{"userId":"<your-test-user-uuid>","title":"Smoke","body":"hello","route":"/profile"}'
+```
+
+Expect: `{ tokensFound: N, successCount: N, failureCount: 0 }` AND the push arrives on the device within 30s AND the Railway log shows `[PushService] sendPush ... successCount: N, failureCount: 0`.
+
+If `tokensFound: 0`, the device never registered — re-check that the app actually got past `requestPermissions` (look for `[PushNotifications]` warnings in the iOS device console via Console.app).
+
 ### Post-launch — after App Store approval, before announcing
 
 - [ ] The build is live on the App Store. Install it on a real iOS device
