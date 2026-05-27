@@ -26,6 +26,7 @@ import { QuestionIntegrityService } from '../questions/validators/question-integ
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { RedisService } from '../redis/redis.service';
 import { XpService } from '../xp/xp.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 // ─── Mock factories ───────────────────────────────────────────────────────────
 
@@ -225,14 +226,12 @@ function makeRedisService() {
 
 function makeXpService() {
   return {
-    awardForAnswer: jest
-      .fn()
-      .mockResolvedValue({
-        xp_gained: 15,
-        total_xp: 200,
-        level: 3,
-        leveled_up: false,
-      }),
+    awardForAnswer: jest.fn().mockResolvedValue({
+      xp_gained: 15,
+      total_xp: 200,
+      level: 3,
+      leveled_up: false,
+    }),
     awardStreakBonus: jest.fn().mockResolvedValue(null),
   };
 }
@@ -266,6 +265,14 @@ async function buildModule(
       },
       { provide: RedisService, useValue: makeRedisService() },
       { provide: XpService, useValue: overrides.xp ?? makeXpService() },
+      {
+        provide: NotificationsService,
+        useValue: {
+          broadcastToAllUsers: jest
+            .fn()
+            .mockResolvedValue({ usersTargeted: 0, pushBatches: 0 }),
+        },
+      },
     ],
   }).compile();
 }
@@ -316,7 +323,10 @@ describe('NewsService — ingestNews (concurrency guard)', () => {
     const service = module.get<NewsService>(NewsService);
 
     const loggerWarn = jest
-      .spyOn((service as unknown as { logger: { warn: jest.Mock } }).logger, 'warn')
+      .spyOn(
+        (service as unknown as { logger: { warn: jest.Mock } }).logger,
+        'warn',
+      )
       .mockImplementation(() => {});
 
     // Fire the first call — it will park awaiting getActiveRound

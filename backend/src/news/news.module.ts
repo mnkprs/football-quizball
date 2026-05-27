@@ -9,6 +9,7 @@ import { SupabaseModule } from '../supabase/supabase.module';
 import { QuestionsModule } from '../questions/questions.module';
 import { AuthModule } from '../auth/auth.module';
 import { XpModule } from '../xp/xp.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { XpModule } from '../xp/xp.module';
     QuestionsModule,
     AuthModule,
     XpModule,
+    NotificationsModule,
   ],
   providers: [NewsFetcherService, NewsQuestionGenerator, NewsService],
   controllers: [NewsController],

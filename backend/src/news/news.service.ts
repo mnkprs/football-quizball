@@ -10,6 +10,7 @@ import { GeneratedQuestion } from '../questions/question.types';
 import { GENERATION_VERSION } from '../questions/config/generation-version.config';
 import { RedisService } from '../redis/redis.service';
 import { XpService } from '../xp/xp.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const QUESTIONS_PER_ROUND = 10;
 const GRACE_PERIOD_MINUTES = 10;
@@ -29,6 +30,7 @@ export class NewsService {
     private readonly answerValidator: AnswerValidator,
     private readonly redisService: RedisService,
     private readonly xpService: XpService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -182,6 +184,24 @@ export class NewsService {
       this.logger.debug(
         `[ingestNews] Round ${roundId}: ${added} questions (${skipped} skipped)`,
       );
+
+      // Fire-and-forget broadcast to every profile. Doesn't block the cron;
+      // errors are swallowed (logged inside the service) so a slow / partial
+      // FCM fan-out can't leave the next cron run stuck behind this one.
+      void this.notificationsService
+        .broadcastToAllUsers({
+          type: 'news_round',
+          title: "Play today's news round",
+          body: `${added} new questions are waiting`,
+          icon: '📰',
+          route: '/news',
+          metadata: { roundId, questionCount: added },
+        })
+        .catch((err) =>
+          this.logger.warn(
+            `[ingestNews] news round broadcast failed: ${(err as Error)?.message}`,
+          ),
+        );
     } finally {
       this.isIngesting = false;
     }
