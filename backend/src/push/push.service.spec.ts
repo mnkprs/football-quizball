@@ -573,4 +573,159 @@ describe('PushService — sendPush edge cases', () => {
     );
     expect(chain.in).toHaveBeenCalledWith('token', ['stale-tok']);
   });
+
+  // -------------------------------------------------------------------------
+  // Mixed batch: only invalid-error tokens are cleaned up
+  // -------------------------------------------------------------------------
+  it('deletes only the invalid token in a mixed-result batch', async () => {
+    mockSendEachForMulticast.mockReset();
+    rewireMessagingMock();
+
+    const chain = buildChain();
+    // 4 tokens: 2 success, 1 invalid-token-not-registered, 1 unknown-error
+    chain.eq.mockResolvedValueOnce({
+      data: [
+        { token: 'tok-ok-1', platform: 'ios' },
+        { token: 'tok-ok-2', platform: 'android' },
+        { token: 'tok-invalid', platform: 'ios' },
+        { token: 'tok-other-err', platform: 'android' },
+      ],
+      error: null,
+    });
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 2,
+      failureCount: 2,
+      responses: [
+        { success: true },
+        { success: true },
+        {
+          success: false,
+          error: { code: 'messaging/registration-token-not-registered' },
+        },
+        { success: false, error: { code: 'messaging/server-unavailable' } },
+      ],
+    });
+    chain.in.mockResolvedValueOnce({ error: null });
+    const svc = makeService(chain);
+    jest.spyOn((svc as any).logger, 'warn').mockImplementation(() => {});
+    jest.spyOn((svc as any).logger, 'log').mockImplementation(() => {});
+
+    await svc.sendPush('user-1', { title: 'T', body: 'B' });
+
+    // Only tok-invalid is stale — tok-other-err keeps a non-invalid error code
+    expect(chain.in).toHaveBeenCalledWith('token', ['tok-invalid']);
+  });
+
+  // -------------------------------------------------------------------------
+  // All-success batch: no DELETE call to supabase
+  // -------------------------------------------------------------------------
+  it('does not call delete when all tokens succeed', async () => {
+    mockSendEachForMulticast.mockReset();
+    rewireMessagingMock();
+
+    const chain = buildChain();
+    chain.eq.mockResolvedValueOnce({
+      data: [
+        { token: 'tok-a', platform: 'ios' },
+        { token: 'tok-b', platform: 'android' },
+      ],
+      error: null,
+    });
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 2,
+      failureCount: 0,
+      responses: [{ success: true }, { success: true }],
+    });
+    const svc = makeService(chain);
+    jest.spyOn((svc as any).logger, 'log').mockImplementation(() => {});
+
+    await svc.sendPush('user-1', { title: 'T', body: 'B' });
+
+    // failureCount === 0 → cleanup branch skipped entirely
+    expect(chain.in).not.toHaveBeenCalled();
+    expect(chain.delete).not.toHaveBeenCalled();
+  });
+
+  // -------------------------------------------------------------------------
+  // messaging/invalid-argument is treated as stale and cleaned up
+  // -------------------------------------------------------------------------
+  it('cleans up token when Firebase returns messaging/invalid-argument', async () => {
+    mockSendEachForMulticast.mockReset();
+    rewireMessagingMock();
+
+    const chain = buildChain();
+    chain.eq.mockResolvedValueOnce({
+      data: [{ token: 'bad-arg-tok', platform: 'android' }],
+      error: null,
+    });
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 0,
+      failureCount: 1,
+      responses: [
+        { success: false, error: { code: 'messaging/invalid-argument' } },
+      ],
+    });
+    chain.in.mockResolvedValueOnce({ error: null });
+    const svc = makeService(chain);
+    jest.spyOn((svc as any).logger, 'warn').mockImplementation(() => {});
+
+    await svc.sendPush('user-1', { title: 'T', body: 'B' });
+
+    expect(chain.in).toHaveBeenCalledWith('token', ['bad-arg-tok']);
+  });
+
+  // -------------------------------------------------------------------------
+  // APNs + Android payload assembly
+  // -------------------------------------------------------------------------
+  it('assembles correct APNs contentAvailable, sound, and Android high priority', async () => {
+    mockSendEachForMulticast.mockReset();
+    rewireMessagingMock();
+
+    const chain = buildChain();
+    chain.eq.mockResolvedValueOnce({
+      data: [{ token: 'tok-1', platform: 'ios' }],
+      error: null,
+    });
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 1,
+      failureCount: 0,
+      responses: [{ success: true }],
+    });
+    const svc = makeService(chain);
+    jest.spyOn((svc as any).logger, 'log').mockImplementation(() => {});
+
+    await svc.sendPush('user-1', { title: 'Hello', body: 'World' });
+
+    const sentMessage = mockSendEachForMulticast.mock.calls[0][0];
+    expect(sentMessage.apns.payload.aps.contentAvailable).toBe(true);
+    expect(sentMessage.apns.payload.aps.sound).toBe('default');
+    expect(sentMessage.android.priority).toBe('high');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// onModuleInit — no double-init when admin.apps already has an entry
+// ---------------------------------------------------------------------------
+describe('PushService — onModuleInit no double-init', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (adminMock.apps as unknown[]).length = 0;
+    rewireMessagingMock();
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  });
+
+  afterEach(() => {
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  });
+
+  it('does not call initializeApp when admin.apps is already populated', () => {
+    // Simulate a cluster worker where Firebase was already initialized
+    (adminMock.apps as unknown[]).push({});
+    const chain = buildChain();
+    const svc = new PushService(buildMockSupabase(chain) as any);
+    svc.onModuleInit();
+
+    expect((svc as any).fcmReady).toBe(true);
+    expect(adminMock.initializeApp).not.toHaveBeenCalled();
+  });
 });
