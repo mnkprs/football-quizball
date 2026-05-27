@@ -47,6 +47,8 @@ const { mockAdMob } = vi.hoisted(() => ({
     prepareRewardVideoAd: vi.fn().mockResolvedValue(undefined),
     showInterstitial: vi.fn().mockResolvedValue(undefined),
     showRewardVideoAd: vi.fn().mockResolvedValue({ type: 'coin', amount: 1 }),
+    trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'authorized' }),
+    requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -162,6 +164,110 @@ describe('AdService — initialize()', () => {
     await service.initialize();
 
     // Assert — AdMob.initialize called exactly once
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not invoke ATT flow on Android', async () => {
+    // Arrange — default platform is android
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    // Act
+    await service.initialize();
+
+    // Assert — ATT APIs never touched and no att_* analytics events emitted
+    expect(mockAdMob.trackingAuthorizationStatus).not.toHaveBeenCalled();
+    expect(mockAdMob.requestTrackingAuthorization).not.toHaveBeenCalled();
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    expect(analytics.track).not.toHaveBeenCalledWith(
+      expect.stringMatching(/^att_/),
+      expect.anything(),
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// initialize() — iOS App Tracking Transparency
+// ---------------------------------------------------------------------------
+
+describe('AdService — initialize() iOS ATT flow', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+    // Reset to a known default each test
+    mockAdMob.trackingAuthorizationStatus.mockResolvedValue({ status: 'authorized' });
+    mockAdMob.requestTrackingAuthorization.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('prompts and re-polls when status is notDetermined, then initializes AdMob', async () => {
+    // Arrange — first poll returns notDetermined, second (after prompt) returns authorized
+    mockAdMob.trackingAuthorizationStatus
+      .mockResolvedValueOnce({ status: 'notDetermined' })
+      .mockResolvedValueOnce({ status: 'authorized' });
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    // Act
+    await service.initialize();
+
+    // Assert — prompt fired, status re-polled, analytics recorded the outcome
+    expect(mockAdMob.requestTrackingAuthorization).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.trackingAuthorizationStatus).toHaveBeenCalledTimes(2);
+    expect(analytics.track).toHaveBeenCalledWith('att_prompt_result', { status: 'authorized' });
+    // AdMob.initialize runs only after ATT resolves
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.requestTrackingAuthorization.mock.invocationCallOrder[0])
+      .toBeLessThan(mockAdMob.initialize.mock.invocationCallOrder[0]);
+  });
+
+  it('skips the prompt when status is already authorized', async () => {
+    // Arrange — already authorized from a prior session
+    mockAdMob.trackingAuthorizationStatus.mockResolvedValue({ status: 'authorized' });
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    // Act
+    await service.initialize();
+
+    // Assert
+    expect(mockAdMob.requestTrackingAuthorization).not.toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledWith('att_prompt_skipped', { status: 'authorized' });
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the prompt when status is denied (user previously declined)', async () => {
+    // Arrange
+    mockAdMob.trackingAuthorizationStatus.mockResolvedValue({ status: 'denied' });
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    // Act
+    await service.initialize();
+
+    // Assert — never prompt again, AdMob still initializes for non-personalized ads
+    expect(mockAdMob.requestTrackingAuthorization).not.toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledWith('att_prompt_skipped', { status: 'denied' });
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('still initializes AdMob when ATT call throws', async () => {
+    // Arrange — simulate plugin error on iOS < 14 or runtime failure
+    mockAdMob.trackingAuthorizationStatus.mockRejectedValue(new Error('att unavailable'));
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    // Act
+    await service.initialize();
+
+    // Assert — error is swallowed, analytics records it, ads still work (non-personalized)
+    expect(analytics.track).toHaveBeenCalledWith('att_prompt_error', {});
     expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
     expect(mockAdMob.prepareInterstitial).toHaveBeenCalledTimes(1);
   });
