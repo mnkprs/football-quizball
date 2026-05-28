@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-background max-w-md mx-auto pt-safe pb-safe pl-safe pr-safe">
+<div class="min-h-screen bg-background max-w-md mx-auto pt-safe pb-safe pl-safe pr-safe flex flex-col">
 
   <!-- ── WAITING: no opponent yet ───────────────────────────────────────── -->
   @if (store.phase() === 'waiting') {
@@ -211,11 +211,12 @@
   }
 
   <!-- ── FINISHED ────────────────────────────────────────────────────────── -->
-  <!-- Flex-column, full-height wrapper: the duel root is a plain block, so this
-       wrapper gives <app-endscreen-scoreboard> a flex parent to fill, letting it
-       take the full page height and pin its CTAs to the bottom. -->
+  <!-- Flex-column wrapper that grows to fill the flex-column root (above), so
+       <app-endscreen-scoreboard> takes the full available height and pins its
+       CTAs to the bottom. Uses grow/shrink-0 (flex: 1 0 auto) rather than
+       min-h-screen to fill within the safe-area instead of overflowing it. -->
   @if (store.phase() === 'finished') {
-    <div class="flex flex-col min-h-screen">
+    <div class="flex flex-col grow shrink-0">
       <app-endscreen-scoreboard
         [config]="endConfig()"
         (primaryClick)="goToLobby()"
