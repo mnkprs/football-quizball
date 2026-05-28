@@ -67,32 +67,44 @@ export class AdService {
   /** Initialize AdMob and preload the first interstitial. Call once at app startup. */
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    if (!Capacitor.isNativePlatform()) return;
-
-    const { AdMob } = await this.loadAdMob();
-
-    // iOS only: surface the App Tracking Transparency prompt before initialize
-    // so AdMob knows whether IDFA is available. Without this, ads serve as
-    // non-personalized only and Apple may reject the build for declaring
-    // NSUserTrackingUsageDescription without ever requesting authorization.
-    if (Capacitor.getPlatform() === 'ios') {
-      try {
-        const { status } = await AdMob.trackingAuthorizationStatus();
-        if (status === 'notDetermined') {
-          await AdMob.requestTrackingAuthorization();
-          const { status: result } = await AdMob.trackingAuthorizationStatus();
-          this.analytics.track('att_prompt_result', { status: result });
-        } else {
-          this.analytics.track('att_prompt_skipped', { status });
-        }
-      } catch {
-        this.analytics.track('att_prompt_error', {});
-      }
+    if (!Capacitor.isNativePlatform()) {
+      console.warn('[ads] skipped initialize — not a native platform');
+      return;
     }
 
-    await AdMob.initialize({ initializeForTesting: !environment.production });
-    this.initialized = true;
-    await this.preloadInterstitial();
+    try {
+      const { AdMob } = await this.loadAdMob();
+
+      // iOS only: surface the App Tracking Transparency prompt before initialize
+      // so AdMob knows whether IDFA is available. Without this, ads serve as
+      // non-personalized only and Apple may reject the build for declaring
+      // NSUserTrackingUsageDescription without ever requesting authorization.
+      if (Capacitor.getPlatform() === 'ios') {
+        try {
+          const { status } = await AdMob.trackingAuthorizationStatus();
+          if (status === 'notDetermined') {
+            await AdMob.requestTrackingAuthorization();
+            const { status: result } = await AdMob.trackingAuthorizationStatus();
+            this.analytics.track('att_prompt_result', { status: result });
+          } else {
+            this.analytics.track('att_prompt_skipped', { status });
+          }
+        } catch {
+          this.analytics.track('att_prompt_error', {});
+        }
+      }
+
+      await AdMob.initialize({ initializeForTesting: !environment.production });
+      this.initialized = true;
+      console.info('[ads] AdMob initialized', {
+        platform: Capacitor.getPlatform(),
+        testing: !environment.production,
+      });
+      await this.preloadInterstitial();
+    } catch (err) {
+      console.error('[ads] AdMob.initialize failed', err);
+      this.analytics.track('ad_init_failed', { error: String(err) });
+    }
   }
 
   /** Override the default ad config (e.g. from a remote config endpoint). */
@@ -177,6 +189,7 @@ export class AdService {
   // ------------------------------------------------------------------
 
   private suppress(trigger: Exclude<AdTrigger, 'rewarded'>, reason: SuppressReason): false {
+    console.info('[ads] suppressed', { trigger, reason });
     this.analytics.track('ad_suppressed', { trigger, reason });
     return false;
   }
@@ -251,8 +264,10 @@ export class AdService {
       const { AdMob } = await this.loadAdMob();
       await AdMob.prepareInterstitial(options);
       this.adLoaded = true;
-    } catch {
+      console.info('[ads] interstitial preloaded', { adId });
+    } catch (err) {
       this.adLoaded = false;
+      console.warn('[ads] interstitial preload failed', err);
       this.analytics.track('ad_load_failed', { kind: 'interstitial' });
     }
   }
