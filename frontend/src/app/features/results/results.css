@@ -1,3 +1,13 @@
+/* Fill the .game-shell flex column so the embedded
+   <app-endscreen-scoreboard> can take full available height and pin its
+   CTAs to the bottom. flex-basis: auto avoids clipping tall result stacks. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
 /* ─── FINALS PHASE — game-over celebration ──────────────
    End-of-game screen. Earns a bolder treatment: pitch
    background, glowing trophy, winner card is the hero.

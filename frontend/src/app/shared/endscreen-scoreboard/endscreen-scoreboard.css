@@ -4,9 +4,13 @@
 */
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  /* Grow to fill any flex-column parent (app-screen body, game-shell, duel
+     finished wrapper). flex-basis: auto keeps the basis content-sized so tall
+     modes never shrink/clip the bottom CTAs. */
+  flex: 1 0 auto;
   width: 100%;
-  height: 100%;
 }
 
 .es {
@@ -20,6 +24,9 @@
   --es-surface: #1a1918;
 
   position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   width: 100%;
   min-height: 100%;
   background: var(--es-bg);
@@ -55,6 +62,7 @@
   padding: 8px 20px 14px;
   display: flex;
   flex-direction: column;
+  flex: 1 0 auto;
   gap: 12px;
 }
 
