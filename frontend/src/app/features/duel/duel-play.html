@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-background max-w-md mx-auto pt-safe pb-safe pl-safe pr-safe">
+<div class="min-h-screen bg-background max-w-md mx-auto pt-safe pb-safe pl-safe pr-safe flex flex-col">
 
   <!-- ── WAITING: no opponent yet ───────────────────────────────────────── -->
   @if (store.phase() === 'waiting') {
@@ -211,26 +211,32 @@
   }
 
   <!-- ── FINISHED ────────────────────────────────────────────────────────── -->
+  <!-- Flex-column wrapper that grows to fill the flex-column root (above), so
+       <app-endscreen-scoreboard> takes the full available height and pins its
+       CTAs to the bottom. Uses grow/shrink-0 (flex: 1 0 auto) rather than
+       min-h-screen to fill within the safe-area instead of overflowing it. -->
   @if (store.phase() === 'finished') {
-    <app-endscreen-scoreboard
-      [config]="endConfig()"
-      (primaryClick)="goToLobby()"
-      (secondaryClick)="findNewDuel()"
-      (shareClick)="shareDuel()"
-      (homeClick)="goHome()"
-    ></app-endscreen-scoreboard>
+    <div class="flex flex-col grow shrink-0">
+      <app-endscreen-scoreboard
+        [config]="endConfig()"
+        (primaryClick)="goToLobby()"
+        (secondaryClick)="findNewDuel()"
+        (shareClick)="shareDuel()"
+        (homeClick)="goHome()"
+      ></app-endscreen-scoreboard>
 
-    @if (showProLogoBanner()) {
-      <div class="mx-5 mb-3 p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between gap-3">
-        <p class="text-xs text-purple-300/80">You faced logos from the Pro collection. Unlock 1,000+ logos with Pro.</p>
-        <button
-          (click)="openProUpgrade()"
-          class="shrink-0 px-3 py-1.5 rounded-lg bg-purple-500/20 text-purple-300 text-xs font-bold hover:bg-purple-500/30 transition"
-        >
-          Upgrade
-        </button>
-      </div>
-    }
+      @if (showProLogoBanner()) {
+        <div class="mx-5 mb-3 p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between gap-3">
+          <p class="text-xs text-purple-300/80">You faced logos from the Pro collection. Unlock 1,000+ logos with Pro.</p>
+          <button
+            (click)="openProUpgrade()"
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-purple-500/20 text-purple-300 text-xs font-bold hover:bg-purple-500/30 transition"
+          >
+            Upgrade
+          </button>
+        </div>
+      }
+    </div>
   }
 
   <!-- ── LOADING ─────────────────────────────────────────────────────────── -->

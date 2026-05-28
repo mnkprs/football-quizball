@@ -258,6 +258,5 @@ export class EndscreenScoreboardComponent implements OnDestroy {
   // Template event passthroughs
   onPrimary()   { this.primaryClick.emit(); }
   onSecondary() { this.secondaryClick.emit(); }
-  onShare()     { this.shareClick.emit(); }
   onHome()      { this.homeClick.emit(); }
 }
