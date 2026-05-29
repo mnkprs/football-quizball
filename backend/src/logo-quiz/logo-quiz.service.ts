@@ -49,21 +49,28 @@ export class LogoQuizService {
     HARD: 600,
   };
   /**
-   * Server-side per-question deadline (ms). C3 fix: the client used to be the
-   * sole authority on whether a question timed out — a tampered client could
-   * Promise.race against its local timer and submit an answer well after the
-   * 30s wall-clock with `timed_out=false`, scoring a correct answer that should
-   * have been a forced timeout. The server now enforces the deadline using
-   * Redis's served-at timestamp.
-   *
-   * Window math: client UX shows a 30s timer (logo-quiz.ts:415). We allow an
-   * extra 3s of network/scheduling slack so a legitimate user submitting at
-   * t=29.5s with 1.2s mobile-cellular RTT (received at t=30.7s on the server)
-   * doesn't get incorrectly forced into timeout. Anything past 33s is
-   * unambiguously late. Grace bumped from 2s → 3s in v0.10.0.92 to absorb
-   * mobile network jitter (mirrors the solo grace bump).
+   * NOTE: there is intentionally NO server-side per-question max-time
+   * enforcement here (unlike solo.service). An earlier "C3" guard forced a
+   * timeout when `Date.now() - servedAt > 33s`, but that is unsound for
+   * logo-quiz because the client PREFETCHES the next question while the user
+   * is still reading the previous reveal — so `servedAt` is stamped at prefetch
+   * time, not when the question is actually presented (see SERVED_KEY_TTL_SEC
+   * below and prefetchNextQuestion in logo-quiz.ts). `Date.now() - servedAt`
+   * therefore overstates think time by however long the user lingered on prior
+   * reveals, and the guard mis-scored legitimate in-time answers as timeouts
+   * (a correct answer marked wrong + ELO penalty). The client's own 30s timer
+   * starts at presentation and is the only accurate deadline signal, so the
+   * timeout verdict trusts the client `timed_out` flag (see
+   * isEffectivelyTimedOut). Anti-cheat backstops remain: the served-at binding
+   * (forgery/replay), the MIN_THINK too-fast check, and the anomaly flagger.
    */
-  private static readonly MAX_THINK_MS = 33_000;
+  /**
+   * Telemetry-only threshold (NOT used in the scoring verdict). Marks the
+   * server-measured elapsed beyond which an in-time active submit would have
+   * been wrongly forced to time out under the removed C3 guard — logged so the
+   * frequency of prefetch staleness is observable. Mirrors the old 33s window.
+   */
+  private static readonly STALE_SERVE_LOG_MS = 33_000;
   /**
    * Redis key TTL for question-served tracking.
    *
@@ -303,11 +310,46 @@ export class LogoQuizService {
       );
     }
 
-    // Speed check: only runs when we have a servedAt timestamp AND the
-    // user didn't explicitly time out. Too-fast submissions are rejected
-    // with correct_answer withheld so the bot gains no information.
-    if (!timedOut && servedAt !== null) {
-      const elapsedMs = Date.now() - Number(servedAt);
+    // Timeout verdict — trust the CLIENT's `timed_out` flag (+ the explicit
+    // 'TIMEOUT' no-answer sentinel), NOT the server clock. The client's 30s
+    // timer starts when the question is presented and is the only accurate
+    // deadline signal; `Date.now() - servedAt` is unreliable because servedAt
+    // is stamped at prefetch time (see the MAX_THINK note + SERVED_KEY_TTL_SEC
+    // above). elapsedMs is still computed for the too-fast guard and telemetry.
+    const elapsedMs = Date.now() - Number(servedAt);
+    const effectiveTimedOut = LogoQuizService.isEffectivelyTimedOut(
+      answer,
+      timedOut,
+    );
+
+    // Falsifiable telemetry: an in-time active submit (client timed_out=false)
+    // whose server-measured elapsed exceeds the old 33s C3 window is exactly
+    // the case the removed guard used to mis-score as a timeout. Logging it
+    // (a) confirms the fix is exercised and (b) quantifies how often prefetch
+    // staleness occurs — without spamming a line on every submit.
+    if (
+      !timedOut &&
+      answer !== 'TIMEOUT' &&
+      elapsedMs > LogoQuizService.STALE_SERVE_LOG_MS
+    ) {
+      this.logger.log(
+        JSON.stringify({
+          event: 'logo_answer_prefetch_stale_serve',
+          userId,
+          questionId,
+          difficulty,
+          elapsedMs,
+          clientTimedOut: timedOut,
+        }),
+      );
+    }
+
+    // Speed check: too-fast submissions are rejected with correct_answer
+    // withheld so the bot gains no information. Skipped on timeouts. NOTE:
+    // elapsedMs is measured from (prefetch) serve time, so for a prefetched
+    // question it is large and this never fires — by design it only catches an
+    // instant answer on the first, non-prefetched question of a session.
+    if (!effectiveTimedOut) {
       const threshold =
         LogoQuizService.MIN_THINK_MS[difficulty === 'HARD' ? 'HARD' : 'EASY'];
       if (elapsedMs < threshold) {
@@ -330,32 +372,6 @@ export class LogoQuizService {
           elo_change: 0,
           rejected_too_fast: true,
         };
-      }
-    }
-
-    // C3: server-side timeout enforcement. If the user took longer than the
-    // 30s client deadline + 2s slack but the client submitted with
-    // timed_out=false (tampered timer, bot sleeping past the wall-clock,
-    // etc.), force timed_out=true so the answer cannot be scored as correct
-    // and the timeout ELO penalty applies. Skip when servedAt is null (we
-    // already failed-closed above on Redis errors, so this branch is only
-    // reached when the binding check passed).
-    let effectiveTimedOut = timedOut;
-    if (!timedOut && servedAt !== null) {
-      const elapsedMs = Date.now() - Number(servedAt);
-      if (elapsedMs > LogoQuizService.MAX_THINK_MS) {
-        this.logger.warn(
-          JSON.stringify({
-            event: 'logo_answer_server_timeout',
-            userId,
-            questionId,
-            difficulty,
-            elapsedMs,
-            maxMs: LogoQuizService.MAX_THINK_MS,
-            clientClaimedTimedOut: false,
-          }),
-        );
-        effectiveTimedOut = true;
       }
     }
 
@@ -818,8 +834,35 @@ export class LogoQuizService {
   }
 
   /**
-   * Fuzzy match team name: normalize, check exact match, then Levenshtein.
-   * Allows partial match (last word, first word).
+   * Timeout verdict for a logo-quiz submission.
+   *
+   * Pure function of the submitted answer and the CLIENT's `timed_out` flag.
+   * The client's 30s timer starts when the question is presented, so its flag
+   * is the only accurate deadline signal — the server clock can't be used
+   * because servedAt is stamped at prefetch time (see the MAX_THINK note).
+   * Extracted as a static so the verdict is unit-testable without standing up
+   * submitAnswer's full DB/Redis/ELO dependency graph.
+   *
+   *   • `'TIMEOUT'` sentinel → true  (player let the clock run out, no answer)
+   *   • client timed_out     → true  (the presentation-anchored 30s timer fired)
+   *   • otherwise            → false (submitted in time; validate the answer)
+   */
+  private static isEffectivelyTimedOut(
+    answer: string,
+    clientTimedOut: boolean,
+  ): boolean {
+    return answer === 'TIMEOUT' || clientTimedOut;
+  }
+
+  /**
+   * Logo-quiz answer match: normalize (lowercase, strip diacritics + non-
+   * alphanumerics, trim) then require an EXACT match.
+   *
+   * Intentionally exact-only — NOT the AnswerValidator tier engine. Logo clubs
+   * share a huge token space ("United", "City", "Real", "FC ...", "Athletic"),
+   * so last-word / first-word / fuzzy matching would mark wrong clubs correct
+   * (e.g. "United" → any of a dozen teams). Keep this strict; do not wire in
+   * partial matching here.
    */
   public fuzzyMatch(submitted: string, correct: string): boolean {
     const normalize = (s: string) =>

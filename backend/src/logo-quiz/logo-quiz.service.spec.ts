@@ -2,6 +2,43 @@ import { LogoQuizService } from './logo-quiz.service';
 import type { LogoQuestion } from './logo-quiz.types';
 
 /**
+ * Tests for isEffectivelyTimedOut — the timeout verdict that drives
+ * `correct = !effectiveTimedOut && fuzzyMatch(...)` in submitAnswer.
+ *
+ * Why this exists: logo-quiz PREFETCHES the next question while the user reads
+ * the previous reveal, so the server's served-at timestamp is set at prefetch
+ * time, not when the question is presented. `Date.now() - servedAt` therefore
+ * overstates think time, and a prior server-clock guard mis-scored legitimate
+ * in-time answers as timeouts (a correct "Ajax" submitted with 25s still on the
+ * client timer was marked wrong + ELO penalty). The verdict must instead come
+ * from the CLIENT's `timed_out` flag — its 30s timer starts at presentation and
+ * is the only accurate deadline signal — plus the explicit 'TIMEOUT' sentinel.
+ * Server elapsed time is intentionally NOT an input.
+ */
+describe('LogoQuizService.isEffectivelyTimedOut (trusts client flag, not the prefetch-stale server clock)', () => {
+  const isTimedOut = (answer: string, clientTimedOut: boolean): boolean =>
+    (
+      LogoQuizService as unknown as {
+        isEffectivelyTimedOut(answer: string, clientTimedOut: boolean): boolean;
+      }
+    ).isEffectivelyTimedOut(answer, clientTimedOut);
+
+  it('is NOT timed out for an active submit (client timed_out=false) — even though server elapsed is irrelevant here', () => {
+    // The user submitted in time per their own 30s timer → validate the answer.
+    expect(isTimedOut('Ajax', false)).toBe(false);
+  });
+
+  it('is timed out when the client reports its 30s timer fired (timed_out=true)', () => {
+    expect(isTimedOut('Ajax', true)).toBe(true);
+  });
+
+  it('treats the explicit TIMEOUT sentinel as a timeout (no answer was typed), regardless of the flag', () => {
+    // sentinel → effectiveTimedOut=true → the too-fast guard is also skipped.
+    expect(isTimedOut('TIMEOUT', false)).toBe(true);
+  });
+});
+
+/**
  * Regression tests for the anti-cheat leak hardening (feat/anti-cheat-answer-hardening).
  *
  * The GET /api/logo-quiz/question response MUST NOT contain team_name, slug,
@@ -34,7 +71,7 @@ describe('LogoQuizService.toPublicQuestion (leak regression)', () => {
       null,
       null,
       null,
-    ) as {
+    ) as unknown as {
       toPublicQuestion(
         full: LogoQuestion,
         questionElo?: number,
@@ -129,7 +166,7 @@ describe('LogoQuizService.getTeamLogos', () => {
       { get: cacheGet, set: cacheSet, del: cacheDel }, // cacheService
       null, // redisService
       null, // xpService
-    ) as LogoQuizService;
+    ) as unknown as LogoQuizService;
 
     return {
       svc,
@@ -344,7 +381,7 @@ describe('LogoQuizService.invalidateTeamNamesCache', () => {
       { get: jest.fn(), set: jest.fn(), del: cacheDel },
       null,
       null,
-    ) as LogoQuizService;
+    ) as unknown as LogoQuizService;
     return { svc, del: cacheDel };
   };
 
