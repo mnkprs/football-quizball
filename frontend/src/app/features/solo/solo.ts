@@ -299,9 +299,10 @@ export class SoloComponent implements OnDestroy {
   }
 
   private async submitTimeout(): Promise<void> {
-    // If a submit is already in flight, the user beat the timer — don't
-    // pre-empt their answer with a 'TIMEOUT' sentinel.
-    if (this.submitting()) return;
+    // If a submit is already in flight or we are already revealing, the user
+    // beat the timer — don't pre-empt their answer (or re-submit an
+    // already-scored question) with a 'TIMEOUT' sentinel.
+    if (this.submitting() || this.revealing()) return;
     // Auto-submit the text the user already typed. Falls back to the
     // 'TIMEOUT' sentinel only when the input is empty.
     const typed = this.typedAnswer().trim();
@@ -309,7 +310,11 @@ export class SoloComponent implements OnDestroy {
   }
 
   async submitAnswer(answer: string): Promise<void> {
-    if (!answer.trim() || this.submitting()) return;
+    // `revealing()` guard: once a question is answered we are on the reveal
+    // screen — a second submit (double-tap, or type + select firing both the
+    // answerSubmitted and optionSelected events) would target an already-scored
+    // question and previously surfaced "Failed to submit answer". Block it.
+    if (!answer.trim() || this.submitting() || this.revealing()) return;
     this.timer.stop();
     await this.doSubmit(answer.trim());
   }
@@ -321,9 +326,19 @@ export class SoloComponent implements OnDestroy {
   private async doSubmit(answer: string): Promise<void> {
     const sid = this.sessionId();
     if (!sid) return;
+    // Capture the question being answered up-front so a background prefetch or
+    // advance can't change it under us mid-submit. Sending it lets the server
+    // grade against this exact question instead of whatever was served last —
+    // the fix for answers being scored against the wrong (prefetched) question.
+    const questionId = this.currentQuestion()?.question_id;
     this.submitting.set(true);
     try {
-      const result = await firstValueFrom(this.api.submitAnswer(sid, answer));
+      const result = await firstValueFrom(this.api.submitAnswer(sid, questionId, answer));
+      if (result.already_answered) {
+        // Duplicate/stale submit for an already-scored question — treat as a
+        // no-op instead of surfacing a confusing "Failed to submit answer".
+        return;
+      }
       this.lastResult.set(result);
       this.correctAnswers.set(result.correct_answers);
       this.questionsAnswered.set(result.questions_answered);
@@ -392,10 +407,12 @@ export class SoloComponent implements OnDestroy {
     }
     // Show ad after submitting flag is cleared (interstitial overlays natively)
     if (this.revealing()) {
-      await this.adService.onAnswerSubmitted();
-      // Warm the next question in the background while the user reads the
-      // reveal. nextQuestion() can then swap instantly.
+      // Warm the next question BEFORE awaiting the ad. A slow/hanging ad must
+      // not delay the prefetch — that delay previously forced a slow-path
+      // GET /next that raced the deferred prefetch and desynced the served
+      // question. Starting the prefetch first also keeps the next swap instant.
       this.prefetchNextQuestion();
+      await this.adService.onAnswerSubmitted();
     }
   }
 

@@ -165,7 +165,7 @@ describe('SoloController — success envelope shapes', () => {
     const req = { user: { id: 'user-1' } };
     const result = await controller.submitAnswer(
       'sess-1',
-      { answer: 'Messi' } as any,
+      { question_id: 'q1', answer: 'Messi' } as any,
       req as any,
     );
     expect(result).toMatchObject({
@@ -178,6 +178,7 @@ describe('SoloController — success envelope shapes', () => {
       'sess-1',
       'user-1',
       'Messi',
+      'q1',
     );
   });
 
