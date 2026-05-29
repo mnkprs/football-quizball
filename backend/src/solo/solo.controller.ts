@@ -42,7 +42,12 @@ export class SoloController {
     @Body() body: SubmitAnswerDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.soloService.submitAnswer(id, req.user.id, body.answer, body.question_id);
+    return this.soloService.submitAnswer(
+      id,
+      req.user.id,
+      body.answer,
+      body.question_id,
+    );
   }
 
   @Post('session/:id/end')

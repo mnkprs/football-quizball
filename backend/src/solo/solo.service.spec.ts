@@ -146,14 +146,12 @@ function makeAnswerValidator(correct = true) {
 
 function makeXpService() {
   return {
-    awardForAnswer: jest
-      .fn()
-      .mockResolvedValue({
-        xp_gained: 10,
-        total_xp: 110,
-        level: 2,
-        leveled_up: false,
-      }),
+    awardForAnswer: jest.fn().mockResolvedValue({
+      xp_gained: 10,
+      total_xp: 110,
+      level: 2,
+      leveled_up: false,
+    }),
     awardStreakBonus: jest.fn().mockResolvedValue(null),
     award: jest.fn().mockResolvedValue(undefined),
   };
@@ -429,7 +427,12 @@ describe('SoloService — submitAnswer', () => {
     session.servedQuestions['qB'].servedAt = fiveSecAgo;
 
     // Answer A → graded against A (not the prefetched B).
-    const rA = await service.submitAnswer('sess-1', 'user-1', 'Argentina', 'qA');
+    const rA = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+      'qA',
+    );
     expect(rA.already_answered).toBeFalsy();
     expect(rA.correct).toBe(true);
     expect(rA.correct_answer).toBe('Argentina');
@@ -440,7 +443,12 @@ describe('SoloService — submitAnswer', () => {
     expect(rB.correct_answer).toBe('France');
 
     // Duplicate submit of the already-answered A → benign no-op, never throws.
-    const rDup = await service.submitAnswer('sess-1', 'user-1', 'Argentina', 'qA');
+    const rDup = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+      'qA',
+    );
     expect(rDup.already_answered).toBe(true);
     expect(rDup.elo_change).toBe(0);
   });
@@ -529,7 +537,9 @@ describe('SoloService — endSession', () => {
 describe('SoloService forfeit endSession mid-game', () => {
   it('returns summary with partial answers and returns drawn questions to pool', async () => {
     const drawnQuestionIds = ['q-1', 'q-2', 'q-3'];
-    const questionPool = { returnUnansweredToPool: jest.fn().mockResolvedValue(1) };
+    const questionPool = {
+      returnUnansweredToPool: jest.fn().mockResolvedValue(1),
+    };
     const store = makeSessionStore(
       makeSession({
         questionsAnswered: 2,
@@ -553,12 +563,16 @@ describe('SoloService forfeit endSession mid-game', () => {
       elo_delta: 12,
     });
 
-    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith(drawnQuestionIds);
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith(
+      drawnQuestionIds,
+    );
   });
 
   it('increments games_played even when session had zero answered questions', async () => {
     const supabase = makeSupabaseService();
-    const store = makeSessionStore(makeSession({ questionsAnswered: 0, correctAnswers: 0 }));
+    const store = makeSessionStore(
+      makeSession({ questionsAnswered: 0, correctAnswers: 0 }),
+    );
     const module = await buildModule(store, supabase);
     const service = module.get<SoloService>(SoloService);
 
@@ -610,7 +624,8 @@ describe('SoloService — double-submit (same answer submitted twice)', () => {
     const sessionAfterAnswer = makeSession({ currentQuestion: null });
 
     const store = {
-      get: jest.fn()
+      get: jest
+        .fn()
         .mockResolvedValueOnce(sessionWithQuestion)
         .mockResolvedValueOnce(sessionAfterAnswer),
       set: jest.fn().mockResolvedValue(undefined),
@@ -621,7 +636,11 @@ describe('SoloService — double-submit (same answer submitted twice)', () => {
     const service = module.get<SoloService>(SoloService);
 
     // First submit succeeds
-    const firstResult = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+    const firstResult = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+    );
     expect(firstResult.rejected_too_fast).toBeUndefined();
 
     // Second submit is rejected — question slot has been cleared

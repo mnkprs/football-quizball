@@ -1,10 +1,22 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { SessionStoreService } from '../session/session-store.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { EloService } from './elo.service';
 import { SoloQuestionGenerator } from './solo-question.generator';
-import { SoloSession, SoloQuestion, SoloAnswerResult, TIME_LIMITS, MIN_THINK_MS } from './solo.types';
+import {
+  SoloSession,
+  SoloQuestion,
+  SoloAnswerResult,
+  TIME_LIMITS,
+  MIN_THINK_MS,
+} from './solo.types';
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -40,9 +52,15 @@ export class SoloService {
     private readonly anomalyFlagService: AnomalyFlagService,
   ) {}
 
-  private sessionKey(id: string) { return `solo:${id}`; }
+  private sessionKey(id: string) {
+    return `solo:${id}`;
+  }
 
-  private async checkLeaderboardDisplacement(userId: string, oldElo: number, newElo: number): Promise<void> {
+  private async checkLeaderboardDisplacement(
+    userId: string,
+    oldElo: number,
+    newElo: number,
+  ): Promise<void> {
     // Only check if ELO actually increased
     if (newElo <= oldElo) return;
 
@@ -51,7 +69,8 @@ export class SoloService {
     // Find the user directly displaced: highest ELO in top 10 that is
     // below newElo but was above oldElo (i.e., someone we actually passed)
     const displaced = top10.find(
-      (entry) => entry.id !== userId && entry.elo < newElo && entry.elo >= oldElo,
+      (entry) =>
+        entry.id !== userId && entry.elo < newElo && entry.elo >= oldElo,
     );
 
     if (!displaced) return;
@@ -82,8 +101,11 @@ export class SoloService {
   }
 
   private async getSession(sessionId: string): Promise<SoloSession> {
-    const session = await this.sessionStore.get<SoloSession>(this.sessionKey(sessionId));
-    if (!session) throw new NotFoundException('Solo session not found or expired');
+    const session = await this.sessionStore.get<SoloSession>(
+      this.sessionKey(sessionId),
+    );
+    if (!session)
+      throw new NotFoundException('Solo session not found or expired');
     return this.normalizeServedQuestions(session);
   }
 
@@ -95,7 +117,10 @@ export class SoloService {
    */
   private normalizeServedQuestions(session: SoloSession): SoloSession {
     if (!session.servedQuestions) session.servedQuestions = {};
-    if (session.currentQuestion?.id && !session.servedQuestions[session.currentQuestion.id]) {
+    if (
+      session.currentQuestion?.id &&
+      !session.servedQuestions[session.currentQuestion.id]
+    ) {
       session.servedQuestions[session.currentQuestion.id] = {
         question: session.currentQuestion,
         servedAt: session.servedAt
@@ -114,7 +139,10 @@ export class SoloService {
    * other served-but-unanswered questions, so prefetching the next question
    * leaves the question currently on screen answerable.
    */
-  private recordServedQuestion(session: SoloSession, question: SoloQuestion): void {
+  private recordServedQuestion(
+    session: SoloSession,
+    question: SoloQuestion,
+  ): void {
     if (!session.servedQuestions) session.servedQuestions = {};
     session.servedQuestions[question.id] = {
       question,
@@ -150,7 +178,11 @@ export class SoloService {
         ? { id: questionId, question: entry.question, servedAt: entry.servedAt }
         : null;
     }
-    let latest: { id: string; question: SoloQuestion; servedAt: string } | null = null;
+    let latest: {
+      id: string;
+      question: SoloQuestion;
+      servedAt: string;
+    } | null = null;
     for (const [id, entry] of Object.entries(map)) {
       if (
         !latest ||
@@ -178,12 +210,16 @@ export class SoloService {
     };
   }
 
-  async startSession(userId: string): Promise<{ session_id: string; user_elo: number }> {
+  async startSession(
+    userId: string,
+  ): Promise<{ session_id: string; user_elo: number }> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new NotFoundException('User profile not found');
 
     const sessionId = crypto.randomUUID();
-    this.logger.debug(JSON.stringify({ event: 'session_start', userId, userElo: profile.elo }));
+    this.logger.debug(
+      JSON.stringify({ event: 'session_start', userId, userElo: profile.elo }),
+    );
     const session: SoloSession = {
       id: sessionId,
       userId,
@@ -199,11 +235,18 @@ export class SoloService {
       drawnQuestionIds: [],
       createdAt: new Date(),
     };
-    await this.sessionStore.set(this.sessionKey(sessionId), session, SESSION_TTL);
+    await this.sessionStore.set(
+      this.sessionKey(sessionId),
+      session,
+      SESSION_TTL,
+    );
     return { session_id: sessionId, user_elo: profile.elo };
   }
 
-  async getNextQuestion(sessionId: string, userId: string): Promise<{
+  async getNextQuestion(
+    sessionId: string,
+    userId: string,
+  ): Promise<{
     question_id: string;
     question_text: string;
     category: string;
@@ -217,17 +260,31 @@ export class SoloService {
     if (session.userId !== userId) throw new ForbiddenException();
 
     const difficulty = this.eloService.getDifficultyForElo(session.currentElo);
-    const seenIds = await this.supabaseService.getSeenQuestionIds(userId).catch(() => [] as string[]);
-    const question = await this.generator.generate(difficulty, session.currentElo, seenIds);
+    const seenIds = await this.supabaseService
+      .getSeenQuestionIds(userId)
+      .catch(() => [] as string[]);
+    const question = await this.generator.generate(
+      difficulty,
+      session.currentElo,
+      seenIds,
+    );
 
     this.recordServedQuestion(session, question);
     session.drawnQuestionIds.push(question.id);
-    await this.sessionStore.set(this.sessionKey(sessionId), session, SESSION_TTL);
+    await this.sessionStore.set(
+      this.sessionKey(sessionId),
+      session,
+      SESSION_TTL,
+    );
 
     // Fire-and-forget: record this question as seen for user dedup
-    void this.supabaseService.recordSeenQuestion(userId, question.id).catch((err) =>
-      this.logger.warn(`[getNextQuestion] recordSeenQuestion failed: ${err?.message}`),
-    );
+    void this.supabaseService
+      .recordSeenQuestion(userId, question.id)
+      .catch((err) =>
+        this.logger.warn(
+          `[getNextQuestion] recordSeenQuestion failed: ${err?.message}`,
+        ),
+      );
 
     return {
       question_id: question.id,
@@ -277,13 +334,15 @@ export class SoloService {
     // pattern for this user.
     const minThinkMs = MIN_THINK_MS[question.difficulty];
     if (!timedOut && answer !== 'TIMEOUT' && elapsedMs < minThinkMs) {
-      this.logger.warn(JSON.stringify({
-        event: 'answer_too_fast',
-        userId,
-        difficulty: question.difficulty,
-        elapsedMs,
-        minThinkMs,
-      }));
+      this.logger.warn(
+        JSON.stringify({
+          event: 'answer_too_fast',
+          userId,
+          difficulty: question.difficulty,
+          elapsedMs,
+          minThinkMs,
+        }),
+      );
       return {
         correct: false,
         timed_out: false,
@@ -301,14 +360,24 @@ export class SoloService {
     let correct = false;
     if (!timedOut) {
       correct = await this.answerValidator.validateAsync(
-        { correct_answer: question.correct_answer, category: question.category } as any,
+        {
+          correct_answer: question.correct_answer,
+          category: question.category,
+        } as any,
         answer,
       );
     }
 
     const eloBefore = session.currentElo;
-    const totalQuestionsAnswered = session.profileQuestionsAnswered + session.questionsAnswered;
-    const eloChange = this.eloService.calculate(eloBefore, question.difficulty, correct, timedOut, totalQuestionsAnswered);
+    const totalQuestionsAnswered =
+      session.profileQuestionsAnswered + session.questionsAnswered;
+    const eloChange = this.eloService.calculate(
+      eloBefore,
+      question.difficulty,
+      correct,
+      timedOut,
+      totalQuestionsAnswered,
+    );
     const eloAfter = this.eloService.applyChange(eloBefore, eloChange);
 
     session.currentElo = eloAfter;
@@ -327,7 +396,9 @@ export class SoloService {
 
     // Pool questions have UUID ids; LLM-fallback questions have synthetic ids starting with 'solo-'.
     // Only pass pool UUIDs to avoid FK violations on elo_history.question_id.
-    const questionPoolId = question.id?.startsWith('solo-') ? null : (question.id ?? null);
+    const questionPoolId = question.id?.startsWith('solo-')
+      ? null
+      : (question.id ?? null);
 
     // Atomic DB write: updates elo + inserts history in a single transaction
     await Promise.all([
@@ -345,12 +416,14 @@ export class SoloService {
     ]);
 
     // Fire-and-forget per-question outcome counter bump.
-    void this.supabaseService.recordAnswerOutcome(
-      questionPoolId,
-      correct,
-      timedOut,
-      Math.round(elapsed * 1000),
-    ).catch(() => {});
+    void this.supabaseService
+      .recordAnswerOutcome(
+        questionPoolId,
+        correct,
+        timedOut,
+        Math.round(elapsed * 1000),
+      )
+      .catch(() => {});
 
     // Fire-and-forget anomaly check — only runs for HARD/EXPERT answers (the
     // flagger short-circuits below that). Gameplay is never blocked even if
@@ -360,10 +433,18 @@ export class SoloService {
     }
 
     // Award XP for the answer (and streak bonus on correct). Non-critical: failures fall through with zeros.
-    const xpResult = await this.xpService.awardForAnswer(userId, correct, 'solo');
+    const xpResult = await this.xpService.awardForAnswer(
+      userId,
+      correct,
+      'solo',
+    );
     let streakBonusAmount: number | undefined;
     if (correct) {
-      const streakResult = await this.xpService.awardStreakBonus(userId, session.consecutiveCorrect, 'solo');
+      const streakResult = await this.xpService.awardStreakBonus(
+        userId,
+        session.consecutiveCorrect,
+        'solo',
+      );
       if (streakResult) {
         streakBonusAmount = streakResult.xp_gained;
         xpResult.total_xp = streakResult.total_xp;
@@ -372,15 +453,17 @@ export class SoloService {
       }
     }
 
-    this.logger.debug(JSON.stringify({
-      event: 'answer_submitted',
-      userId,
-      correct,
-      timedOut,
-      difficulty: question.difficulty,
-      elo_change: eloChange,
-      elo_after: eloAfter,
-    }));
+    this.logger.debug(
+      JSON.stringify({
+        event: 'answer_submitted',
+        userId,
+        correct,
+        timedOut,
+        difficulty: question.difficulty,
+        elo_change: eloChange,
+        elo_after: eloAfter,
+      }),
+    );
 
     return {
       correct,
@@ -402,110 +485,176 @@ export class SoloService {
     };
   }
 
-  async endSession(sessionId: string, userId: string): Promise<{
+  async endSession(
+    sessionId: string,
+    userId: string,
+  ): Promise<{
     questions_answered: number;
     correct_answers: number;
     elo_start: number;
     elo_end: number;
     elo_delta: number;
-    newly_unlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }>;
+    newly_unlocked: Array<{
+      id: string;
+      name: string;
+      description: string;
+      icon: string;
+      category: string;
+    }>;
   }> {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
 
     // Return drawn questions to pool so they can be reused in future sessions
     if (session.drawnQuestionIds.length > 0) {
-      const returned = await this.questionPoolService.returnUnansweredToPool(session.drawnQuestionIds);
+      const returned = await this.questionPoolService.returnUnansweredToPool(
+        session.drawnQuestionIds,
+      );
       if (returned > 0) {
-        this.logger.debug(`[endSession] Returned ${returned} questions to pool for reuse`);
+        this.logger.debug(
+          `[endSession] Returned ${returned} questions to pool for reuse`,
+        );
       }
     }
 
     // Increment games_played
-    await this.supabaseService.incrementGamesPlayed(userId, session.questionsAnswered, session.correctAnswers);
+    await this.supabaseService.incrementGamesPlayed(
+      userId,
+      session.questionsAnswered,
+      session.correctAnswers,
+    );
 
     // Award XP for completing a solo session
-    await this.xpService.award(userId, 'solo_complete', XP_VALUES.SOLO_COMPLETE, { mode: 'solo' });
+    await this.xpService.award(
+      userId,
+      'solo_complete',
+      XP_VALUES.SOLO_COMPLETE,
+      { mode: 'solo' },
+    );
 
     await this.sessionStore.del(this.sessionKey(sessionId));
 
     // Check achievements
-    let newlyUnlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }> = [];
+    let newlyUnlocked: Array<{
+      id: string;
+      name: string;
+      description: string;
+      icon: string;
+      category: string;
+    }> = [];
     try {
       const profile = await this.supabaseService.getProfile(userId);
       if (profile) {
-        const accuracy = session.questionsAnswered > 0
-          ? Math.round((session.correctAnswers / session.questionsAnswered) * 100)
-          : 0;
+        const accuracy =
+          session.questionsAnswered > 0
+            ? Math.round(
+                (session.correctAnswers / session.questionsAnswered) * 100,
+              )
+            : 0;
 
-        const { current_daily_streak: dailyStreak } = await this.supabaseService.updateDailyStreak(userId);
+        const { current_daily_streak: dailyStreak } =
+          await this.supabaseService.updateDailyStreak(userId);
         // Daily streak XP is awarded centrally inside updateDailyStreak (once/day, any mode)
-        const totalQuestions = await this.supabaseService.incrementTotalQuestions(userId, session.questionsAnswered);
-        const currentStreak = await this.supabaseService.getCorrectStreak(userId);
-        await this.supabaseService.updateMaxCorrectStreak(userId, currentStreak);
-        const modesPlayed = await this.supabaseService.addModePlayed(userId, 'solo');
-        const perfectSession = session.questionsAnswered >= 5 && session.correctAnswers === session.questionsAnswered;
-
-        const awardedIds = await this.achievementsService.checkAndAward(userId, {
-          currentElo: session.currentElo,
-          soloGamesPlayed: profile.games_played,
-          soloAccuracy: accuracy,
+        const totalQuestions =
+          await this.supabaseService.incrementTotalQuestions(
+            userId,
+            session.questionsAnswered,
+          );
+        const currentStreak =
+          await this.supabaseService.getCorrectStreak(userId);
+        await this.supabaseService.updateMaxCorrectStreak(
+          userId,
           currentStreak,
-          maxCorrectStreak: currentStreak,
-          dailyStreak,
-          totalQuestionsAllModes: totalQuestions,
-          modesPlayed,
-          perfectSoloSession: perfectSession,
-        });
+        );
+        const modesPlayed = await this.supabaseService.addModePlayed(
+          userId,
+          'solo',
+        );
+        const perfectSession =
+          session.questionsAnswered >= 5 &&
+          session.correctAnswers === session.questionsAnswered;
+
+        const awardedIds = await this.achievementsService.checkAndAward(
+          userId,
+          {
+            currentElo: session.currentElo,
+            soloGamesPlayed: profile.games_played,
+            soloAccuracy: accuracy,
+            currentStreak,
+            maxCorrectStreak: currentStreak,
+            dailyStreak,
+            totalQuestionsAllModes: totalQuestions,
+            modesPlayed,
+            perfectSoloSession: perfectSession,
+          },
+        );
         newlyUnlocked = await this.achievementsService.getByIds(awardedIds);
 
         // Fire-and-forget: send achievement notifications
         for (const ach of newlyUnlocked) {
-          void this.notificationsService.create({
-            userId,
-            type: 'achievement_unlocked',
-            title: 'Achievement unlocked!',
-            body: `${ach.name} — ${ach.description}`,
-            icon: ach.icon || '🏅',
-            route: '/profile',
-            metadata: { achievementId: ach.id, achievementName: ach.name },
-            skipPush: true,
-          }).catch((err) =>
-            this.logger.warn(`[endSession] achievement notification failed: ${err?.message}`),
-          );
+          void this.notificationsService
+            .create({
+              userId,
+              type: 'achievement_unlocked',
+              title: 'Achievement unlocked!',
+              body: `${ach.name} — ${ach.description}`,
+              icon: ach.icon || '🏅',
+              route: '/profile',
+              metadata: { achievementId: ach.id, achievementName: ach.name },
+              skipPush: true,
+            })
+            .catch((err) =>
+              this.logger.warn(
+                `[endSession] achievement notification failed: ${err?.message}`,
+              ),
+            );
         }
       }
-    } catch { /* don't break session end if achievements fail */ }
+    } catch {
+      /* don't break session end if achievements fail */
+    }
 
     // Fire-and-forget: check leaderboard displacement (once per session, not per answer)
     if (session.currentElo !== session.userElo) {
-      void this.checkLeaderboardDisplacement(userId, session.userElo, session.currentElo).catch((err) =>
-        this.logger.warn(`[endSession] leaderboard displacement check failed: ${err?.message}`),
+      void this.checkLeaderboardDisplacement(
+        userId,
+        session.userElo,
+        session.currentElo,
+      ).catch((err) =>
+        this.logger.warn(
+          `[endSession] leaderboard displacement check failed: ${err?.message}`,
+        ),
       );
     }
 
-    this.logger.debug(JSON.stringify({
-      event: 'session_end',
-      userId,
-      questionsAnswered: session.questionsAnswered,
-      correctAnswers: session.correctAnswers,
-      elo_start: session.userElo,
-      elo_end: session.currentElo,
-      elo_delta: session.currentElo - session.userElo,
-    }));
+    this.logger.debug(
+      JSON.stringify({
+        event: 'session_end',
+        userId,
+        questionsAnswered: session.questionsAnswered,
+        correctAnswers: session.correctAnswers,
+        elo_start: session.userElo,
+        elo_end: session.currentElo,
+        elo_delta: session.currentElo - session.userElo,
+      }),
+    );
 
     // Append to solo_session_summaries so the Daily Records matview can
     // pick this run up. Fire-and-forget: never break session end on failure.
-    void this.supabaseService.insertSoloSessionSummary({
-      user_id: userId,
-      mode: 'solo',
-      questions_answered: session.questionsAnswered,
-      correct_count: session.correctAnswers,
-      max_streak: session.maxStreak,
-      elo_delta: session.currentElo - session.userElo,
-    }).catch((err) =>
-      this.logger.warn(`[endSession] solo_session_summaries insert failed: ${err?.message}`),
-    );
+    void this.supabaseService
+      .insertSoloSessionSummary({
+        user_id: userId,
+        mode: 'solo',
+        questions_answered: session.questionsAnswered,
+        correct_count: session.correctAnswers,
+        max_streak: session.maxStreak,
+        elo_delta: session.currentElo - session.userElo,
+      })
+      .catch((err) =>
+        this.logger.warn(
+          `[endSession] solo_session_summaries insert failed: ${err?.message}`,
+        ),
+      );
 
     return {
       questions_answered: session.questionsAnswered,

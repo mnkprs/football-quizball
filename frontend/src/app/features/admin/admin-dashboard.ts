@@ -63,7 +63,7 @@ const STORAGE_KEY = 'admin-active-tab';
         <header class="dash-topbar">
           <div class="dash-topbar-left">
             <button class="dash-back-btn" (click)="goHome()">&#8592;</button>
-            <span class="dash-title">QuizBall Admin</span>
+            <span class="dash-title">StepOvr Admin</span>
           </div>
           <!-- Polling indicator: 2px accent bar animates when any poll is active -->
           @if (polling.isPolling()) {
