@@ -24,7 +24,10 @@
  * Redis contract is mocked.
  */
 
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { LogoQuizService } from './logo-quiz.service';
 
 type AnyFn = (...args: unknown[]) => unknown;
@@ -41,7 +44,12 @@ const makeQuestionRow = () => ({
   image_url: 'https://cdn/obscured.png',
   question: {
     correct_answer: 'Arsenal',
-    meta: { slug: 'arsenal-fc', league: 'EPL', country: 'England', original_image_url: 'https://cdn/original.png' },
+    meta: {
+      slug: 'arsenal-fc',
+      league: 'EPL',
+      country: 'England',
+      original_image_url: 'https://cdn/original.png',
+    },
   },
 });
 
@@ -55,7 +63,14 @@ function buildService(opts: {
   profile?: Record<string, unknown> | null;
 }) {
   const supabase = {
-    getProfile: jest.fn(async () => opts.profile ?? { id: 'user-1', logo_quiz_elo: 1200, logo_quiz_games_played: 3 }),
+    getProfile: jest.fn(
+      async () =>
+        opts.profile ?? {
+          id: 'user-1',
+          logo_quiz_elo: 1200,
+          logo_quiz_games_played: 3,
+        },
+    ),
     getProStatus: jest.fn(async () => ({ is_pro: false })),
     incrementQuestionStats: jest.fn(async () => undefined),
     incrementLogoQuizCorrect: jest.fn(async () => undefined),
@@ -67,7 +82,10 @@ function buildService(opts: {
         select: jest.fn(() => ({
           eq: jest.fn(() => ({
             eq: jest.fn(() => ({
-              maybeSingle: jest.fn(async () => ({ data: makeQuestionRow(), error: null })),
+              maybeSingle: jest.fn(async () => ({
+                data: makeQuestionRow(),
+                error: null,
+              })),
             })),
           })),
         })),
@@ -80,8 +98,14 @@ function buildService(opts: {
     calculateWithQuestionElo: jest.fn(() => 0),
     applyChange: jest.fn((e: number) => e),
   };
-  const achievements = { checkAndAward: jest.fn(async () => []), getByIds: jest.fn(async () => []) };
-  const cache = { get: jest.fn(async () => undefined), set: jest.fn(async () => undefined) };
+  const achievements = {
+    checkAndAward: jest.fn(async () => []),
+    getByIds: jest.fn(async () => []),
+  };
+  const cache = {
+    get: jest.fn(async () => undefined),
+    set: jest.fn(async () => undefined),
+  };
   const redis = {
     get: jest.fn(opts.redisGet),
     set: jest.fn(async () => undefined),
@@ -93,9 +117,9 @@ function buildService(opts: {
     awardStreakBonus: jest.fn(async () => undefined),
   };
 
-  const service = new (LogoQuizService as unknown as new (...args: unknown[]) => LogoQuizService)(
-    supabase, elo, achievements, cache, redis, xp,
-  );
+  const service = new (LogoQuizService as unknown as new (
+    ...args: unknown[]
+  ) => LogoQuizService)(supabase, elo, achievements, cache, redis, xp);
   return { service, redis, supabase };
 }
 
@@ -123,7 +147,9 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
 
   it('rejects submission when Redis is unreachable (C2 fix — fail closed)', async () => {
     const { service } = buildService({
-      redisGet: async () => { throw new Error('ECONNREFUSED'); },
+      redisGet: async () => {
+        throw new Error('ECONNREFUSED');
+      },
     });
     // Was fail-open in v0.8.12.2. C2 review identified this as exploitable —
     // any attacker could DoS Redis (or wait for natural outage) and submit
@@ -140,7 +166,13 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
     const { service } = buildService({
       redisGet: async () => servedAt,
     });
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
     expect(result).toBeDefined();
     expect(result.rejected_too_fast).toBeUndefined();
     expect(result.correct_answer).toBe('Arsenal');
@@ -167,7 +199,13 @@ describe('LogoQuizService.submitAnswer — server-side timeout (C3)', () => {
     const servedAt = Date.now() - 35_000;
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
 
     // Server overrides client lie: even though "Arsenal" matches, the answer
     // is forced to incorrect because timed_out is now true server-side.
@@ -182,7 +220,13 @@ describe('LogoQuizService.submitAnswer — server-side timeout (C3)', () => {
     const servedAt = Date.now() - 2_000;
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', true, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      true,
+      false,
+    );
 
     expect(result.timed_out).toBe(true);
     expect(result.correct).toBe(false);
@@ -193,7 +237,13 @@ describe('LogoQuizService.submitAnswer — server-side timeout (C3)', () => {
     const servedAt = Date.now() - 5_000;
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
 
     expect(result.timed_out).toBe(false);
     expect(result.correct).toBe(true);
@@ -206,7 +256,13 @@ describe('LogoQuizService.submitAnswer — server-side timeout (C3)', () => {
     const servedAt = Date.now() - 31_000;
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
 
     expect(result.timed_out).toBe(false);
     expect(result.correct).toBe(true);
