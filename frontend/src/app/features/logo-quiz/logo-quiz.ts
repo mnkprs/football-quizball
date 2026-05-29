@@ -688,7 +688,12 @@ export class LogoQuizComponent implements OnDestroy {
 
   async submitAnswer(answer: string): Promise<void> {
     const q = this.currentQuestion();
-    if (!q || this.revealing()) return;
+    // Re-entrancy guard: ignore taps while the reveal is up OR a submit is
+    // already in flight (loading). The missing loading() check let a double-tap
+    // fire two POSTs — the first won and deleted the served-at key, the second
+    // 400'd as "unbound" against the now-missing key (see the Railway logs that
+    // surfaced this bug, and recoverFromSubmitFailure below).
+    if (!q || this.revealing() || this.loading()) return;
     this.timer.stop();
 
     if (this.isAnon()) {
@@ -697,14 +702,17 @@ export class LogoQuizComponent implements OnDestroy {
       return;
     }
 
+    this.loading.set(true);
     try {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
       );
       this.applyAnswerResult(result, answer, false);
       await this.adService.onAnswerSubmitted();
-    } catch {
-      this.error.set('Failed to submit answer');
+    } catch (err: unknown) {
+      await this.recoverFromSubmitFailure(err, false);
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -725,14 +733,64 @@ export class LogoQuizComponent implements OnDestroy {
       return;
     }
 
+    this.loading.set(true);
     try {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, payload, true, this.hardcoreMode()),
       );
       this.applyAnswerResult(result, hasTyped ? typed : undefined, true);
-    } catch {
-      this.error.set('Failed to submit timeout');
+    } catch (err: unknown) {
+      await this.recoverFromSubmitFailure(err, true);
+    } finally {
+      this.loading.set(false);
     }
+  }
+
+  /**
+   * Recover from a failed answer submission instead of dead-ending the UI.
+   *
+   * The old `catch { this.error.set(...) }` left the quiz frozen: the reveal
+   * never showed, the timer stayed stopped, `error` is rendered nowhere in the
+   * question phase, and the submit button stayed enabled — so the player could
+   * only re-tap (firing more failures) or quit. That is the "tap submit, the UI
+   * doesn't respond" report. Two recovery paths:
+   *
+   *   • Unbound / session-expired 400 — the backend's served-at binding for
+   *     this question is gone (key expired, or a replay after a prior success),
+   *     so re-submitting THIS question can only 400 again. Skip to a fresh
+   *     question rather than stranding the player. (Backend emits the
+   *     `logo_answer_unbound_question` warning on this path.)
+   *
+   *   • Anything else (offline, 5xx, request aborted) — keep the question and
+   *     the player's typed answer on screen and surface a retryable toast. The
+   *     caller's `finally` clears `loading`, re-enabling the submit button, so
+   *     the same tap retries once the blip clears. Timer is intentionally not
+   *     re-armed (an offline auto-timeout would loop straight back here).
+   */
+  private async recoverFromSubmitFailure(err: unknown, timedOut: boolean): Promise<void> {
+    const status = (err as { status?: number })?.status;
+    const serverMsg =
+      (err as { error?: { message?: string } })?.error?.message ?? '';
+    const isUnbound =
+      status === 400 && /not served|session expired/i.test(serverMsg);
+
+    this.analytics.track('logo_answer_submit_failed', {
+      status: status ?? 0,
+      unbound: isUnbound,
+      timed_out: timedOut,
+      hardcore: this.hardcoreMode(),
+    });
+
+    if (isUnbound) {
+      this.toast.show('That question expired. Loading a fresh one...', 'info');
+      await this.nextQuestion();
+      return;
+    }
+
+    this.toast.show(
+      'Could not submit your answer. Check your connection and try again.',
+      'error',
+    );
   }
 
   onTypedAnswerChanged(value: string): void {
