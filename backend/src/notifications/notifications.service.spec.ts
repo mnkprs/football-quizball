@@ -578,11 +578,9 @@ describe('NotificationsService', () => {
     });
 
     it('returns false on unique_violation (another replica already claimed)', async () => {
-      const insertMock = jest
-        .fn()
-        .mockResolvedValueOnce({
-          error: { code: '23505', message: 'duplicate key' },
-        });
+      const insertMock = jest.fn().mockResolvedValueOnce({
+        error: { code: '23505', message: 'duplicate key' },
+      });
       const mockSupabase = {
         client: { from: jest.fn().mockReturnValue({ insert: insertMock }) },
       };
@@ -597,11 +595,9 @@ describe('NotificationsService', () => {
     });
 
     it('fails closed (returns false) on unexpected DB error', async () => {
-      const insertMock = jest
-        .fn()
-        .mockResolvedValueOnce({
-          error: { code: '08000', message: 'connection lost' },
-        });
+      const insertMock = jest.fn().mockResolvedValueOnce({
+        error: { code: '08000', message: 'connection lost' },
+      });
       const mockSupabase = {
         client: { from: jest.fn().mockReturnValue({ insert: insertMock }) },
       };
@@ -696,12 +692,10 @@ describe('NotificationsService', () => {
     it('returns 0 and logs error on DB failure', async () => {
       const eqMock = jest.fn();
       eqMock.mockReturnValueOnce({
-        eq: jest
-          .fn()
-          .mockResolvedValueOnce({
-            count: null,
-            error: { message: 'count fail' },
-          }),
+        eq: jest.fn().mockResolvedValueOnce({
+          count: null,
+          error: { message: 'count fail' },
+        }),
       });
 
       const fromChain = { select: jest.fn().mockReturnValue({ eq: eqMock }) };
