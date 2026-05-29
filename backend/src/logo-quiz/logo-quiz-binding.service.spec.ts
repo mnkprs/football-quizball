@@ -24,7 +24,10 @@
  * Redis contract is mocked.
  */
 
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { LogoQuizService } from './logo-quiz.service';
 
 type AnyFn = (...args: unknown[]) => unknown;
@@ -41,7 +44,12 @@ const makeQuestionRow = () => ({
   image_url: 'https://cdn/obscured.png',
   question: {
     correct_answer: 'Arsenal',
-    meta: { slug: 'arsenal-fc', league: 'EPL', country: 'England', original_image_url: 'https://cdn/original.png' },
+    meta: {
+      slug: 'arsenal-fc',
+      league: 'EPL',
+      country: 'England',
+      original_image_url: 'https://cdn/original.png',
+    },
   },
 });
 
@@ -55,7 +63,14 @@ function buildService(opts: {
   profile?: Record<string, unknown> | null;
 }) {
   const supabase = {
-    getProfile: jest.fn(async () => opts.profile ?? { id: 'user-1', logo_quiz_elo: 1200, logo_quiz_games_played: 3 }),
+    getProfile: jest.fn(
+      async () =>
+        opts.profile ?? {
+          id: 'user-1',
+          logo_quiz_elo: 1200,
+          logo_quiz_games_played: 3,
+        },
+    ),
     getProStatus: jest.fn(async () => ({ is_pro: false })),
     incrementQuestionStats: jest.fn(async () => undefined),
     incrementLogoQuizCorrect: jest.fn(async () => undefined),
@@ -67,7 +82,10 @@ function buildService(opts: {
         select: jest.fn(() => ({
           eq: jest.fn(() => ({
             eq: jest.fn(() => ({
-              maybeSingle: jest.fn(async () => ({ data: makeQuestionRow(), error: null })),
+              maybeSingle: jest.fn(async () => ({
+                data: makeQuestionRow(),
+                error: null,
+              })),
             })),
           })),
         })),
@@ -80,8 +98,14 @@ function buildService(opts: {
     calculateWithQuestionElo: jest.fn(() => 0),
     applyChange: jest.fn((e: number) => e),
   };
-  const achievements = { checkAndAward: jest.fn(async () => []), getByIds: jest.fn(async () => []) };
-  const cache = { get: jest.fn(async () => undefined), set: jest.fn(async () => undefined) };
+  const achievements = {
+    checkAndAward: jest.fn(async () => []),
+    getByIds: jest.fn(async () => []),
+  };
+  const cache = {
+    get: jest.fn(async () => undefined),
+    set: jest.fn(async () => undefined),
+  };
   const redis = {
     get: jest.fn(opts.redisGet),
     set: jest.fn(async () => undefined),
@@ -93,9 +117,9 @@ function buildService(opts: {
     awardStreakBonus: jest.fn(async () => undefined),
   };
 
-  const service = new (LogoQuizService as unknown as new (...args: unknown[]) => LogoQuizService)(
-    supabase, elo, achievements, cache, redis, xp,
-  );
+  const service = new (LogoQuizService as unknown as new (
+    ...args: unknown[]
+  ) => LogoQuizService)(supabase, elo, achievements, cache, redis, xp);
   return { service, redis, supabase };
 }
 
@@ -123,7 +147,9 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
 
   it('rejects submission when Redis is unreachable (C2 fix — fail closed)', async () => {
     const { service } = buildService({
-      redisGet: async () => { throw new Error('ECONNREFUSED'); },
+      redisGet: async () => {
+        throw new Error('ECONNREFUSED');
+      },
     });
     // Was fail-open in v0.8.12.2. C2 review identified this as exploitable —
     // any attacker could DoS Redis (or wait for natural outage) and submit
@@ -140,7 +166,13 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
     const { service } = buildService({
       redisGet: async () => servedAt,
     });
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
     expect(result).toBeDefined();
     expect(result.rejected_too_fast).toBeUndefined();
     expect(result.correct_answer).toBe('Arsenal');
@@ -161,52 +193,79 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
   });
 });
 
-describe('LogoQuizService.submitAnswer — server-side timeout (C3)', () => {
-  it('forces timed_out=true when client says false but elapsed > MAX_THINK_MS', async () => {
-    // 35s ago — past the 32s server deadline. Client claims timed_out=false.
-    const servedAt = Date.now() - 35_000;
+describe('LogoQuizService.submitAnswer — timeout verdict trusts the client, not the prefetch-stale clock', () => {
+  it('scores an in-time active submit CORRECT even when servedAt is stale from prefetch (the "Ajax marked wrong with 25s left" regression)', async () => {
+    // Repro: logo-quiz prefetches the next question while the user reads the
+    // previous reveal, so servedAt is stamped ~40s before this question is
+    // actually presented. The user then actively submits the right answer with
+    // time to spare (client timed_out=false). The OLD server-clock guard saw
+    // elapsed > 33s and force-failed it as a timeout (correct answer → wrong +
+    // ELO penalty, screenshot: "YOUR ANSWER: Ajax / CORRECT: Ajax / -53 ELO,
+    // 25s on the clock"). It must now score on merit.
+    const servedAt = Date.now() - 40_000; // stale: stamped at prefetch
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
-
-    // Server overrides client lie: even though "Arsenal" matches, the answer
-    // is forced to incorrect because timed_out is now true server-side.
-    expect(result.timed_out).toBe(true);
-    expect(result.correct).toBe(false);
-  });
-
-  it('honors client timed_out=true regardless of elapsed time', async () => {
-    // Even if the user submitted at t=2s but claimed timeout (e.g. lost
-    // network and the client gave up), trust the client when timed_out=true.
-    // No need to second-guess — they already lost the round.
-    const servedAt = Date.now() - 2_000;
-    const { service } = buildService({ redisGet: async () => servedAt });
-
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', true, false);
-
-    expect(result.timed_out).toBe(true);
-    expect(result.correct).toBe(false);
-  });
-
-  it('accepts a normal in-window submission (elapsed < MAX_THINK_MS)', async () => {
-    // 5s elapsed — comfortably inside the 32s window. Should score normally.
-    const servedAt = Date.now() - 5_000;
-    const { service } = buildService({ redisGet: async () => servedAt });
-
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
 
     expect(result.timed_out).toBe(false);
     expect(result.correct).toBe(true);
   });
 
-  it('grants 2s slack past the 30s client timer (submission at 31s still scores)', async () => {
-    // 31s elapsed. Client UX shows 30s timer; server allows 32s for network
-    // round-trip slack. A legitimate user submitting at t=30.5s on the wire
-    // arriving at t=31s on the server must still be honored.
+  it('honors client timed_out=true (the presentation-anchored 30s timer fired) — answer is not scored', async () => {
+    // The client's 30s timer is the deadline authority. If it reports the
+    // timer fired, the round is a timeout regardless of server elapsed: the
+    // answer is not validated even if it would have matched.
+    const servedAt = Date.now() - 2_000;
+    const { service } = buildService({ redisGet: async () => servedAt });
+
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      true,
+      false,
+    );
+
+    expect(result.timed_out).toBe(true);
+    expect(result.correct).toBe(false);
+  });
+
+  it('accepts a normal active submit (client timed_out=false) and scores it on merit', async () => {
+    const servedAt = Date.now() - 5_000;
+    const { service } = buildService({ redisGet: async () => servedAt });
+
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
+
+    expect(result.timed_out).toBe(false);
+    expect(result.correct).toBe(true);
+  });
+
+  it('does not second-guess the client clock: an active submit with large server elapsed still scores (server elapsed is not the deadline)', async () => {
+    // 31s of server-measured elapsed — but the client reports timed_out=false,
+    // so the round is in-time per the only authoritative timer (the client's,
+    // anchored at presentation). Server elapsed must not override it.
     const servedAt = Date.now() - 31_000;
     const { service } = buildService({ redisGet: async () => servedAt });
 
-    const result = await service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false);
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      false,
+      false,
+    );
 
     expect(result.timed_out).toBe(false);
     expect(result.correct).toBe(true);

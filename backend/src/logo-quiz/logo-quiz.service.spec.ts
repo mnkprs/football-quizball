@@ -2,6 +2,43 @@ import { LogoQuizService } from './logo-quiz.service';
 import type { LogoQuestion } from './logo-quiz.types';
 
 /**
+ * Tests for isEffectivelyTimedOut — the timeout verdict that drives
+ * `correct = !effectiveTimedOut && fuzzyMatch(...)` in submitAnswer.
+ *
+ * Why this exists: logo-quiz PREFETCHES the next question while the user reads
+ * the previous reveal, so the server's served-at timestamp is set at prefetch
+ * time, not when the question is presented. `Date.now() - servedAt` therefore
+ * overstates think time, and a prior server-clock guard mis-scored legitimate
+ * in-time answers as timeouts (a correct "Ajax" submitted with 25s still on the
+ * client timer was marked wrong + ELO penalty). The verdict must instead come
+ * from the CLIENT's `timed_out` flag — its 30s timer starts at presentation and
+ * is the only accurate deadline signal — plus the explicit 'TIMEOUT' sentinel.
+ * Server elapsed time is intentionally NOT an input.
+ */
+describe('LogoQuizService.isEffectivelyTimedOut (trusts client flag, not the prefetch-stale server clock)', () => {
+  const isTimedOut = (answer: string, clientTimedOut: boolean): boolean =>
+    (
+      LogoQuizService as unknown as {
+        isEffectivelyTimedOut(answer: string, clientTimedOut: boolean): boolean;
+      }
+    ).isEffectivelyTimedOut(answer, clientTimedOut);
+
+  it('is NOT timed out for an active submit (client timed_out=false) — even though server elapsed is irrelevant here', () => {
+    // The user submitted in time per their own 30s timer → validate the answer.
+    expect(isTimedOut('Ajax', false)).toBe(false);
+  });
+
+  it('is timed out when the client reports its 30s timer fired (timed_out=true)', () => {
+    expect(isTimedOut('Ajax', true)).toBe(true);
+  });
+
+  it('treats the explicit TIMEOUT sentinel as a timeout (no answer was typed), regardless of the flag', () => {
+    // sentinel → effectiveTimedOut=true → the too-fast guard is also skipped.
+    expect(isTimedOut('TIMEOUT', false)).toBe(true);
+  });
+});
+
+/**
  * Regression tests for the anti-cheat leak hardening (feat/anti-cheat-answer-hardening).
  *
  * The GET /api/logo-quiz/question response MUST NOT contain team_name, slug,
@@ -26,9 +63,20 @@ describe('LogoQuizService.toPublicQuestion (leak regression)', () => {
    * Construct a bare instance that bypasses Nest DI — we only need to call
    * the private method via the `any` cast. Dependencies are never touched.
    */
-  const getService = () => new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
-    null, null, null, null, null, null,
-  ) as unknown as { toPublicQuestion(full: LogoQuestion, questionElo?: number): Record<string, unknown> };
+  const getService = () =>
+    new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ) as unknown as {
+      toPublicQuestion(
+        full: LogoQuestion,
+        questionElo?: number,
+      ): Record<string, unknown>;
+    };
 
   it('does not expose team_name', () => {
     const out = getService().toPublicQuestion(makeFullQuestion());
@@ -83,10 +131,12 @@ describe('LogoQuizService.getTeamLogos', () => {
   type CacheCalls = { get: jest.Mock; set: jest.Mock; del: jest.Mock };
   type SbCalls = { range: jest.Mock };
 
-  const buildService = (overrides: {
-    cached?: Array<{ name: string; image_url: string }> | null;
-    pages?: Array<Array<Record<string, unknown>>>;
-  } = {}) => {
+  const buildService = (
+    overrides: {
+      cached?: Array<{ name: string; image_url: string }> | null;
+      pages?: Array<Array<Record<string, unknown>>>;
+    } = {},
+  ) => {
     const cacheGet = jest.fn().mockResolvedValue(overrides.cached ?? null);
     const cacheSet = jest.fn().mockResolvedValue(undefined);
     const cacheDel = jest.fn().mockResolvedValue(undefined);
@@ -107,13 +157,15 @@ describe('LogoQuizService.getTeamLogos', () => {
       }),
     };
 
-    const svc = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
+    const svc = new (LogoQuizService as unknown as new (
+      ...args: unknown[]
+    ) => unknown)(
       { client: supabaseClient }, // supabaseService
-      null,                       // eloService
-      null,                       // achievementsService
+      null, // eloService
+      null, // achievementsService
       { get: cacheGet, set: cacheSet, del: cacheDel }, // cacheService
-      null,                       // redisService
-      null,                       // xpService
+      null, // redisService
+      null, // xpService
     ) as unknown as LogoQuizService;
 
     return {
@@ -135,76 +187,131 @@ describe('LogoQuizService.getTeamLogos', () => {
 
   it('prefers meta.original_image_url over the top-level (obscured) image_url', async () => {
     const { svc } = buildService({
-      pages: [[
-        {
-          image_url: 'https://cdn/obscured.png',
-          correct_answer: 'Arsenal',
-          meta: { original_image_url: 'https://cdn/arsenal-original.png' },
-        },
-      ]],
+      pages: [
+        [
+          {
+            image_url: 'https://cdn/obscured.png',
+            correct_answer: 'Arsenal',
+            meta: { original_image_url: 'https://cdn/arsenal-original.png' },
+          },
+        ],
+      ],
     });
 
     const out = await svc.getTeamLogos();
 
-    expect(out).toEqual([{ name: 'Arsenal', image_url: 'https://cdn/arsenal-original.png' }]);
+    expect(out).toEqual([
+      { name: 'Arsenal', image_url: 'https://cdn/arsenal-original.png' },
+    ]);
   });
 
   it('falls back to the top-level image_url when meta.original_image_url is absent', async () => {
     const { svc } = buildService({
-      pages: [[
-        {
-          image_url: 'https://cdn/top.png',
-          correct_answer: 'Chelsea',
-          meta: {},
-        },
-      ]],
+      pages: [
+        [
+          {
+            image_url: 'https://cdn/top.png',
+            correct_answer: 'Chelsea',
+            meta: {},
+          },
+        ],
+      ],
     });
 
     const out = await svc.getTeamLogos();
 
-    expect(out).toEqual([{ name: 'Chelsea', image_url: 'https://cdn/top.png' }]);
+    expect(out).toEqual([
+      { name: 'Chelsea', image_url: 'https://cdn/top.png' },
+    ]);
   });
 
   it('deduplicates by display name — first occurrence wins', async () => {
     const { svc } = buildService({
-      pages: [[
-        { image_url: '', correct_answer: 'Real Madrid', meta: { original_image_url: 'https://cdn/real-1.png' } },
-        { image_url: '', correct_answer: 'Real Madrid', meta: { original_image_url: 'https://cdn/real-2.png' } },
-      ]],
+      pages: [
+        [
+          {
+            image_url: '',
+            correct_answer: 'Real Madrid',
+            meta: { original_image_url: 'https://cdn/real-1.png' },
+          },
+          {
+            image_url: '',
+            correct_answer: 'Real Madrid',
+            meta: { original_image_url: 'https://cdn/real-2.png' },
+          },
+        ],
+      ],
     });
 
     const out = await svc.getTeamLogos();
 
     expect(out).toHaveLength(1);
-    expect(out[0]).toEqual({ name: 'Real Madrid', image_url: 'https://cdn/real-1.png' });
+    expect(out[0]).toEqual({
+      name: 'Real Madrid',
+      image_url: 'https://cdn/real-1.png',
+    });
   });
 
   it('drops rows with no usable name or URL (instead of emitting empty entries)', async () => {
     const { svc } = buildService({
-      pages: [[
-        { image_url: '', correct_answer: '', meta: { original_image_url: 'https://cdn/x.png' } },
-        { image_url: '', correct_answer: 'Liverpool', meta: { original_image_url: '' } },
-        { image_url: '', correct_answer: 'Liverpool', meta: { original_image_url: 'https://cdn/liverpool.png' } },
-      ]],
+      pages: [
+        [
+          {
+            image_url: '',
+            correct_answer: '',
+            meta: { original_image_url: 'https://cdn/x.png' },
+          },
+          {
+            image_url: '',
+            correct_answer: 'Liverpool',
+            meta: { original_image_url: '' },
+          },
+          {
+            image_url: '',
+            correct_answer: 'Liverpool',
+            meta: { original_image_url: 'https://cdn/liverpool.png' },
+          },
+        ],
+      ],
     });
 
     const out = await svc.getTeamLogos();
 
-    expect(out).toEqual([{ name: 'Liverpool', image_url: 'https://cdn/liverpool.png' }]);
+    expect(out).toEqual([
+      { name: 'Liverpool', image_url: 'https://cdn/liverpool.png' },
+    ]);
   });
 
   it('returns entries sorted alphabetically by display name', async () => {
     const { svc } = buildService({
-      pages: [[
-        { image_url: '', correct_answer: 'Manchester United', meta: { original_image_url: 'https://cdn/m.png' } },
-        { image_url: '', correct_answer: 'Arsenal', meta: { original_image_url: 'https://cdn/a.png' } },
-        { image_url: '', correct_answer: 'Chelsea', meta: { original_image_url: 'https://cdn/c.png' } },
-      ]],
+      pages: [
+        [
+          {
+            image_url: '',
+            correct_answer: 'Manchester United',
+            meta: { original_image_url: 'https://cdn/m.png' },
+          },
+          {
+            image_url: '',
+            correct_answer: 'Arsenal',
+            meta: { original_image_url: 'https://cdn/a.png' },
+          },
+          {
+            image_url: '',
+            correct_answer: 'Chelsea',
+            meta: { original_image_url: 'https://cdn/c.png' },
+          },
+        ],
+      ],
     });
 
     const out = await svc.getTeamLogos();
 
-    expect(out.map((r) => r.name)).toEqual(['Arsenal', 'Chelsea', 'Manchester United']);
+    expect(out.map((r) => r.name)).toEqual([
+      'Arsenal',
+      'Chelsea',
+      'Manchester United',
+    ]);
   });
 
   it('paginates through the pool when more than one page is available', async () => {
@@ -214,7 +321,11 @@ describe('LogoQuizService.getTeamLogos', () => {
       meta: { original_image_url: `https://cdn/${i}.png` },
     }));
     const page2 = [
-      { image_url: '', correct_answer: 'Team Last', meta: { original_image_url: 'https://cdn/last.png' } },
+      {
+        image_url: '',
+        correct_answer: 'Team Last',
+        meta: { original_image_url: 'https://cdn/last.png' },
+      },
     ];
     const { svc, sb } = buildService({ pages: [page1, page2] });
 
@@ -222,14 +333,23 @@ describe('LogoQuizService.getTeamLogos', () => {
 
     expect(sb.range).toHaveBeenCalledTimes(2);
     expect(out).toHaveLength(1001);
-    expect(out[out.length - 1]).toEqual({ name: 'Team Last', image_url: 'https://cdn/last.png' });
+    expect(out[out.length - 1]).toEqual({
+      name: 'Team Last',
+      image_url: 'https://cdn/last.png',
+    });
   });
 
   it('writes the computed payload to cache with the configured TTL', async () => {
     const { svc, cache } = buildService({
-      pages: [[
-        { image_url: '', correct_answer: 'Arsenal', meta: { original_image_url: 'https://cdn/a.png' } },
-      ]],
+      pages: [
+        [
+          {
+            image_url: '',
+            correct_answer: 'Arsenal',
+            meta: { original_image_url: 'https://cdn/a.png' },
+          },
+        ],
+      ],
     });
 
     await svc.getTeamLogos();
@@ -237,7 +357,9 @@ describe('LogoQuizService.getTeamLogos', () => {
     expect(cache.set).toHaveBeenCalledTimes(1);
     const [key, payload, ttl] = cache.set.mock.calls[0];
     expect(key).toBe('logo:team_logos');
-    expect(payload).toEqual([{ name: 'Arsenal', image_url: 'https://cdn/a.png' }]);
+    expect(payload).toEqual([
+      { name: 'Arsenal', image_url: 'https://cdn/a.png' },
+    ]);
     expect(ttl).toBe(3600);
   });
 });
@@ -250,10 +372,15 @@ describe('LogoQuizService.getTeamLogos', () => {
 describe('LogoQuizService.invalidateTeamNamesCache', () => {
   const buildService = () => {
     const cacheDel = jest.fn().mockResolvedValue(undefined);
-    const svc = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
-      null, null, null,
+    const svc = new (LogoQuizService as unknown as new (
+      ...args: unknown[]
+    ) => unknown)(
+      null,
+      null,
+      null,
       { get: jest.fn(), set: jest.fn(), del: cacheDel },
-      null, null,
+      null,
+      null,
     ) as unknown as LogoQuizService;
     return { svc, del: cacheDel };
   };
@@ -264,10 +391,12 @@ describe('LogoQuizService.invalidateTeamNamesCache', () => {
     await svc.invalidateTeamNamesCache();
 
     const keys = del.mock.calls.map((c) => c[0]);
-    expect(keys).toEqual(expect.arrayContaining([
-      'logo:team_names',
-      'logo:anon_pool',
-      'logo:team_logos',
-    ]));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'logo:team_names',
+        'logo:anon_pool',
+        'logo:team_logos',
+      ]),
+    );
   });
 });

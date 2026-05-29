@@ -13,7 +13,11 @@ import { CacheService } from '../cache/cache.service';
 import { RedisService } from '../redis/redis.service';
 import { XpService } from '../xp/xp.service';
 import type { Difficulty } from '../common/interfaces/question.interface';
-import type { LogoQuestion, LogoQuestionPublic, LogoQuizAnswerResult } from './logo-quiz.types';
+import type {
+  LogoQuestion,
+  LogoQuestionPublic,
+  LogoQuizAnswerResult,
+} from './logo-quiz.types';
 
 /**
  * Logo Quiz questions are seeded into question_pool with category='LOGO_QUIZ'.
@@ -45,21 +49,28 @@ export class LogoQuizService {
     HARD: 600,
   };
   /**
-   * Server-side per-question deadline (ms). C3 fix: the client used to be the
-   * sole authority on whether a question timed out — a tampered client could
-   * Promise.race against its local timer and submit an answer well after the
-   * 30s wall-clock with `timed_out=false`, scoring a correct answer that should
-   * have been a forced timeout. The server now enforces the deadline using
-   * Redis's served-at timestamp.
-   *
-   * Window math: client UX shows a 30s timer (logo-quiz.ts:415). We allow an
-   * extra 3s of network/scheduling slack so a legitimate user submitting at
-   * t=29.5s with 1.2s mobile-cellular RTT (received at t=30.7s on the server)
-   * doesn't get incorrectly forced into timeout. Anything past 33s is
-   * unambiguously late. Grace bumped from 2s → 3s in v0.10.0.92 to absorb
-   * mobile network jitter (mirrors the solo grace bump).
+   * NOTE: there is intentionally NO server-side per-question max-time
+   * enforcement here (unlike solo.service). An earlier "C3" guard forced a
+   * timeout when `Date.now() - servedAt > 33s`, but that is unsound for
+   * logo-quiz because the client PREFETCHES the next question while the user
+   * is still reading the previous reveal — so `servedAt` is stamped at prefetch
+   * time, not when the question is actually presented (see SERVED_KEY_TTL_SEC
+   * below and prefetchNextQuestion in logo-quiz.ts). `Date.now() - servedAt`
+   * therefore overstates think time by however long the user lingered on prior
+   * reveals, and the guard mis-scored legitimate in-time answers as timeouts
+   * (a correct answer marked wrong + ELO penalty). The client's own 30s timer
+   * starts at presentation and is the only accurate deadline signal, so the
+   * timeout verdict trusts the client `timed_out` flag (see
+   * isEffectivelyTimedOut). Anti-cheat backstops remain: the served-at binding
+   * (forgery/replay), the MIN_THINK too-fast check, and the anomaly flagger.
    */
-  private static readonly MAX_THINK_MS = 33_000;
+  /**
+   * Telemetry-only threshold (NOT used in the scoring verdict). Marks the
+   * server-measured elapsed beyond which an in-time active submit would have
+   * been wrongly forced to time out under the removed C3 guard — logged so the
+   * frequency of prefetch staleness is observable. Mirrors the old 33s window.
+   */
+  private static readonly STALE_SERVE_LOG_MS = 33_000;
   /**
    * Redis key TTL for question-served tracking.
    *
@@ -87,16 +98,25 @@ export class LogoQuizService {
   ) {}
 
   async getFreePoolCutoff(): Promise<number | null> {
-    const cached = await this.cacheService.get<number>(LogoQuizService.CUTOFF_CACHE_KEY);
+    const cached = await this.cacheService.get<number>(
+      LogoQuizService.CUTOFF_CACHE_KEY,
+    );
     if (cached !== undefined) return cached;
 
-    const { data, error } = await this.supabaseService.client.rpc('get_free_logo_cutoff', {
-      p_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
-    });
+    const { data, error } = await this.supabaseService.client.rpc(
+      'get_free_logo_cutoff',
+      {
+        p_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
+      },
+    );
 
     if (error || data === null || data === undefined) return null;
     const cutoff = data as number;
-    await this.cacheService.set(LogoQuizService.CUTOFF_CACHE_KEY, cutoff, LogoQuizService.CUTOFF_CACHE_TTL);
+    await this.cacheService.set(
+      LogoQuizService.CUTOFF_CACHE_KEY,
+      cutoff,
+      LogoQuizService.CUTOFF_CACHE_TTL,
+    );
     return cutoff;
   }
 
@@ -118,7 +138,9 @@ export class LogoQuizService {
     const isPro = proStatus?.is_pro ?? false;
     const maxElo = isPro ? null : await this.getFreePoolCutoff();
 
-    const logoElo = hardcore ? profile.logo_quiz_hardcore_elo : profile.logo_quiz_elo;
+    const logoElo = hardcore
+      ? profile.logo_quiz_hardcore_elo
+      : profile.logo_quiz_elo;
     const client = this.supabaseService.client;
 
     // Try ELO-range-based draw with widening ranges
@@ -151,7 +173,9 @@ export class LogoQuizService {
         p_max_elo: maxElo,
       });
       if (fb?.length) {
-        const pub = this.toPublicQuestion(this.mapQuestion(fb[0], fallback, hardcore));
+        const pub = this.toPublicQuestion(
+          this.mapQuestion(fb[0], fallback, hardcore),
+        );
         await this.markServed(userId, pub.id);
         return pub;
       }
@@ -173,7 +197,10 @@ export class LogoQuizService {
    * team_name / slug / league / country / original_image_url all reveal the
    * answer and must only appear in the POST /answer response.
    */
-  private toPublicQuestion(full: LogoQuestion, questionElo?: number): LogoQuestionPublic {
+  private toPublicQuestion(
+    full: LogoQuestion,
+    questionElo?: number,
+  ): LogoQuestionPublic {
     return {
       id: full.id,
       difficulty: full.difficulty,
@@ -200,7 +227,9 @@ export class LogoQuizService {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new ForbiddenException('Profile not found');
 
-    const logoElo = hardcore ? profile.logo_quiz_hardcore_elo : profile.logo_quiz_elo;
+    const logoElo = hardcore
+      ? profile.logo_quiz_hardcore_elo
+      : profile.logo_quiz_elo;
 
     // Phase 2C unified LOGO_QUIZ ids (qp.id == what jsonb.id used to be for
     // LOGO rows). Phase 2D stripped the jsonb `id` key entirely. The client
@@ -223,7 +252,8 @@ export class LogoQuizService {
       country?: string;
       original_image_url?: string;
     };
-    const topLevelImageUrl = (data as unknown as { image_url?: string }).image_url;
+    const topLevelImageUrl = (data as unknown as { image_url?: string })
+      .image_url;
     const originalImageUrl = meta.original_image_url ?? topLevelImageUrl ?? '';
     const difficulty = data.difficulty as Difficulty;
 
@@ -246,44 +276,92 @@ export class LogoQuizService {
     //     is not.
     let servedAt: number | null = null;
     try {
-      const raw = await this.redisService.get<number>(this.servedKey(userId, questionId));
+      const raw = await this.redisService.get<number>(
+        this.servedKey(userId, questionId),
+      );
       servedAt = raw ?? null;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(JSON.stringify({
-        event: 'logo_binding_check_unavailable',
-        userId,
-        questionId,
-        reason: msg,
-      }));
+      this.logger.warn(
+        JSON.stringify({
+          event: 'logo_binding_check_unavailable',
+          userId,
+          questionId,
+          reason: msg,
+        }),
+      );
       // Body must not leak the correct answer or image URL on this path.
-      throw new ServiceUnavailableException('Logo quiz temporarily unavailable. Please retry.');
+      throw new ServiceUnavailableException(
+        'Logo quiz temporarily unavailable. Please retry.',
+      );
     }
 
     if (servedAt === null) {
-      this.logger.warn(JSON.stringify({
-        event: 'logo_answer_unbound_question',
-        userId,
-        questionId,
-      }));
+      this.logger.warn(
+        JSON.stringify({
+          event: 'logo_answer_unbound_question',
+          userId,
+          questionId,
+        }),
+      );
       // No body leaks the answer on this path.
-      throw new BadRequestException('Question not served to this user or session expired');
+      throw new BadRequestException(
+        'Question not served to this user or session expired',
+      );
     }
 
-    // Speed check: only runs when we have a servedAt timestamp AND the
-    // user didn't explicitly time out. Too-fast submissions are rejected
-    // with correct_answer withheld so the bot gains no information.
-    if (!timedOut && servedAt !== null) {
-      const elapsedMs = Date.now() - Number(servedAt);
-      const threshold = LogoQuizService.MIN_THINK_MS[difficulty === 'HARD' ? 'HARD' : 'EASY'];
-      if (elapsedMs < threshold) {
-        this.logger.warn(JSON.stringify({
-          event: 'logo_answer_too_fast',
+    // Timeout verdict — trust the CLIENT's `timed_out` flag (+ the explicit
+    // 'TIMEOUT' no-answer sentinel), NOT the server clock. The client's 30s
+    // timer starts when the question is presented and is the only accurate
+    // deadline signal; `Date.now() - servedAt` is unreliable because servedAt
+    // is stamped at prefetch time (see the MAX_THINK note + SERVED_KEY_TTL_SEC
+    // above). elapsedMs is still computed for the too-fast guard and telemetry.
+    const elapsedMs = Date.now() - Number(servedAt);
+    const effectiveTimedOut = LogoQuizService.isEffectivelyTimedOut(
+      answer,
+      timedOut,
+    );
+
+    // Falsifiable telemetry: an in-time active submit (client timed_out=false)
+    // whose server-measured elapsed exceeds the old 33s C3 window is exactly
+    // the case the removed guard used to mis-score as a timeout. Logging it
+    // (a) confirms the fix is exercised and (b) quantifies how often prefetch
+    // staleness occurs — without spamming a line on every submit.
+    if (
+      !timedOut &&
+      answer !== 'TIMEOUT' &&
+      elapsedMs > LogoQuizService.STALE_SERVE_LOG_MS
+    ) {
+      this.logger.log(
+        JSON.stringify({
+          event: 'logo_answer_prefetch_stale_serve',
           userId,
+          questionId,
           difficulty,
           elapsedMs,
-          threshold,
-        }));
+          clientTimedOut: timedOut,
+        }),
+      );
+    }
+
+    // Speed check: too-fast submissions are rejected with correct_answer
+    // withheld so the bot gains no information. Skipped on timeouts. NOTE:
+    // elapsedMs is measured from (prefetch) serve time, so for a prefetched
+    // question it is large and this never fires — by design it only catches an
+    // instant answer on the first, non-prefetched question of a session.
+    if (!effectiveTimedOut) {
+      const threshold =
+        LogoQuizService.MIN_THINK_MS[difficulty === 'HARD' ? 'HARD' : 'EASY'];
+      if (elapsedMs < threshold) {
+        this.logger.warn(
+          JSON.stringify({
+            event: 'logo_answer_too_fast',
+            userId,
+            difficulty,
+            elapsedMs,
+            threshold,
+          }),
+        );
         return {
           correct: false,
           timed_out: false,
@@ -297,54 +375,51 @@ export class LogoQuizService {
       }
     }
 
-    // C3: server-side timeout enforcement. If the user took longer than the
-    // 30s client deadline + 2s slack but the client submitted with
-    // timed_out=false (tampered timer, bot sleeping past the wall-clock,
-    // etc.), force timed_out=true so the answer cannot be scored as correct
-    // and the timeout ELO penalty applies. Skip when servedAt is null (we
-    // already failed-closed above on Redis errors, so this branch is only
-    // reached when the binding check passed).
-    let effectiveTimedOut = timedOut;
-    if (!timedOut && servedAt !== null) {
-      const elapsedMs = Date.now() - Number(servedAt);
-      if (elapsedMs > LogoQuizService.MAX_THINK_MS) {
-        this.logger.warn(JSON.stringify({
-          event: 'logo_answer_server_timeout',
-          userId,
-          questionId,
-          difficulty,
-          elapsedMs,
-          maxMs: LogoQuizService.MAX_THINK_MS,
-          clientClaimedTimedOut: false,
-        }));
-        effectiveTimedOut = true;
-      }
-    }
-
-    const correct = !effectiveTimedOut && this.fuzzyMatch(answer, correctAnswer);
+    const correct =
+      !effectiveTimedOut && this.fuzzyMatch(answer, correctAnswer);
 
     // Invalidate the served-at key now so a replay of the same question_id
     // fails the binding check above. Fire-and-forget; replay protection
     // degrades to "1 extra submission within 120s" on Redis error, which
     // is acceptable.
-    void this.redisService.del(this.servedKey(userId, questionId)).catch(() => {});
+    void this.redisService
+      .del(this.servedKey(userId, questionId))
+      .catch(() => {});
 
     // Calculate ELO change — use composite question_elo when available.
     // C3: pass effectiveTimedOut (not the raw client-claimed timedOut) so the
     // server-enforced timeout penalty actually applies when the client tried
     // to lie about its wall-clock.
-    const gamesPlayed = hardcore ? profile.logo_quiz_hardcore_games_played : profile.logo_quiz_games_played;
+    const gamesPlayed = hardcore
+      ? profile.logo_quiz_hardcore_games_played
+      : profile.logo_quiz_games_played;
     const eloChange = data.question_elo
-      ? this.eloService.calculateWithQuestionElo(logoElo, data.question_elo, correct, effectiveTimedOut, gamesPlayed)
-      : this.eloService.calculate(logoElo, difficulty, correct, effectiveTimedOut, gamesPlayed);
+      ? this.eloService.calculateWithQuestionElo(
+          logoElo,
+          data.question_elo,
+          correct,
+          effectiveTimedOut,
+          gamesPlayed,
+        )
+      : this.eloService.calculate(
+          logoElo,
+          difficulty,
+          correct,
+          effectiveTimedOut,
+          gamesPlayed,
+        );
     const newElo = this.eloService.applyChange(logoElo, eloChange);
 
     // Fire-and-forget per-question outcome counter bump. Logo Quiz doesn't
     // time individual answers at this layer, so response_ms=null.
-    void this.supabaseService.recordAnswerOutcome(data.id, correct, effectiveTimedOut, null).catch(() => {});
+    void this.supabaseService
+      .recordAnswerOutcome(data.id, correct, effectiveTimedOut, null)
+      .catch(() => {});
 
     // Atomic DB update — use the correct RPC for normal vs hardcore
-    const rpcName = hardcore ? 'commit_logo_quiz_hardcore_answer' : 'commit_logo_quiz_answer';
+    const rpcName = hardcore
+      ? 'commit_logo_quiz_hardcore_answer'
+      : 'commit_logo_quiz_answer';
     const rpcMode = hardcore ? 'logo_quiz_hardcore' : 'logo_quiz';
     const { error: rpcError } = await client.rpc(rpcName, {
       p_user_id: userId,
@@ -362,7 +437,9 @@ export class LogoQuizService {
       console.error(`${rpcName} RPC failed:`, rpcError);
       // Fallback: direct update if RPC fails
       const eloCol = hardcore ? 'logo_quiz_hardcore_elo' : 'logo_quiz_elo';
-      const gamesCol = hardcore ? 'logo_quiz_hardcore_games_played' : 'logo_quiz_games_played';
+      const gamesCol = hardcore
+        ? 'logo_quiz_hardcore_games_played'
+        : 'logo_quiz_games_played';
       await client
         .from('profiles')
         .update({ [eloCol]: newElo, [gamesCol]: gamesPlayed + 1 })
@@ -380,11 +457,15 @@ export class LogoQuizService {
     await this.supabaseService.incrementQuestionStats(userId, correct ? 1 : 0);
 
     // Fire-and-forget: award XP for the answer
-    void this.xpService.awardForAnswer(userId, correct, 'logo_quiz').catch(() => {});
+    void this.xpService
+      .awardForAnswer(userId, correct, 'logo_quiz')
+      .catch(() => {});
 
     // Track logo quiz correct count for achievements
     if (correct) {
-      void this.supabaseService.incrementLogoQuizCorrect(userId).catch(() => {});
+      void this.supabaseService
+        .incrementLogoQuizCorrect(userId)
+        .catch(() => {});
     }
 
     return {
@@ -411,28 +492,40 @@ export class LogoQuizService {
     sessionAnswered = 0,
     sessionEloDelta = 0,
   ): Promise<{
-    newly_unlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }>;
+    newly_unlocked: Array<{
+      id: string;
+      name: string;
+      description: string;
+      icon: string;
+      category: string;
+    }>;
   }> {
     // Fire-and-forget: append a logo_solo summary so the Daily Records
     // matview can pick this run up. The matview only reads correct_count
     // and questions_answered for logo_solo, so max_streak is stored as 0
     // (logo quiz frontend doesn't track per-session streaks today).
     if (sessionAnswered > 0) {
-      void this.supabaseService.insertSoloSessionSummary({
-        user_id: userId,
-        mode: 'logo_solo',
-        questions_answered: sessionAnswered,
-        correct_count: sessionCorrect,
-        max_streak: 0,
-        elo_delta: sessionEloDelta,
-      }).catch(() => {});
+      void this.supabaseService
+        .insertSoloSessionSummary({
+          user_id: userId,
+          mode: 'logo_solo',
+          questions_answered: sessionAnswered,
+          correct_count: sessionCorrect,
+          max_streak: 0,
+          elo_delta: sessionEloDelta,
+        })
+        .catch(() => {});
     }
 
     try {
       const profile = await this.supabaseService.getProfile(userId);
       if (!profile) return { newly_unlocked: [] };
-      const { current_daily_streak: dailyStreak } = await this.supabaseService.updateDailyStreak(userId);
-      const modesPlayed = await this.supabaseService.addModePlayed(userId, 'logo_quiz');
+      const { current_daily_streak: dailyStreak } =
+        await this.supabaseService.updateDailyStreak(userId);
+      const modesPlayed = await this.supabaseService.addModePlayed(
+        userId,
+        'logo_quiz',
+      );
 
       const awardedIds = await this.achievementsService.checkAndAward(userId, {
         currentElo: profile.logo_quiz_elo,
@@ -459,18 +552,22 @@ export class LogoQuizService {
    * ELO is tracked for anon users, so leaking answers carries no game-integrity
    * risk (there's nothing to cheat against). Cached in Redis for 1 hour.
    */
-  async getAnonPool(): Promise<Array<{
-    id: string;
-    difficulty: Difficulty;
-    correct_answer: string;
-    image_url: string;
-    hard_image_url: string;
-    original_image_url: string;
-    league: string;
-    country: string;
-    slug: string;
-  }>> {
-    const cached = await this.cacheService.get<any[]>(LogoQuizService.ANON_POOL_CACHE_KEY);
+  async getAnonPool(): Promise<
+    Array<{
+      id: string;
+      difficulty: Difficulty;
+      correct_answer: string;
+      image_url: string;
+      hard_image_url: string;
+      original_image_url: string;
+      league: string;
+      country: string;
+      slug: string;
+    }>
+  > {
+    const cached = await this.cacheService.get<any[]>(
+      LogoQuizService.ANON_POOL_CACHE_KEY,
+    );
     if (cached) return cached as any;
 
     const cutoff = await this.getFreePoolCutoff();
@@ -478,7 +575,9 @@ export class LogoQuizService {
 
     let query = client
       .from('question_pool')
-      .select('id, question_elo, image_url, difficulty, correct_answer:question->correct_answer, meta:question->meta')
+      .select(
+        'id, question_elo, image_url, difficulty, correct_answer:question->correct_answer, meta:question->meta',
+      )
       .eq('category', 'LOGO_QUIZ')
       .order('question_elo', { ascending: true })
       .limit(LogoQuizService.FREE_LOGO_POOL_SIZE);
@@ -514,7 +613,11 @@ export class LogoQuizService {
         return true;
       });
 
-    await this.cacheService.set(LogoQuizService.ANON_POOL_CACHE_KEY, pool, LogoQuizService.ANON_POOL_CACHE_TTL);
+    await this.cacheService.set(
+      LogoQuizService.ANON_POOL_CACHE_KEY,
+      pool,
+      LogoQuizService.ANON_POOL_CACHE_TTL,
+    );
     return pool;
   }
 
@@ -526,7 +629,9 @@ export class LogoQuizService {
    * Cached in Redis for 1 hour to avoid repeated full-table scans.
    */
   async getTeamNames(): Promise<string[]> {
-    const cached = await this.cacheService.get<string[]>(LogoQuizService.TEAM_NAMES_CACHE_KEY);
+    const cached = await this.cacheService.get<string[]>(
+      LogoQuizService.TEAM_NAMES_CACHE_KEY,
+    );
     if (cached) return cached;
 
     const client = this.supabaseService.client;
@@ -551,7 +656,11 @@ export class LogoQuizService {
       (row: any) => row.correct_answer as string,
     );
     const sorted = [...new Set(names)].sort();
-    await this.cacheService.set(LogoQuizService.TEAM_NAMES_CACHE_KEY, sorted, LogoQuizService.TEAM_NAMES_CACHE_TTL);
+    await this.cacheService.set(
+      LogoQuizService.TEAM_NAMES_CACHE_KEY,
+      sorted,
+      LogoQuizService.TEAM_NAMES_CACHE_TTL,
+    );
     return sorted;
   }
 
@@ -580,9 +689,9 @@ export class LogoQuizService {
    * Redis for 1h alongside the other logo-quiz list caches.
    */
   async getTeamLogos(): Promise<Array<{ name: string; image_url: string }>> {
-    const cached = await this.cacheService.get<Array<{ name: string; image_url: string }>>(
-      LogoQuizService.TEAM_LOGOS_CACHE_KEY,
-    );
+    const cached = await this.cacheService.get<
+      Array<{ name: string; image_url: string }>
+    >(LogoQuizService.TEAM_LOGOS_CACHE_KEY);
     if (cached) return cached;
 
     const client = this.supabaseService.client;
@@ -592,7 +701,9 @@ export class LogoQuizService {
     while (true) {
       const { data: page } = await client
         .from('question_pool')
-        .select('image_url, correct_answer:question->correct_answer, meta:question->meta')
+        .select(
+          'image_url, correct_answer:question->correct_answer, meta:question->meta',
+        )
         .eq('category', 'LOGO_QUIZ')
         .range(from, from + pageSize - 1);
       if (!page || page.length === 0) break;
@@ -646,7 +757,9 @@ export class LogoQuizService {
     // slug/league/country/original_image_url/hard_image_url/easy_image_url).
     const { data, error } = await client
       .from('question_pool')
-      .select('id, question_elo, image_url, difficulty, correct_answer:question->correct_answer, meta:question->meta')
+      .select(
+        'id, question_elo, image_url, difficulty, correct_answer:question->correct_answer, meta:question->meta',
+      )
       .eq('category', 'LOGO_QUIZ')
       .limit(count * 4);
 
@@ -678,13 +791,14 @@ export class LogoQuizService {
         id: (row.id as string) ?? '',
         correct_answer: (row.correct_answer as string) ?? '',
         image_url: (row.image_url as string) ?? '',
-        original_image_url: ((meta?.original_image_url ?? row.image_url) as string) ?? '',
-        difficulty: ((row.difficulty as string) ?? 'EASY'),
+        original_image_url:
+          ((meta?.original_image_url ?? row.image_url) as string) ?? '',
+        difficulty: (row.difficulty as string) ?? 'EASY',
         question_elo: row.question_elo ?? undefined,
         meta: {
-          slug: ((meta?.slug as string) ?? ''),
-          league: ((meta?.league as string) ?? ''),
-          country: ((meta?.country as string) ?? ''),
+          slug: (meta?.slug as string) ?? '',
+          league: (meta?.league as string) ?? '',
+          country: (meta?.country as string) ?? '',
         },
       };
     });
@@ -696,7 +810,11 @@ export class LogoQuizService {
    * `image_url` at the top level). id + image_url come from the row; other
    * LOGO_QUIZ-specific fields live in row.question.meta + row.question.correct_answer.
    */
-  private mapQuestion(row: any, difficulty: Difficulty, hardcore = false): LogoQuestion {
+  private mapQuestion(
+    row: any,
+    difficulty: Difficulty,
+    hardcore = false,
+  ): LogoQuestion {
     const q = row.question ?? {};
     const topLevelImageUrl = row.image_url as string | null | undefined;
     const imageUrl = hardcore
@@ -710,13 +828,41 @@ export class LogoQuizService {
       country: q.meta?.country ?? '',
       difficulty,
       image_url: imageUrl ?? '',
-      original_image_url: (q.meta?.original_image_url as string) ?? topLevelImageUrl ?? '',
+      original_image_url:
+        (q.meta?.original_image_url as string) ?? topLevelImageUrl ?? '',
     };
   }
 
   /**
-   * Fuzzy match team name: normalize, check exact match, then Levenshtein.
-   * Allows partial match (last word, first word).
+   * Timeout verdict for a logo-quiz submission.
+   *
+   * Pure function of the submitted answer and the CLIENT's `timed_out` flag.
+   * The client's 30s timer starts when the question is presented, so its flag
+   * is the only accurate deadline signal — the server clock can't be used
+   * because servedAt is stamped at prefetch time (see the MAX_THINK note).
+   * Extracted as a static so the verdict is unit-testable without standing up
+   * submitAnswer's full DB/Redis/ELO dependency graph.
+   *
+   *   • `'TIMEOUT'` sentinel → true  (player let the clock run out, no answer)
+   *   • client timed_out     → true  (the presentation-anchored 30s timer fired)
+   *   • otherwise            → false (submitted in time; validate the answer)
+   */
+  private static isEffectivelyTimedOut(
+    answer: string,
+    clientTimedOut: boolean,
+  ): boolean {
+    return answer === 'TIMEOUT' || clientTimedOut;
+  }
+
+  /**
+   * Logo-quiz answer match: normalize (lowercase, strip diacritics + non-
+   * alphanumerics, trim) then require an EXACT match.
+   *
+   * Intentionally exact-only — NOT the AnswerValidator tier engine. Logo clubs
+   * share a huge token space ("United", "City", "Real", "FC ...", "Athletic"),
+   * so last-word / first-word / fuzzy matching would mark wrong clubs correct
+   * (e.g. "United" → any of a dozen teams). Keep this strict; do not wire in
+   * partial matching here.
    */
   public fuzzyMatch(submitted: string, correct: string): boolean {
     const normalize = (s: string) =>
@@ -737,5 +883,4 @@ export class LogoQuizService {
 
     return false;
   }
-
 }
