@@ -18,11 +18,16 @@
 import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { signal, computed } from '@angular/core';
 
 import { LogoQuizComponent } from './logo-quiz';
-import { LogoQuizApiService, type LogoAnonPoolEntry } from '../../core/logo-quiz-api.service';
+import {
+  LogoQuizApiService,
+  type LogoAnonPoolEntry,
+  type LogoQuestionResponse,
+  type LogoAnswerResponse,
+} from '../../core/logo-quiz-api.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AuthService } from '../../core/auth.service';
 import { ProfileStore } from '../../core/profile-store.service';
@@ -204,8 +209,13 @@ function makeStubs() {
 // Setup helper
 // ---------------------------------------------------------------------------
 
-function setup() {
+function setup(opts: { authed?: boolean } = {}) {
   const stubs = makeStubs();
+  if (opts.authed) {
+    // Flip to authed so isAnon() === false and submit/timeout take the API
+    // path (the anon path validates locally and never throws/400s).
+    stubs.authStub.isLoggedIn = () => true;
+  }
 
   TestBed.configureTestingModule({
     imports: [LogoQuizComponent],
@@ -614,5 +624,126 @@ describe('LogoQuizComponent — round flow (anon)', () => {
 
       expect(component.modeLabel()).toBe('LOGO QUIZ · 1/1');
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Authed submit-failure recovery
+//
+// Regression guard for the "tap submit, the UI doesn't respond" bug: the
+// backend rejected the answer with 400 logo_answer_unbound_question (served-at
+// key gone), and the old `catch { error.set(...) }` froze the quiz — no reveal,
+// no advance, no visible error, submit still tappable. These exercise the
+// authed API path (anon validates locally and never 400s).
+// ---------------------------------------------------------------------------
+
+describe('LogoQuizComponent — submit failure recovery (authed)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SERVED: LogoQuestionResponse = {
+    id: 'q-served',
+    difficulty: 'EASY',
+    image_url: '/logos/q-served.png',
+  };
+  const FRESH: LogoQuestionResponse = {
+    id: 'q-fresh',
+    difficulty: 'EASY',
+    image_url: '/logos/q-fresh.png',
+  };
+
+  /** The backend's served-at binding rejection (expired key / replay). */
+  function unboundError() {
+    return throwError(() => ({
+      status: 400,
+      error: { message: 'Question not served to this user or session expired' },
+    }));
+  }
+
+  /** A transient/offline failure (no useful body). */
+  function networkError() {
+    return throwError(() => ({ status: 0, error: null }));
+  }
+
+  function primeQuestion(component: LogoQuizComponent) {
+    component.currentQuestion.set(SERVED);
+    component.phase.set('question');
+  }
+
+  it('auto-advances to a fresh question on an unbound/expired 400 instead of freezing', async () => {
+    const { component, stubs } = setup({ authed: true });
+    primeQuestion(component);
+    stubs.logoApiStub.submitAnswer.mockReturnValue(unboundError());
+    stubs.logoApiStub.getQuestion.mockReturnValue(of(FRESH));
+
+    await component.submitAnswer('Ajax');
+
+    // Recovered onto a brand-new question — not stranded on the dead one.
+    expect(component.currentQuestion()!.id).toBe('q-fresh');
+    expect(component.phase()).toBe('question');
+    expect(component.revealing()).toBe(false);
+    expect(component.loading()).toBe(false);
+    expect(stubs.toastStub.show).toHaveBeenCalledWith(
+      expect.stringContaining('expired'),
+      'info',
+    );
+  });
+
+  it('keeps the question (and the typed answer) for retry on a transient error — no advance, no freeze', async () => {
+    const { component, stubs } = setup({ authed: true });
+    primeQuestion(component);
+    component.onTypedAnswerChanged('Ajax');
+    stubs.logoApiStub.submitAnswer.mockReturnValue(networkError());
+
+    await component.submitAnswer('Ajax');
+
+    // Same question still on screen, submit re-enabled (loading cleared), and
+    // we did NOT throw the question away by fetching a new one.
+    expect(component.currentQuestion()!.id).toBe('q-served');
+    expect(component.revealing()).toBe(false);
+    expect(component.loading()).toBe(false);
+    expect(component.phase()).toBe('question');
+    expect(stubs.logoApiStub.getQuestion).not.toHaveBeenCalled();
+    expect(stubs.toastStub.show).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+
+  it('ignores a second submit while one is already in flight (double-tap guard)', async () => {
+    const { component, stubs } = setup({ authed: true });
+    primeQuestion(component);
+    // Simulate an in-flight submit.
+    component.loading.set(true);
+
+    await component.submitAnswer('Ajax');
+
+    // Guard short-circuits before any POST — this is what kills the duplicate
+    // request that 400'd against the just-deleted served-at key.
+    expect(stubs.logoApiStub.submitAnswer).not.toHaveBeenCalled();
+  });
+
+  it('reveals and clears loading on a successful submit', async () => {
+    const { component, stubs } = setup({ authed: true });
+    primeQuestion(component);
+    stubs.logoApiStub.getQuestion.mockReturnValue(of(FRESH));
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of({
+        correct: true,
+        timed_out: false,
+        correct_answer: 'Ajax',
+        original_image_url: '/logos/q-served-orig.png',
+        elo_before: 1000,
+        elo_after: 1010,
+        elo_change: 10,
+      } satisfies LogoAnswerResponse),
+    );
+
+    await component.submitAnswer('Ajax');
+
+    expect(component.revealing()).toBe(true);
+    expect(component.loading()).toBe(false);
   });
 });
