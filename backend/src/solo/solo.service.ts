@@ -4,7 +4,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { EloService } from './elo.service';
 import { SoloQuestionGenerator } from './solo-question.generator';
-import { SoloSession, SoloAnswerResult, TIME_LIMITS, MIN_THINK_MS } from './solo.types';
+import { SoloSession, SoloQuestion, SoloAnswerResult, TIME_LIMITS, MIN_THINK_MS } from './solo.types';
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -13,6 +13,15 @@ import { XP_VALUES } from '../xp/xp.constants';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 
 const SESSION_TTL = 7200; // 2h
+
+/**
+ * Cap on simultaneously served-but-unanswered questions retained per session.
+ * Normal play holds at most ~2 (the on-screen question plus one prefetched).
+ * The cap bounds memory for clients that repeatedly fetch /next without
+ * answering; the oldest entries are evicted first and only ever discard
+ * questions the user has long since moved past.
+ */
+const MAX_SERVED_QUESTIONS = 8;
 
 @Injectable()
 export class SoloService {
@@ -75,7 +84,98 @@ export class SoloService {
   private async getSession(sessionId: string): Promise<SoloSession> {
     const session = await this.sessionStore.get<SoloSession>(this.sessionKey(sessionId));
     if (!session) throw new NotFoundException('Solo session not found or expired');
+    return this.normalizeServedQuestions(session);
+  }
+
+  /**
+   * Backfills {@link SoloSession.servedQuestions} for sessions created before
+   * the single-slot → keyed-map migration. Folds any legacy `currentQuestion`
+   * into the map and clears the deprecated fields, so all downstream code deals
+   * only with `servedQuestions`. In-memory only; persisted on the next write.
+   */
+  private normalizeServedQuestions(session: SoloSession): SoloSession {
+    if (!session.servedQuestions) session.servedQuestions = {};
+    if (session.currentQuestion?.id && !session.servedQuestions[session.currentQuestion.id]) {
+      session.servedQuestions[session.currentQuestion.id] = {
+        question: session.currentQuestion,
+        servedAt: session.servedAt
+          ? new Date(session.servedAt).toISOString()
+          : new Date().toISOString(),
+      };
+    }
+    session.currentQuestion = null;
+    session.servedAt = null;
     return session;
+  }
+
+  /**
+   * Records a freshly served question in the session, keyed by id, evicting the
+   * oldest beyond {@link MAX_SERVED_QUESTIONS}. Crucially it does NOT remove
+   * other served-but-unanswered questions, so prefetching the next question
+   * leaves the question currently on screen answerable.
+   */
+  private recordServedQuestion(session: SoloSession, question: SoloQuestion): void {
+    if (!session.servedQuestions) session.servedQuestions = {};
+    session.servedQuestions[question.id] = {
+      question,
+      servedAt: new Date().toISOString(),
+    };
+    const ids = Object.keys(session.servedQuestions);
+    if (ids.length > MAX_SERVED_QUESTIONS) {
+      ids
+        .sort(
+          (a, b) =>
+            new Date(session.servedQuestions[a].servedAt).getTime() -
+            new Date(session.servedQuestions[b].servedAt).getTime(),
+        )
+        .slice(0, ids.length - MAX_SERVED_QUESTIONS)
+        .forEach((id) => delete session.servedQuestions[id]);
+    }
+  }
+
+  /**
+   * Finds the served question a submission targets. With an explicit
+   * `questionId`, returns that exact served entry (or null if it was already
+   * answered / never served). Without one (legacy/old client), returns the
+   * most-recently-served unanswered question to preserve single-slot behavior.
+   */
+  private resolveServedQuestion(
+    session: SoloSession,
+    questionId?: string,
+  ): { id: string; question: SoloQuestion; servedAt: string } | null {
+    const map = session.servedQuestions ?? {};
+    if (questionId) {
+      const entry = map[questionId];
+      return entry
+        ? { id: questionId, question: entry.question, servedAt: entry.servedAt }
+        : null;
+    }
+    let latest: { id: string; question: SoloQuestion; servedAt: string } | null = null;
+    for (const [id, entry] of Object.entries(map)) {
+      if (
+        !latest ||
+        new Date(entry.servedAt).getTime() > new Date(latest.servedAt).getTime()
+      ) {
+        latest = { id, question: entry.question, servedAt: entry.servedAt };
+      }
+    }
+    return latest;
+  }
+
+  /** Benign no-op result for a duplicate/stale submit (no ELO, no consumption). */
+  private alreadyAnsweredResult(session: SoloSession): SoloAnswerResult {
+    return {
+      correct: false,
+      timed_out: false,
+      correct_answer: '',
+      explanation: '',
+      elo_before: session.currentElo,
+      elo_after: session.currentElo,
+      elo_change: 0,
+      questions_answered: session.questionsAnswered,
+      correct_answers: session.correctAnswers,
+      already_answered: true,
+    };
   }
 
   async startSession(userId: string): Promise<{ session_id: string; user_elo: number }> {
@@ -89,8 +189,7 @@ export class SoloService {
       userId,
       userElo: profile.elo,
       currentElo: profile.elo,
-      currentQuestion: null,
-      servedAt: null,
+      servedQuestions: {},
       questionsAnswered: 0,
       correctAnswers: 0,
       consecutiveCorrect: 0,
@@ -120,11 +219,9 @@ export class SoloService {
     const difficulty = this.eloService.getDifficultyForElo(session.currentElo);
     const seenIds = await this.supabaseService.getSeenQuestionIds(userId).catch(() => [] as string[]);
     const question = await this.generator.generate(difficulty, session.currentElo, seenIds);
-    const now = new Date();
 
-    session.currentQuestion = question;
+    this.recordServedQuestion(session, question);
     session.drawnQuestionIds.push(question.id);
-    session.servedAt = now;
     await this.sessionStore.set(this.sessionKey(sessionId), session, SESSION_TTL);
 
     // Fire-and-forget: record this question as seen for user dedup
@@ -144,22 +241,37 @@ export class SoloService {
     };
   }
 
-  async submitAnswer(sessionId: string, userId: string, answer: string): Promise<SoloAnswerResult> {
+  async submitAnswer(
+    sessionId: string,
+    userId: string,
+    answer: string,
+    questionId?: string,
+  ): Promise<SoloAnswerResult> {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
 
-    const question = session.currentQuestion;
-    if (!question) throw new BadRequestException('No active question');
-    if (!session.servedAt) throw new BadRequestException('Question not served yet');
+    // Resolve which served question this submission targets. New clients send
+    // the question_id they are answering, so prefetching the next question can
+    // never misdirect the grade. Old app versions omit it — fall back to the
+    // most-recently-served question (the legacy single-slot semantics).
+    const served = this.resolveServedQuestion(session, questionId);
+    if (!served) {
+      // New client whose question_id is no longer served → an already-answered
+      // duplicate/stale submit: a benign no-op, not a user-facing error. Old
+      // client (no id) with nothing served → genuinely empty session.
+      if (questionId) return this.alreadyAnsweredResult(session);
+      throw new BadRequestException('No active question');
+    }
+    const { id: servedId, question, servedAt } = served;
 
     const timeLimit = TIME_LIMITS[question.difficulty];
-    const elapsedMs = Date.now() - new Date(session.servedAt).getTime();
+    const elapsedMs = Date.now() - new Date(servedAt).getTime();
     const elapsed = elapsedMs / 1000;
     // 3s grace absorbs mobile cellular jitter on otherwise on-time submissions.
     const timedOut = answer === 'TIMEOUT' || elapsed > timeLimit + 3;
 
     // Anti-bot: reject submissions below the per-difficulty minimum think time.
-    // The question stays active (servedAt, currentQuestion intact), no DB
+    // The question stays served (its servedQuestions entry is left intact), no DB
     // writes happen, and no ELO changes — the client is expected to retry at
     // human speed. We still log the event so the anomaly flagger sees the
     // pattern for this user.
@@ -211,8 +323,7 @@ export class SoloService {
       session.consecutiveCorrect = 0;
     }
     session.eloChanges.push(eloChange);
-    session.currentQuestion = null;
-    session.servedAt = null;
+    delete session.servedQuestions[servedId];
 
     // Pool questions have UUID ids; LLM-fallback questions have synthetic ids starting with 'solo-'.
     // Only pass pool UUIDs to avoid FK violations on elo_history.question_id.

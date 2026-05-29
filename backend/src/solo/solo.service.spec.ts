@@ -391,6 +391,59 @@ describe('SoloService — submitAnswer', () => {
       }),
     });
   });
+
+  it('scores each answer against its own served question after a prefetch (no wrong-question scoring, no stale 400)', async () => {
+    // Reproduces the production desync: GET A, GET B (prefetch), answer A,
+    // answer B. With per-question keying, A must grade against A and B against
+    // B — and the second answer must NOT 400 with "No active question".
+    const qA = { ...makeQuestion(), id: 'qA', correct_answer: 'Argentina' };
+    const qB = { ...makeQuestion(), id: 'qB', correct_answer: 'France' };
+    const store = makeSessionStore(makeSession());
+    const generator = {
+      generate: jest.fn().mockResolvedValueOnce(qA).mockResolvedValueOnce(qB),
+    };
+    const answerValidator = {
+      validate: jest.fn(),
+      validateAsync: jest
+        .fn()
+        .mockImplementation((q: { correct_answer: string }, ans: string) =>
+          Promise.resolve(q.correct_answer === ans),
+        ),
+    };
+    const module = await buildModule(store, makeSupabaseService(), {
+      generator,
+      answerValidator,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    // Serve A, then prefetch B — B must not evict A from the served map.
+    const session = await store.get();
+    await service.getNextQuestion('sess-1', 'user-1'); // A
+    await service.getNextQuestion('sess-1', 'user-1'); // B (prefetch)
+    expect(Object.keys(session.servedQuestions)).toEqual(
+      expect.arrayContaining(['qA', 'qB']),
+    );
+    // Back-date both serves past the min-think-time floor (still within limit).
+    const fiveSecAgo = new Date(Date.now() - 5000).toISOString();
+    session.servedQuestions['qA'].servedAt = fiveSecAgo;
+    session.servedQuestions['qB'].servedAt = fiveSecAgo;
+
+    // Answer A → graded against A (not the prefetched B).
+    const rA = await service.submitAnswer('sess-1', 'user-1', 'Argentina', 'qA');
+    expect(rA.already_answered).toBeFalsy();
+    expect(rA.correct).toBe(true);
+    expect(rA.correct_answer).toBe('Argentina');
+
+    // Answer B → graded against B, no "No active question" rejection.
+    const rB = await service.submitAnswer('sess-1', 'user-1', 'France', 'qB');
+    expect(rB.correct).toBe(true);
+    expect(rB.correct_answer).toBe('France');
+
+    // Duplicate submit of the already-answered A → benign no-op, never throws.
+    const rDup = await service.submitAnswer('sess-1', 'user-1', 'Argentina', 'qA');
+    expect(rDup.already_answered).toBe(true);
+    expect(rDup.elo_change).toBe(0);
+  });
 });
 
 // ─── endSession ───────────────────────────────────────────────────────────────

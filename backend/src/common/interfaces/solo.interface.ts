@@ -1,12 +1,39 @@
 import type { AnalyticsTags, Difficulty } from './question.interface';
 
+/**
+ * A question that has been served to the client but not yet answered, tracked
+ * by its own id. Keying served questions by id (instead of a single
+ * `currentQuestion` slot) lets the client prefetch the *next* question without
+ * destroying the one the user is still answering — which previously caused
+ * answers to be scored against the wrong question and follow-up submits to fail
+ * with 400 "No active question".
+ */
+export interface ServedSoloQuestion {
+  question: SoloQuestion;
+  /** ISO timestamp of when this question was served (stamped server-side). */
+  servedAt: string;
+}
+
 export interface SoloSession {
   id: string;
   userId: string;
   userElo: number;
   currentElo: number;
-  currentQuestion: SoloQuestion | null;
-  servedAt: Date | null;
+  /**
+   * Served-but-unanswered questions, keyed by question id. Replaces the old
+   * single `currentQuestion`/`servedAt` slot so prefetching the next question
+   * cannot clobber the question currently on screen.
+   */
+  servedQuestions: Record<string, ServedSoloQuestion>;
+  /**
+   * @deprecated Legacy single-question slot. Retained only so sessions created
+   * before the `servedQuestions` migration (and old app versions) keep working;
+   * {@link SoloSession.servedQuestions} is the source of truth. Folded into the
+   * map on read and no longer written.
+   */
+  currentQuestion?: SoloQuestion | null;
+  /** @deprecated Legacy serve timestamp paired with {@link currentQuestion}. */
+  servedAt?: Date | string | null;
   questionsAnswered: number;
   correctAnswers: number;
   consecutiveCorrect: number;
@@ -46,4 +73,11 @@ export interface SoloAnswerResult {
    * the client should re-submit at human speed.
    */
   rejected_too_fast?: boolean;
+  /**
+   * Set true when the submitted question was already answered (or never served
+   * to this session) — e.g. a duplicate or stale submit after the question was
+   * already scored. No ELO change, no question consumption; the client should
+   * treat this as a no-op rather than an error.
+   */
+  already_answered?: boolean;
 }

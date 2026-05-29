@@ -381,6 +381,40 @@ describe('SoloComponent — in-round flow', () => {
 
     expect(component.error()).toBe('Failed to submit answer');
   });
+
+  it('sends the displayed question_id to the API on submit', async () => {
+    const { component, api } = await buildStarted();
+
+    await component.submitAnswer('Geoff Hurst');
+
+    expect(api.submitAnswer).toHaveBeenCalledWith('sess-1', 'q-1', 'Geoff Hurst');
+  });
+
+  it('treats an already_answered result as a no-op (no reveal, no error)', async () => {
+    const api = makeApiMock();
+    api.submitAnswer.mockReturnValue(
+      of({ ...makeAnswerResponse(), already_answered: true } as AnswerResponse),
+    );
+    const { component } = buildComponent({ api });
+    await component.startSession();
+
+    await component.submitAnswer('Geoff Hurst');
+
+    expect(component.revealing()).toBe(false);
+    expect(component.error()).toBeNull();
+  });
+
+  it('does not submit a second answer while revealing (double-submit guard)', async () => {
+    const { component, api } = await buildStarted();
+
+    await component.submitAnswer('First answer');
+    expect(component.revealing()).toBe(true);
+    const callsAfterFirst = (api.submitAnswer as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    await component.submitAnswer('Second answer');
+
+    expect((api.submitAnswer as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsAfterFirst);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -37,6 +37,12 @@ export interface AnswerResponse {
   questions_answered: number;
   correct_answers: number;
   xp?: { xp_gained: number; total_xp: number; level: number; leveled_up: boolean; streak_bonus?: number };
+  /**
+   * True when the submission was a duplicate/stale answer for a question that
+   * was already scored. The client treats it as a no-op (no reveal, no error)
+   * rather than surfacing "Failed to submit answer".
+   */
+  already_answered?: boolean;
 }
 
 export interface UnlockedAchievement {
@@ -92,8 +98,12 @@ export class SoloApiService {
     return this.http.get<NextQuestionResponse>(`${this.base}/session/${sessionId}/next`, { headers: this.headers() });
   }
 
-  submitAnswer(sessionId: string, answer: string): Observable<AnswerResponse> {
-    return this.http.post<AnswerResponse>(`${this.base}/session/${sessionId}/answer`, { answer }, { headers: this.headers() });
+  submitAnswer(sessionId: string, questionId: string | undefined, answer: string): Observable<AnswerResponse> {
+    return this.http.post<AnswerResponse>(
+      `${this.base}/session/${sessionId}/answer`,
+      { question_id: questionId, answer },
+      { headers: this.headers() },
+    );
   }
 
   endSession(sessionId: string): Observable<EndSessionResponse> {
