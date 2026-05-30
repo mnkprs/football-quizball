@@ -19,6 +19,11 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     // Playwright lives under e2e/ and has its own runner — exclude it.
     exclude: ['node_modules', 'dist', 'e2e/**'],
+    // Deterministic file/test order. Vitest shuffles by default, which made
+    // cross-file mock-bleed failures (#275) non-reproducible — a fix could pass
+    // one run and fail the next purely on order. Pin order so the suite is
+    // stable and any contamination is reproducible.
+    sequence: { shuffle: false },
     // Force-inline native bridge + Supabase modules so `vi.mock(...)` can
     // intercept them. Without this, Vite pre-bundles these as externals on
     // some CI runners, the worker loads the real module into its cache, and
