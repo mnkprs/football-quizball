@@ -52,6 +52,7 @@ vi.mock('@capacitor/core', () => ({
 
 vi.mock('../../environments/environment', () => ({ environment: ENV }));
 
+import { Capacitor } from '@capacitor/core';
 import { AdService } from './ad.service';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
@@ -73,6 +74,14 @@ describe('AdService — force-test-ads in a production build', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    // Re-assert this file's platform contract every test. vitest runs all specs
+    // in one thread (singleThread), and a sibling ad.service spec mutates the
+    // shared Capacitor.getPlatform mock to 'android' in its own beforeEach. With
+    // module mocks shared across files, that bleeds in and this iOS-targeted
+    // suite would otherwise serve Android ad unit IDs (order-dependent: passes
+    // alone, fails when the contaminator runs first — e.g. in CI).
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+    (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
     mockAdMob.initialize.mockResolvedValue(undefined);
     mockAdMob.prepareInterstitial.mockResolvedValue(undefined);
   });
