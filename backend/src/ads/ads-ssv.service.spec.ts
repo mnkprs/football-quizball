@@ -91,11 +91,29 @@ describe('AdsSsvService — duel SSV verification', () => {
     expect(res.status).toBe(500);
   });
 
-  it('returns 400 for a malformed callback (no signature param)', async () => {
+  // AdMob's "Verify URL" console check and uptime probes hit the endpoint
+  // without a signed reward payload and require HTTP 200 to accept the URL.
+  // These requests carry no signature/key_id, so they must ack 200 and grant
+  // nothing — the grant path only runs once a real signed callback verifies.
+  it('acks a bare URL with no query (Verify URL / health probe) → 200, no grant', async () => {
+    const res = await service.handleDuelCallback('/api/ads/ssv/duel');
+    expect(res.status).toBe(200);
+    expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
+  });
+
+  it('acks a no-signature request (Verify URL ping) → 200, no grant', async () => {
     const res = await service.handleDuelCallback(
       `/api/ads/ssv/duel?user_id=${USER_ID}`,
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
+  });
+
+  it('acks reward params present but signature missing → 200, no grant', async () => {
+    const res = await service.handleDuelCallback(
+      `/api/ads/ssv/duel?ad_network=admob&reward_amount=1&reward_item=duel&transaction_id=${TX}&user_id=${USER_ID}`,
+    );
+    expect(res.status).toBe(200);
     expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
   });
 });
