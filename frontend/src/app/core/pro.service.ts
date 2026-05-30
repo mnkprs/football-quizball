@@ -39,7 +39,7 @@ export class ProService {
   /** ISO date string for when the subscription expires (null for lifetime or non-pro). */
   readonly subscriptionExpiresAt = signal<string | null>(null);
   /** Which mode triggered the upgrade modal — used for contextual CTA in the modal. */
-  readonly triggerContext = signal<'duel' | 'battle-royale' | 'general'>('general');
+  readonly triggerContext = signal<'duel' | 'battle-royale' | 'general' | 'logo'>('general');
 
   /**
    * BR trial remaining is computed inline by callers today; keep it as a

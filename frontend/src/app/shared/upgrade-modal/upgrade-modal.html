@@ -114,6 +114,31 @@
             }
           </button>
 
+          <!-- Rewarded-ad alternative (native, free users; context-specific) -->
+          @if (rewardedOffer(); as offer) {
+            <div class="rewarded-cta">
+              <div class="rewarded-cta__divider"><span>or</span></div>
+              @if (rewardedState() === 'granted') {
+                <p class="rewarded-cta__granted" role="status">{{ offer.grantedLabel }}</p>
+              } @else {
+                <button
+                  class="rewarded-cta__btn"
+                  [disabled]="rewardedState() === 'watching' || state() === 'purchasing'"
+                  (click)="watchRewarded()"
+                >
+                  @if (rewardedState() === 'watching') {
+                    <span class="spinner"></span> Loading ad…
+                  } @else {
+                    🎬 {{ offer.label }}
+                  }
+                </button>
+              }
+              @if (rewardedError()) {
+                <p class="error-message" role="alert">{{ rewardedError() }}</p>
+              }
+            </div>
+          }
+
           <!-- Footer links -->
           <div class="footer-links">
             <button class="link-btn" (click)="restore()" [disabled]="state() === 'purchasing'">

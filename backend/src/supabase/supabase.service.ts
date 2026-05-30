@@ -66,7 +66,7 @@ export class SupabaseService {
     const { data: profile } = await this.client
       .from('profiles')
       .select(
-        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level',
+        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level, logo_bonus_count',
       )
       .eq('id', userId)
       .maybeSingle();
@@ -106,6 +106,7 @@ export class SupabaseService {
       xp: 0,
       level: 1,
       bio: null,
+      logo_bonus_count: 0,
     };
   }
 
@@ -708,6 +709,29 @@ export class SupabaseService {
   }
 
   /**
+   * Apply a rewarded-ad duel bonus (+1 for today) keyed by the AdMob
+   * transaction_id for idempotency. Returns true when a credit was applied,
+   * false when this transaction was already processed (duplicate SSV callback).
+   * Throws on RPC error so the caller can return non-2xx and let AdMob retry a
+   * transient failure. Invoked ONLY from the signature-verified SSV callback —
+   * there is deliberately no client-facing path to this grant.
+   */
+  async grantDuelBonusFromAd(
+    userId: string,
+    transactionId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.client.rpc('grant_duel_bonus_from_ad', {
+      p_user_id: userId,
+      p_transaction_id: transactionId,
+    });
+    if (error) {
+      this.logger.error(`grantDuelBonusFromAd RPC failed: ${error.message}`);
+      throw new Error(`grant_duel_bonus_from_ad failed: ${error.message}`);
+    }
+    return data === true;
+  }
+
+  /**
    * Record a reservation no-show. Returns the blocked-until timestamp when
    * the third strike trips the 24h cooldown, NULL otherwise.
    */
@@ -745,7 +769,9 @@ export class SupabaseService {
   async getDailyDuelsRemaining(userId: string): Promise<number> {
     const { data } = await this.client
       .from('profiles')
-      .select('daily_duels_played, daily_duels_reset_at, is_pro')
+      .select(
+        'daily_duels_played, daily_duels_reset_at, is_pro, daily_duel_bonus',
+      )
       .eq('id', userId)
       .maybeSingle();
 
@@ -755,10 +781,12 @@ export class SupabaseService {
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
     const resetAt = data.daily_duels_reset_at as string | null;
 
-    // If reset date is before today, counter is effectively 0
+    // New day → base quota restored and the ad bonus reset (bonus is today-only).
     if (!resetAt || resetAt < today) return 1;
 
-    return Math.max(0, 1 - (data.daily_duels_played ?? 0));
+    // Effective cap = 1 base + today's rewarded-ad bonus.
+    const bonus = (data.daily_duel_bonus as number | null) ?? 0;
+    return Math.max(0, 1 + bonus - (data.daily_duels_played ?? 0));
   }
 
   async incrementBattleRoyaleTrial(userId: string): Promise<void> {

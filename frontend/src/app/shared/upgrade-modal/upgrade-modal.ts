@@ -1,11 +1,24 @@
-import { Component, inject, signal, OnInit, ChangeDetectionStrategy, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { Capacitor } from '@capacitor/core';
+import { environment } from '../../../environments/environment';
 import { ProService } from '../../core/pro.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
+import { AdService } from '../../core/ad.service';
+import { DuelQuotaService } from '../../core/duel-quota.service';
+
+/** A rewarded-ad alternative to purchasing, contextual to why the modal opened. */
+interface RewardedOffer {
+  kind: 'duel' | 'logo';
+  label: string;
+  grantedLabel: string;
+}
 
 @Component({
   selector: 'app-upgrade-modal',
@@ -22,9 +35,42 @@ export class UpgradeModalComponent implements OnInit {
   private analytics = inject(AnalyticsService);
   private auth = inject(AuthService);
   private authModal = inject(AuthModalService);
+  private ad = inject(AdService);
+  private http = inject(HttpClient);
+  private duelQuota = inject(DuelQuotaService);
 
   state = signal<'idle' | 'loading' | 'purchasing' | 'success' | 'error'>('loading');
   errorMessage = signal('');
+
+  /** Rewarded-ad CTA state, tracked separately from the purchase `state`. */
+  rewardedState = signal<'idle' | 'watching' | 'granted'>('idle');
+  rewardedError = signal('');
+
+  /**
+   * The rewarded-ad alternative for the current context, or null when none
+   * applies. Rewarded ads are native-only and pointless for Pro users.
+   *   • duel context → "+1 duel today" (granted via AdMob SSV, server-side)
+   *   • logo context → "+10 logos" (client-trust grant endpoint)
+   */
+  readonly rewardedOffer = computed<RewardedOffer | null>(() => {
+    if (this.pro.isPro() || !Capacitor.isNativePlatform()) return null;
+    switch (this.pro.triggerContext()) {
+      case 'duel':
+        return {
+          kind: 'duel',
+          label: 'Watch an ad for +1 duel today',
+          grantedLabel: '+1 duel added — go play!',
+        };
+      case 'logo':
+        return {
+          kind: 'logo',
+          label: 'Watch an ad to unlock 10 more logos',
+          grantedLabel: '10 more logos unlocked!',
+        };
+      default:
+        return null;
+    }
+  });
 
   /** Localized product info from the native store. */
   lifetimeProduct = signal<IAPProduct | null>(null);
@@ -128,6 +174,67 @@ export class UpgradeModalComponent implements OnInit {
     }
   }
 
+  /**
+   * Watch a rewarded ad to claim the context's reward instead of purchasing.
+   * Reward is granted ONLY on a fully-watched ad (showRewardedAd === true):
+   *   • duel → the +1 is applied server-side by AdMob's verified SSV callback,
+   *     which is async, so we poll /subscription/status briefly to reflect it.
+   *   • logo → the client calls the (rate-limited, client-trust) grant endpoint.
+   */
+  async watchRewarded(): Promise<void> {
+    const offer = this.rewardedOffer();
+    if (!offer || this.rewardedState() === 'watching') return;
+    if (!this.auth.isLoggedIn()) {
+      this.close();
+      this.authModal.open();
+      return;
+    }
+
+    this.rewardedState.set('watching');
+    this.rewardedError.set('');
+    try {
+      if (offer.kind === 'duel') {
+        const watched = await this.ad.showRewardedAd('duel_extra_game', {
+          ssvUserId: this.auth.user()?.id,
+        });
+        if (!watched) {
+          this.rewardedState.set('idle');
+          return;
+        }
+        this.analytics.track('rewarded_grant_requested', { reward: 'duel_extra_game' });
+        await this.refreshUntilDuelCredited();
+      } else {
+        const watched = await this.ad.showRewardedAd('logo_unlock_more');
+        if (!watched) {
+          this.rewardedState.set('idle');
+          return;
+        }
+        await firstValueFrom(
+          this.http.post(`${environment.apiUrl}/api/logo-quiz/grant-bonus-logos`, {}),
+        );
+        this.analytics.track('rewarded_grant_requested', { reward: 'logo_unlock_more' });
+      }
+      this.rewardedState.set('granted');
+    } catch {
+      this.rewardedState.set('idle');
+      this.rewardedError.set("Couldn't apply the reward. Please try again.");
+    }
+  }
+
+  /**
+   * Poll subscription status until the duel bonus lands (AdMob SSV is async) or
+   * we give up after a few tries. ProService.loadStatus() feeds DuelQuotaService,
+   * so a successful credit shows up as an increased remaining count.
+   */
+  private async refreshUntilDuelCredited(): Promise<void> {
+    const before = this.duelQuota.dailyDuelsRemaining();
+    for (let i = 0; i < 5; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await this.pro.loadStatus();
+      if (this.duelQuota.dailyDuelsRemaining() > before) return;
+    }
+  }
+
   /** Context-aware modal title — leads with benefit, not brand. */
   get modalTitle(): string {
     switch (this.pro.triggerContext()) {
@@ -217,6 +324,8 @@ export class UpgradeModalComponent implements OnInit {
     this.pro.showUpgradeModal.set(false);
     this.state.set('idle');
     this.errorMessage.set('');
+    this.rewardedState.set('idle');
+    this.rewardedError.set('');
     this.pro.triggerContext.set('general');
   }
 

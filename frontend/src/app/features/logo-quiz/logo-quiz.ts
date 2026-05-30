@@ -510,6 +510,7 @@ export class LogoQuizComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.timer.destroy();
     this.reportCooldown.destroy();
+    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
@@ -517,6 +518,7 @@ export class LogoQuizComponent implements OnDestroy {
 
   async startPlaying(): Promise<void> {
     this.adService.onGameStart();
+    void this.adService.hideBanner(); // tear down any end-screen banner before a new game
     this.error.set(null);
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
@@ -883,7 +885,9 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   openProUpgrade(): void {
-    this.proService.triggerContext.set('general');
+    // 'logo' context surfaces the "watch an ad for +10 logos" rewarded CTA in
+    // the upgrade modal alongside the Pro pitch.
+    this.proService.triggerContext.set('logo');
     this.proService.showUpgradeModal.set(true);
   }
 
@@ -932,6 +936,9 @@ export class LogoQuizComponent implements OnDestroy {
       this.anonSessionsCompleted.update(v => v + 1);
     }
     await this.adService.onGameEnd();
+    // End-screen banner after the (gated) interstitial resolves; before
+    // markFirstSessionComplete() so the first session stays fully ad-free.
+    void this.adService.showEndScreenBanner();
     this.adService.markFirstSessionComplete();
     if (this.auth.user()) {
       this.api.checkAchievements(
@@ -971,6 +978,7 @@ export class LogoQuizComponent implements OnDestroy {
 
   resetToIdle(): void {
     this.phase.set('idle');
+    void this.adService.hideBanner();
     this.currentQuestion.set(null);
     this.prefetchedQuestion = null;
     this.error.set(null);

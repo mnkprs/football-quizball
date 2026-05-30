@@ -49,10 +49,19 @@ const { mockAdMob } = vi.hoisted(() => ({
     showRewardVideoAd: vi.fn().mockResolvedValue({ type: 'coin', amount: 1 }),
     trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'authorized' }),
     requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
+    showBanner: vi.fn().mockResolvedValue(undefined),
+    hideBanner: vi.fn().mockResolvedValue(undefined),
+    removeBanner: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-vi.mock('@capacitor-community/admob', () => ({ AdMob: mockAdMob }));
+vi.mock('@capacitor-community/admob', () => ({
+  AdMob: mockAdMob,
+  // String-enum stand-ins so the service's `BannerAdSize.ADAPTIVE_BANNER` /
+  // `BannerAdPosition.BOTTOM_CENTER` destructure resolves under the mock.
+  BannerAdSize: { ADAPTIVE_BANNER: 'ADAPTIVE_BANNER' },
+  BannerAdPosition: { BOTTOM_CENTER: 'BOTTOM_CENTER' },
+}));
 
 vi.mock('@capacitor/core', () => ({
   Capacitor: {
@@ -1401,5 +1410,116 @@ describe('AdService — config-driven throttle interval', () => {
     // Assert
     expect(show2).toBe(true);
     expect(mockAdMob.showInterstitial).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// showEndScreenBanner() / hideBanner()
+// ---------------------------------------------------------------------------
+
+describe('AdService — end-screen banner', () => {
+  const TEST_BANNER_ANDROID = 'ca-app-pub-3940256099942544/6300978111';
+
+  beforeEach(() => {
+    localStorage.clear();
+    // Default: past the first (ad-free) session so the banner gate is open.
+    localStorage.setItem('stepovr_first_session_done', '1');
+    vi.clearAllMocks();
+    (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('android');
+    document.body.classList.remove('stepovr-has-end-banner');
+  });
+
+  afterEach(() => {
+    document.body.classList.remove('stepovr-has-end-banner');
+    TestBed.resetTestingModule();
+  });
+
+  it('does not show a banner for Pro users', async () => {
+    const { service } = configureTestBed(buildProStub(true));
+    await service.initialize();
+    await service.showEndScreenBanner();
+    expect(mockAdMob.showBanner).not.toHaveBeenCalled();
+  });
+
+  it('does not show a banner on a non-native platform', async () => {
+    (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    const { service } = configureTestBed();
+    await service.showEndScreenBanner();
+    expect(mockAdMob.showBanner).not.toHaveBeenCalled();
+  });
+
+  it('does not show a banner before initialize() completes', async () => {
+    const { service } = configureTestBed();
+    await service.showEndScreenBanner();
+    expect(mockAdMob.showBanner).not.toHaveBeenCalled();
+  });
+
+  it('does not show a banner during the first (ad-free) session', async () => {
+    localStorage.removeItem('stepovr_first_session_done');
+    const { service } = configureTestBed();
+    await service.initialize();
+    await service.showEndScreenBanner();
+    expect(mockAdMob.showBanner).not.toHaveBeenCalled();
+  });
+
+  it('shows an adaptive bottom banner when all gates pass', async () => {
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+    await service.initialize();
+
+    await service.showEndScreenBanner();
+
+    expect(mockAdMob.showBanner).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.showBanner).toHaveBeenCalledWith({
+      adId: TEST_BANNER_ANDROID,
+      adSize: 'ADAPTIVE_BANNER',
+      position: 'BOTTOM_CENTER',
+    });
+    expect(analytics.track).toHaveBeenCalledWith('ad_banner_shown', { placement: 'end_screen' });
+    const diag = service.getDiagnostics();
+    expect(diag.bannerVisible).toBe(true);
+    expect(diag.bannerAdId).toBe(TEST_BANNER_ANDROID);
+    expect(document.body.classList.contains('stepovr-has-end-banner')).toBe(true);
+  });
+
+  it('hideBanner() removes the banner and clears the body class', async () => {
+    const { service } = configureTestBed();
+    await service.initialize();
+    await service.showEndScreenBanner();
+
+    await service.hideBanner();
+
+    expect(mockAdMob.removeBanner).toHaveBeenCalled();
+    expect(service.getDiagnostics().bannerVisible).toBe(false);
+    expect(document.body.classList.contains('stepovr-has-end-banner')).toBe(false);
+  });
+
+  it('is idempotent — a second show while visible does not re-request', async () => {
+    const { service } = configureTestBed();
+    await service.initialize();
+    await service.showEndScreenBanner();
+    await service.showEndScreenBanner();
+    expect(mockAdMob.showBanner).toHaveBeenCalledTimes(1);
+  });
+
+  it('hideBanner() racing an in-flight show still tears the banner down', async () => {
+    const { service } = configureTestBed();
+    await service.initialize();
+    // Make showBanner hang so a hide() can race in before it resolves.
+    let resolveShow!: () => void;
+    mockAdMob.showBanner.mockReturnValueOnce(
+      new Promise<void>((resolve) => { resolveShow = resolve; }),
+    );
+
+    const showP = service.showEndScreenBanner();
+    await service.hideBanner(); // intent cleared while showBanner is pending
+    resolveShow();              // showBanner resolves after the hide
+    await showP;
+    await flushPromises();
+
+    expect(mockAdMob.removeBanner).toHaveBeenCalled();
+    expect(service.getDiagnostics().bannerVisible).toBe(false);
+    expect(document.body.classList.contains('stepovr-has-end-banner')).toBe(false);
   });
 });

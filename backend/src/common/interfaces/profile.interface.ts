@@ -22,6 +22,8 @@ export interface Profile {
   modes_played: string[];
   xp: number;
   level: number;
+  /** Cumulative bonus free logos unlocked via rewarded ads (widens the free pool). */
+  logo_bonus_count: number;
 }
 
 export interface ProStatus {
