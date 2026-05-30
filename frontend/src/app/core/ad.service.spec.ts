@@ -76,6 +76,7 @@ vi.mock('@capacitor/core', () => {
     Capacitor: {
       isNativePlatform: vi.fn().mockReturnValue(true),
       getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
     },
   };
   return g.__capacitorMock;

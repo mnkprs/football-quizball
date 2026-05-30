@@ -53,19 +53,27 @@ vi.mock('@capacitor/core', () => {
     Capacitor: {
       isNativePlatform: vi.fn().mockReturnValue(true),
       getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
     },
   };
   return g.__capacitorMock;
 });
 
-vi.mock('../../environments/environment', () => ({ environment: ENV }));
-
+// NOTE: environment is intentionally NOT vi.mock'd here. A module mock for
+// '../../environments/environment' loses to sibling specs that import the real
+// (dev) environment first when files share a worker process (#275) — the lost
+// mock made this prod-build suite see production:false and serve TEST ad IDs.
+// Instead we mutate the real environment object (a const-exported, shared
+// reference) per-test in beforeEach and restore it in afterEach, so the prod
+// contract always reaches the service and no dev-env sibling is disturbed.
 import { Capacitor } from '@capacitor/core';
+import { environment } from '../../environments/environment';
 import { AdService } from './ad.service';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
 
 const PROD_INTERSTITIAL_IOS = ENV.admobInterstitialIos;
+const ENV_KEYS = Object.keys(ENV) as (keyof typeof ENV)[];
 
 function configure() {
   TestBed.configureTestingModule({
@@ -79,9 +87,20 @@ function configure() {
 }
 
 describe('AdService — force-test-ads in a production build', () => {
+  const savedEnv: Record<string, unknown> = {};
+
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    // Apply the production env contract by mutating the shared real environment
+    // object (restored in afterEach). A module mock would lose to sibling specs
+    // that import the real (dev) environment first when files share a worker
+    // (#275), making this prod-build suite see production:false and serve TEST
+    // ad IDs.
+    for (const k of ENV_KEYS) {
+      savedEnv[k] = (environment as Record<string, unknown>)[k];
+    }
+    Object.assign(environment, ENV);
     // Re-assert this file's platform contract every test. vitest runs all specs
     // in one thread (singleThread), and a sibling ad.service spec mutates the
     // shared Capacitor.getPlatform mock to 'android' in its own beforeEach. With
@@ -94,7 +113,10 @@ describe('AdService — force-test-ads in a production build', () => {
     mockAdMob.prepareInterstitial.mockResolvedValue(undefined);
   });
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    Object.assign(environment, savedEnv); // restore dev env for sibling specs
+    TestBed.resetTestingModule();
+  });
 
   it('uses the REAL prod ad unit + initializeForTesting:false when the override is off', async () => {
     const service = configure();
