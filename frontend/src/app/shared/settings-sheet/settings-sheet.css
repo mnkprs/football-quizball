@@ -248,3 +248,72 @@
   font-weight: 700;
   letter-spacing: 0.1em;
 }
+
+/* ── Hidden ad-diagnostics panel ──────────────────────────────────
+   Revealed by tapping the build footer 7×. Mono "debug register"
+   styling — deliberately utilitarian; a developer surface, not polished
+   UI. Used to triage ads on TestFlight/Play with no Mac/Xcode/DebugView. */
+.ss-debug {
+  margin-top: 1rem;
+  padding: 0.875rem;
+  border: 1px dashed var(--glass-border, rgba(255, 255, 255, 0.14));
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-size: 0.6875rem;
+  color: var(--color-fg-muted, #9ba3af);
+}
+.ss-debug__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-fg, #fff);
+  opacity: 0.8;
+}
+.ss-debug__grid {
+  margin: 0 0 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.ss-debug__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.1875rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.ss-debug__key { opacity: 0.8; }
+.ss-debug__val {
+  color: var(--color-fg, #fff);
+  text-align: right;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+}
+.ss-debug__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ss-debug__btn {
+  flex: 1 1 auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-fg, #fff);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ss-debug__btn:hover { background: rgba(255, 255, 255, 0.06); }
+.ss-debug__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ss-debug__btn--primary { border-color: rgba(99, 102, 241, 0.4); color: #a5b4fc; }
+.ss-debug__result {
+  margin-top: 0.625rem;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-fg, #fff);
+  word-break: break-all;
+}

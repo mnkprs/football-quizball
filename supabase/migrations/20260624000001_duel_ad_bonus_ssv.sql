@@ -70,8 +70,10 @@ BEGIN
         daily_duels_reset_at = CURRENT_DATE
     WHERE id = p_user_id;
   ELSE
+    -- Cap the bonus at +1 per day: additional verified ads the same day record
+    -- a dedup row (so AdMob stops retrying) but never push the bonus past 1.
     UPDATE profiles
-    SET daily_duel_bonus = COALESCE(daily_duel_bonus, 0) + 1
+    SET daily_duel_bonus = LEAST(COALESCE(daily_duel_bonus, 0) + 1, 1)
     WHERE id = p_user_id;
   END IF;
 

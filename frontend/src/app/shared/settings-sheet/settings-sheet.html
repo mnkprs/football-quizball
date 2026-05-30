@@ -117,8 +117,10 @@
 
       <!-- Build footer: public store version + internal build (auto-synced
            from /VERSION on prebuild). Last thing in the sheet so it never
-           competes with actions; muted styling makes it findable, not loud. -->
-      <footer class="ss-build" aria-label="Build information">
+           competes with actions; muted styling makes it findable, not loud.
+           Tapping it 7× reveals the hidden ad-diagnostics panel. -->
+      <footer class="ss-build" aria-label="Build information"
+              (click)="onBuildTap()">
         <span class="ss-build__version">v{{ appVersion }}</span>
         <span class="ss-build__sep" aria-hidden="true">·</span>
         <span class="ss-build__build">build {{ buildNumber }}</span>
@@ -126,6 +128,39 @@
           <span class="ss-build__env">DEV</span>
         }
       </footer>
+
+      <!-- Hidden ad diagnostics — revealed by tapping the build footer 7×.
+           Lets ads be triaged on TestFlight/Play with no Mac/Xcode/DebugView. -->
+      @if (showDebug()) {
+        <section class="ss-debug" aria-label="Ad diagnostics">
+          <h3 class="ss-debug__title">Ad diagnostics</h3>
+          <dl class="ss-debug__grid">
+            @for (row of diagnosticsRows(); track row.label) {
+              <div class="ss-debug__row">
+                <dt class="ss-debug__key">{{ row.label }}</dt>
+                <dd class="ss-debug__val">{{ row.value }}</dd>
+              </div>
+            }
+          </dl>
+          <div class="ss-debug__actions">
+            <button type="button" class="ss-debug__btn ss-debug__btn--primary"
+                    [disabled]="adActionBusy()" (click)="runShowTestAd()">
+              Show test ad now
+            </button>
+            <button type="button" class="ss-debug__btn"
+                    [disabled]="adActionBusy()" (click)="toggleForceTestAds()">
+              {{ diagnostics()?.forceTestAds ? 'Disable' : 'Enable' }} force test ads
+            </button>
+            <button type="button" class="ss-debug__btn"
+                    [disabled]="adActionBusy()" (click)="refreshDiagnostics()">
+              Refresh
+            </button>
+          </div>
+          @if (adActionResult()) {
+            <div class="ss-debug__result" role="status">{{ adActionResult() }}</div>
+          }
+        </section>
+      }
     </div>
   </div>
 
