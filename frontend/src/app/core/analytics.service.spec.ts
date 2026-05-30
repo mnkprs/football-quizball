@@ -23,26 +23,51 @@ import { AnalyticsService } from './analytics.service';
 // Module-level mocks — hoisted before import resolution
 // ---------------------------------------------------------------------------
 
-const { mockAnalytics, mockCapacitor } = vi.hoisted(() => ({
-  mockAnalytics: {
-    logEvent: vi.fn().mockResolvedValue(undefined),
-    setUserId: vi.fn().mockResolvedValue(undefined),
-    resetAnalyticsData: vi.fn().mockResolvedValue(undefined),
-  },
-  mockCapacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(false),
-    getPlatform: vi.fn().mockReturnValue('web'),
-    isPluginAvailable: vi.fn().mockReturnValue(false),
-  },
-}));
+// Shared @capacitor/core mock singleton (#275): when specs share a worker
+// process (CI), each file's vi.mock factory otherwise builds a SEPARATE
+// Capacitor object and the service binds to whichever loaded first — so this
+// file's per-test isNativePlatform/isPluginAvailable overrides silently miss.
+// Caching on globalThis makes every file's factory return the SAME object, and
+// `mockCapacitor` points at it so the beforeEach mutations below reach the
+// service regardless of file order.
+const { mockAnalytics, mockCapacitor } = vi.hoisted(() => {
+  const g = globalThis as unknown as {
+    __capacitorMock?: { Capacitor: Record<string, ReturnType<typeof vi.fn>> };
+  };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return {
+    mockAnalytics: {
+      logEvent: vi.fn().mockResolvedValue(undefined),
+      setUserId: vi.fn().mockResolvedValue(undefined),
+      resetAnalyticsData: vi.fn().mockResolvedValue(undefined),
+    },
+    mockCapacitor: g.__capacitorMock.Capacitor,
+  };
+});
 
 vi.mock('@capacitor-firebase/analytics', () => ({
   FirebaseAnalytics: mockAnalytics,
 }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: mockCapacitor,
-}));
+vi.mock('@capacitor/core', () => {
+  const g = globalThis as unknown as {
+    __capacitorMock?: { Capacitor: Record<string, ReturnType<typeof vi.fn>> };
+  };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return g.__capacitorMock;
+});
 
 // ---------------------------------------------------------------------------
 // Helper

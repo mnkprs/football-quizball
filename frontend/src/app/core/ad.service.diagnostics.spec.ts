@@ -35,12 +35,20 @@ const { mockAdMob } = vi.hoisted(() => ({
 
 vi.mock('@capacitor-community/admob', () => ({ AdMob: mockAdMob }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(true),
-    getPlatform: vi.fn().mockReturnValue('android'),
-  },
-}));
+// Shared singleton across files — see #275 note in ad.service.spec.ts. Every
+// spec's @capacitor/core mock must return the SAME Capacitor object so per-test
+// platform overrides reach the service even when files share a worker.
+vi.mock('@capacitor/core', () => {
+  const g = globalThis as unknown as { __capacitorMock?: { Capacitor: unknown } };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return g.__capacitorMock;
+});
 
 import { Capacitor } from '@capacitor/core';
 

@@ -63,12 +63,24 @@ vi.mock('@capacitor-community/admob', () => ({
   BannerAdPosition: { BOTTOM_CENTER: 'BOTTOM_CENTER' },
 }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(true),
-    getPlatform: vi.fn().mockReturnValue('android'),
-  },
-}));
+// Cross-file mock-registry bleed (#275): when several specs share a worker
+// process (CI low-core / --no-file-parallelism), each file's vi.mock factory
+// otherwise builds a SEPARATE Capacitor object. The service binds to whichever
+// file loaded first, so another file's per-test `getPlatform.mockReturnValue`
+// silently misses. Caching the mock on globalThis makes every file's factory
+// return the SAME object, so per-test platform overrides always reach the
+// service regardless of file order.
+vi.mock('@capacitor/core', () => {
+  const g = globalThis as unknown as { __capacitorMock?: { Capacitor: unknown } };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return g.__capacitorMock;
+});
 
 // ---------------------------------------------------------------------------
 // Import after mocks are registered
