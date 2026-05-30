@@ -33,6 +33,8 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { UpgradeModalComponent } from './upgrade-modal';
 import { ProService } from '../../core/pro.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
@@ -94,6 +96,8 @@ function buildComponent(opts: {
   TestBed.configureTestingModule({
     imports: [UpgradeModalComponent],
     providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: ProService, useValue: proStub },
       { provide: IapService, useValue: iapStub },
       { provide: Router, useValue: routerStub },
@@ -357,6 +361,8 @@ describe('UpgradeModalComponent — subscribe()', () => {
     TestBed.configureTestingModule({
       imports: [UpgradeModalComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ProService, useValue: proStub },
         { provide: IapService, useValue: iapStub },
         { provide: Router, useValue: routerStub },
@@ -393,6 +399,8 @@ describe('UpgradeModalComponent — subscribe()', () => {
     TestBed.configureTestingModule({
       imports: [UpgradeModalComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ProService, useValue: proStub },
         { provide: IapService, useValue: iapStub },
         { provide: Router, useValue: routerStub },
