@@ -368,6 +368,9 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
           result: this.store.gameWinner() === 'me' ? 'win' : this.store.gameWinner() === 'opponent' ? 'loss' : 'draw',
         });
         void this.adService.onGameEnd();
+        // End-screen banner after the (gated) interstitial; issued before
+        // markFirstSessionComplete() so the first session stays fully ad-free.
+        void this.adService.showEndScreenBanner();
         this.adService.markFirstSessionComplete();
         // Re-fetch rank so the end-screen delta reflects the win bonus that
         // finalizeDuelGame just applied. There's a small race with the
@@ -375,6 +378,15 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
         // read on phase=finished is correct in the steady state and the UI
         // doesn't suffer if the value is unchanged.
         void this.snapshotRank('after');
+      }
+    });
+
+    // Tear down the end-screen banner the moment we leave the finished phase.
+    // Queue mode reuses this component for the next match without a destroy,
+    // so ngOnDestroy alone wouldn't catch the finished → active transition.
+    effect(() => {
+      if (this.store.phase() !== 'finished') {
+        void this.adService.hideBanner();
       }
     });
 
@@ -483,6 +495,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    void this.adService.hideBanner();
     this.store.unsubscribeRealtime();
     if (this.opponentFlashTimer) clearTimeout(this.opponentFlashTimer);
     if (this.myFlashTimer) clearTimeout(this.myFlashTimer);

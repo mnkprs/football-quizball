@@ -126,6 +126,8 @@ function makeAdServiceMock() {
     onGameStart: vi.fn(),
     onGameEnd: vi.fn().mockResolvedValue(undefined),
     markFirstSessionComplete: vi.fn(),
+    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
+    hideBanner: vi.fn().mockResolvedValue(undefined),
   };
 }
 

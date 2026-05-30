@@ -1,14 +1,25 @@
 # Monetization Plan: Native IAP Hybrid + Ads
 
+> **⚠️ Status (2026-05-30): parts of this doc are historical.** The live offer is a
+> single **$4.99 one-time lifetime unlock** (`stepovr_pro_lifetime_v2`) — the
+> monthly subscription below is **not registered** in `iap.service.ts`. Ads now
+> include **end-screen banners** and **rewarded video** (+10 logos client-trust,
+> +1 duel via AdMob SSV) in addition to interstitials. See **`/CLAUDE.md` →
+> "Ad system"** for the current architecture, file map, and manual ops (apply
+> migrations, configure the AdMob SSV callback URL).
+
 ## Overview
 
-STEPOVR uses a hybrid In-App Purchase model (iOS + Android) combined with interstitial ads for free users.
+STEPOVR uses a hybrid In-App Purchase model (iOS + Android) combined with ads
+(interstitial, banner, and rewarded) for free users.
 
 | Revenue Stream | Details |
 |----------------|---------|
-| **Monthly Pro** | $2.99/mo auto-renewable subscription via Apple IAP / Google Play Billing |
-| **Lifetime Pro** | $9.99 one-time non-consumable IAP |
+| **Lifetime Pro** | **$4.99** one-time non-consumable IAP (`stepovr_pro_lifetime_v2`); $9.99 anchor |
 | **Interstitial ads** | AdMob — shown to free users between games |
+| **Banner ads** | AdMob — adaptive banner on solo/duel/logo end screens |
+| **Rewarded video** | Opt-in: +10 free logos (client-trust) or +1 daily duel (server-verified via SSV) |
+| **~~Monthly Pro~~** | _(historical — not currently registered)_ $2.99/mo auto-renewable |
 
 ## Free vs Pro
 

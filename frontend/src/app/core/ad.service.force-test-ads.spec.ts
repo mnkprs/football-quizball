@@ -1,0 +1,112 @@
+/**
+ * AdService — force-test-ads contract under a PRODUCTION build.
+ *
+ * The dev-env spec (ad.service.diagnostics.spec.ts) can't prove the real point
+ * of the feature, because in dev `environment.production` is already false so
+ * test ads are used regardless. Here we mock `environment` as a production
+ * build with real ad unit IDs and lock the contract:
+ *
+ *   forceTestAds OFF → real prod ad unit ID + initializeForTesting:false
+ *   forceTestAds ON  → Google TEST ad unit ID + initializeForTesting:true
+ *
+ * Platform is iOS — the surface the override was built to verify on TestFlight.
+ *
+ * NOTE: the mocked-env values live inside vi.hoisted() so the hoisted vi.mock
+ * factory can reference them (a vi.mock factory must not touch ordinary
+ * top-level consts — those initialize *after* the hoisted mock runs).
+ */
+
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+
+const TEST_INTERSTITIAL_IOS = 'ca-app-pub-3940256099942544/4411468910';
+const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
+
+const { mockAdMob, ENV } = vi.hoisted(() => ({
+  ENV: {
+    production: true,
+    admobInterstitialIos: 'ca-app-pub-7781323448253047/9397669011',
+    admobInterstitialAndroid: 'ca-app-pub-7781323448253047/4423313001',
+    admobRewardedIos: 'ca-app-pub-7781323448253047/8084587342',
+    admobRewardedAndroid: 'ca-app-pub-7781323448253047/7729899558',
+  },
+  mockAdMob: {
+    initialize: vi.fn().mockResolvedValue(undefined),
+    prepareInterstitial: vi.fn().mockResolvedValue(undefined),
+    prepareRewardVideoAd: vi.fn().mockResolvedValue(undefined),
+    showInterstitial: vi.fn().mockResolvedValue(undefined),
+    showRewardVideoAd: vi.fn().mockResolvedValue({ type: 'coin', amount: 1 }),
+    trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'authorized' }),
+    requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
+vi.mock('@capacitor-community/admob', () => ({ AdMob: mockAdMob }));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {
+    isNativePlatform: vi.fn().mockReturnValue(true),
+    getPlatform: vi.fn().mockReturnValue('ios'),
+  },
+}));
+
+vi.mock('../../environments/environment', () => ({ environment: ENV }));
+
+import { AdService } from './ad.service';
+import { ProService } from './pro.service';
+import { AnalyticsService } from './analytics.service';
+
+const PROD_INTERSTITIAL_IOS = ENV.admobInterstitialIos;
+
+function configure() {
+  TestBed.configureTestingModule({
+    providers: [
+      AdService,
+      { provide: ProService, useValue: { isPro: vi.fn().mockReturnValue(false) } },
+      { provide: AnalyticsService, useValue: { track: vi.fn() } },
+    ],
+  });
+  return TestBed.inject(AdService);
+}
+
+describe('AdService — force-test-ads in a production build', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    mockAdMob.initialize.mockResolvedValue(undefined);
+    mockAdMob.prepareInterstitial.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('uses the REAL prod ad unit + initializeForTesting:false when the override is off', async () => {
+    const service = configure();
+    await service.initialize();
+
+    expect(mockAdMob.initialize).toHaveBeenCalledWith({ initializeForTesting: false });
+    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledWith({ adId: PROD_INTERSTITIAL_IOS });
+    expect(service.getDiagnostics().adUnitId).toBe(PROD_INTERSTITIAL_IOS);
+  });
+
+  it('uses the TEST ad unit + initializeForTesting:true when the override is on at boot', async () => {
+    // Persisted before construction → applied at boot init.
+    localStorage.setItem(FORCE_TEST_ADS_KEY, '1');
+    const service = configure();
+    await service.initialize();
+
+    expect(mockAdMob.initialize).toHaveBeenCalledWith({ initializeForTesting: true });
+    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledWith({ adId: TEST_INTERSTITIAL_IOS });
+    expect(service.getDiagnostics().adUnitId).toBe(TEST_INTERSTITIAL_IOS);
+  });
+
+  it('switches from real to test ads live when toggled on via setForceTestAds()', async () => {
+    const service = configure();
+    await service.initialize();
+    expect(service.getDiagnostics().adUnitId).toBe(PROD_INTERSTITIAL_IOS);
+
+    await service.setForceTestAds(true);
+
+    expect(mockAdMob.initialize).toHaveBeenLastCalledWith({ initializeForTesting: true });
+    expect(service.getDiagnostics().adUnitId).toBe(TEST_INTERSTITIAL_IOS);
+  });
+});

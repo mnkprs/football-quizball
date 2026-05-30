@@ -42,6 +42,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
+import { AdsModule } from './ads/ads.module';
 
 @Module({
   imports: [
@@ -133,6 +134,7 @@ import { RecordsModule } from './records/records.module';
     OnboardingModule,
     PushModule,
     RecordsModule,
+    AdsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

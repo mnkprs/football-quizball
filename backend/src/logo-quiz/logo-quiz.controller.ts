@@ -36,7 +36,11 @@ export class LogoQuizController {
     const diff = ['EASY', 'HARD'].includes(difficulty?.toUpperCase() ?? '')
       ? (difficulty!.toUpperCase() as Difficulty)
       : undefined;
-    return this.logoQuizService.getQuestion(req.user.id, diff, hardcore === 'true');
+    return this.logoQuizService.getQuestion(
+      req.user.id,
+      diff,
+      hardcore === 'true',
+    );
   }
 
   /**
@@ -48,7 +52,13 @@ export class LogoQuizController {
   @Throttle({ answer: { limit: 60, ttl: 60_000 } })
   async submitAnswer(
     @Req() req: AuthenticatedRequest,
-    @Body() body: { question_id: string; answer: string; timed_out?: boolean; hardcore?: boolean },
+    @Body()
+    body: {
+      question_id: string;
+      answer: string;
+      timed_out?: boolean;
+      hardcore?: boolean;
+    },
   ) {
     return this.logoQuizService.submitAnswer(
       req.user.id,
@@ -60,6 +70,20 @@ export class LogoQuizController {
   }
 
   /**
+   * POST /api/logo-quiz/grant-bonus-logos
+   * Credits +N free logos after a fully-watched rewarded ad. Client-trust path
+   * (logos are content, not a competitive/limited resource), so no AdMob SSV —
+   * just auth + rate limiting to blunt trivial replay. The client only calls
+   * this when AdService.showRewardedAd() resolves true (ad watched to reward).
+   */
+  @Post('grant-bonus-logos')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async grantBonusLogos(@Req() req: AuthenticatedRequest) {
+    return this.logoQuizService.grantBonusLogos(req.user.id);
+  }
+
+  /**
    * POST /api/logo-quiz/check-achievements
    * Called when frontend ends a logo quiz session to check for newly unlocked achievements.
    */
@@ -67,14 +91,21 @@ export class LogoQuizController {
   @UseGuards(AuthGuard)
   async checkAchievements(
     @Req() req: AuthenticatedRequest,
-    @Body() body: {
+    @Body()
+    body: {
       session_correct?: number;
       session_answered?: number;
       session_elo_delta?: number;
     },
   ) {
-    const sessionCorrect = Math.max(0, Math.floor(Number(body.session_correct) || 0));
-    const sessionAnswered = Math.max(0, Math.floor(Number(body.session_answered) || 0));
+    const sessionCorrect = Math.max(
+      0,
+      Math.floor(Number(body.session_correct) || 0),
+    );
+    const sessionAnswered = Math.max(
+      0,
+      Math.floor(Number(body.session_answered) || 0),
+    );
     const sessionEloDelta = Math.trunc(Number(body.session_elo_delta) || 0);
     return this.logoQuizService.checkAchievements(
       req.user.id,

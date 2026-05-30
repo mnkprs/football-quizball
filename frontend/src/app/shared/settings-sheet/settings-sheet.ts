@@ -20,6 +20,10 @@ import { SettingsSheetService } from '../../core/settings-sheet.service';
 import { ConfirmModalComponent } from '../confirm-modal/confirm-modal';
 import { environment } from '../../../environments/environment';
 import { BUILD_INFO } from '../../core/build-info';
+import { AdService, type AdDiagnostics } from '../../core/ad.service';
+
+/** Taps on the build footer required to reveal the hidden ad-diagnostics panel. */
+const DEBUG_TAP_THRESHOLD = 7;
 
 /**
  * Full-screen settings sheet — canonical home for account-level actions.
@@ -28,6 +32,10 @@ import { BUILD_INFO } from '../../core/build-info';
  * Owns: subscription mgmt, support link, legal & data (privacy / terms /
  * contact / data export), sign-out (with confirm + busy state), and account
  * deletion (with inline subtext + confirm + busy state).
+ *
+ * Also hosts a hidden ad-diagnostics panel (tap the build footer 7×) used to
+ * triage "no ads" on TestFlight/Play builds where there's no Mac, Xcode, Web
+ * Inspector, or Firebase DebugView to read native state from.
  *
  * Mounted once by <app-top-nav> so it's available on every shell route.
  */
@@ -47,6 +55,7 @@ export class SettingsSheetComponent implements OnInit {
   private http = inject(HttpClient);
   private settings = inject(SettingsSheetService);
   private injector = inject(Injector);
+  private adService = inject(AdService);
 
   readonly open = signal(false);
   readonly buyMeACoffeeUrl = environment.buyMeACoffeeUrl;
@@ -75,6 +84,39 @@ export class SettingsSheetComponent implements OnInit {
   readonly buildNumber = BUILD_INFO.buildNumber;
   readonly isProduction = environment.production;
 
+  // ── Hidden ad-diagnostics panel ──────────────────────────────────────
+  private buildTaps = 0;
+  readonly showDebug = signal(false);
+  readonly diagnostics = signal<AdDiagnostics | null>(null);
+  readonly adActionBusy = signal(false);
+  readonly adActionResult = signal<string | null>(null);
+
+  /** Flattened, display-ready diagnostics rows for the panel. */
+  readonly diagnosticsRows = computed<{ label: string; value: string }[]>(() => {
+    const d = this.diagnostics();
+    if (!d) return [];
+    const fmt = (v: unknown): string => (v === null || v === undefined ? '—' : String(v));
+    const bootInit =
+      d.bootInitOk === null ? 'never finished (hung?)' : d.bootInitOk ? 'ok' : 'FAILED';
+    return [
+      { label: 'platform', value: fmt(d.platform) },
+      { label: 'native', value: fmt(d.native) },
+      { label: 'production', value: fmt(d.production) },
+      { label: 'forceTestAds', value: fmt(d.forceTestAds) },
+      { label: 'boot init', value: bootInit },
+      { label: 'boot ATT', value: fmt(d.bootAttStatus) },
+      { label: 'boot error', value: fmt(d.bootInitError) },
+      { label: 'initialized (live)', value: fmt(d.initialized) },
+      { label: 'adLoaded', value: fmt(d.adLoaded) },
+      { label: 'ATT status (live)', value: fmt(d.attStatus) },
+      { label: 'ad unit', value: fmt(d.adUnitId) },
+      { label: 'init error', value: fmt(d.lastInitError) },
+      { label: 'load error', value: fmt(d.lastLoadError) },
+      { label: 'isPro', value: fmt(d.isPro) },
+      { label: 'firstSession', value: fmt(d.firstSession) },
+    ];
+  });
+
   ngOnInit(): void {
     // React to global open requests. Skip the initial 0 emission.
     let lastSeen = this.settings.openTrigger();
@@ -97,6 +139,10 @@ export class SettingsSheetComponent implements OnInit {
     if (this.deleting() || this.signingOut() || this.exporting()) return;
     this.open.set(false);
     this.showDeleteConfirm.set(false);
+    // Re-arm the hidden debug gesture for next open.
+    this.showDebug.set(false);
+    this.buildTaps = 0;
+    this.adActionResult.set(null);
   }
 
   managePro(): void {
@@ -175,6 +221,52 @@ export class SettingsSheetComponent implements OnInit {
       this.exportError.set(this.lang.t().settingsExportError);
     } finally {
       this.exporting.set(false);
+    }
+  }
+
+  // ── Hidden ad-diagnostics panel ──────────────────────────────────────
+  /** Count taps on the build footer; reveal the debug panel at the threshold. */
+  onBuildTap(): void {
+    if (this.showDebug()) return;
+    this.buildTaps++;
+    if (this.buildTaps >= DEBUG_TAP_THRESHOLD) {
+      this.buildTaps = 0;
+      this.showDebug.set(true);
+      this.refreshDiagnostics();
+    }
+  }
+
+  /** Snapshot the current ad diagnostics into the panel. */
+  refreshDiagnostics(): void {
+    this.diagnostics.set(this.adService.getDiagnostics());
+  }
+
+  /** Toggle the per-device force-test-ads override and refresh the snapshot. */
+  async toggleForceTestAds(): Promise<void> {
+    if (this.adActionBusy()) return;
+    this.adActionBusy.set(true);
+    this.adActionResult.set(null);
+    try {
+      const current = this.diagnostics()?.forceTestAds ?? false;
+      await this.adService.setForceTestAds(!current);
+      this.adActionResult.set(`Force test ads ${!current ? 'ON' : 'OFF'}`);
+      this.refreshDiagnostics();
+    } finally {
+      this.adActionBusy.set(false);
+    }
+  }
+
+  /** Force a gate-bypassing test interstitial — the deterministic pipeline check. */
+  async runShowTestAd(): Promise<void> {
+    if (this.adActionBusy()) return;
+    this.adActionBusy.set(true);
+    this.adActionResult.set('Loading test ad…');
+    try {
+      const r = await this.adService.showTestInterstitialNow();
+      this.adActionResult.set(r.ok ? 'Test ad shown ✓' : `Failed: ${r.error}`);
+      this.refreshDiagnostics();
+    } finally {
+      this.adActionBusy.set(false);
     }
   }
 

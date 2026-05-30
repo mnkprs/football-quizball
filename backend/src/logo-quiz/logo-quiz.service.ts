@@ -32,6 +32,8 @@ import type {
 export class LogoQuizService {
   private readonly logger = new Logger(LogoQuizService.name);
   private static readonly FREE_LOGO_POOL_SIZE = 100;
+  /** Free logos granted per fully-watched rewarded ad (see grantBonusLogos). */
+  private static readonly BONUS_LOGOS_PER_AD = 10;
   private static readonly CUTOFF_CACHE_KEY = 'logo:free_pool_cutoff';
   private static readonly CUTOFF_CACHE_TTL = 3600; // 1 hour
 
@@ -97,27 +99,64 @@ export class LogoQuizService {
     private readonly xpService: XpService,
   ) {}
 
-  async getFreePoolCutoff(): Promise<number | null> {
-    const cached = await this.cacheService.get<number>(
-      LogoQuizService.CUTOFF_CACHE_KEY,
-    );
+  async getFreePoolCutoff(
+    poolSize: number = LogoQuizService.FREE_LOGO_POOL_SIZE,
+  ): Promise<number | null> {
+    // Cache per pool size. The cutoff is deterministic for a given size, so the
+    // base 100 stays a single shared entry while rewarded-ad bonus users
+    // (100 + logo_bonus_count) resolve and cache their own widened cutoff.
+    const cacheKey = `${LogoQuizService.CUTOFF_CACHE_KEY}:${poolSize}`;
+    const cached = await this.cacheService.get<number>(cacheKey);
     if (cached !== undefined) return cached;
 
     const { data, error } = await this.supabaseService.client.rpc(
       'get_free_logo_cutoff',
       {
-        p_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
+        p_pool_size: poolSize,
       },
     );
 
     if (error || data === null || data === undefined) return null;
     const cutoff = data as number;
     await this.cacheService.set(
-      LogoQuizService.CUTOFF_CACHE_KEY,
+      cacheKey,
       cutoff,
       LogoQuizService.CUTOFF_CACHE_TTL,
     );
     return cutoff;
+  }
+
+  /**
+   * Credit a rewarded-ad logo bonus (+N free logos) and return the new
+   * cumulative bonus + resulting free-pool size.
+   *
+   * Client-trust path (see migration 20260624000000_logo_ad_bonus): logos are
+   * content, not a competitive or rate-limited resource, so the abuse ceiling
+   * is merely "a free user sees more free logos" — acceptable without AdMob
+   * server-side verification. The controller rate-limits the endpoint to blunt
+   * trivial replay, and the client only calls it after a fully-watched rewarded
+   * ad (AdService.showRewardedAd() === true). The duel reward, which grants a
+   * limited resource, is SSV-verified instead.
+   */
+  async grantBonusLogos(
+    userId: string,
+  ): Promise<{ bonus_logos: number; pool_size: number }> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'grant_bonus_logos',
+      {
+        p_user_id: userId,
+        p_amount: LogoQuizService.BONUS_LOGOS_PER_AD,
+      },
+    );
+    if (error) {
+      this.logger.error(`grantBonusLogos RPC failed: ${error.message}`);
+      throw new ServiceUnavailableException('Could not grant bonus logos');
+    }
+    const bonus = (data as number) ?? 0;
+    return {
+      bonus_logos: bonus,
+      pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
+    };
   }
 
   /**
@@ -136,7 +175,23 @@ export class LogoQuizService {
     // Determine if user is pro — if not, restrict to free pool
     const proStatus = await this.supabaseService.getProStatus(userId);
     const isPro = proStatus?.is_pro ?? false;
-    const maxElo = isPro ? null : await this.getFreePoolCutoff();
+    // Free pool widened by any rewarded-ad logo bonus this user has earned.
+    const bonus = Math.max(0, profile.logo_bonus_count ?? 0);
+    let maxElo: number | null = null;
+    if (!isPro) {
+      maxElo = await this.getFreePoolCutoff(
+        LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
+      );
+      // Guard against monetization leakage: when the widened pool size exceeds
+      // the total logo count, get_free_logo_cutoff returns null (OFFSET past
+      // the last row). A null cutoff means "no cap" = the full Pro pool, so a
+      // large enough bonus would hand a free user every logo for free. Fall
+      // back to the base free cutoff so the bonus can only ever *widen* the
+      // free pool, never remove the cap entirely.
+      if (maxElo === null && bonus > 0) {
+        maxElo = await this.getFreePoolCutoff();
+      }
+    }
 
     const logoElo = hardcore
       ? profile.logo_quiz_hardcore_elo

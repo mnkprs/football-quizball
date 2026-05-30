@@ -38,7 +38,7 @@ export const environment = {
   /** AdMob banner ad unit ID for iOS. */
   admobBannerIos: 'ca-app-pub-7781323448253047/8618727786',
   /** AdMob banner ad unit ID for Android. */
-  admobBannerAndroid: '',
+  admobBannerAndroid: 'ca-app-pub-7781323448253047/8197336240',
   /** Admin API key. Leave empty in prod; admin dashboard requires key from env. */
   adminApiKey: undefined as string | undefined,
   /** Google OAuth Web Client ID — used by Android as the id_token audience and by the Supabase web OAuth flow. */

@@ -15,6 +15,42 @@ export interface AdConfig {
   preloadOnGameStart: boolean;
 }
 
+/**
+ * On-device diagnostics snapshot — surfaced via the hidden settings debug panel
+ * so ad problems can be triaged on a TestFlight/Play build with no Mac, Xcode,
+ * Web Inspector, or Firebase DebugView access.
+ *
+ * `boot*` fields capture the outcome of the *startup* initialize() (the one
+ * fired from app.ts at cold start, pre-foreground). They are written exactly
+ * once and never overwritten by a later manual re-init, so a boot-time ATT hang
+ * stays visible (`bootInitOk === null`) even after the panel's re-init succeeds.
+ */
+export interface AdDiagnostics {
+  platform: string;
+  native: boolean;
+  production: boolean;
+  forceTestAds: boolean;
+  /** Startup init outcome: true=ok, false=threw, null=never completed (likely hung at ATT). */
+  bootInitOk: boolean | null;
+  bootAttStatus: string | null;
+  bootInitError: string | null;
+  /** Live state (may differ from boot* after a manual re-init from the panel). */
+  initialized: boolean;
+  adLoaded: boolean;
+  attStatus: string | null;
+  adUnitId: string | null;
+  lastInitError: string | null;
+  lastLoadError: string | null;
+  /** True while the end-screen banner overlay is displayed. */
+  bannerVisible: boolean;
+  /** Ad unit id of the last banner shown (test or prod), null if never shown. */
+  bannerAdId: string | null;
+  /** Last banner show error, null on success. */
+  lastBannerError: string | null;
+  isPro: boolean;
+  firstSession: boolean;
+}
+
 const DEFAULT_AD_CONFIG: AdConfig = {
   answerReveal: { everyNthQuestion: 3 },
   endGame: { enabled: true },
@@ -25,13 +61,20 @@ const DEFAULT_AD_CONFIG: AdConfig = {
   preloadOnGameStart: true,
 };
 
-// Google-provided test ad unit IDs — used in dev mode
+// Google-provided test ad unit IDs — used in dev mode and when force-test-ads
+// is enabled. These return a test creative on any device unconditionally
+// (independent of fill, publish state, app-ads.txt, IDFA, or consent), so they
+// verify the integration pipeline rather than real demand.
 const TEST_INTERSTITIAL_ANDROID = 'ca-app-pub-3940256099942544/1033173712';
 const TEST_INTERSTITIAL_IOS = 'ca-app-pub-3940256099942544/4411468910';
 const TEST_REWARDED_ANDROID = 'ca-app-pub-3940256099942544/5224354917';
 const TEST_REWARDED_IOS = 'ca-app-pub-3940256099942544/1712485313';
+const TEST_BANNER_ANDROID = 'ca-app-pub-3940256099942544/6300978111';
+const TEST_BANNER_IOS = 'ca-app-pub-3940256099942544/2934735716';
 
 const FIRST_SESSION_KEY = 'stepovr_first_session_done';
+/** Per-device opt-in (hidden debug panel). Off by default; never set for normal users. */
+const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 
 /** Which surface triggered the ad attempt. */
 type AdTrigger = 'answer_reveal' | 'game_end' | 'rewarded';
@@ -51,6 +94,35 @@ export class AdService {
   private rewardedAdLoaded = false;
   private adsShownThisSession = 0;
 
+  // Per-device test-ad override (hidden debug panel). Read from localStorage at
+  // construction so a tester's toggle survives relaunch and is applied at boot.
+  private forceTestAds = signal<boolean>(this.readForceTestAds());
+
+  // Diagnostics — boot snapshot (written once by the startup initialize()) ...
+  private bootInitOk: boolean | null = null;
+  private bootAttStatus: string | null = null;
+  private bootInitError: string | null = null;
+  private bootSnapshotTaken = false;
+  // ... and live state, updated on every (re)init / preload.
+  private attStatus: string | null = null;
+  private lastInterstitialAdId: string | null = null;
+  private lastInitError: string | null = null;
+  private lastLoadError: string | null = null;
+
+  // End-screen banner overlay state. `bannerWanted` is the *intent* (set on
+  // show, cleared on hide) and is the source of truth for the show/hide race:
+  // showBanner() is async, so a hide() that races in while showBanner is still
+  // awaiting clears the intent and the resolved show then removes itself.
+  // `bannerVisible` is the observed state, surfaced for diagnostics only.
+  private bannerWanted = false;
+  private bannerVisible = false;
+  private lastBannerAdId: string | null = null;
+  private lastBannerError: string | null = null;
+
+  // Re-entrancy guards for the debug-panel actions (double-tap protection).
+  private reinitInFlight = false;
+  private showingTestAd = false;
+
   // Lazy-loaded AdMob module — kept out of the web initial bundle so the
   // Google Mobile Ads JS shim only ships when actually needed (native).
   // Cache the *promise* (not the resolved module) so concurrent callers
@@ -64,11 +136,43 @@ export class AdService {
     return !localStorage.getItem(FIRST_SESSION_KEY);
   }
 
-  /** Initialize AdMob and preload the first interstitial. Call once at app startup. */
+  private readForceTestAds(): boolean {
+    try {
+      return localStorage.getItem(FORCE_TEST_ADS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  /** True when test creatives should be used: dev build, missing prod id, or the debug override. */
+  private shouldUseTestAds(hasProdId: boolean): boolean {
+    return this.forceTestAds() || !(environment.production && hasProdId);
+  }
+
+  /**
+   * Initialize AdMob and preload the first interstitial. Call once at app
+   * startup. This is the *boot* init — its outcome is captured immutably into
+   * the boot diagnostics snapshot.
+   */
   async initialize(): Promise<void> {
+    await this.runInit(true);
+  }
+
+  /**
+   * Shared init implementation.
+   * @param captureBoot when true, record the outcome into the boot snapshot
+   *   (only ever true for the startup call, so a boot-time ATT hang stays
+   *   visible as bootInitOk===null even after a later manual re-init succeeds).
+   */
+  private async runInit(captureBoot: boolean): Promise<void> {
     if (this.initialized) return;
     if (!Capacitor.isNativePlatform()) {
       console.warn('[ads] skipped initialize — not a native platform');
+      if (captureBoot && !this.bootSnapshotTaken) {
+        this.bootSnapshotTaken = true;
+        this.bootInitOk = false;
+        this.bootInitError = 'not a native platform';
+      }
       return;
     }
 
@@ -82,9 +186,16 @@ export class AdService {
       if (Capacitor.getPlatform() === 'ios') {
         try {
           const { status } = await AdMob.trackingAuthorizationStatus();
+          this.attStatus = status;
+          // Capture the pre-prompt status into the boot snapshot first, so that
+          // if requestTrackingAuthorization() hangs (the classic pre-foreground
+          // iOS bug), the panel still shows status='notDetermined' + bootInitOk=null.
+          if (captureBoot) this.bootAttStatus = status;
           if (status === 'notDetermined') {
             await AdMob.requestTrackingAuthorization();
             const { status: result } = await AdMob.trackingAuthorizationStatus();
+            this.attStatus = result;
+            if (captureBoot) this.bootAttStatus = result;
             this.analytics.track('att_prompt_result', { status: result });
           } else {
             this.analytics.track('att_prompt_skipped', { status });
@@ -94,14 +205,27 @@ export class AdService {
         }
       }
 
-      await AdMob.initialize({ initializeForTesting: !environment.production });
+      const initializeForTesting = this.forceTestAds() || !environment.production;
+      await AdMob.initialize({ initializeForTesting });
       this.initialized = true;
+      this.lastInitError = null;
+      if (captureBoot && !this.bootSnapshotTaken) {
+        this.bootSnapshotTaken = true;
+        this.bootInitOk = true;
+      }
       console.info('[ads] AdMob initialized', {
         platform: Capacitor.getPlatform(),
-        testing: !environment.production,
+        testing: initializeForTesting,
+        forceTestAds: this.forceTestAds(),
       });
       await this.preloadInterstitial();
     } catch (err) {
+      this.lastInitError = String(err);
+      if (captureBoot && !this.bootSnapshotTaken) {
+        this.bootSnapshotTaken = true;
+        this.bootInitOk = false;
+        this.bootInitError = String(err);
+      }
       console.error('[ads] AdMob.initialize failed', err);
       this.analytics.track('ad_init_failed', { error: String(err) });
     }
@@ -110,6 +234,95 @@ export class AdService {
   /** Override the default ad config (e.g. from a remote config endpoint). */
   setConfig(config: AdConfig): void {
     this.config.set(config);
+  }
+
+  // ------------------------------------------------------------------
+  // Debug panel API (hidden settings-sheet panel — see settings-sheet.ts)
+  // ------------------------------------------------------------------
+
+  /** Snapshot of current ad state for the on-device diagnostics panel. */
+  getDiagnostics(): AdDiagnostics {
+    return {
+      platform: Capacitor.getPlatform(),
+      native: Capacitor.isNativePlatform(),
+      production: environment.production,
+      forceTestAds: this.forceTestAds(),
+      bootInitOk: this.bootInitOk,
+      bootAttStatus: this.bootAttStatus,
+      bootInitError: this.bootInitError,
+      initialized: this.initialized,
+      adLoaded: this.adLoaded,
+      attStatus: this.attStatus,
+      adUnitId: this.lastInterstitialAdId,
+      lastInitError: this.lastInitError,
+      lastLoadError: this.lastLoadError,
+      bannerVisible: this.bannerVisible,
+      bannerAdId: this.lastBannerAdId,
+      lastBannerError: this.lastBannerError,
+      isPro: this.pro.isPro(),
+      firstSession: this.isFirstSession,
+    };
+  }
+
+  /**
+   * Toggle the per-device test-ad override and re-initialize live so it takes
+   * effect without a relaunch. Persists across launches. Does NOT touch the
+   * boot snapshot (captureBoot=false).
+   */
+  async setForceTestAds(on: boolean): Promise<void> {
+    if (this.reinitInFlight) return;
+    this.reinitInFlight = true;
+    try {
+      try {
+        if (on) localStorage.setItem(FORCE_TEST_ADS_KEY, '1');
+        else localStorage.removeItem(FORCE_TEST_ADS_KEY);
+      } catch {
+        // localStorage unavailable — keep the in-memory flag anyway
+      }
+      this.forceTestAds.set(on);
+      // Force a fresh init so initializeForTesting + the test ad unit take effect.
+      this.initialized = false;
+      this.adLoaded = false;
+      await this.runInit(false);
+    } finally {
+      this.reinitInFlight = false;
+    }
+  }
+
+  /**
+   * Load and show a Google *test* interstitial immediately, bypassing every
+   * gameplay gate (pro / first-session / throttle / cap / preload). This is the
+   * deterministic pipeline check: if a test ad appears, the integration works
+   * and any "no ads" issue is real-fill/account-side; if it throws, the captured
+   * error (and the boot snapshot) say why. Returns the outcome for the panel.
+   */
+  async showTestInterstitialNow(): Promise<{ ok: boolean; error: string | null }> {
+    if (this.showingTestAd) return { ok: false, error: 'already in progress' };
+    this.showingTestAd = true;
+    try {
+      if (!Capacitor.isNativePlatform()) {
+        return { ok: false, error: 'not a native platform' };
+      }
+      // Ensure the SDK is initialized (foreground re-init recovers a boot hang).
+      if (!this.initialized) await this.runInit(false);
+
+      const { AdMob } = await this.loadAdMob();
+      const adId = Capacitor.getPlatform() === 'ios' ? TEST_INTERSTITIAL_IOS : TEST_INTERSTITIAL_ANDROID;
+      this.lastInterstitialAdId = adId;
+      const options: AdOptions = { adId };
+      await AdMob.prepareInterstitial(options);
+      await AdMob.showInterstitial();
+      this.lastLoadError = null;
+      this.adLoaded = false;
+      // Restore a normally-gated preload so gameplay ads still work afterwards.
+      void this.preloadInterstitial();
+      return { ok: true, error: null };
+    } catch (err) {
+      this.lastLoadError = String(err);
+      return { ok: false, error: String(err) };
+    } finally {
+      this.showingTestAd = false;
+    }
   }
 
   /**
@@ -166,13 +379,19 @@ export class AdService {
    * and earned the reward (50/50, 2x points, etc.).
    * Returns false if the ad couldn't load, user dismissed early, or user is Pro.
    */
-  async showRewardedAd(trigger: string): Promise<boolean> {
+  async showRewardedAd(
+    trigger: string,
+    opts?: { ssvUserId?: string },
+  ): Promise<boolean> {
     if (this.pro.isPro()) return this.suppressRewarded(trigger, 'pro');
     if (!Capacitor.isNativePlatform()) return this.suppressRewarded(trigger, 'not_supported');
     if (!this.initialized) return this.suppressRewarded(trigger, 'not_initialized');
 
     try {
-      await this.preloadRewardedAd();
+      // Prepare with the SSV user id (when supplied) so AdMob's server-side
+      // verification callback can attribute the reward — used by the +1-duel
+      // grant, which is applied ONLY via that verified callback.
+      await this.preloadRewardedAd(opts?.ssvUserId);
       const { AdMob } = await this.loadAdMob();
       const reward = await AdMob.showRewardVideoAd();
       this.analytics.track('ad_rewarded_shown', { trigger, reward_type: reward.type, reward_amount: reward.amount });
@@ -181,6 +400,103 @@ export class AdService {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // End-screen banner (results / game-over surfaces)
+  // ------------------------------------------------------------------
+
+  /**
+   * Show an adaptive banner pinned to the bottom of the screen, intended for
+   * end / results screens where the player is idle. Native banners are an
+   * overlay ON TOP of the WebView (not an inline DOM element), so every caller
+   * MUST pair this with hideBanner() on every exit path (play-again,
+   * navigation, ngOnDestroy) or the banner bleeds over gameplay and home.
+   *
+   * Gated like interstitials: no banner for Pro, during the first (ad-free)
+   * session, on web, before init, or when a production build has no real banner
+   * unit for this platform (so a Google test banner never reaches real users).
+   */
+  async showEndScreenBanner(): Promise<void> {
+    if (this.pro.isPro()) return;
+    if (!Capacitor.isNativePlatform()) return;
+    if (!this.initialized) return;
+    if (this.config().firstSessionAdsDisabled && this.isFirstSession) return;
+    if (this.bannerWanted) return; // already shown or showing
+
+    const isIos = Capacitor.getPlatform() === 'ios';
+    const prodId = isIos ? environment.admobBannerIos : environment.admobBannerAndroid;
+    // Never serve a Google test banner to real users: in a production build
+    // with no configured banner unit for this platform, skip silently.
+    if (environment.production && !this.forceTestAds() && !prodId) return;
+
+    const adId = this.shouldUseTestAds(!!prodId)
+      ? (isIos ? TEST_BANNER_IOS : TEST_BANNER_ANDROID)
+      : prodId;
+
+    this.bannerWanted = true;
+    try {
+      const { AdMob, BannerAdSize, BannerAdPosition } = await this.loadAdMob();
+      this.lastBannerAdId = adId;
+      await AdMob.showBanner({
+        adId,
+        adSize: BannerAdSize.ADAPTIVE_BANNER,
+        position: BannerAdPosition.BOTTOM_CENTER,
+      });
+      this.lastBannerError = null;
+      // A hideBanner() may have raced in while showBanner() was awaiting —
+      // honor the latest intent so the overlay can't outlive the end screen.
+      if (!this.bannerWanted) {
+        await AdMob.removeBanner();
+        this.bannerVisible = false;
+        this.setEndBannerBodyClass(false);
+      } else {
+        this.bannerVisible = true;
+        this.setEndBannerBodyClass(true);
+        this.analytics.track('ad_banner_shown', { placement: 'end_screen' });
+      }
+    } catch (err) {
+      this.bannerWanted = false;
+      this.bannerVisible = false;
+      this.setEndBannerBodyClass(false);
+      this.lastBannerError = String(err);
+      this.analytics.track('ad_load_failed', { kind: 'banner' });
+    }
+  }
+
+  /**
+   * Remove the end-screen banner overlay. Idempotent and safe to call on every
+   * exit path. Uses removeBanner (full teardown) rather than hideBanner so no
+   * native view lingers behind the WebView.
+   */
+  async hideBanner(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    if (!this.bannerWanted && !this.bannerVisible) return;
+    this.bannerWanted = false;
+    try {
+      const { AdMob } = await this.loadAdMob();
+      await AdMob.removeBanner();
+    } catch {
+      // best-effort teardown — swallow
+    } finally {
+      this.bannerVisible = false;
+      this.setEndBannerBodyClass(false);
+    }
+  }
+
+  /**
+   * Toggle a body-level class while the end-screen banner is on screen so
+   * finished-screen layouts can reserve bottom space (the native banner is an
+   * overlay, not inline DOM, so CSS can't otherwise know its height). Scoped
+   * via :host-context(.stepovr-has-end-banner) in each finished stylesheet.
+   * Guarded for non-DOM contexts (SSR / unit tests without a document).
+   */
+  private setEndBannerBodyClass(on: boolean): void {
+    try {
+      document.body.classList.toggle('stepovr-has-end-banner', on);
+    } catch {
+      /* no document available — ignore */
     }
   }
 
@@ -226,7 +542,7 @@ export class AdService {
     }
   }
 
-  private async preloadRewardedAd(): Promise<void> {
+  private async preloadRewardedAd(ssvUserId?: string): Promise<void> {
     if (!this.initialized) return;
     try {
       const isIos = Capacitor.getPlatform() === 'ios';
@@ -234,11 +550,15 @@ export class AdService {
         ? environment.admobRewardedIos
         : environment.admobRewardedAndroid;
 
-      const adId = environment.production && prodId ? prodId
-        : isIos ? TEST_REWARDED_IOS
-        : TEST_REWARDED_ANDROID;
+      const adId = this.shouldUseTestAds(!!prodId)
+        ? (isIos ? TEST_REWARDED_IOS : TEST_REWARDED_ANDROID)
+        : prodId;
 
       const options: RewardAdOptions = { adId };
+      // SSV user id only when provided, so non-verified rewards are unchanged.
+      if (ssvUserId) {
+        options.ssv = { userId: ssvUserId };
+      }
       const { AdMob } = await this.loadAdMob();
       await AdMob.prepareRewardVideoAd(options);
       this.rewardedAdLoaded = true;
@@ -256,17 +576,20 @@ export class AdService {
         ? environment.admobInterstitialIos
         : environment.admobInterstitialAndroid;
 
-      const adId = environment.production && prodId ? prodId
-        : isIos ? TEST_INTERSTITIAL_IOS
-        : TEST_INTERSTITIAL_ANDROID;
+      const adId = this.shouldUseTestAds(!!prodId)
+        ? (isIos ? TEST_INTERSTITIAL_IOS : TEST_INTERSTITIAL_ANDROID)
+        : prodId;
 
+      this.lastInterstitialAdId = adId;
       const options: AdOptions = { adId };
       const { AdMob } = await this.loadAdMob();
       await AdMob.prepareInterstitial(options);
       this.adLoaded = true;
+      this.lastLoadError = null;
       console.info('[ads] interstitial preloaded', { adId });
     } catch (err) {
       this.adLoaded = false;
+      this.lastLoadError = String(err);
       console.warn('[ads] interstitial preload failed', err);
       this.analytics.track('ad_load_failed', { kind: 'interstitial' });
     }

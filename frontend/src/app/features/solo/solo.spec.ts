@@ -142,6 +142,8 @@ function makeAdMock() {
     onAnswerSubmitted: vi.fn().mockResolvedValue(undefined),
     onGameEnd: vi.fn().mockResolvedValue(undefined),
     markFirstSessionComplete: vi.fn(),
+    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
+    hideBanner: vi.fn().mockResolvedValue(undefined),
   };
 }
 
