@@ -43,12 +43,20 @@ const { mockAdMob, ENV } = vi.hoisted(() => ({
 
 vi.mock('@capacitor-community/admob', () => ({ AdMob: mockAdMob }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(true),
-    getPlatform: vi.fn().mockReturnValue('ios'),
-  },
-}));
+// Shared singleton across files — see #275 note in ad.service.spec.ts. The
+// default is 'android' (the value sibling specs expect); this file re-asserts
+// getPlatform='ios' in its beforeEach so the override reaches the service via
+// the same shared object.
+vi.mock('@capacitor/core', () => {
+  const g = globalThis as unknown as { __capacitorMock?: { Capacitor: unknown } };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+    },
+  };
+  return g.__capacitorMock;
+});
 
 vi.mock('../../environments/environment', () => ({ environment: ENV }));
 
