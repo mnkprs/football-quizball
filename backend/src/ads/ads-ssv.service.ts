@@ -88,7 +88,9 @@ export class AdsSsvService {
     if (verdict === 'keys_unavailable') {
       // Couldn't load Google's verifier keys (transient) — 500 so AdMob retries
       // instead of permanently dropping a legitimate reward on a 4xx.
-      this.logger.error('[ssv:duel] verifier keys unavailable — requesting retry');
+      this.logger.error(
+        '[ssv:duel] verifier keys unavailable — requesting retry',
+      );
       return { status: 500, body: 'keys unavailable' };
     }
     if (verdict !== 'ok') {
