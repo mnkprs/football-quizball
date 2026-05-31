@@ -245,8 +245,42 @@ export class IapService {
     };
 
     try {
-      await this.store.order(offer);
-      // Funnel event 2/4: store returned (success path — no error code).
+      // store.order() in cordova-plugin-purchase v13 RESOLVES with an IError
+      // on failure — INCLUDING user cancellation — instead of rejecting
+      // (store.js:3615 `callResolve(appStoreError(PAYMENT_CANCELLED, …))`,
+      // returned verbatim by store.js:2107). So we MUST inspect the resolved
+      // value: relying on `catch` alone lets a cancel fall through to
+      // `await approval`, which then hangs until the 60s timeout and surfaces
+      // to the user as a bogus "Purchase failed" with the button stuck on
+      // "Processing…". The inner try/catch also folds in the rare platform or
+      // path that genuinely throws, so both shapes land in `orderError`.
+      let orderError: any;
+      try {
+        orderError = await this.store.order(offer);
+      } catch (thrown) {
+        orderError = thrown;
+      }
+
+      if (orderError) {
+        // Funnel event 2/4: store returned (error/cancel path). Capture the
+        // store error code (never the raw error object) so cancels and real
+        // failures are distinguishable in funnel reports.
+        this.logIapEvent('iap.store_returned', {
+          correlation_id: correlationId,
+          success: false,
+          store_error_code: orderError.code ?? null,
+        });
+        // User-cancelled purchase is not an error — return quietly so the
+        // modal drops back to its idle state instead of hanging on approval.
+        if (orderError.code === CdvPurchase.ErrorCode.PAYMENT_CANCELLED) {
+          return;
+        }
+        throw orderError instanceof Error
+          ? orderError
+          : new Error(orderError.message || 'Purchase failed');
+      }
+
+      // Funnel event 2/4: store returned (success path — no error).
       this.logIapEvent('iap.store_returned', {
         correlation_id: correlationId,
         success: true,
@@ -266,26 +300,15 @@ export class IapService {
         this.logIapEvent('iap.entitlement_granted', {
           correlation_id: correlationId,
         });
-        clearPending();
         return;
       }
       await approval;
-    } catch (err: any) {
-      // Funnel event 2/4: store returned (error/cancel path). Capture the
-      // store error code (never the raw error object) so cancels and real
-      // failures are distinguishable in funnel reports.
-      this.logIapEvent('iap.store_returned', {
-        correlation_id: correlationId,
-        success: false,
-        store_error_code: err?.code ?? null,
-      });
-      clearPending();
-      // User-cancelled purchase is not an error
-      if (err?.code === CdvPurchase.ErrorCode.PAYMENT_CANCELLED) {
-        return;
-      }
-      throw err;
     } finally {
+      // Tear down the pending-approval timer on every exit path (cancel,
+      // throw, short-circuit, normal completion). Idempotent — guards on the
+      // map entry — so it can never leak the 60s timeout into a later reject
+      // of an already-abandoned approval promise.
+      clearPending();
       this.purchasing.set(false);
     }
   }
