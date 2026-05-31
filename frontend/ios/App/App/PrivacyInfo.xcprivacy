@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- App-level Privacy Manifest for the StepOvr (com.stepovr.app) App target.
+	     Covers the app target itself plus any bundled Capacitor wrapper plugin that
+	     does NOT ship its own PrivacyInfo.xcprivacy (e.g. @capacitor-community/apple-sign-in,
+	     which writes the auth callbackId to UserDefaults).
+	     SDK pods (Firebase*, GoogleUtilities, Google-Mobile-Ads-SDK,
+	     GoogleUserMessagingPlatform, nanopb, etc.) ship their own manifests and are
+	     self-covered — do not duplicate their declarations here. -->
+
+	<!-- Tracking: the app requests ATT (AdMob.requestTrackingAuthorization in
+	     ad.service.ts) and serves AdMob personalized ads when granted. -->
+	<key>NSPrivacyTracking</key>
+	<true/>
+
+	<!-- Tracking domains intentionally left EMPTY.
+	     Listing Google's ad domains (e.g. googlesyndication.com, doubleclick.net)
+	     causes iOS to hard-block connections to them when ATT is denied, which
+	     would break even non-personalized ad serving. AdMob's guidance is to leave
+	     this empty and let the SDK gate personalization via the ATT status instead.
+	     Only populate this from a verified AdMob/UMP configuration if Apple
+	     specifically requires it for this app. -->
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+
+	<!-- Collected data types intentionally left EMPTY.
+	     The App Store privacy "nutrition labels" in App Store Connect are the
+	     authoritative declaration of collected data (Firebase Analytics, AdMob,
+	     Crashlytics, IAP, etc.). This array is supplementary and may stay empty;
+	     keep the nutrition labels in App Store Connect as the source of truth. -->
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+
+	<!-- Required-reason API declarations for the app target + uncovered wrapper plugins.
+	     Only categories actually reachable in this app's own/wrapper code are listed.
+	     Verified absent (so deliberately omitted): FileTimestamp (C617.1),
+	     DiskSpace (E174.1), SystemBootTime (35F9.1) — no app-target or wrapper-plugin
+	     code touches them; the SDK pods that do ship their own manifests. -->
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<!-- UserDefaults — reason CA92.1: access info from same app, app group,
+			     or App Clip. Used by Capacitor and the apple-sign-in wrapper plugin
+			     to persist app-scoped state on this device. -->
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
