@@ -2,9 +2,7 @@
   <app-lobby-header title="Terms of Service" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <!-- TODO(legal): replace mkaparos95@gmail.com with a domain-based contact (e.g. legal@stepover.app) before public App Store / Play Store submission. Appears in §3, §6, §15. -->
-    <!-- TODO(legal): confirm £10 liability cap in §12 is intentional. Unusually low for consumer apps; typical floors are £100/$100 or 12 months of fees, whichever is greater. -->
-    <p class="legal-page__updated">Last updated: May 2026</p>
+    <p class="legal-page__updated">Last updated: 2026-05-31</p>
 
     <h2>1. Acceptance of Terms</h2>
     <p>
@@ -48,13 +46,14 @@
       <li>Email address and password</li>
     </ul>
     <p>
-      Users under 16 in the EU (or the applicable age of digital consent in your jurisdiction) must have
-      parental consent to create an account.
+      You must be at least 13 years old to create an account or use the Service. Users under 16 in the EU
+      (or the applicable age of digital consent in your jurisdiction) must have parental or guardian consent
+      to create an account.
     </p>
     <p>
       You are responsible for maintaining the confidentiality of your account credentials and for all activity
       that occurs under your account. You must notify us immediately at
-      <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a> if you suspect any unauthorised use of
+      <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a> if you suspect any unauthorised use of
       your account.
     </p>
     <p>
@@ -72,8 +71,9 @@
         plus the Daily Challenge. Ad-supported.
       </li>
       <li>
-        <strong>Pro Subscription</strong> — Unlimited access to all game modes, ad-free experience, enhanced
-        statistics, and exclusive features. Billed via the Apple App Store or Google Play Store.
+        <strong>Pro Unlock</strong> — A one-time purchase that permanently unlocks unlimited access to all
+        game modes, an ad-free experience, enhanced statistics, and exclusive features. Purchased via the
+        Apple App Store or Google Play Store.
       </li>
     </ul>
     <p>
@@ -83,30 +83,30 @@
 
     <h2>5. Payment Terms</h2>
     <p>
-      Pro subscriptions are processed through the <strong>Apple App Store</strong> or <strong>Google Play Store</strong>,
-      depending on your device. By subscribing, you authorise Apple or Google to charge your selected payment method
-      on a recurring basis (monthly, annually, or as a one-time lifetime purchase, as selected at checkout).
+      The Pro Unlock is a <strong>one-time purchase</strong> processed through the <strong>Apple App Store</strong>
+      or <strong>Google Play Store</strong>, depending on your device. You pay once and Pro is unlocked permanently
+      on your account — there is no subscription, no recurring charge, and nothing to renew.
     </p>
     <ul>
-      <li>Subscriptions automatically renew at the end of each billing period unless cancelled beforehand.</li>
-      <li>Pricing may change; Apple and Google will notify you of any price increases per their respective policies.</li>
+      <li>Payment is handled entirely by Apple or Google using your selected payment method; we never see or store your card details.</li>
+      <li>Pricing may change for new purchases; Apple and Google display the current price at checkout. Any price change does not affect a Pro Unlock you have already bought.</li>
       <li>All prices are displayed inclusive of applicable taxes where required by law.</li>
     </ul>
     <p>
-      You can manage or cancel your subscription at any time through your device's subscription settings
-      (App Store &gt; Apple ID &gt; Subscriptions, or Google Play &gt; Payments &amp; subscriptions).
+      If you reinstall the App or sign in on a new device, you can re-activate your Pro Unlock at any time using
+      the <strong>"Restore Purchases"</strong> option — there is no need to pay again.
     </p>
 
     <h2>6. Refund Policy</h2>
     <p>
-      All purchases are processed by the Apple App Store or Google Play Store and are subject to their
-      respective refund policies. If you cancel a recurring subscription, you will retain Pro access until
-      the end of the current billing period, after which your account will revert to the Free tier.
+      The Pro Unlock is processed by the Apple App Store or Google Play Store and any refund is subject to
+      their respective refund policies. We do not process payments directly, so refunds are requested from
+      and granted by Apple or Google — not by us.
     </p>
     <p>
       To request a refund, contact Apple or Google directly through their standard refund processes. If you
-      believe there has been a billing error, you may also contact us at
-      <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a> and we will assist where possible.
+      believe there has been a payment error, you may also contact us at
+      <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a> and we will assist where possible.
     </p>
 
     <h2>7. User Conduct</h2>
@@ -155,7 +155,7 @@
       privacy policies:
     </p>
     <ul>
-      <li><strong>Google</strong> — Sign In with Google (OAuth), Google Play Billing (subscriptions),
+      <li><strong>Google</strong> — Sign In with Google (OAuth), Google Play Billing (one-time Pro Unlock purchase),
         Firebase Analytics (product analytics and crash reporting), and Google Gemini (AI-assisted question generation, backend only)</li>
       <li><strong>Apple</strong> — App Store distribution and in-app purchase processing</li>
       <li><strong>Supabase</strong> — Database and authentication infrastructure</li>
@@ -173,7 +173,8 @@
     <p>
       <strong>By You:</strong> You may delete your account at any time through the Profile settings page. Upon
       deletion, your personal data will be removed in accordance with our
-      <a routerLink="/privacy">Privacy Policy</a>. Cancelling your Pro subscription does not delete your account.
+      <a routerLink="/privacy">Privacy Policy</a>. Deleting your account does not entitle you to a refund of a
+      Pro Unlock already purchased.
     </p>
 
     <h2>12. Limitation of Liability</h2>
@@ -190,7 +191,13 @@
     </p>
     <p>
       Our total liability to you for any claim arising out of or relating to these Terms or the Service shall not
-      exceed the greater of (a) the amount you paid to us in the 12 months preceding the claim, or (b) £10.
+      exceed the greater of (a) the total amount you paid us for the Service in the 12 months immediately before the
+      event giving rise to the claim, or (b) £100.
+    </p>
+    <p>
+      Nothing in these Terms excludes or limits our liability for: (i) death or personal injury caused by our
+      negligence; (ii) fraud or fraudulent misrepresentation; or (iii) any liability that cannot be excluded or
+      limited under applicable law, including your statutory rights as a consumer.
     </p>
 
     <h2>13. Changes to Terms</h2>
@@ -217,7 +224,7 @@
     </p>
     <p>
       <strong>StepOver</strong><br>
-      Email: <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>
+      Email: <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>
     </p>
   </div>
 </div>
