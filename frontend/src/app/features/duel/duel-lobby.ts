@@ -11,6 +11,8 @@ import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { MatchHistoryApiService } from '../../core/match-history-api.service';
 import { ProService } from '../../core/pro.service';
 import { DuelQuotaService } from '../../core/duel-quota.service';
+import { AdService } from '../../core/ad.service';
+import { AnalyticsService } from '../../core/analytics.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { QueueStateService } from '../../core/queue-state.service';
@@ -39,7 +41,9 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   private queueState = inject(QueueStateService);
   private toast = inject(ToastService);
   protected duelQuota = inject(DuelQuotaService);
-  private pro = inject(ProService);
+  protected pro = inject(ProService);
+  private ad = inject(AdService);
+  private analytics = inject(AnalyticsService);
   private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   lang = inject(LanguageService);
@@ -51,6 +55,32 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   gameType = signal<DuelGameType>('standard');
   isLogoMode = signal(false);
   showPlaySheet = signal(false);
+
+  // --- Rewarded "+1 duel" play-button state machine ---------------------
+  /** True once a rewarded ad is preloaded and showable (polled in ngOnInit). */
+  rewardedReady = signal(false);
+  /** True while the rewarded ad is on screen / the SSV credit is being awaited. */
+  watchingAd = signal(false);
+  /** Gates the 0-duels branch until the first /status load resolves, so the
+   *  button doesn't flash PLAY (default remaining=1) before the real count. */
+  quotaLoaded = signal(false);
+
+  /**
+   * Drives the primary lobby button. Derived from daily-duel quota so it
+   * auto-flips back to 'play' the moment an SSV credit lands (DuelQuotaService
+   * updates → this recomputes). `dailyDuelsRemaining() < 0` means Pro/unlimited.
+   *   play         → normal PLAY (opens the play sheet)
+   *   watch-ad     → 0 duels left + a rewarded ad is ready
+   *   exhausted    → 0 duels left + no ad available (disabled, "come back tomorrow")
+   *   login        → not signed in
+   */
+  playButtonState = computed<'login' | 'play' | 'watch-ad' | 'exhausted'>(() => {
+    if (!this.auth.isLoggedIn()) return 'login';
+    const remaining = this.duelQuota.dailyDuelsRemaining();
+    // Pro (unlimited, -1) or still has duels, or quota not yet loaded → PLAY.
+    if (remaining !== 0 || !this.quotaLoaded()) return 'play';
+    return this.rewardedReady() ? 'watch-ad' : 'exhausted';
+  });
 
   // Rank
   myRank = signal<number | null>(null);
@@ -76,9 +106,53 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
     if (!this.auth.isLoggedIn()) return;
     this.refreshSvc.register(() => this.refreshAll());
     this.refreshAll();
-    // Keep the cooldown badge / disabled button accurate. Cheap call — the
-    // service de-dupes via its inflight guard.
-    void this.pro.ensureLoaded();
+    // Resolve the real duel quota before trusting the 0-duels branch, then warm
+    // a rewarded ad if the user is out of duels so the button can offer "Watch
+    // an ad" instead of a dead "come back tomorrow".
+    void this.pro.ensureLoaded().then(() => {
+      this.quotaLoaded.set(true);
+      this.maybeWarmRewarded();
+    });
+  }
+
+  /** Preload a rewarded ad + probe readiness when the user is out of duels. */
+  private async maybeWarmRewarded(): Promise<void> {
+    if (this.duelQuota.dailyDuelsRemaining() !== 0) return;
+    await this.ad.warmRewardedAd();
+    this.rewardedReady.set(this.ad.isRewardedReady());
+  }
+
+  /**
+   * Out-of-duels CTA: watch a rewarded ad for +1 duel. The grant is applied
+   * server-side via AdMob SSV (async), so on a fully-watched ad we poll status
+   * until the credit lands — DuelQuotaService then updates and playButtonState
+   * recomputes back to 'play'. On no-fill / dismiss / timeout we re-probe
+   * readiness (button falls back to 'exhausted' / "come back tomorrow").
+   */
+  async watchForExtraDuel(): Promise<void> {
+    if (this.watchingAd()) return;
+    this.watchingAd.set(true);
+    this.error.set(null);
+    try {
+      const watched = await this.ad.showRewardedAd('duel_extra_game', {
+        ssvUserId: this.auth.user()?.id,
+      });
+      if (!watched) {
+        this.toast.show('No ad available right now. Please try again.', 'error');
+        return;
+      }
+      this.analytics.track('rewarded_grant_requested', { reward: 'duel_extra_game', surface: 'duel_lobby' });
+      const credited = await this.pro.claimDuelBonusViaAd();
+      if (!credited) {
+        this.toast.show("Couldn't grant your duel. Please try again shortly.", 'error');
+      }
+      // Whether credited or not, refresh readiness for the next attempt.
+      this.rewardedReady.set(this.ad.isRewardedReady());
+    } catch {
+      this.toast.show('Something went wrong with the ad. Please try again.', 'error');
+    } finally {
+      this.watchingAd.set(false);
+    }
   }
 
   ngOnDestroy(): void {

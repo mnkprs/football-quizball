@@ -379,6 +379,27 @@ export class AdService {
    * and earned the reward (50/50, 2x points, etc.).
    * Returns false if the ad couldn't load, user dismissed early, or user is Pro.
    */
+  /**
+   * True when a rewarded ad is preloaded and ready to show. Surfaces the
+   * private `rewardedAdLoaded` so UI (e.g. the duel lobby) can decide between a
+   * "Watch an ad" button and a disabled fallback without itself touching AdMob.
+   * Always false on web / before init.
+   */
+  isRewardedReady(): boolean {
+    return Capacitor.isNativePlatform() && this.initialized && this.rewardedAdLoaded;
+  }
+
+  /**
+   * Warm a rewarded ad so isRewardedReady() can flip true. Safe to call from a
+   * UI ngOnInit when a reward CTA might be shown. No-op for Pro / web / pre-init.
+   * Does NOT pass an SSV user id — that's attached at show time in showRewardedAd.
+   */
+  async warmRewardedAd(): Promise<void> {
+    if (this.pro.isPro() || !Capacitor.isNativePlatform() || !this.initialized) return;
+    if (this.rewardedAdLoaded) return;
+    await this.preloadRewardedAd();
+  }
+
   async showRewardedAd(
     trigger: string,
     opts?: { ssvUserId?: string },
