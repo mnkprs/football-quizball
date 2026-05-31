@@ -11,7 +11,6 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
-import { DuelQuotaService } from '../../core/duel-quota.service';
 
 /** A rewarded-ad alternative to purchasing, contextual to why the modal opened. */
 interface RewardedOffer {
@@ -37,7 +36,6 @@ export class UpgradeModalComponent implements OnInit {
   private authModal = inject(AuthModalService);
   private ad = inject(AdService);
   private http = inject(HttpClient);
-  private duelQuota = inject(DuelQuotaService);
 
   state = signal<'idle' | 'loading' | 'purchasing' | 'success' | 'error'>('loading');
   errorMessage = signal('');
@@ -202,7 +200,7 @@ export class UpgradeModalComponent implements OnInit {
           return;
         }
         this.analytics.track('rewarded_grant_requested', { reward: 'duel_extra_game' });
-        await this.refreshUntilDuelCredited();
+        await this.pro.claimDuelBonusViaAd();
       } else {
         const watched = await this.ad.showRewardedAd('logo_unlock_more');
         if (!watched) {
@@ -218,20 +216,6 @@ export class UpgradeModalComponent implements OnInit {
     } catch {
       this.rewardedState.set('idle');
       this.rewardedError.set("Couldn't apply the reward. Please try again.");
-    }
-  }
-
-  /**
-   * Poll subscription status until the duel bonus lands (AdMob SSV is async) or
-   * we give up after a few tries. ProService.loadStatus() feeds DuelQuotaService,
-   * so a successful credit shows up as an increased remaining count.
-   */
-  private async refreshUntilDuelCredited(): Promise<void> {
-    const before = this.duelQuota.dailyDuelsRemaining();
-    for (let i = 0; i < 5; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await this.pro.loadStatus();
-      if (this.duelQuota.dailyDuelsRemaining() > before) return;
     }
   }
 
