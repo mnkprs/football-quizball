@@ -91,6 +91,11 @@
           }
         </button>
       }
+      @case ('checking') {
+        <button class="duel-start-btn lobby-start-btn" disabled>
+          <span class="online-sheet__spinner" aria-hidden="true"></span> Checking…
+        </button>
+      }
       @case ('exhausted') {
         <button class="duel-start-btn lobby-start-btn" disabled>
           Out of duels — come back tomorrow

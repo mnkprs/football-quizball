@@ -215,10 +215,61 @@ describe('DuelLobbyComponent', () => {
       expect(component.playButtonState()).toBe('watch-ad');
     });
 
-    it("shows 'exhausted' at 0 duels when no ad is available", async () => {
+    it("shows 'exhausted' at 0 duels once the probe finds no ad available", async () => {
       const { fixture, component } = setupButton({ remaining: 0, rewardedReady: false });
       fixture.detectChanges();
       await fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 0)); // let the readiness probe resolve
+      expect(component.rewardedProbed()).toBe(true);
+      expect(component.playButtonState()).toBe('exhausted');
+    });
+
+    it("shows 'checking' (not 'exhausted') at 0 duels while the ad probe is in flight", async () => {
+      // A slow warmRewardedAd keeps rewardedProbed=false → button must show the
+      // neutral 'checking' state, NOT flash 'come back tomorrow'.
+      const remaining = signal(0);
+      let resolveWarm!: () => void;
+      const adStub = {
+        warmRewardedAd: () => new Promise<void>((r) => { resolveWarm = r; }),
+        isRewardedReady: () => false,
+        showRewardedAd: vi.fn().mockResolvedValue(true),
+      };
+      TestBed.configureTestingModule({
+        imports: [DuelLobbyComponent],
+        providers: [
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
+          { provide: DuelApiService, useValue: { listMyGames: () => of([]) } },
+          { provide: AuthService, useValue: { user: () => ({ id: USER_ID }), isLoggedIn: () => true } },
+          { provide: LanguageService, useValue: { t: () => ({}) } },
+          { provide: LeaderboardApiService, useValue: { getMyLeaderboardEntries: () => of({ duelMe: null, logoDuelMe: null }) } },
+          { provide: MatchHistoryApiService, useValue: { getHistory: () => of([]) } },
+          { provide: ProService, useValue: { ensureLoaded: () => Promise.resolve(), claimDuelBonusViaAd: () => Promise.resolve(true), isPro: signal(false) } },
+          {
+            provide: DuelQuotaService,
+            useValue: {
+              dailyDuelsRemaining: remaining,
+              isDuelQueueBlocked: signal(false),
+              duelQueueRetryLabel: computed(() => null),
+              applyDuelQueueBlockFromError: () => false,
+            },
+          },
+          { provide: AdService, useValue: adStub },
+          { provide: AnalyticsService, useValue: { track: () => {} } },
+        ],
+      });
+      const fixture = TestBed.createComponent(DuelLobbyComponent);
+      const component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 0)); // quotaLoaded resolved; warm still pending
+      // Probe still in flight → 'checking', not 'exhausted'.
+      expect(component.rewardedProbed()).toBe(false);
+      expect(component.playButtonState()).toBe('checking');
+      // Probe resolves → settles to 'exhausted' (no ad).
+      resolveWarm();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(component.rewardedProbed()).toBe(true);
       expect(component.playButtonState()).toBe('exhausted');
     });
 
@@ -240,7 +291,8 @@ describe('DuelLobbyComponent', () => {
       const { fixture, component, remaining, adStub } = setupButton({ remaining: 0, rewardedReady: true });
       fixture.detectChanges();
       await fixture.whenStable();
-      await new Promise((r) => setTimeout(r, 0)); // flush warmRewardedAd microtasks
+      await new Promise((r) => setTimeout(r, 0)); // flush probe → rewardedProbed=true
+      expect(component.rewardedProbed()).toBe(true);
       expect(component.playButtonState()).toBe('watch-ad');
 
       // Simulate the SSV credit landing: claimDuelBonusViaAd resolves true and

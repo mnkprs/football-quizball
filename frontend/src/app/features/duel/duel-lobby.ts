@@ -64,6 +64,10 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   /** Gates the 0-duels branch until the first /status load resolves, so the
    *  button doesn't flash PLAY (default remaining=1) before the real count. */
   quotaLoaded = signal(false);
+  /** True once the rewarded-ad readiness probe has run (whether or not an ad
+   *  loaded). Until then a 0-duel button shows 'checking', not 'exhausted', so
+   *  we never flash "come back tomorrow" during the preload. */
+  rewardedProbed = signal(false);
 
   /**
    * Drives the primary lobby button. Derived from daily-duel quota so it
@@ -74,11 +78,15 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
    *   exhausted    → 0 duels left + no ad available (disabled, "come back tomorrow")
    *   login        → not signed in
    */
-  playButtonState = computed<'login' | 'play' | 'watch-ad' | 'exhausted'>(() => {
+  playButtonState = computed<'login' | 'play' | 'checking' | 'watch-ad' | 'exhausted'>(() => {
     if (!this.auth.isLoggedIn()) return 'login';
     const remaining = this.duelQuota.dailyDuelsRemaining();
     // Pro (unlimited, -1) or still has duels, or quota not yet loaded → PLAY.
     if (remaining !== 0 || !this.quotaLoaded()) return 'play';
+    // At 0 duels: while the rewarded ad is still being probed, show a neutral
+    // 'checking' state — NOT 'exhausted' — so we don't flash "come back
+    // tomorrow" for the seconds the preload takes, then snap to "Watch an ad".
+    if (!this.rewardedProbed()) return 'checking';
     return this.rewardedReady() ? 'watch-ad' : 'exhausted';
   });
 
@@ -115,11 +123,17 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Preload a rewarded ad + probe readiness when the user is out of duels. */
+  /** Preload a rewarded ad + probe readiness when the user is out of duels.
+   *  Always flips `rewardedProbed` so the button can leave the 'checking'
+   *  state (to 'watch-ad' or 'exhausted') exactly once the probe resolves. */
   private async maybeWarmRewarded(): Promise<void> {
     if (this.duelQuota.dailyDuelsRemaining() !== 0) return;
-    await this.ad.warmRewardedAd();
-    this.rewardedReady.set(this.ad.isRewardedReady());
+    try {
+      await this.ad.warmRewardedAd();
+      this.rewardedReady.set(this.ad.isRewardedReady());
+    } finally {
+      this.rewardedProbed.set(true);
+    }
   }
 
   /**
