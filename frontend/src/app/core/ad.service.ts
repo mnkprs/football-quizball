@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
-import type { AdOptions, RewardAdOptions } from '@capacitor-community/admob';
+import type { AdOptions, RewardAdOptions, AdmobConsentInfo } from '@capacitor-community/admob';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
 import { environment } from '../../environments/environment';
@@ -38,6 +38,10 @@ export interface AdDiagnostics {
   initialized: boolean;
   adLoaded: boolean;
   attStatus: string | null;
+  /** Latest UMP consent status (NOT_REQUIRED/OBTAINED/REQUIRED/UNKNOWN), or null. */
+  consentStatus: string | null;
+  /** UMP consent status captured by the startup init (boot snapshot). */
+  bootConsentStatus: string | null;
   adUnitId: string | null;
   lastInitError: string | null;
   lastLoadError: string | null;
@@ -76,6 +80,14 @@ const FIRST_SESSION_KEY = 'stepovr_first_session_done';
 /** Per-device opt-in (hidden debug panel). Off by default; never set for normal users. */
 const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 
+/**
+ * Max wait for the UMP consent form before failing open to ad init. The form is
+ * a full-screen modal with the same pre-foreground hang risk as the ATT prompt
+ * (initialize() is fired fire-and-forget from app.ts ngOnInit at cold start), so
+ * a hang must not block ATT + ad serving. Generous so only a true hang trips it.
+ */
+const UMP_CONSENT_FORM_TIMEOUT_MS = 15000;
+
 /** Which surface triggered the ad attempt. */
 type AdTrigger = 'answer_reveal' | 'game_end' | 'rewarded';
 
@@ -98,13 +110,23 @@ export class AdService {
   // construction so a tester's toggle survives relaunch and is applied at boot.
   private forceTestAds = signal<boolean>(this.readForceTestAds());
 
+  /**
+   * True when the user can change ad-consent choices (UMP "privacy options"
+   * available — typically an EEA/UK user who has been through the consent flow).
+   * Drives the optional "Manage ad consent" entry in settings. Set after the UMP
+   * consent info is fetched during init.
+   */
+  readonly privacyOptionsAvailable = signal<boolean>(false);
+
   // Diagnostics — boot snapshot (written once by the startup initialize()) ...
   private bootInitOk: boolean | null = null;
   private bootAttStatus: string | null = null;
   private bootInitError: string | null = null;
+  private bootConsentStatus: string | null = null;
   private bootSnapshotTaken = false;
   // ... and live state, updated on every (re)init / preload.
   private attStatus: string | null = null;
+  private consentStatus: string | null = null;
   private lastInterstitialAdId: string | null = null;
   private lastInitError: string | null = null;
   private lastLoadError: string | null = null;
@@ -177,7 +199,42 @@ export class AdService {
     }
 
     try {
-      const { AdMob } = await this.loadAdMob();
+      const { AdMob, AdmobConsentStatus } = await this.loadAdMob();
+
+      // ── Google UMP consent (GDPR / ePrivacy — EEA + UK) ─────────────────
+      // Gather consent BEFORE initializing AdMob or requesting any ad, on both
+      // platforms. AdMob's SDK then auto-serves personalized OR non-personalized
+      // ads from the stored consent signal — declining simply yields
+      // non-personalized ads, so there is no manual personalization branch (D1).
+      //
+      // showConsentForm() is a full-screen modal with the SAME pre-foreground
+      // hang risk documented for the ATT prompt below (initialize() is fired
+      // fire-and-forget from app.ts at cold start). A hang here would block ATT
+      // *and* ad init, so the form is wrapped in a timeout race that fails open.
+      // requestConsentInfo() is a non-modal network call, awaited directly; the
+      // whole block is try/caught so any consent failure still falls through to
+      // ad init (where AdMob serves non-personalized ads).
+      try {
+        const info = await AdMob.requestConsentInfo();
+        this.applyConsentInfo(info, captureBoot);
+        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+          const after = await this.raceTimeout(
+            AdMob.showConsentForm(),
+            UMP_CONSENT_FORM_TIMEOUT_MS,
+          );
+          if (after) {
+            this.applyConsentInfo(after, captureBoot);
+            this.analytics.track('ump_consent_result', { status: after.status });
+          } else {
+            this.analytics.track('ump_consent_timeout', {});
+          }
+        }
+        // No event on the common NOT_REQUIRED/OBTAINED path: it would fire on
+        // every launch for non-EEA users with no signal beyond geo. The status
+        // is still captured into diagnostics via applyConsentInfo above.
+      } catch {
+        this.analytics.track('ump_consent_error', {});
+      }
 
       // iOS only: surface the App Tracking Transparency prompt before initialize
       // so AdMob knows whether IDFA is available. Without this, ads serve as
@@ -231,6 +288,21 @@ export class AdService {
     }
   }
 
+  /**
+   * Re-open the UMP privacy options form so a user can change or withdraw their
+   * ad-consent choices (GDPR right to modify consent). Surfaced in settings only
+   * when privacyOptionsAvailable() is true. Best-effort; safe to call anytime.
+   */
+  async showPrivacyOptions(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      const { AdMob } = await this.loadAdMob();
+      await AdMob.showPrivacyOptionsForm();
+    } catch {
+      this.analytics.track('ump_privacy_options_error', {});
+    }
+  }
+
   /** Override the default ad config (e.g. from a remote config endpoint). */
   setConfig(config: AdConfig): void {
     this.config.set(config);
@@ -253,6 +325,8 @@ export class AdService {
       initialized: this.initialized,
       adLoaded: this.adLoaded,
       attStatus: this.attStatus,
+      consentStatus: this.consentStatus,
+      bootConsentStatus: this.bootConsentStatus,
       adUnitId: this.lastInterstitialAdId,
       lastInitError: this.lastInitError,
       lastLoadError: this.lastLoadError,
@@ -503,6 +577,28 @@ export class AdService {
   // ------------------------------------------------------------------
   // Private helpers
   // ------------------------------------------------------------------
+
+  /** Store UMP consent status + whether the privacy-options re-entry applies. */
+  private applyConsentInfo(info: AdmobConsentInfo, captureBoot: boolean): void {
+    this.consentStatus = info.status;
+    if (captureBoot) this.bootConsentStatus = info.status;
+    // privacyOptionsRequirementStatus is a string enum ("REQUIRED"); compared by
+    // value so the runtime enum need not be eagerly imported into the web bundle.
+    this.privacyOptionsAvailable.set(
+      (info.privacyOptionsRequirementStatus as string) === 'REQUIRED',
+    );
+  }
+
+  /**
+   * Resolve with the promise's value, or null if it doesn't settle within `ms`.
+   * Lets a hung UMP consent modal fail open to ad init (see runInit).
+   */
+  private raceTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+    return Promise.race([
+      p,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+    ]);
+  }
 
   private suppress(trigger: Exclude<AdTrigger, 'rewarded'>, reason: SuppressReason): false {
     console.info('[ads] suppressed', { trigger, reason });

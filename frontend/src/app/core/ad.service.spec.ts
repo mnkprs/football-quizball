@@ -49,6 +49,19 @@ const { mockAdMob } = vi.hoisted(() => ({
     showRewardVideoAd: vi.fn().mockResolvedValue({ type: 'coin', amount: 1 }),
     trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'authorized' }),
     requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
+    requestConsentInfo: vi.fn().mockResolvedValue({
+      status: 'NOT_REQUIRED',
+      isConsentFormAvailable: false,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'NOT_REQUIRED',
+    }),
+    showConsentForm: vi.fn().mockResolvedValue({
+      status: 'OBTAINED',
+      isConsentFormAvailable: true,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    }),
+    showPrivacyOptionsForm: vi.fn().mockResolvedValue(undefined),
     showBanner: vi.fn().mockResolvedValue(undefined),
     hideBanner: vi.fn().mockResolvedValue(undefined),
     removeBanner: vi.fn().mockResolvedValue(undefined),
@@ -57,6 +70,8 @@ const { mockAdMob } = vi.hoisted(() => ({
 
 vi.mock('@capacitor-community/admob', () => ({
   AdMob: mockAdMob,
+  // String-enum stand-in so the service's `AdmobConsentStatus.REQUIRED` destructure resolves.
+  AdmobConsentStatus: { NOT_REQUIRED: 'NOT_REQUIRED', OBTAINED: 'OBTAINED', REQUIRED: 'REQUIRED', UNKNOWN: 'UNKNOWN' },
   // String-enum stand-ins so the service's `BannerAdSize.ADAPTIVE_BANNER` /
   // `BannerAdPosition.BOTTOM_CENTER` destructure resolves under the mock.
   BannerAdSize: { ADAPTIVE_BANNER: 'ADAPTIVE_BANNER' },
@@ -205,6 +220,127 @@ describe('AdService — initialize()', () => {
       expect.stringMatching(/^att_/),
       expect.anything(),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// initialize() — Google UMP consent (GDPR / ePrivacy, EEA + UK)
+// ---------------------------------------------------------------------------
+
+describe('AdService — initialize() UMP consent flow', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('android');
+    // clearAllMocks keeps once-queues + implementations; re-pin the base defaults.
+    mockAdMob.requestConsentInfo.mockResolvedValue({
+      status: 'NOT_REQUIRED',
+      isConsentFormAvailable: false,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'NOT_REQUIRED',
+    });
+    mockAdMob.showConsentForm.mockResolvedValue({
+      status: 'OBTAINED',
+      isConsentFormAvailable: true,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('does not show the consent form when consent is NOT_REQUIRED, but still initializes', async () => {
+    const { service } = configureTestBed();
+
+    await service.initialize();
+
+    expect(mockAdMob.requestConsentInfo).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.showConsentForm).not.toHaveBeenCalled();
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the consent form BEFORE initializing AdMob when consent is REQUIRED', async () => {
+    mockAdMob.requestConsentInfo.mockResolvedValueOnce({
+      status: 'REQUIRED',
+      isConsentFormAvailable: true,
+      canRequestAds: false,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    });
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    await service.initialize();
+
+    expect(mockAdMob.showConsentForm).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    // Consent form must resolve before AdMob.initialize (no ad requested pre-consent).
+    expect(mockAdMob.showConsentForm.mock.invocationCallOrder[0])
+      .toBeLessThan(mockAdMob.initialize.mock.invocationCallOrder[0]);
+    expect(analytics.track).toHaveBeenCalledWith('ump_consent_result', { status: 'OBTAINED' });
+  });
+
+  it('still initializes AdMob when requestConsentInfo rejects (fail-open)', async () => {
+    mockAdMob.requestConsentInfo.mockRejectedValueOnce(new Error('network down'));
+    const analytics = buildAnalyticsStub();
+    const { service } = configureTestBed(undefined, analytics);
+
+    await service.initialize();
+
+    expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    expect(mockAdMob.showConsentForm).not.toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledWith('ump_consent_error', {});
+  });
+
+  it('fails open and initializes when the consent form hangs past the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      mockAdMob.requestConsentInfo.mockResolvedValueOnce({
+        status: 'REQUIRED',
+        isConsentFormAvailable: true,
+        canRequestAds: false,
+        privacyOptionsRequirementStatus: 'REQUIRED',
+      });
+      // Form never settles — the pre-foreground modal hang the race guards against.
+      mockAdMob.showConsentForm.mockReturnValueOnce(new Promise<never>(() => {}));
+      const analytics = buildAnalyticsStub();
+      const { service } = configureTestBed(undefined, analytics);
+
+      const initPromise = service.initialize();
+      await flushPromises();              // drain dynamic import + requestConsentInfo; arm the timeout
+      await vi.advanceTimersByTimeAsync(15000); // fire the 15s consent-form timeout
+      await initPromise;
+
+      expect(mockAdMob.showConsentForm).toHaveBeenCalledTimes(1);
+      expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+      expect(analytics.track).toHaveBeenCalledWith('ump_consent_timeout', {});
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks privacyOptionsAvailable when UMP privacy options are REQUIRED', async () => {
+    mockAdMob.requestConsentInfo.mockResolvedValueOnce({
+      status: 'OBTAINED',
+      isConsentFormAvailable: true,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    });
+    const { service } = configureTestBed();
+
+    expect(service.privacyOptionsAvailable()).toBe(false);
+    await service.initialize();
+    expect(service.privacyOptionsAvailable()).toBe(true);
+  });
+
+  it('showPrivacyOptions() opens the UMP privacy options form', async () => {
+    const { service } = configureTestBed();
+
+    await service.showPrivacyOptions();
+
+    expect(mockAdMob.showPrivacyOptionsForm).toHaveBeenCalledTimes(1);
   });
 });
 

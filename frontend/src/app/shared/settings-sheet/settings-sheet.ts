@@ -88,6 +88,13 @@ export class SettingsSheetComponent implements OnInit {
   private buildTaps = 0;
   readonly showDebug = signal(false);
   readonly diagnostics = signal<AdDiagnostics | null>(null);
+
+  /**
+   * Show the "Manage ad consent" entry only for EEA/UK users for whom UMP
+   * privacy options are available (i.e. who have been through the consent flow).
+   * Bound to AdService's signal so it reacts once consent info loads at startup.
+   */
+  readonly canManageAdConsent = this.adService.privacyOptionsAvailable;
   readonly adActionBusy = signal(false);
   readonly adActionResult = signal<string | null>(null);
 
@@ -222,6 +229,11 @@ export class SettingsSheetComponent implements OnInit {
     } finally {
       this.exporting.set(false);
     }
+  }
+
+  /** Re-open the UMP privacy options form so the user can change ad consent. */
+  async manageAdConsent(): Promise<void> {
+    await this.adService.showPrivacyOptions();
   }
 
   // ── Hidden ad-diagnostics panel ──────────────────────────────────────
