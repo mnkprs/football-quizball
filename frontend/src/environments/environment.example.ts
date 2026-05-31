@@ -8,7 +8,7 @@ export const environment = {
   appUrl: '', // production only: frontend URL for OAuth redirects (e.g. https://your-app.vercel.app)
   supabaseUrl: 'https://npwneqworgyclzaofuln.supabase.co',
   supabaseAnonKey: '', // Dashboard → Project Settings → API → anon public
-  reportEmail: 'mkaparos95@gmail.com', // Your email to receive question reports
+  reportEmail: 'admin@stepover.xyz', // Your email to receive question reports
   buyMeACoffeeUrl: '', // e.g. https://buymeacoffee.com/yourusername — leave empty to hide
   /** Google Ads tag ID (e.g. AW-123456789). Leave empty to disable. */
   googleAdsId: '',

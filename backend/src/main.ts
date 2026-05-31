@@ -2,6 +2,7 @@
 // NestJS loads any module. Anything above this line is not captured.
 import './instrument';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
@@ -10,10 +11,23 @@ import cluster from 'cluster';
 import os from 'os';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true, bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+    bufferLogs: true,
+  });
   app.useLogger(app.get(Logger));
 
-  app.use(helmet());
+  // Cap request body size to bound payload-based abuse. 64kb keeps ~5x headroom
+  // over the largest legitimate payload — Apple App Store Server Notifications V2
+  // `signedPayload` (a JWS carrying an x5c cert chain, ~8-12kb) — while tightening
+  // Express's 100kb default. No backend route accepts large uploads (avatars upload
+  // directly to Supabase Storage). `rawBody` capture is preserved by useBodyParser.
+  app.useBodyParser('json', { limit: '64kb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '64kb' });
+
+  // helmet defaults already emit a restrictive Content-Security-Policy; additionally
+  // deny framing outright since this is a JSON API that is never legitimately embedded.
+  app.use(helmet({ frameguard: { action: 'deny' } }));
 
   const allowedOrigins = process.env['CORS_ORIGIN']
     ? process.env['CORS_ORIGIN'].split(',').map((o) => o.trim())
@@ -22,7 +36,9 @@ async function bootstrap() {
         'http://localhost:4300',
         'https://localhost',
         'capacitor://localhost',
-        ...(process.env['NODE_ENV'] === 'production' ? ['https://football-quizball.vercel.app'] : []),
+        ...(process.env['NODE_ENV'] === 'production'
+          ? ['https://football-quizball.vercel.app']
+          : []),
       ];
 
   app.enableCors({
@@ -32,13 +48,19 @@ async function bootstrap() {
   });
 
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
   );
 
   // Health check for Railway
   const httpAdapter = app.getHttpAdapter();
-  httpAdapter.get('/api/health', (_req: unknown, res: { json: (o: object) => void }) =>
-    res.json({ status: 'ok' }),
+  httpAdapter.get(
+    '/api/health',
+    (_req: unknown, res: { json: (o: object) => void }) =>
+      res.json({ status: 'ok' }),
   );
 
   const port = process.env['PORT'] ?? 3000;

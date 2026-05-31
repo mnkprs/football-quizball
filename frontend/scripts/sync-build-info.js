@@ -1,11 +1,18 @@
-// Reads the repo-root VERSION file and writes src/app/core/build-info.ts.
-// Wired as `prebuild` / `prestart` so the settings sheet always renders the
-// build number that matches the bundle the user is actually running.
+// Reads the repo-root VERSION + MARKETING_VERSION files and propagates them so
+// the values can't drift across the codebase:
+//   - VERSION (commit-granularity build number) -> src/app/core/build-info.ts
+//   - MARKETING_VERSION (store-facing version) -> environment(.prod).ts
+//     `appVersion`, Android `versionName`, iOS `MARKETING_VERSION`
+// Wired as `prebuild` / `prestart` so the settings sheet and store builds
+// always reflect the canonical values at build time.
 const fs = require('fs');
 const path = require('path');
+const versionSync = require('./version-sync');
 
 const ROOT = path.resolve(__dirname, '../..');
 const versionPath = path.join(ROOT, 'VERSION');
+const marketingVersionPath = path.join(ROOT, 'MARKETING_VERSION');
+const FRONTEND = path.resolve(__dirname, '..');
 const outPath = path.resolve(__dirname, '../src/app/core/build-info.ts');
 
 const buildNumber = fs.readFileSync(versionPath, 'utf8').trim();
@@ -28,3 +35,52 @@ if (existing === contents) {
   fs.writeFileSync(outPath, contents);
   console.log(`[sync-build-info] wrote build ${buildNumber}`);
 }
+
+// ── Marketing version propagation ─────────────────────────────────────────
+// Surgically rewrite the single version line in each target (preserving all
+// other content) so appVersion / versionName / MARKETING_VERSION can't drift.
+const marketingVersion = fs.readFileSync(marketingVersionPath, 'utf8').trim();
+if (!versionSync.isValidMarketingVersion(marketingVersion)) {
+  throw new Error(
+    `[sync-build-info] MARKETING_VERSION ("${marketingVersion}") is not a valid ` +
+      'marketing version (expected dotted digits like "2.3.3").',
+  );
+}
+
+/**
+ * Apply a transform to a file and write only when it changes (idempotent).
+ * @param {string} filePath
+ * @param {(source: string) => string} transform
+ */
+function patchInPlace(filePath, transform) {
+  const label = path.relative(ROOT, filePath);
+  if (!fs.existsSync(filePath)) {
+    console.warn(`[sync-build-info] ${label} not found — skipping`);
+    return;
+  }
+  const source = fs.readFileSync(filePath, 'utf8');
+  const next = transform(source);
+  if (next === source) {
+    console.log(`[sync-build-info] ${label} already at v${marketingVersion}`);
+  } else {
+    fs.writeFileSync(filePath, next);
+    console.log(`[sync-build-info] ${label} -> v${marketingVersion}`);
+  }
+}
+
+patchInPlace(
+  path.join(FRONTEND, 'src/environments/environment.ts'),
+  (s) => versionSync.applyEnvVersion(s, marketingVersion),
+);
+patchInPlace(
+  path.join(FRONTEND, 'src/environments/environment.prod.ts'),
+  (s) => versionSync.applyEnvVersion(s, marketingVersion),
+);
+patchInPlace(
+  path.join(FRONTEND, 'android/app/build.gradle'),
+  (s) => versionSync.applyGradleVersionName(s, marketingVersion),
+);
+patchInPlace(
+  path.join(FRONTEND, 'ios/App/App.xcodeproj/project.pbxproj'),
+  (s) => versionSync.applyIosMarketingVersion(s, marketingVersion),
+);

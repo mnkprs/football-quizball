@@ -71,6 +71,13 @@
         @if (exportError()) {
           <div class="ss-error" role="alert">{{ exportError() }}</div>
         }
+        @if (canManageAdConsent()) {
+          <button type="button" class="ss-action" (click)="manageAdConsent()">
+            <span class="material-icons ss-action__icon">privacy_tip</span>
+            <span class="ss-action__label">{{ lang.t().settingsManageAdConsent }}</span>
+            <span class="ss-action__chev material-icons">chevron_right</span>
+          </button>
+        }
       </div>
 
       <!-- Sign out (single item: no group label, terminal styling) -->

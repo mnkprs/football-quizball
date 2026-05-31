@@ -286,6 +286,7 @@ const TRANSLATIONS = {
     settingsOpen: 'Open settings',
     settingsManagePro: 'Manage Pro',
     settingsLegalData: 'Legal & data',
+    settingsManageAdConsent: 'Manage ad consent',
     settingsContactShort: 'Contact',
     settingsSignOut: 'Sign out',
     settingsSignOutConfirm: 'Sign out of StepOver?',

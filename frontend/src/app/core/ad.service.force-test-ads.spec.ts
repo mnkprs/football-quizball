@@ -38,10 +38,26 @@ const { mockAdMob, ENV } = vi.hoisted(() => ({
     showRewardVideoAd: vi.fn().mockResolvedValue({ type: 'coin', amount: 1 }),
     trackingAuthorizationStatus: vi.fn().mockResolvedValue({ status: 'authorized' }),
     requestTrackingAuthorization: vi.fn().mockResolvedValue(undefined),
+    requestConsentInfo: vi.fn().mockResolvedValue({
+      status: 'NOT_REQUIRED',
+      isConsentFormAvailable: false,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'NOT_REQUIRED',
+    }),
+    showConsentForm: vi.fn().mockResolvedValue({
+      status: 'OBTAINED',
+      isConsentFormAvailable: true,
+      canRequestAds: true,
+      privacyOptionsRequirementStatus: 'REQUIRED',
+    }),
+    showPrivacyOptionsForm: vi.fn().mockResolvedValue(undefined),
   },
 }));
 
-vi.mock('@capacitor-community/admob', () => ({ AdMob: mockAdMob }));
+vi.mock('@capacitor-community/admob', () => ({
+  AdMob: mockAdMob,
+  AdmobConsentStatus: { NOT_REQUIRED: 'NOT_REQUIRED', OBTAINED: 'OBTAINED', REQUIRED: 'REQUIRED', UNKNOWN: 'UNKNOWN' },
+}));
 
 // Shared singleton across files — see #275 note in ad.service.spec.ts. The
 // default is 'android' (the value sibling specs expect); this file re-asserts

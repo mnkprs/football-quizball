@@ -2,8 +2,7 @@
   <app-lobby-header title="Privacy Policy" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <!-- TODO(legal): replace mkaparos95@gmail.com with a domain-based contact (e.g. privacy@stepover.app) before public App Store / Play Store submission. Appears throughout §1, §8, §9, §10, §12. -->
-    <p class="legal-page__updated">Last updated: May 2026</p>
+    <p class="legal-page__updated">Last updated: 2026-05-31</p>
 
     <h2>1. Introduction</h2>
     <p>
@@ -17,7 +16,7 @@
     </p>
     <p>
       For any privacy-related questions or requests, contact us at
-      <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+      <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
     </p>
 
     <h2>2. Information We Collect</h2>
@@ -91,7 +90,7 @@
     </ul>
     <p>
       This data is used by Google to serve and measure ads. You can opt out of personalised ads via your device
-      settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Pro subscribers do not
+      settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Pro users do not
       see ads and no advertising data is collected for them.
     </p>
 
@@ -110,14 +109,14 @@
 
     <h3>Payment Data</h3>
     <p>
-      Pro subscriptions are processed through the Apple App Store or Google Play Store. We do not collect or
-      store your payment card details, billing address, or any financial information. All payment processing
-      is handled entirely by Apple or Google.
+      The Pro Unlock is a one-time purchase processed through the Apple App Store or Google Play Store. We do
+      not collect or store your payment card details, billing address, or any financial information. All payment
+      processing is handled entirely by Apple or Google.
     </p>
     <p>We store only:</p>
     <ul>
-      <li>Subscription status (active, cancelled, expired)</li>
-      <li>Purchase verification tokens (used to validate your subscription with Apple/Google)</li>
+      <li>Your Pro entitlement (whether you own the one-time Pro Unlock)</li>
+      <li>Store transaction identifiers (used to validate and restore your purchase with Apple/Google)</li>
     </ul>
 
     <h3>Device and Technical Data</h3>
@@ -138,8 +137,8 @@
       <li>Create and manage your account</li>
       <li>Deliver the game service, including matchmaking, question generation, and leaderboards</li>
       <li>Track and display your quiz statistics and ELO progress</li>
-      <li>Process Pro subscription payments via Apple App Store and Google Play Store</li>
-      <li>Send transactional emails (account confirmation, password reset, subscription receipts)</li>
+      <li>Process the one-time Pro Unlock purchase via Apple App Store and Google Play Store</li>
+      <li>Send transactional emails (account confirmation, password reset, purchase receipts)</li>
       <li>Improve the App based on aggregated usage analytics</li>
       <li>Detect and prevent fraud, cheating, or abuse</li>
       <li>Comply with legal obligations</li>
@@ -169,7 +168,7 @@
     <h3>Advertising</h3>
     <p>
       The App uses Google AdMob to display ads. You can opt out of personalised advertising via your device
-      settings. Pro subscribers do not see ads.
+      settings. Pro users do not see ads.
     </p>
 
     <h2>5. Data Storage</h2>
@@ -187,7 +186,7 @@
     <ul>
       <li>
         <strong>Google LLC</strong> — Sign In with Google (OAuth identity provider), Google Play Billing
-        (subscription payments), Firebase Analytics (product analytics), Firebase Crashlytics (crash
+        (one-time Pro Unlock purchase), Firebase Analytics (product analytics), Firebase Crashlytics (crash
         reporting), Firebase Cloud Messaging (push notifications), Google AdMob (advertising), and
         Google Gemini (AI-assisted quiz question generation, used server-side; quiz topic prompts only,
         no personal data is sent to Gemini).
@@ -200,6 +199,12 @@
       <li>
         <strong>Supabase, Inc.</strong> — Database, authentication, and real-time infrastructure.
         <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Functional Software, Inc. (Sentry)</strong> — Application error monitoring and performance
+        diagnostics. Crash and error reports may include a pseudonymous account identifier so issues can be
+        correlated.
+        <a href="https://sentry.io/privacy/" target="_blank" rel="noopener noreferrer">Sentry Privacy Policy</a>
       </li>
     </ul>
     <p>
@@ -236,7 +241,7 @@
       </li>
       <li>
         <strong>Right to Data Portability</strong> — You can request an export of your personal data by emailing
-        <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+        <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       </li>
       <li>
         <strong>Right to Erasure</strong> — You can delete your account at any time from the Profile settings
@@ -245,7 +250,7 @@
       </li>
       <li>
         <strong>Right to Rectification</strong> — You can update your username and profile details within the App.
-        For other corrections, contact us at <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+        For other corrections, contact us at <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       </li>
       <li>
         <strong>Right to Object</strong> — You can opt out of analytics data collection via your device
@@ -257,18 +262,19 @@
       </li>
     </ul>
     <p>
-      To exercise any of these rights, email <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+      To exercise any of these rights, email <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       We will respond within 30 days. You also have the right to lodge a complaint with your local data
       protection authority (e.g., the ICO in the UK, or your national DPA in the EU).
     </p>
 
     <h2>9. Children's Privacy</h2>
     <p>
-      The Service is suitable for all ages. However, we do not knowingly collect personal data from children
-      under the age of digital consent in their jurisdiction (e.g., 16 in the EU under GDPR Article 8, 13 in
-      the US under COPPA). If you believe a child under the applicable age has provided us with personal data
+      The Service is not directed to children under 13, and you must be at least 13 years old to use it. We do
+      not knowingly collect personal data from children under 13. Where a higher age of digital consent applies
+      in your jurisdiction (e.g., up to 16 in the EU under GDPR Article 8), users under that age must have
+      parental or guardian consent. If you believe a child under the applicable age has provided us with personal data
       without parental consent, please contact us at
-      <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a> and we will promptly delete that data.
+      <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a> and we will promptly delete that data.
     </p>
     <p>
       We encourage parents and guardians to supervise their children's use of the Service.
@@ -288,7 +294,7 @@
     </ul>
     <p>
       No system is completely secure. If you discover a security vulnerability in the Service, please report it
-      responsibly to <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>.
+      responsibly to <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
     </p>
 
     <h2>11. Changes to This Policy</h2>
@@ -309,7 +315,7 @@
     </p>
     <p>
       <strong>StepOver</strong><br>
-      Email: <a href="mailto:mkaparos95@gmail.com">mkaparos95@gmail.com</a>
+      Email: <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>
     </p>
     <p>
       We aim to respond to all privacy-related enquiries within 30 days.
