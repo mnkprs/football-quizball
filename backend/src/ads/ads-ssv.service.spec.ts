@@ -70,10 +70,22 @@ describe('AdsSsvService — duel SSV verification', () => {
     expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
   });
 
-  it('rejects a non-UUID user_id before any crypto/DB work (400)', async () => {
-    const content = `transaction_id=${TX}&user_id=not-a-uuid`;
+  it('acks a non-UUID user_id ping as 200, no grant (AdMob Verify-URL check)', async () => {
+    // AdMob's console "Verify URL" sends a signed ping with NO user_id and a
+    // dummy transaction_id. It needs HTTP 200 to accept the URL; it is not a
+    // grant. Real reward callbacks carry our UUID user_id, so this can't be
+    // abused to mint a duel.
+    const content = `transaction_id=123456789&ad_unit=1234567890&user_id=`;
     const res = await service.handleDuelCallback(url(content, sign(content)));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
+  });
+
+  it('acks a missing-user_id ping as 200, no grant', async () => {
+    // No user_id param at all (the exact shape AdMob's Verify-URL ping sends).
+    const content = `ad_network=admob&reward_amount=1&transaction_id=123456789`;
+    const res = await service.handleDuelCallback(url(content, sign(content)));
+    expect(res.status).toBe(200);
     expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
   });
 

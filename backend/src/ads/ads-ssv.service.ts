@@ -77,12 +77,18 @@ export class AdsSsvService {
 
     const { content, signature, keyId, userId, transactionId, adUnit } = parsed;
 
-    // Validate identity inputs BEFORE any crypto/DB work.
-    if (!AdsSsvService.UUID_RE.test(userId)) {
-      this.logger.warn('[ssv:duel] reject: user_id is not a UUID');
-      return { status: 400, body: 'bad user_id' };
+    // AdMob's console "Verify URL" check sends a signed-but-identity-less ping:
+    // it has signature + key_id but NO user_id and a dummy transaction_id
+    // (e.g. user_id absent, transaction_id=123456789). It only needs HTTP 200 to
+    // accept the URL — it is NOT a grant. A real reward callback always carries
+    // the UUID user_id we set via ssv.userId, so acking these as 200/no-grant
+    // here lets the URL verify without weakening the grant path below.
+    if (!AdsSsvService.UUID_RE.test(userId) || !transactionId) {
+      this.logger.log(
+        '[ssv:duel] ack non-grant ping (no UUID user_id / dummy tx) — likely AdMob Verify-URL check',
+      );
+      return { status: 200, body: 'OK' };
     }
-    if (!transactionId) return { status: 400, body: 'missing transaction_id' };
 
     const verdict = await this.verify(content, signature, keyId);
     if (verdict === 'keys_unavailable') {
