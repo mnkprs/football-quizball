@@ -450,6 +450,95 @@ describe('IapService — onApproved (purchase flow state machine)', () => {
 });
 
 // ---------------------------------------------------------------------------
+// purchase() — store.order() resolve-with-IError contract (cancellation bug).
+//
+// cordova-plugin-purchase v13's store.order() RESOLVES with an IError on
+// failure (incl. user cancellation) — it does NOT reject (store.js:3615
+// callResolve(appStoreError(PAYMENT_CANCELLED, ...)) + store.js:2107 returns
+// the IError). These tests pin that contract: a cancel must return promptly
+// (no 60s approval-timeout hang) and a non-cancel error must surface promptly.
+//
+// REGRESSION GUARD: the older test below mocks store.order with
+// `mockRejectedValue(...)`, a path the real plugin never takes. On the
+// pre-fix code, mockResolvedValue({isError}) falls through to `await approval`
+// and hangs until the vitest timeout — that hang IS the failure these catch.
+// ---------------------------------------------------------------------------
+describe('IapService — purchase() store.order resolve-with-IError', () => {
+  afterEach(() => {
+    delete (globalThis as any).CdvPurchase;
+    TestBed.resetTestingModule();
+  });
+
+  it('returns promptly (no approval-timeout hang) when store.order RESOLVES with a PAYMENT_CANCELLED IError', async () => {
+    // Arrange — real v13 cancel: order() RESOLVES with an IError, never rejects.
+    const cdv = buildCdvPurchaseMock({ platform: 'ios' });
+    cdv.store.order = vi.fn().mockResolvedValue({
+      isError: true,
+      code: 'payment_cancelled',
+      message: 'The user cancelled the order.',
+    });
+    (globalThis as any).CdvPurchase = cdv;
+    const pro = buildProServiceStub(); // isPro stays false (user did not buy)
+    const { service } = buildService(undefined, pro);
+    await service.initialize();
+    const logSpy = vi.spyOn(service, 'logIapEvent');
+
+    // Act + Assert — must resolve quickly without throwing. On the pre-fix
+    // code this awaits the 60s approval promise and the test times out.
+    await expect(service.purchaseLifetime()).resolves.toBeUndefined();
+
+    // purchasing flag is released so the modal button leaves "Processing…".
+    expect(service.purchasing()).toBe(false);
+
+    // Funnel: store_returned recorded as a failure with the cancel code,
+    // and we must NOT have falsely logged a success or an entitlement grant.
+    const storeCalls = logSpy.mock.calls.filter((c) => c[0] === 'iap.store_returned');
+    expect(storeCalls.some((c) => c[1].success === false && c[1].store_error_code === 'payment_cancelled')).toBe(true);
+    expect(storeCalls.some((c) => c[1].success === true)).toBe(false);
+    expect(logSpy.mock.calls.some((c) => c[0] === 'iap.entitlement_granted')).toBe(false);
+  });
+
+  it('surfaces (rejects) promptly when store.order RESOLVES with a non-cancel IError', async () => {
+    // Arrange — a genuine store failure (not a cancel) resolves with an IError.
+    const cdv = buildCdvPurchaseMock({ platform: 'ios' });
+    cdv.store.order = vi.fn().mockResolvedValue({
+      isError: true,
+      code: 'purchase_failed',
+      message: 'Purchase failed',
+    });
+    (globalThis as any).CdvPurchase = cdv;
+    const { service } = buildService();
+    await service.initialize();
+
+    // Act + Assert — must reject quickly (the modal shows its error state),
+    // not hang until the approval timeout.
+    await expect(service.purchaseLifetime()).rejects.toThrow();
+    expect(service.purchasing()).toBe(false);
+  });
+
+  it('clears the pending-approval timer on cancel so a second purchase can start', async () => {
+    // Arrange
+    const cdv = buildCdvPurchaseMock({ platform: 'ios' });
+    cdv.store.order = vi.fn().mockResolvedValue({
+      isError: true,
+      code: 'payment_cancelled',
+      message: 'cancelled',
+    });
+    (globalThis as any).CdvPurchase = cdv;
+    const { service } = buildService();
+    await service.initialize();
+
+    // Act — cancel once, then attempt again. If the first attempt leaked its
+    // pending-approval entry, the re-entrancy guard would swallow the second.
+    await service.purchaseLifetime();
+    await service.purchaseLifetime();
+
+    // Assert — order() was reached both times (no stuck in-flight lock).
+    expect(cdv.store.order).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Phase 5 funnel events: attempt_started, store_returned, backend_recorded,
 // entitlement_granted — plus correlation_id end-to-end.
 // ---------------------------------------------------------------------------
