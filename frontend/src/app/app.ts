@@ -29,7 +29,7 @@ import { CrashlyticsService } from './core/crashlytics.service';
 import { ParticleBurstService } from './core/particle-burst.service';
 import { BackButtonService } from './core/back-button.service';
 import { KeyboardLayoutService } from './core/keyboard-layout.service';
-import { environment } from '../environments/environment';
+import { isLandingContext } from './core/landing-mode';
 
 @Component({
   selector: 'app-root',
@@ -62,9 +62,10 @@ export class App implements OnInit, OnDestroy {
   private keyboardLayout = inject(KeyboardLayoutService);
   private injector = inject(Injector);
   isAdminRoute = signal(false);
-  /** True when the marketing landing page is showing (route `/` while
-   *  environment.landingMode is on). Lets app.html opt the container out of
-   *  the 480 px --app-max-width so the landing renders full-bleed. */
+  /** True when the marketing landing page is showing (route `/` in a landing
+   *  context — marketing host like stepover.xyz, or an explicit landing build).
+   *  Lets app.html opt the container out of the 480 px --app-max-width so the
+   *  landing renders full-bleed. */
   isLandingRoute = signal(false);
   private lastUsernameCheckUserId: string | null = null;
 
@@ -118,6 +119,37 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Landing context (marketing host like stepover.xyz, or an explicit landing
+    // build): render the landing + legal pages and skip the full app's bootstrap
+    // — ad init, the unconditional /api/config + feature-flag fetches, update
+    // check, deep links, onboarding redirect, splash, prewarm, native keyboard.
+    // The root component boots regardless of which routes are active, so without
+    // this guard those calls (the unconditional /api/config ones in particular)
+    // fire on the marketing origin and CORS-fail against the Railway backend.
+    //
+    // The two OTHER backend paths reachable at boot — ProService.loadStatus()
+    // (GET /api/subscription/status, via the AdService→ProService constructor
+    // effect) and the username-setup effect's Supabase profile read — are NOT
+    // gated by this early return; they live in service constructors that run
+    // before ngOnInit. They stay dormant here because both guard on a logged-in
+    // user, and Supabase sessions are origin-scoped localStorage: a fresh
+    // marketing origin (stepover.xyz) has no session, so auth.user() is null and
+    // neither fires. Net effect on the marketing host is zero backend calls, but
+    // that's origin-isolation + login guards doing the work, not this return.
+    //
+    // Only the full-bleed route signal is wired below so legal pages
+    // (/terms, /privacy) still render at the constrained width while the
+    // landing ('/') renders full-bleed.
+    if (isLandingContext()) {
+      this.showSplash.set(false);
+      this.isLandingRoute.set(isLandingUrl(this.router.url));
+      this.navSub = this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((e) => {
+          this.isLandingRoute.set(isLandingUrl(e.urlAfterRedirects));
+        });
+      return;
+    }
     void this.configApi.loadAdConfig();
     void this.configApi.loadFeatureFlags();
     this.adService.resetSession();
@@ -384,12 +416,13 @@ export class App implements OnInit, OnDestroy {
   }
 }
 
-/** True for the marketing landing route. Landing only exists when
- *  environment.landingMode is on, and it's exclusively mounted at `/`
- *  (any `?query` / `#fragment` still counts). Legal pages mounted under
- *  /terms, /privacy, /delete-account keep the constrained 480 px width. */
+/** True for the marketing landing route. Landing only exists in a landing
+ *  context (marketing host like stepover.xyz, or an explicit landing build),
+ *  and it's exclusively mounted at `/` (any `?query` / `#fragment` still
+ *  counts). Legal pages mounted under /terms, /privacy, /delete-account keep
+ *  the constrained 480 px width. */
 function isLandingUrl(url: string): boolean {
-  if (!environment.landingMode) return false;
+  if (!isLandingContext()) return false;
   const path = url.split(/[?#]/, 1)[0];
   return path === '/' || path === '';
 }
