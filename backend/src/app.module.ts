@@ -62,9 +62,7 @@ import { AdsModule } from './ads/ads.module';
         // /answer and /next can be re-added as named throttlers + @Throttle
         // decorators if/when bot grinding becomes a real problem; until a route
         // actually opts in, extra throttlers are pure write amplification.
-        const throttlers = [
-          { name: 'default', ttl: 60_000, limit: 120 },
-        ];
+        const throttlers = [{ name: 'default', ttl: 60_000, limit: 120 }];
         // Only use Redis-backed storage in production. Dev runs a single
         // backend instance, so the in-memory default is correct (and avoids
         // hammering Upstash with INCR + PEXPIRE per request — the dominant
@@ -84,23 +82,27 @@ import { AdsModule } from './ads/ads.module';
     }),
     LoggerModule.forRoot({
       pinoHttp: {
-        level: process.env['LOG_LEVEL'] ?? (process.env['NODE_ENV'] === 'production' ? 'info' : 'debug'),
-        transport: process.env['NODE_ENV'] !== 'production'
-          ? {
-              target: 'pino-pretty',
-              options: {
-                colorize: true,
-                singleLine: true,
-                translateTime: 'HH:MM:ss',
-                ignore: 'pid,hostname,context,req,res,responseTime,reqId',
-              },
-            }
-          : undefined,
+        level:
+          process.env['LOG_LEVEL'] ??
+          (process.env['NODE_ENV'] === 'production' ? 'info' : 'debug'),
+        transport:
+          process.env['NODE_ENV'] !== 'production'
+            ? {
+                target: 'pino-pretty',
+                options: {
+                  colorize: true,
+                  singleLine: true,
+                  translateTime: 'HH:MM:ss',
+                  ignore: 'pid,hostname,context,req,res,responseTime,reqId',
+                },
+              }
+            : undefined,
         autoLogging: { ignore: (req: any) => req.url === '/api/health' },
         redact: ['req.headers.authorization'],
         customSuccessMessage: (req: any, res: any, responseTime: number) =>
           `${req.method} ${req.url} ${res.statusCode} (${Math.round(responseTime)}ms)`,
-        customErrorMessage: (req: any, res: any) => `${req.method} ${req.url} ${res.statusCode}`,
+        customErrorMessage: (req: any, res: any) =>
+          `${req.method} ${req.url} ${res.statusCode}`,
       },
     }),
     SupabaseModule,
