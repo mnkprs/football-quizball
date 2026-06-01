@@ -14,7 +14,11 @@ import {
   getLeagueFameGuidanceForBatch,
   getFactualAccuracyInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface HistoryPayload {
   question_text: string;
@@ -61,15 +65,25 @@ combinational_thinking_score 1-10: 1 = single fact recall ("Who won X?"), 5 = co
 answer_type: Short description of what the question asks for (e.g. country, team, player name, year, score, shirt number, number of assists, stadium). Use lowercase, 1-3 words.
 specificity_score is 1-5: 1 = general knowledge ("Who won the 2022 World Cup?"), 3 = moderate (specific match/season detail), 5 = very specific (exact shirt number or obscure stat).`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('HISTORY', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'HISTORY',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('HISTORY', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football history trivia question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<HistoryPayload>(systemPrompt, userPrompt);
+    const result = await this.llmService.generateStructuredJson<HistoryPayload>(
+      systemPrompt,
+      userPrompt,
+    );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 3;
     const systemPrompt = `You are a football trivia expert. Generate ${questionCount} interesting football history questions on real events.
 The questions must be factual, answerable, and clearly distinct. Seek variety across eras, competitions, and types of events — football history spans 150+ years and hundreds of countries; avoid always returning to the same iconic moments.${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}
@@ -96,13 +110,19 @@ Return ONLY a valid JSON object:
 ${getLeagueFameGuidanceForBatch('HISTORY', options?.targetDifficulty)}`;
     const userPrompt = `Generate ${questionCount} football history questions in one batch. ${getRelativityConstraint('HISTORY', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: HistoryPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: HistoryPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: HistoryPayload): GeneratedQuestion {
     if (!result.question_text || !result.correct_answer) {
-      throw new Error('Invalid LLM response: missing question_text or correct_answer');
+      throw new Error(
+        'Invalid LLM response: missing question_text or correct_answer',
+      );
     }
     return {
       id: crypto.randomUUID(),
@@ -111,11 +131,17 @@ ${getLeagueFameGuidanceForBatch('HISTORY', options?.targetDifficulty)}`;
       points: 1,
       question_text: result.question_text,
       correct_answer: result.correct_answer,
-      wrong_choices: this.extractWrongChoices(result.wrong_choices, result.correct_answer),
+      wrong_choices: this.extractWrongChoices(
+        result.wrong_choices,
+        result.correct_answer,
+      ),
       fifty_fifty_hint: result.fifty_fifty_hint || null,
       fifty_fifty_applicable: true,
       explanation: result.explanation || '',
-      source_url: typeof result.source_url === 'string' && result.source_url.trim() ? result.source_url.trim() : undefined,
+      source_url:
+        typeof result.source_url === 'string' && result.source_url.trim()
+          ? result.source_url.trim()
+          : undefined,
       image_url: null,
       difficulty_factors: {
         event_year: result.event_year ?? new Date().getFullYear(),

@@ -5,7 +5,10 @@ import { QuestionValidator } from './validators/question.validator';
 import type { GeneratedQuestion, QuestionCategory } from './question.types';
 import type { Difficulty } from './config';
 import { GENERATION_VERSION } from './config/generation-version.config';
-import { ThresholdConfigService, type ScoreThresholds } from './threshold-config.service';
+import {
+  ThresholdConfigService,
+  type ScoreThresholds,
+} from './threshold-config.service';
 
 const PAGE_SIZE = 1000;
 
@@ -70,7 +73,10 @@ export interface MigratePoolDifficultyResult {
 
 const RAW_SCORE_EPSILON = 1e-6;
 
-function rawScoresEqual(a: number | null | undefined, b: number | null | undefined): boolean {
+function rawScoresEqual(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): boolean {
   const an = a ?? null;
   const bn = b ?? null;
   if (an === bn) return true;
@@ -116,21 +122,26 @@ function parseSlotFilter(raw: string | undefined): SlotFilter | null {
   return { category, difficulty };
 }
 
-function formatChange(before: {
-  difficulty: string;
-  raw_score: number | null;
-  allowed_difficulties: string[];
-}, after: {
-  difficulty: string;
-  raw_score: number | null;
-  allowed_difficulties: string[];
-}): string {
+function formatChange(
+  before: {
+    difficulty: string;
+    raw_score: number | null;
+    allowed_difficulties: string[];
+  },
+  after: {
+    difficulty: string;
+    raw_score: number | null;
+    allowed_difficulties: string[];
+  },
+): string {
   const parts: string[] = [];
   if (before.difficulty !== after.difficulty) {
     parts.push(`difficulty ${before.difficulty}→${after.difficulty}`);
   }
-  const rawBefore = before.raw_score != null ? before.raw_score.toFixed(3) : 'null';
-  const rawAfter = after.raw_score != null ? after.raw_score.toFixed(3) : 'null';
+  const rawBefore =
+    before.raw_score != null ? before.raw_score.toFixed(3) : 'null';
+  const rawAfter =
+    after.raw_score != null ? after.raw_score.toFixed(3) : 'null';
   if (rawBefore !== rawAfter) {
     parts.push(`raw_score ${rawBefore}→${rawAfter}`);
   }
@@ -166,7 +177,9 @@ export class MigratePoolDifficultyService {
     private readonly thresholdConfig: ThresholdConfigService,
   ) {}
 
-  async migrate(options: MigratePoolDifficultyOptions = {}): Promise<MigratePoolDifficultyResult> {
+  async migrate(
+    options: MigratePoolDifficultyOptions = {},
+  ): Promise<MigratePoolDifficultyResult> {
     const { slot, range, apply = false } = options;
     const slotFilter = parseSlotFilter(slot);
     const rowRange = parseRowRange(range);
@@ -211,7 +224,9 @@ export class MigratePoolDifficultyService {
   private buildRowQuery(slotFilter: SlotFilter | null) {
     let query = this.supabase.client
       .from('question_pool')
-      .select('id, category, difficulty, raw_score, allowed_difficulties, generation_version, question_elo, question')
+      .select(
+        'id, category, difficulty, raw_score, allowed_difficulties, generation_version, question_elo, question',
+      )
       .order('id', { ascending: true });
 
     if (slotFilter?.category) {
@@ -241,14 +256,17 @@ export class MigratePoolDifficultyService {
       const query = this.buildRowQuery(slotFilter);
       const { data, error } = await query.range(offset, pageEndExclusive - 1);
       if (error) {
-        throw new Error(`question_pool fetch error at offset ${offset}: ${error.message}`);
+        throw new Error(
+          `question_pool fetch error at offset ${offset}: ${error.message}`,
+        );
       }
 
       const batch = (data ?? []) as PoolRow[];
       rows.push(...batch);
       if (
         batch.length < PAGE_SIZE ||
-        (rangeEndExclusive !== undefined && pageEndExclusive >= rangeEndExclusive)
+        (rangeEndExclusive !== undefined &&
+          pageEndExclusive >= rangeEndExclusive)
       ) {
         break;
       }
@@ -257,9 +275,7 @@ export class MigratePoolDifficultyService {
     return rows;
   }
 
-  private collectUpdates(
-    rows: PoolRow[],
-  ): {
+  private collectUpdates(rows: PoolRow[]): {
     rejectedIds: string[];
     updates: Array<{
       id: string;
@@ -268,7 +284,11 @@ export class MigratePoolDifficultyService {
       raw_score: number | null;
       question_elo?: number;
       question: GeneratedQuestion;
-      before: { difficulty: string; raw_score: number | null; allowed_difficulties: string[] };
+      before: {
+        difficulty: string;
+        raw_score: number | null;
+        allowed_difficulties: string[];
+      };
     }>;
   } {
     const rejectedIds: string[] = [];
@@ -279,14 +299,18 @@ export class MigratePoolDifficultyService {
       raw_score: number | null;
       question_elo?: number;
       question: GeneratedQuestion;
-      before: { difficulty: string; raw_score: number | null; allowed_difficulties: string[] };
+      before: {
+        difficulty: string;
+        raw_score: number | null;
+        allowed_difficulties: string[];
+      };
     }> = [];
 
     for (const row of rows) {
-      const { scored, rejectReason } = this.questionsService.scoreQuestionWithDetails(
-        row.question,
-        { categoryOverride: row.category as QuestionCategory },
-      );
+      const { scored, rejectReason } =
+        this.questionsService.scoreQuestionWithDetails(row.question, {
+          categoryOverride: row.category as QuestionCategory,
+        });
 
       if (!scored) {
         rejectedIds.push(row.id);
@@ -296,9 +320,12 @@ export class MigratePoolDifficultyService {
       if (!hasRowChanged(row, scored)) continue;
       const { raw_score, allowedDifficulties, ...questionWithoutRaw } = scored;
       const safeRaw =
-        typeof raw_score === 'number' && Number.isFinite(raw_score) ? raw_score : null;
+        typeof raw_score === 'number' && Number.isFinite(raw_score)
+          ? raw_score
+          : null;
       const allowed = allowedDifficulties ?? [scored.difficulty];
-      const beforeAllowed = row.allowed_difficulties ?? (row.difficulty ? [row.difficulty] : []);
+      const beforeAllowed =
+        row.allowed_difficulties ?? (row.difficulty ? [row.difficulty] : []);
       // Seed question_elo ONLY for trivia rows that have no learned value yet.
       // Guard: category != LOGO_QUIZ (LOGO_QUIZ uses question_elo as a free-pool
       // gate — never write it) AND existing question_elo IS NULL (== null catches
@@ -346,12 +373,16 @@ export class MigratePoolDifficultyService {
           question: update.question,
           // Conditionally seed question_elo (immutable spread — never overwrite a
           // learned value; key is absent unless collectUpdates flagged this row).
-          ...(update.question_elo != null ? { question_elo: update.question_elo } : {}),
+          ...(update.question_elo != null
+            ? { question_elo: update.question_elo }
+            : {}),
         })
         .eq('id', update.id);
 
       if (error) {
-        this.logger.error(`[migrate-pool-difficulty] Update failed for ${update.id}: ${error.message}`);
+        this.logger.error(
+          `[migrate-pool-difficulty] Update failed for ${update.id}: ${error.message}`,
+        );
       }
     }
   }

@@ -1,7 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { LlmService } from '../../llm/llm.service';
 import { GeneratedQuestion, QuestionCategory } from '../question.types';
-import type { GeneratorOptions, GeneratorBatchOptions } from '../../common/interfaces/generator.interface';
+import type {
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from '../../common/interfaces/generator.interface';
 
 export type { GeneratorOptions, GeneratorBatchOptions };
 
@@ -27,7 +30,9 @@ export abstract class BaseGenerator {
   }
 
   abstract generate(options?: GeneratorOptions): Promise<GeneratedQuestion>;
-  abstract generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]>;
+  abstract generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]>;
 
   // ── Prompt helpers ─────────────────────────────────────────────────────────
 
@@ -82,7 +87,9 @@ export abstract class BaseGenerator {
     if (!Array.isArray(wrongChoicesRaw)) return undefined;
     const filtered = (wrongChoicesRaw as unknown[])
       .filter((s): s is string => typeof s === 'string' && s.trim() !== '')
-      .filter((s) => s.trim().toLowerCase() !== correctAnswer.trim().toLowerCase())
+      .filter(
+        (s) => s.trim().toLowerCase() !== correctAnswer.trim().toLowerCase(),
+      )
       .slice(0, 3);
     return filtered.length >= 3 ? filtered : undefined;
   }
@@ -92,7 +99,10 @@ export abstract class BaseGenerator {
    * silently dropping any items that throw so a single bad LLM output
    * does not abort the whole batch.
    */
-  protected mapBatchItems<T>(items: T[], mapper: (item: T) => GeneratedQuestion): GeneratedQuestion[] {
+  protected mapBatchItems<T>(
+    items: T[],
+    mapper: (item: T) => GeneratedQuestion,
+  ): GeneratedQuestion[] {
     return (items ?? [])
       .map((item): GeneratedQuestion | null => {
         try {
@@ -107,7 +117,13 @@ export abstract class BaseGenerator {
   // ── Logging helpers ────────────────────────────────────────────────────────
 
   /** Logs the diversity constraints applied to a single-question generation call. */
-  protected logConstraints(category: QuestionCategory, slotIndex?: number, constraints?: unknown): void {
-    this.logger.debug(`[${category}] slotIndex=${slotIndex} constraints=${JSON.stringify(constraints)}`);
+  protected logConstraints(
+    category: QuestionCategory,
+    slotIndex?: number,
+    constraints?: unknown,
+  ): void {
+    this.logger.debug(
+      `[${category}] slotIndex=${slotIndex} constraints=${JSON.stringify(constraints)}`,
+    );
   }
 }

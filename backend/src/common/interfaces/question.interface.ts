@@ -14,7 +14,13 @@ export type QuestionCategory = BoardCategory | 'NEWS' | 'MAYHEM' | 'GOSSIP';
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 
 /** @deprecated Use string for free-form answer types. Kept for backward compatibility. */
-export type AnswerType = 'name' | 'team' | 'number' | 'score' | 'year' | 'country';
+export type AnswerType =
+  | 'name'
+  | 'team'
+  | 'number'
+  | 'score'
+  | 'year'
+  | 'country';
 
 export interface DifficultyFactors {
   event_year: number;

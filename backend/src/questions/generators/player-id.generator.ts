@@ -15,7 +15,11 @@ import {
   getFactualAccuracyInstruction,
   getSquadPlayerInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface CareerEntry {
   club: string;
@@ -75,15 +79,26 @@ Set "is_loan": true for any spell where the player was on loan, otherwise false.
 ${this.getFameScoreInstruction('player')}
 specificity_score is 1-5: 1 = iconic player with unique club path, 3 = known player but career path not top-of-mind, 5 = obscure player few would recognize.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('PLAYER_ID', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'PLAYER_ID',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('PLAYER_ID', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique "guess the player" challenge with accurate career history. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<PlayerIdPayload>(systemPrompt, userPrompt);
+    const result =
+      await this.llmService.generateStructuredJson<PlayerIdPayload>(
+        systemPrompt,
+        userPrompt,
+      );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 2;
     const systemPrompt = `You are a football expert. Generate ${questionCount} "Guess the Player" questions where each player is identified by a factual career path.
 Each player must be a real professional footballer who is NOT a universally famous superstar — target squad players, journeymen, backup roles, cult heroes at specific clubs. Any well-known league or era.${getSquadPlayerInstruction()}${getSingleAnswerInstruction()}${getAntiConvergenceInstruction()}${getCompactQuestionInstruction()}${getFactualAccuracyInstruction()}
@@ -110,8 +125,12 @@ CRITICAL: career must be COMPLETE from first professional club to last — never
 ${getLeagueFameGuidanceForBatch('PLAYER_ID')}`;
     const userPrompt = `Generate ${questionCount} player-id questions in one batch. ${getRelativityConstraint('PLAYER_ID', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: PlayerIdPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: PlayerIdPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: PlayerIdPayload): GeneratedQuestion {
@@ -121,10 +140,15 @@ ${getLeagueFameGuidanceForBatch('PLAYER_ID')}`;
 
     // Filter out any non-object elements (LLM garbage strings that sometimes leak into arrays)
     const career = result.career.filter(
-      (c): c is CareerEntry => typeof c === 'object' && c !== null && typeof (c as CareerEntry).club === 'string',
+      (c): c is CareerEntry =>
+        typeof c === 'object' &&
+        c !== null &&
+        typeof (c as CareerEntry).club === 'string',
     );
     if (career.length < 1) {
-      throw new Error('Invalid LLM response: career array has no valid entries after filtering');
+      throw new Error(
+        'Invalid LLM response: career array has no valid entries after filtering',
+      );
     }
 
     const careerText = career
@@ -136,15 +160,28 @@ ${getLeagueFameGuidanceForBatch('PLAYER_ID')}`;
       category: 'PLAYER_ID',
       difficulty: 'EASY',
       points: 1,
-      question_text: result.question_text ?? 'Identify the player from their career path:',
+      question_text:
+        result.question_text ?? 'Identify the player from their career path:',
       correct_answer: result.player_name,
-      wrong_choices: this.extractWrongChoices(result.wrong_choices, result.player_name),
+      wrong_choices: this.extractWrongChoices(
+        result.wrong_choices,
+        result.player_name,
+      ),
       fifty_fifty_hint: result.wrong_player_name || null,
       fifty_fifty_applicable: true,
-      explanation: result.explanation ?? `The player is ${result.player_name}. Career: ${careerText}`,
-      source_url: typeof result.source_url === 'string' && result.source_url.trim() ? result.source_url.trim() : undefined,
+      explanation:
+        result.explanation ??
+        `The player is ${result.player_name}. Career: ${careerText}`,
+      source_url:
+        typeof result.source_url === 'string' && result.source_url.trim()
+          ? result.source_url.trim()
+          : undefined,
       image_url: result.image_url,
-      meta: { career, nationality: result.nationality, position: result.position },
+      meta: {
+        career,
+        nationality: result.nationality,
+        position: result.position,
+      },
       difficulty_factors: {
         event_year: result.event_year ?? new Date().getFullYear(),
         competition: result.competition ?? 'Unknown',

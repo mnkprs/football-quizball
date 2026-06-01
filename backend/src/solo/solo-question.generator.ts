@@ -46,11 +46,20 @@ export class SoloQuestionGenerator {
     };
   }
 
-  async generate(difficulty: Difficulty, elo: number = 1000, excludeIds: string[] = []): Promise<SoloQuestion> {
+  async generate(
+    difficulty: Difficulty,
+    elo: number = 1000,
+    excludeIds: string[] = [],
+  ): Promise<SoloQuestion> {
     // Use pool first — no LLM call when questions exist in DB
-    const fromPool = await this.questionPoolService.drawOneForSolo(difficulty, excludeIds);
+    const fromPool = await this.questionPoolService.drawOneForSolo(
+      difficulty,
+      excludeIds,
+    );
     if (fromPool) {
-      this.logger.debug(`[generate] Using pool question ${fromPool.id} (${fromPool.category}/${difficulty})`);
+      this.logger.debug(
+        `[generate] Using pool question ${fromPool.id} (${fromPool.category}/${difficulty})`,
+      );
       return {
         id: fromPool.id,
         question_text: fromPool.question_text,
@@ -71,9 +80,11 @@ export class SoloQuestionGenerator {
     // Pool empty — fall back to LLM
     const difficultyGuide: Record<Difficulty, string> = {
       EASY: 'well-known fact, easily recalled (e.g., which club did Messi win the 2015 Champions League with?)',
-      MEDIUM: 'moderate difficulty, requires real football knowledge (e.g., year of a specific title win, top scorer in a specific season)',
+      MEDIUM:
+        'moderate difficulty, requires real football knowledge (e.g., year of a specific title win, top scorer in a specific season)',
       HARD: 'highly specific, niche fact only a true enthusiast would know (e.g., exact transfer fee, squad number in a specific year, obscure stat)',
-      EXPERT: 'extremely niche, elite-level football trivia that only the most dedicated fans would know (e.g., specific substitute appearance minutes, youth academy transfer details, obscure continental cup records)',
+      EXPERT:
+        'extremely niche, elite-level football trivia that only the most dedicated fans would know (e.g., specific substitute appearance minutes, youth academy transfer details, obscure continental cup records)',
     };
 
     const systemPrompt = `You are a football trivia expert generating solo ranked quiz questions.
@@ -110,7 +121,12 @@ Omit fields you are not confident about; do not guess.`;
         analytics_tags: {
           type: 'object',
           properties: {
-            league_tier: { type: 'integer', minimum: 1, maximum: 5, nullable: true },
+            league_tier: {
+              type: 'integer',
+              minimum: 1,
+              maximum: 5,
+              nullable: true,
+            },
             competition_type: {
               type: 'string',
               enum: [
@@ -129,17 +145,32 @@ Omit fields you are not confident about; do not guess.`;
               enum: ['pre_1990', '1990s', '2000s', '2010s', '2020s'],
               nullable: true,
             },
-            event_year: { type: 'integer', minimum: 1850, maximum: 2100, nullable: true },
+            event_year: {
+              type: 'integer',
+              minimum: 1850,
+              maximum: 2100,
+              nullable: true,
+            },
             nationality: { type: 'string', nullable: true },
           },
           nullable: true,
         },
       },
-      required: ['question_text', 'correct_answer', 'explanation', 'difficulty_factor'],
+      required: [
+        'question_text',
+        'correct_answer',
+        'explanation',
+        'difficulty_factor',
+      ],
     };
 
     const scale = minorityScaleForElo(elo);
-    const diversityConstraints = getExplicitConstraints('HISTORY', undefined, scale, difficulty);
+    const diversityConstraints = getExplicitConstraints(
+      'HISTORY',
+      undefined,
+      scale,
+      difficulty,
+    );
     const userPrompt = `Generate a ${difficulty} football trivia question. Return only the JSON object.${diversityConstraints}`;
 
     const raw = await this.llmService.generateStructuredJson<{
@@ -156,7 +187,10 @@ Omit fields you are not confident about; do not guess.`;
       };
     }>(systemPrompt, userPrompt);
 
-    const mapped = SoloQuestionGenerator.mapLlmOutputToQuestion(raw, difficulty);
+    const mapped = SoloQuestionGenerator.mapLlmOutputToQuestion(
+      raw,
+      difficulty,
+    );
 
     return {
       id: mapped.id,
@@ -164,7 +198,10 @@ Omit fields you are not confident about; do not guess.`;
       correct_answer: mapped.correct_answer,
       explanation: mapped.explanation,
       difficulty,
-      difficulty_factor: Math.max(0.1, Math.min(1.0, raw.difficulty_factor ?? 0.5)),
+      difficulty_factor: Math.max(
+        0.1,
+        Math.min(1.0, raw.difficulty_factor ?? 0.5),
+      ),
       category: 'HISTORY',
       points: resolveQuestionPoints('HISTORY', difficulty),
       analytics_tags: mapped.analytics_tags,

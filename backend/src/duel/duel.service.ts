@@ -62,7 +62,10 @@ export class DuelService {
    * durable belt-and-suspenders path that survives Railway redeploys.
    * Plan decision 1B=B.
    */
-  private readonly reservationTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly reservationTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
 
   constructor(
     private readonly supabaseService: SupabaseService,
@@ -78,7 +81,10 @@ export class DuelService {
 
   // ── Create / Join ─────────────────────────────────────────────────────────
 
-  async createGame(hostId: string, dto: CreateDuelDto): Promise<DuelPublicView> {
+  async createGame(
+    hostId: string,
+    dto: CreateDuelDto,
+  ): Promise<DuelPublicView> {
     const gameType: DuelGameType = dto.gameType ?? 'standard';
 
     // Singleton guard: if user already has a waiting invite-code duel of this type, return it
@@ -96,13 +102,16 @@ export class DuelService {
     if (existingList && existingList.length > 0) {
       const row = existingList[0] as DuelGameRow;
       const hostUsername = await this.getUsername(hostId);
-      const freePoolCutoff = row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+      const freePoolCutoff =
+        row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
       return this.toPublicView(row, hostId, hostUsername, null, freePoolCutoff);
     }
 
     const questions = await this.drawQuestionsForType(gameType, hostId);
     if (questions.length === 0) {
-      throw new BadRequestException('Question pool is empty. Please try again later.');
+      throw new BadRequestException(
+        'Question pool is empty. Please try again later.',
+      );
     }
 
     const inviteCode = generateInviteCode();
@@ -121,21 +130,36 @@ export class DuelService {
       .select('*')
       .single();
 
-    if (error) throw new BadRequestException(`Failed to create duel: ${error.message}`);
+    if (error)
+      throw new BadRequestException(`Failed to create duel: ${error.message}`);
 
     // Record drawn questions in host's history (fire-and-forget)
     if (gameType === 'standard') {
-      void this.questionPoolService.recordBoardHistory(poolQuestionIds, [hostId]).catch((err) =>
-        this.logger.warn(`[createGame] recordBoardHistory failed: ${err?.message}`),
-      );
+      void this.questionPoolService
+        .recordBoardHistory(poolQuestionIds, [hostId])
+        .catch((err) =>
+          this.logger.warn(
+            `[createGame] recordBoardHistory failed: ${err?.message}`,
+          ),
+        );
     }
 
     const hostUsername = await this.getUsername(hostId);
-    const freePoolCutoff = gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(data as DuelGameRow, hostId, hostUsername, null, freePoolCutoff);
+    const freePoolCutoff =
+      gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
+    return this.toPublicView(
+      data as DuelGameRow,
+      hostId,
+      hostUsername,
+      null,
+      freePoolCutoff,
+    );
   }
 
-  async joinByCode(guestId: string, dto: JoinDuelByCodeDto): Promise<DuelPublicView> {
+  async joinByCode(
+    guestId: string,
+    dto: JoinDuelByCodeDto,
+  ): Promise<DuelPublicView> {
     const { data: game, error } = await this.supabaseService.client
       .from('duel_games')
       .select('*')
@@ -145,9 +169,12 @@ export class DuelService {
     if (error || !game) throw new NotFoundException('Duel not found.');
     const row = game as DuelGameRow;
 
-    if (row.status !== 'waiting') throw new ConflictException('This duel is no longer open to join.');
-    if (row.host_id === guestId) throw new BadRequestException('You cannot join your own duel.');
-    if (row.guest_id && row.guest_id !== guestId) throw new ConflictException('This duel is already full.');
+    if (row.status !== 'waiting')
+      throw new ConflictException('This duel is no longer open to join.');
+    if (row.host_id === guestId)
+      throw new BadRequestException('You cannot join your own duel.');
+    if (row.guest_id && row.guest_id !== guestId)
+      throw new ConflictException('This duel is already full.');
 
     // Enforce game_type isolation: the joiner must be in the same mode as the duel
     if (dto.gameType && dto.gameType !== row.game_type) {
@@ -165,14 +192,21 @@ export class DuelService {
       .select('*')
       .single();
 
-    if (updErr || !updated) throw new ConflictException('Could not join — duel may have just been taken.');
+    if (updErr || !updated)
+      throw new ConflictException(
+        'Could not join — duel may have just been taken.',
+      );
 
     // Record the questions in the guest's history so they don't see them again in future games
     if ((updated as DuelGameRow).game_type === 'standard') {
-      const poolIds = ((updated as DuelGameRow).pool_question_ids ?? []);
-      void this.questionPoolService.recordBoardHistory(poolIds, [guestId]).catch((err) =>
-        this.logger.warn(`[joinByCode] recordBoardHistory failed: ${err?.message}`),
-      );
+      const poolIds = (updated as DuelGameRow).pool_question_ids ?? [];
+      void this.questionPoolService
+        .recordBoardHistory(poolIds, [guestId])
+        .catch((err) =>
+          this.logger.warn(
+            `[joinByCode] recordBoardHistory failed: ${err?.message}`,
+          ),
+        );
     }
 
     const [hostUsername, guestUsername] = await Promise.all([
@@ -180,8 +214,17 @@ export class DuelService {
       this.getUsername(guestId),
     ]);
 
-    const freePoolCutoff = (updated as DuelGameRow).game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(updated as DuelGameRow, guestId, hostUsername, guestUsername, freePoolCutoff);
+    const freePoolCutoff =
+      (updated as DuelGameRow).game_type === 'logo'
+        ? await this.getLogoPoolCutoff()
+        : null;
+    return this.toPublicView(
+      updated as DuelGameRow,
+      guestId,
+      hostUsername,
+      guestUsername,
+      freePoolCutoff,
+    );
   }
 
   async joinQueue(userId: string, dto?: JoinQueueDto): Promise<DuelPublicView> {
@@ -203,7 +246,8 @@ export class DuelService {
     if (existing) {
       const row = existing as DuelGameRow;
       // Skip invite-code waiting games — user should be able to queue separately.
-      const isInviteWaiting = row.status === 'waiting' && row.invite_code && !row.guest_id;
+      const isInviteWaiting =
+        row.status === 'waiting' && row.invite_code && !row.guest_id;
       if (!isInviteWaiting) {
         // Cross-mode rejection (e.g., user is in logo queue, requests standard)
         // surfaces a clear error so the standard-duel rejection toast (Day 4)
@@ -218,8 +262,15 @@ export class DuelService {
           this.getUsername(row.host_id),
           row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
         ]);
-        const freePoolCutoff = row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-        return this.toPublicView(row, userId, hostUsername, guestUsername, freePoolCutoff);
+        const freePoolCutoff =
+          row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+        return this.toPublicView(
+          row,
+          userId,
+          hostUsername,
+          guestUsername,
+          freePoolCutoff,
+        );
       }
     }
 
@@ -240,7 +291,9 @@ export class DuelService {
       try {
         gotLock = await this.redisService.acquireLock(lockKey, lockTtlSeconds);
       } catch (e) {
-        this.logger.warn(`[joinQueue] lock acquire failed: ${(e as Error).message}`);
+        this.logger.warn(
+          `[joinQueue] lock acquire failed: ${(e as Error).message}`,
+        );
         break;
       }
       if (gotLock) break;
@@ -285,10 +338,14 @@ export class DuelService {
           const joinedRow = joined as DuelGameRow;
           // Record questions in guest's history (board was drawn by host)
           if (gameType === 'standard') {
-            const joinedPoolIds = (candidate.pool_question_ids ?? []);
-            void this.questionPoolService.recordBoardHistory(joinedPoolIds, [userId]).catch((err) =>
-              this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
-            );
+            const joinedPoolIds = candidate.pool_question_ids ?? [];
+            void this.questionPoolService
+              .recordBoardHistory(joinedPoolIds, [userId])
+              .catch((err) =>
+                this.logger.warn(
+                  `[joinQueue] recordBoardHistory failed: ${err?.message}`,
+                ),
+              );
           }
           // Schedule the in-memory forfeit timer. Cron sweep is the durable
           // backup if this process dies before firing.
@@ -296,14 +353,25 @@ export class DuelService {
           // Fire push notifications to BOTH players so backgrounded users see
           // the match-found prompt before the 10s window closes (plan OV3).
           void this.sendReservationPush(joinedRow).catch((err) =>
-            this.logger.warn(`[joinQueue] reservation push failed: ${err?.message}`),
+            this.logger.warn(
+              `[joinQueue] reservation push failed: ${err?.message}`,
+            ),
           );
           const [hostUsername, guestUsername] = await Promise.all([
             this.getUsername(joinedRow.host_id),
             this.getUsername(userId),
           ]);
-          const freePoolCutoff = joinedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-          return this.toPublicView(joinedRow, userId, hostUsername, guestUsername, freePoolCutoff);
+          const freePoolCutoff =
+            joinedRow.game_type === 'logo'
+              ? await this.getLogoPoolCutoff()
+              : null;
+          return this.toPublicView(
+            joinedRow,
+            userId,
+            hostUsername,
+            guestUsername,
+            freePoolCutoff,
+          );
         }
         // Race condition — someone else grabbed it; fall through to create own
       }
@@ -311,7 +379,9 @@ export class DuelService {
       // No open games — create one without an invite code (queue marker)
       const questions = await this.drawQuestionsForType(gameType, userId);
       if (questions.length === 0) {
-        throw new BadRequestException('Question pool is empty. Please try again later.');
+        throw new BadRequestException(
+          'Question pool is empty. Please try again later.',
+        );
       }
       const { data, error } = await this.supabaseService.client
         .from('duel_games')
@@ -326,21 +396,38 @@ export class DuelService {
         .select('*')
         .single();
 
-      if (error || !data) throw new BadRequestException('Failed to join queue.');
+      if (error || !data)
+        throw new BadRequestException('Failed to join queue.');
       if (gameType === 'standard') {
-        void this.questionPoolService.recordBoardHistory(questions.map((q) => q.id), [userId]).catch((err) =>
-          this.logger.warn(`[joinQueue] recordBoardHistory failed: ${err?.message}`),
-        );
+        void this.questionPoolService
+          .recordBoardHistory(
+            questions.map((q) => q.id),
+            [userId],
+          )
+          .catch((err) =>
+            this.logger.warn(
+              `[joinQueue] recordBoardHistory failed: ${err?.message}`,
+            ),
+          );
       }
       const hostUsername = await this.getUsername(userId);
-      const freePoolCutoff = gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
-      return this.toPublicView(data as DuelGameRow, userId, hostUsername, null, freePoolCutoff);
+      const freePoolCutoff =
+        gameType === 'logo' ? await this.getLogoPoolCutoff() : null;
+      return this.toPublicView(
+        data as DuelGameRow,
+        userId,
+        hostUsername,
+        null,
+        freePoolCutoff,
+      );
     } finally {
       if (gotLock) {
         try {
           await this.redisService.releaseLock(lockKey);
         } catch (e) {
-          this.logger.warn(`[joinQueue] lock release failed: ${(e as Error).message}`);
+          this.logger.warn(
+            `[joinQueue] lock release failed: ${(e as Error).message}`,
+          );
         }
       }
     }
@@ -370,8 +457,10 @@ export class DuelService {
     }
 
     const role: 'host' | 'guest' = row.host_id === userId ? 'host' : 'guest';
-    const myAcceptedAt = role === 'host' ? row.host_accepted_at : row.guest_accepted_at;
-    const otherAcceptedAt = role === 'host' ? row.guest_accepted_at : row.host_accepted_at;
+    const myAcceptedAt =
+      role === 'host' ? row.host_accepted_at : row.guest_accepted_at;
+    const otherAcceptedAt =
+      role === 'host' ? row.guest_accepted_at : row.host_accepted_at;
 
     // Idempotent: already accepted, return current view.
     if (myAcceptedAt) {
@@ -379,15 +468,21 @@ export class DuelService {
         this.getUsername(row.host_id),
         row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
       ]);
-      const freePoolCutoff = row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-      return this.toPublicView(row, userId, hostUsername, guestUsername, freePoolCutoff);
+      const freePoolCutoff =
+        row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+      return this.toPublicView(
+        row,
+        userId,
+        hostUsername,
+        guestUsername,
+        freePoolCutoff,
+      );
     }
 
     const now = new Date().toISOString();
     const bothAcceptingNow = !!otherAcceptedAt;
-    const updates: Partial<DuelGameRow> = role === 'host'
-      ? { host_accepted_at: now }
-      : { guest_accepted_at: now };
+    const updates: Partial<DuelGameRow> =
+      role === 'host' ? { host_accepted_at: now } : { guest_accepted_at: now };
 
     if (bothAcceptingNow) {
       // Second player accepting flips the game live. Acceptance acts as the
@@ -429,10 +524,19 @@ export class DuelService {
     const updatedRow = updated as DuelGameRow;
     const [hostUsername, guestUsername] = await Promise.all([
       this.getUsername(updatedRow.host_id),
-      updatedRow.guest_id ? this.getUsername(updatedRow.guest_id) : Promise.resolve(null),
+      updatedRow.guest_id
+        ? this.getUsername(updatedRow.guest_id)
+        : Promise.resolve(null),
     ]);
-    const freePoolCutoff = updatedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(updatedRow, userId, hostUsername, guestUsername, freePoolCutoff);
+    const freePoolCutoff =
+      updatedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+    return this.toPublicView(
+      updatedRow,
+      userId,
+      hostUsername,
+      guestUsername,
+      freePoolCutoff,
+    );
   }
 
   // ── Reservation expiry / cleanup (in-memory timer + cron sweep) ───────────
@@ -443,7 +547,9 @@ export class DuelService {
     const timer = setTimeout(() => {
       this.reservationTimers.delete(gameId);
       void this.forfeitOnReservationTimeout(gameId).catch((err) =>
-        this.logger.warn(`[reservation:timeout] ${gameId} forfeit failed: ${err?.message}`),
+        this.logger.warn(
+          `[reservation:timeout] ${gameId} forfeit failed: ${err?.message}`,
+        ),
       );
     }, RESERVATION_WINDOW_MS);
     this.reservationTimers.set(gameId, timer);
@@ -485,7 +591,11 @@ export class DuelService {
 
     const { data: updated, error } = await this.supabaseService.client
       .from('duel_games')
-      .update({ status: 'abandoned', abandoned_by: abandonedBy, updated_at: now })
+      .update({
+        status: 'abandoned',
+        abandoned_by: abandonedBy,
+        updated_at: now,
+      })
       .eq('id', gameId)
       .eq('status', 'reserved') // CAS — only succeed if still reserved
       .select('*')
@@ -499,7 +609,9 @@ export class DuelService {
 
     for (const userId of noShowIds) {
       void this.applyForfeitPenalty(userId).catch((err) =>
-        this.logger.warn(`[reservation:forfeit] elo penalty failed for ${userId}: ${err?.message}`),
+        this.logger.warn(
+          `[reservation:forfeit] elo penalty failed for ${userId}: ${err?.message}`,
+        ),
       );
       // Cooldown counter — also fire-and-forget. Trips a 24h queue block at
       // 3 consecutive no-shows. Independent of the ELO penalty.
@@ -509,9 +621,13 @@ export class DuelService {
     // Return drawn questions to the pool so they can be reused.
     const poolIds = (row.pool_question_ids ?? []).filter(Boolean);
     if (poolIds.length > 0) {
-      void this.questionPoolService.returnUnansweredToPool(poolIds).catch((err: Error) =>
-        this.logger.warn(`[reservation:forfeit] returnUnansweredToPool failed: ${err.message}`),
-      );
+      void this.questionPoolService
+        .returnUnansweredToPool(poolIds)
+        .catch((err: Error) =>
+          this.logger.warn(
+            `[reservation:forfeit] returnUnansweredToPool failed: ${err.message}`,
+          ),
+        );
     }
   }
 
@@ -536,7 +652,9 @@ export class DuelService {
     }
     if (!data || data.length === 0) return;
 
-    this.logger.log(`[reservation:cleanup] sweeping ${data.length} stale reservations`);
+    this.logger.log(
+      `[reservation:cleanup] sweeping ${data.length} stale reservations`,
+    );
     for (const row of data) {
       await this.forfeitOnReservationTimeout(row.id);
     }
@@ -548,17 +666,27 @@ export class DuelService {
    * markReady for invite-code games). Resets the user's consecutive no-show
    * streak as a side effect.
    */
-  private consumeTrialFor(userId: string, source: 'acceptGame' | 'markReady'): Promise<void> {
-    return this.supabaseService.consumeDuelTrial(userId).then((remaining) => {
-      if (remaining < 0) {
-        // Quota was already exhausted at consume time. Match still proceeds —
-        // the trial was reserved when the user passed the guard. Logged for
-        // ops visibility.
-        this.logger.warn(`[duel:consume:${source}] user ${userId} over daily limit; match continues`);
-      }
-    }).catch((err: Error) =>
-      this.logger.warn(`[duel:consume:${source}] failed for ${userId}: ${err?.message}`),
-    );
+  private consumeTrialFor(
+    userId: string,
+    source: 'acceptGame' | 'markReady',
+  ): Promise<void> {
+    return this.supabaseService
+      .consumeDuelTrial(userId)
+      .then((remaining) => {
+        if (remaining < 0) {
+          // Quota was already exhausted at consume time. Match still proceeds —
+          // the trial was reserved when the user passed the guard. Logged for
+          // ops visibility.
+          this.logger.warn(
+            `[duel:consume:${source}] user ${userId} over daily limit; match continues`,
+          );
+        }
+      })
+      .catch((err: Error) =>
+        this.logger.warn(
+          `[duel:consume:${source}] failed for ${userId}: ${err?.message}`,
+        ),
+      );
   }
 
   /**
@@ -567,14 +695,24 @@ export class DuelService {
    * abandons a reserved match without accepting. 3 consecutive no-shows
    * trigger a 24h queue cooldown.
    */
-  private recordNoShowFor(userId: string, source: 'reservation:timeout' | 'abandon:reserved'): Promise<void> {
-    return this.supabaseService.recordDuelNoShow(userId).then((blockedUntil) => {
-      if (blockedUntil) {
-        this.logger.log(`[duel:no-show:${source}] user ${userId} blocked from queue until ${blockedUntil}`);
-      }
-    }).catch((err: Error) =>
-      this.logger.warn(`[duel:no-show:${source}] failed for ${userId}: ${err?.message}`),
-    );
+  private recordNoShowFor(
+    userId: string,
+    source: 'reservation:timeout' | 'abandon:reserved',
+  ): Promise<void> {
+    return this.supabaseService
+      .recordDuelNoShow(userId)
+      .then((blockedUntil) => {
+        if (blockedUntil) {
+          this.logger.log(
+            `[duel:no-show:${source}] user ${userId} blocked from queue until ${blockedUntil}`,
+          );
+        }
+      })
+      .catch((err: Error) =>
+        this.logger.warn(
+          `[duel:no-show:${source}] failed for ${userId}: ${err?.message}`,
+        ),
+      );
   }
 
   /**
@@ -689,14 +827,26 @@ export class DuelService {
       this.getUsername(row.host_id),
       row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
     ]);
-    const freePoolCutoff = row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(row, userId, hostUsername, guestUsername, freePoolCutoff);
+    const freePoolCutoff =
+      row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+    return this.toPublicView(
+      row,
+      userId,
+      hostUsername,
+      guestUsername,
+      freePoolCutoff,
+    );
   }
 
-  async listMyGames(userId: string, gameType?: DuelGameType): Promise<DuelGameSummary[]> {
+  async listMyGames(
+    userId: string,
+    gameType?: DuelGameType,
+  ): Promise<DuelGameSummary[]> {
     let query = this.supabaseService.client
       .from('duel_games')
-      .select('id, invite_code, status, scores, host_id, guest_id, game_type, updated_at')
+      .select(
+        'id, invite_code, status, scores, host_id, guest_id, game_type, updated_at',
+      )
       .or(`host_id.eq.${userId},guest_id.eq.${userId}`)
       .in('status', ['waiting', 'reserved', 'active'])
       .order('updated_at', { ascending: false })
@@ -713,7 +863,9 @@ export class DuelService {
     return await Promise.all(
       (data as DuelGameRow[]).map(async (row) => {
         const opponentId = row.host_id === userId ? row.guest_id : row.host_id;
-        const opponentUsername = opponentId ? await this.getUsername(opponentId) : null;
+        const opponentUsername = opponentId
+          ? await this.getUsername(opponentId)
+          : null;
         return {
           id: row.id,
           status: row.status,
@@ -732,12 +884,16 @@ export class DuelService {
   async markReady(userId: string, gameId: string): Promise<DuelPublicView> {
     const row = await this.fetchGame(gameId, userId);
     if (row.status !== 'waiting' && row.status !== 'active') {
-      throw new BadRequestException('Game is not in a state where ready-up is allowed.');
+      throw new BadRequestException(
+        'Game is not in a state where ready-up is allowed.',
+      );
     }
-    if (!row.guest_id) throw new BadRequestException('Waiting for opponent to join first.');
+    if (!row.guest_id)
+      throw new BadRequestException('Waiting for opponent to join first.');
 
     const role = row.host_id === userId ? 'host' : 'guest';
-    const patch = role === 'host' ? { host_ready: true } : { guest_ready: true };
+    const patch =
+      role === 'host' ? { host_ready: true } : { guest_ready: true };
 
     const hostReady = role === 'host' ? true : row.host_ready;
     const guestReady = role === 'guest' ? true : row.guest_ready;
@@ -802,44 +958,71 @@ export class DuelService {
       this.getUsername(row.host_id),
       row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
     ]);
-    const freePoolCutoff = updatedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-    return this.toPublicView(updatedRow, userId, hostUsername, guestUsername, freePoolCutoff);
+    const freePoolCutoff =
+      updatedRow.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+    return this.toPublicView(
+      updatedRow,
+      userId,
+      hostUsername,
+      guestUsername,
+      freePoolCutoff,
+    );
   }
 
   // ── Answer submission ─────────────────────────────────────────────────────
 
-  async submitAnswer(userId: string, gameId: string, dto: DuelAnswerDto): Promise<DuelAnswerResult> {
+  async submitAnswer(
+    userId: string,
+    gameId: string,
+    dto: DuelAnswerDto,
+  ): Promise<DuelAnswerResult> {
     const row = await this.fetchGame(gameId, userId);
 
-    if (row.status !== 'active') throw new BadRequestException('Game is not active.');
+    if (row.status !== 'active')
+      throw new BadRequestException('Game is not active.');
     if (row.current_question_answered_by !== null) {
       // Question already claimed by someone — they should get the next question via Realtime
       throw new ConflictException('This question has already been answered.');
     }
     if (dto.questionIndex !== row.current_question_index) {
-      throw new BadRequestException('Stale submission — question index mismatch.');
+      throw new BadRequestException(
+        'Stale submission — question index mismatch.',
+      );
     }
 
-    const question = row.questions[row.current_question_index] as GeneratedQuestion;
+    const question = row.questions[
+      row.current_question_index
+    ] as GeneratedQuestion;
     if (!question) throw new BadRequestException('No question at this index.');
 
     const role: 'host' | 'guest' = row.host_id === userId ? 'host' : 'guest';
 
     // Validate answer: logo duels use fuzzyMatch, standard duels use LLM-backed validator
-    const correct = row.game_type === 'logo'
-      ? this.logoQuizService.fuzzyMatch(dto.answer, question.correct_answer)
-      : await this.answerValidator.validateAsync(question, dto.answer);
+    const correct =
+      row.game_type === 'logo'
+        ? this.logoQuizService.fuzzyMatch(dto.answer, question.correct_answer)
+        : await this.answerValidator.validateAsync(question, dto.answer);
 
     // Fire-and-forget per-question outcome counter bump. Duel is a race with
     // no per-answer timer, so timed_out=false and response_ms=null.
-    void this.supabaseService.recordAnswerOutcome(question.id, correct, false, null).catch(() => {});
+    void this.supabaseService
+      .recordAnswerOutcome(question.id, correct, false, null)
+      .catch(() => {});
 
     if (!correct) {
       // Increment profile-level questions_answered (wrong answer still counts as answered)
-      void this.supabaseService.incrementQuestionStats(userId, 0).catch((err) =>
-        this.logger.warn(`[submitAnswer] incrementQuestionStats failed: ${err?.message}`),
+      void this.supabaseService
+        .incrementQuestionStats(userId, 0)
+        .catch((err) =>
+          this.logger.warn(
+            `[submitAnswer] incrementQuestionStats failed: ${err?.message}`,
+          ),
+        );
+      const wrongXp = await this.xpService.awardForAnswer(
+        userId,
+        false,
+        'duel',
       );
-      const wrongXp = await this.xpService.awardForAnswer(userId, false, 'duel');
       return {
         correct: false,
         xp: {
@@ -858,7 +1041,8 @@ export class DuelService {
     };
 
     const nextIndex = row.current_question_index + 1;
-    const gameFinished = newScores[role] >= WIN_TARGET || nextIndex >= MAX_QUESTIONS;
+    const gameFinished =
+      newScores[role] >= WIN_TARGET || nextIndex >= MAX_QUESTIONS;
 
     // Per-round answer timing for the endscreen pace graph. Compute from the
     // server-stamped question_started_at — never from client clocks. null for
@@ -866,9 +1050,8 @@ export class DuelService {
     const startedAtMs = row.question_started_at
       ? new Date(row.question_started_at).getTime()
       : null;
-    const answerMs = startedAtMs != null
-      ? Math.max(0, Date.now() - startedAtMs)
-      : null;
+    const answerMs =
+      startedAtMs != null ? Math.max(0, Date.now() - startedAtMs) : null;
 
     const questionResult: DuelQuestionResult = {
       index: row.current_question_index,
@@ -882,25 +1065,26 @@ export class DuelService {
       tags: question.analytics_tags,
     };
 
-    const { data: claimed, error: claimError } = await this.supabaseService.client
-      .from('duel_games')
-      .update({
-        // Reset answered_by to null in the same atomic write so the next question
-        // is immediately claimable — eliminates the fire-and-forget TOCTOU window.
-        current_question_answered_by: null,
-        current_question_index: nextIndex,
-        scores: newScores,
-        question_results: [...row.question_results, questionResult],
-        question_started_at: gameFinished ? null : new Date().toISOString(),
-        ...(gameFinished ? { status: 'finished' } : {}),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', gameId)
-      .eq('status', 'active') // CAS — abort if a concurrent abandon flipped to 'abandoned'
-      .eq('current_question_index', row.current_question_index)
-      .is('current_question_answered_by', null)
-      .select('id')
-      .single();
+    const { data: claimed, error: claimError } =
+      await this.supabaseService.client
+        .from('duel_games')
+        .update({
+          // Reset answered_by to null in the same atomic write so the next question
+          // is immediately claimable — eliminates the fire-and-forget TOCTOU window.
+          current_question_answered_by: null,
+          current_question_index: nextIndex,
+          scores: newScores,
+          question_results: [...row.question_results, questionResult],
+          question_started_at: gameFinished ? null : new Date().toISOString(),
+          ...(gameFinished ? { status: 'finished' } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', gameId)
+        .eq('status', 'active') // CAS — abort if a concurrent abandon flipped to 'abandoned'
+        .eq('current_question_index', row.current_question_index)
+        .is('current_question_answered_by', null)
+        .select('id')
+        .single();
 
     if (claimError || !claimed) {
       // Another player claimed it first (race condition — both were correct simultaneously).
@@ -919,9 +1103,13 @@ export class DuelService {
     }
 
     // Increment profile-level questions_answered / correct_answers
-    void this.supabaseService.incrementQuestionStats(userId, 1).catch((err) =>
-      this.logger.warn(`[submitAnswer] incrementQuestionStats failed: ${err?.message}`),
-    );
+    void this.supabaseService
+      .incrementQuestionStats(userId, 1)
+      .catch((err) =>
+        this.logger.warn(
+          `[submitAnswer] incrementQuestionStats failed: ${err?.message}`,
+        ),
+      );
 
     // Fire-and-forget question-side ELO write-back (flag-gated, default off).
     // Only on the confirmed-claim path (CAS winner) — never on the lostRace
@@ -951,10 +1139,17 @@ export class DuelService {
     // Award XP for correct answer
     const correctXp = await this.xpService.awardForAnswer(userId, true, 'duel');
 
-    const gameWinner: 'host' | 'guest' | 'draw' | undefined = gameFinished ? role : undefined;
+    const gameWinner: 'host' | 'guest' | 'draw' | undefined = gameFinished
+      ? role
+      : undefined;
 
     if (gameFinished) {
-      const winnerId = newScores.host > newScores.guest ? row.host_id : newScores.guest > newScores.host ? row.guest_id : null;
+      const winnerId =
+        newScores.host > newScores.guest
+          ? row.host_id
+          : newScores.guest > newScores.host
+            ? row.guest_id
+            : null;
       this.finalizeDuelGame(row, newScores, winnerId, 'submit');
     }
 
@@ -986,9 +1181,13 @@ export class DuelService {
     // Return ALL pool questions so they can be drawn in future games.
     const poolIds = (row.pool_question_ids ?? []).filter(Boolean);
     if (poolIds.length > 0) {
-      void this.questionPoolService.returnUnansweredToPool(poolIds).catch((err: Error) =>
-        this.logger.warn(`[abandonGame] Failed to return questions to pool: ${err.message}`),
-      );
+      void this.questionPoolService
+        .returnUnansweredToPool(poolIds)
+        .catch((err: Error) =>
+          this.logger.warn(
+            `[abandonGame] Failed to return questions to pool: ${err.message}`,
+          ),
+        );
     }
 
     // Reserved-state abandonment IS a forfeit — the abandoning player gets the
@@ -1005,7 +1204,11 @@ export class DuelService {
       this.cancelReservationTimeout(gameId);
       const { data: flipped } = await this.supabaseService.client
         .from('duel_games')
-        .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
+        .update({
+          status: 'abandoned',
+          abandoned_by: userId,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', gameId)
         .eq('status', 'reserved') // CAS — null result = lost the race to cron/timer
         .select('id')
@@ -1013,15 +1216,17 @@ export class DuelService {
 
       if (flipped) {
         void this.applyForfeitPenalty(userId).catch((err) =>
-          this.logger.warn(`[abandonGame:reserved] elo penalty failed: ${err?.message}`),
+          this.logger.warn(
+            `[abandonGame:reserved] elo penalty failed: ${err?.message}`,
+          ),
         );
         // Cooldown counter — only when the user hadn't already accepted. An
         // accepted-then-left case is already penalized by ELO; counting it as
         // a no-show would be double punishment.
-        const role: 'host' | 'guest' = row.host_id === userId ? 'host' : 'guest';
-        const userAcceptedReservation = role === 'host'
-          ? !!row.host_accepted_at
-          : !!row.guest_accepted_at;
+        const role: 'host' | 'guest' =
+          row.host_id === userId ? 'host' : 'guest';
+        const userAcceptedReservation =
+          role === 'host' ? !!row.host_accepted_at : !!row.guest_accepted_at;
         if (!userAcceptedReservation) {
           void this.recordNoShowFor(userId, 'abandon:reserved');
         }
@@ -1039,7 +1244,11 @@ export class DuelService {
     if (row.status === 'active' && row.guest_id) {
       const { data: updated } = await this.supabaseService.client
         .from('duel_games')
-        .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
+        .update({
+          status: 'abandoned',
+          abandoned_by: userId,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', gameId)
         .eq('status', 'active') // CAS — null result = lost the race
         .select('id')
@@ -1058,7 +1267,11 @@ export class DuelService {
     // scores counted, no winner declared, just clean up the row.
     await this.supabaseService.client
       .from('duel_games')
-      .update({ status: 'abandoned', abandoned_by: userId, updated_at: new Date().toISOString() })
+      .update({
+        status: 'abandoned',
+        abandoned_by: userId,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', gameId);
 
     return { ok: true };
@@ -1067,7 +1280,11 @@ export class DuelService {
   // ── Question timeout ──────────────────────────────────────────────────────
 
   /** Called by controller when the 30s client timer expires. Idempotent — safe to call from both players. */
-  async timeoutQuestion(userId: string, gameId: string, questionIndex: number): Promise<{ ok: boolean }> {
+  async timeoutQuestion(
+    userId: string,
+    gameId: string,
+    questionIndex: number,
+  ): Promise<{ ok: boolean }> {
     const row = await this.fetchGame(gameId, userId);
     if (row.status !== 'active') return { ok: false };
     if (row.current_question_index !== questionIndex) return { ok: true }; // already advanced
@@ -1108,17 +1325,26 @@ export class DuelService {
       .eq('current_question_index', row.current_question_index); // CAS: no-op if already advanced
 
     if (error) {
-      this.logger.warn(`Failed to advance timed-out question for game ${row.id}: ${error.message}`);
+      this.logger.warn(
+        `Failed to advance timed-out question for game ${row.id}: ${error.message}`,
+      );
       return;
     }
 
     // Fire-and-forget: duel timeouts were never recorded — bump times_timed_out
     // for the question that just timed out. recordAnswerOutcome no-ops on a
     // null/undefined id, so the optional-chained id is safe for empty slots.
-    void this.supabaseService.recordAnswerOutcome(question?.id, false, true, null).catch(() => {});
+    void this.supabaseService
+      .recordAnswerOutcome(question?.id, false, true, null)
+      .catch(() => {});
 
     if (gameFinished && row.guest_id) {
-      const winnerId = row.scores.host > row.scores.guest ? row.host_id : row.scores.guest > row.scores.host ? row.guest_id : null;
+      const winnerId =
+        row.scores.host > row.scores.guest
+          ? row.host_id
+          : row.scores.guest > row.scores.host
+            ? row.guest_id
+            : null;
       this.finalizeDuelGame(row, row.scores, winnerId, 'timeout');
     }
   }
@@ -1154,10 +1380,16 @@ export class DuelService {
     // "before" for forfeit retroactively, so for the forfeit path elo_before
     // is set to elo_after + FORFEIT_ELO_PENALTY for the abandoner (floored at
     // 500 to mirror the penalty floor). Non-abandoner stays flat.
-    void this.writeEndscreenEloSnapshot(row.id, row.host_id, guestId, row.abandoned_by ?? null)
-      .catch((err) =>
-        this.logger.warn(`[duel:${source}] elo snapshot write failed: ${err?.message}`),
-      );
+    void this.writeEndscreenEloSnapshot(
+      row.id,
+      row.host_id,
+      guestId,
+      row.abandoned_by ?? null,
+    ).catch((err) =>
+      this.logger.warn(
+        `[duel:${source}] elo snapshot write failed: ${err?.message}`,
+      ),
+    );
 
     // Fire-and-forget: save match_history with correct match_mode
     void (async () => {
@@ -1177,33 +1409,59 @@ export class DuelService {
         game_ref_id: row.id,
         game_ref_type: 'duel',
       });
-    })().catch((e) => this.logger.warn(`[duel:${source}] match history save failed: ${e?.message}`));
+    })().catch((e) =>
+      this.logger.warn(
+        `[duel:${source}] match history save failed: ${e?.message}`,
+      ),
+    );
 
     // Fire-and-forget: send duel result notifications
     void this.sendDuelResultNotifications(row, scores, winnerId).catch((err) =>
-      this.logger.warn(`[duel:${source}] duel result notification failed: ${err?.message}`),
+      this.logger.warn(
+        `[duel:${source}] duel result notification failed: ${err?.message}`,
+      ),
     );
 
     // Per-player: increment wins, award XP, check achievements
-    for (const playerId of ([row.host_id, guestId].filter(Boolean) as string[])) {
+    for (const playerId of [row.host_id, guestId].filter(Boolean) as string[]) {
       void (async () => {
         try {
           const isWinner = playerId === winnerId;
           if (isWinner) {
-            await this.supabaseService.incrementDuelWins(playerId, row.game_type as 'standard' | 'logo');
-            await this.xpService.award(playerId, 'duel_win', XP_VALUES.DUEL_WIN, { mode: 'duel' });
+            await this.supabaseService.incrementDuelWins(
+              playerId,
+              row.game_type as 'standard' | 'logo',
+            );
+            await this.xpService.award(
+              playerId,
+              'duel_win',
+              XP_VALUES.DUEL_WIN,
+              { mode: 'duel' },
+            );
           }
-          const duelWins = isWinner ? (await this.supabaseService.getDuelWinCount(playerId, 'standard')) : undefined;
-          const duelGames = await this.supabaseService.getDuelGameCount(playerId, 'standard');
-          const { current_daily_streak: dailyStreak } = await this.supabaseService.updateDailyStreak(playerId);
-          const modesPlayed = await this.supabaseService.addModePlayed(playerId, 'duel');
+          const duelWins = isWinner
+            ? await this.supabaseService.getDuelWinCount(playerId, 'standard')
+            : undefined;
+          const duelGames = await this.supabaseService.getDuelGameCount(
+            playerId,
+            'standard',
+          );
+          const { current_daily_streak: dailyStreak } =
+            await this.supabaseService.updateDailyStreak(playerId);
+          const modesPlayed = await this.supabaseService.addModePlayed(
+            playerId,
+            'duel',
+          );
 
-          const awardedIds = await this.achievementsService.checkAndAward(playerId, {
-            duelWins,
-            duelGamesPlayed: duelGames,
-            dailyStreak,
-            modesPlayed,
-          });
+          const awardedIds = await this.achievementsService.checkAndAward(
+            playerId,
+            {
+              duelWins,
+              duelGamesPlayed: duelGames,
+              dailyStreak,
+              modesPlayed,
+            },
+          );
           if (awardedIds.length > 0) {
             const awarded = await this.achievementsService.getByIds(awardedIds);
             for (const ach of awarded) {
@@ -1220,7 +1478,9 @@ export class DuelService {
             }
           }
         } catch (e) {
-          this.logger.warn(`[duel:${source}] Achievement check failed for ${playerId}: ${(e as Error)?.message}`);
+          this.logger.warn(
+            `[duel:${source}] Achievement check failed for ${playerId}: ${(e as Error)?.message}`,
+          );
         }
       })();
     }
@@ -1276,7 +1536,10 @@ export class DuelService {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
-  private async fetchGame(gameId: string, userId: string): Promise<DuelGameRow> {
+  private async fetchGame(
+    gameId: string,
+    userId: string,
+  ): Promise<DuelGameRow> {
     const { data, error } = await this.supabaseService.client
       .from('duel_games')
       .select('*')
@@ -1291,22 +1554,35 @@ export class DuelService {
     return row;
   }
 
-  private async drawQuestionsForType(gameType: DuelGameType, hostId: string): Promise<GeneratedQuestion[]> {
+  private async drawQuestionsForType(
+    gameType: DuelGameType,
+    hostId: string,
+  ): Promise<GeneratedQuestion[]> {
     if (gameType === 'logo') {
-      const logos = await this.logoQuizService.drawLogosForTeamMode(PREFETCH_COUNT);
-      return logos.map((l) => ({
-        id: l.id,
-        question_text: 'Identify this football club',
-        correct_answer: l.correct_answer,
-        explanation: '',
-        category: 'LOGO_QUIZ',
-        difficulty: l.difficulty,
-        image_url: l.image_url,
-        original_image_url: l.original_image_url,
-        question_elo: l.question_elo,
-      } as GeneratedQuestion & { image_url: string; original_image_url: string; question_elo?: number }));
+      const logos =
+        await this.logoQuizService.drawLogosForTeamMode(PREFETCH_COUNT);
+      return logos.map(
+        (l) =>
+          ({
+            id: l.id,
+            question_text: 'Identify this football club',
+            correct_answer: l.correct_answer,
+            explanation: '',
+            category: 'LOGO_QUIZ',
+            difficulty: l.difficulty,
+            image_url: l.image_url,
+            original_image_url: l.original_image_url,
+            question_elo: l.question_elo,
+          }) as GeneratedQuestion & {
+            image_url: string;
+            original_image_url: string;
+            question_elo?: number;
+          },
+      );
     }
-    const seenIds = await this.supabaseService.getSeenQuestionIds(hostId).catch(() => [] as string[]);
+    const seenIds = await this.supabaseService
+      .getSeenQuestionIds(hostId)
+      .catch(() => [] as string[]);
     return this.questionPoolService.drawForDuel(PREFETCH_COUNT, seenIds);
   }
 
@@ -1326,50 +1602,61 @@ export class DuelService {
     guestUsername: string | null,
     freePoolCutoff?: number | null,
   ): DuelPublicView {
-    const myRole: 'host' | 'guest' = row.host_id === myUserId ? 'host' : 'guest';
+    const myRole: 'host' | 'guest' =
+      row.host_id === myUserId ? 'host' : 'guest';
 
     const isLogo = row.game_type === 'logo';
-    const currentQuestion = this.toPublicQuestion(row.questions, row.current_question_index, isLogo);
+    const currentQuestion = this.toPublicQuestion(
+      row.questions,
+      row.current_question_index,
+      isLogo,
+    );
 
     // Enrich question results with is_pro_logo for logo duels
-    const questionResults = isLogo && freePoolCutoff != null
-      ? row.question_results.map((r) => {
-          const q = row.questions[r.index] as any;
-          const qElo = q?.question_elo as number | undefined;
-          return {
-            ...r,
-            is_pro_logo: qElo != null ? qElo > freePoolCutoff : false,
-          };
-        })
-      : row.question_results;
+    const questionResults =
+      isLogo && freePoolCutoff != null
+        ? row.question_results.map((r) => {
+            const q = row.questions[r.index] as any;
+            const qElo = q?.question_elo as number | undefined;
+            return {
+              ...r,
+              is_pro_logo: qElo != null ? qElo > freePoolCutoff : false,
+            };
+          })
+        : row.question_results;
 
     // Build the optional reservation block for the floating queue widget.
     // Only present when the game is currently in the 10s tap-to-enter window.
-    const reservation = row.status === 'reserved' && row.reserved_at
-      ? (() => {
-          const reservedAtMs = new Date(row.reserved_at).getTime();
-          const elapsed = Date.now() - reservedAtMs;
-          const remaining = Math.max(0, RESERVATION_WINDOW_MS - elapsed);
-          return {
-            reservedAt: row.reserved_at,
-            secondsRemaining: Math.ceil(remaining / 1000),
-            hostAccepted: !!row.host_accepted_at,
-            guestAccepted: !!row.guest_accepted_at,
-          };
-        })()
-      : undefined;
+    const reservation =
+      row.status === 'reserved' && row.reserved_at
+        ? (() => {
+            const reservedAtMs = new Date(row.reserved_at).getTime();
+            const elapsed = Date.now() - reservedAtMs;
+            const remaining = Math.max(0, RESERVATION_WINDOW_MS - elapsed);
+            return {
+              reservedAt: row.reserved_at,
+              secondsRemaining: Math.ceil(remaining / 1000),
+              hostAccepted: !!row.host_accepted_at,
+              guestAccepted: !!row.guest_accepted_at,
+            };
+          })()
+        : undefined;
 
     // Endscreen fields — only meaningful once the duel has resolved. Always
     // emit the keys (with null) so the frontend has a stable shape to read.
     const myProfileId = myRole === 'host' ? row.host_id : row.guest_id;
-    const oppEloAfter = myRole === 'host' ? row.guest_elo_after : row.host_elo_after;
-    const myEloBefore = myRole === 'host' ? row.host_elo_before : row.guest_elo_before;
-    const myEloAfter = myRole === 'host' ? row.host_elo_after : row.guest_elo_after;
-    const abandonedBy: 'me' | 'opponent' | null = row.abandoned_by == null
-      ? null
-      : row.abandoned_by === myProfileId
-        ? 'me'
-        : 'opponent';
+    const oppEloAfter =
+      myRole === 'host' ? row.guest_elo_after : row.host_elo_after;
+    const myEloBefore =
+      myRole === 'host' ? row.host_elo_before : row.guest_elo_before;
+    const myEloAfter =
+      myRole === 'host' ? row.host_elo_after : row.guest_elo_after;
+    const abandonedBy: 'me' | 'opponent' | null =
+      row.abandoned_by == null
+        ? null
+        : row.abandoned_by === myProfileId
+          ? 'me'
+          : 'opponent';
 
     return {
       id: row.id,
@@ -1410,9 +1697,12 @@ export class DuelService {
       explanation: '', // revealed only after question is won
       category: q.category,
       difficulty: q.difficulty,
-      ...(isLogo && (q as GeneratedQuestion & { image_url?: string }).image_url ? {
-        image_url: (q as GeneratedQuestion & { image_url?: string }).image_url,
-      } : {}),
+      ...(isLogo && (q as GeneratedQuestion & { image_url?: string }).image_url
+        ? {
+            image_url: (q as GeneratedQuestion & { image_url?: string })
+              .image_url,
+          }
+        : {}),
     };
   }
 }

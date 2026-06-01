@@ -69,25 +69,43 @@ function computeDateScore(event_year: number): number {
   const age = CURRENT_YEAR - year;
   if (age <= DATE_AGE_VERY_RECENT_YEARS) return DATE_SCORE_VERY_RECENT;
   if (age <= DATE_AGE_RECENT_YEARS) return DATE_SCORE_RECENT;
-  if (age <= DATE_AGE_DECAY_START_YEARS) return computeRecentHistoricalScore(age);
+  if (age <= DATE_AGE_DECAY_START_YEARS)
+    return computeRecentHistoricalScore(age);
   const yearsOver30 = age - DATE_AGE_DECAY_START_YEARS;
-  const t = Math.pow(yearsOver30 / DATE_SCORE_OLD_EXP_SCALE, DATE_SCORE_OLD_EXP_POWER);
-  return Math.min(DATE_SCORE_CEILING, DATE_SCORE_OLD_BASE + t * DATE_SCORE_OLD_MAX_ADD);
+  const t = Math.pow(
+    yearsOver30 / DATE_SCORE_OLD_EXP_SCALE,
+    DATE_SCORE_OLD_EXP_POWER,
+  );
+  return Math.min(
+    DATE_SCORE_CEILING,
+    DATE_SCORE_OLD_BASE + t * DATE_SCORE_OLD_MAX_ADD,
+  );
 }
 
 function computeRecentHistoricalScore(age: number): number {
   if (age <= DATE_AGE_SLOPE_END_YEARS) {
-    return DATE_SCORE_SLOPE_BASE + (age - DATE_AGE_RECENT_YEARS) * DATE_SCORE_SLOPE_PER_YEAR;
+    return (
+      DATE_SCORE_SLOPE_BASE +
+      (age - DATE_AGE_RECENT_YEARS) * DATE_SCORE_SLOPE_PER_YEAR
+    );
   }
   // 15–30y: continue rising instead of a flat plateau (IC1)
-  return DATE_SCORE_MID_HISTORY_BASE + (age - DATE_AGE_SLOPE_END_YEARS) * DATE_SCORE_MID_HISTORY_SLOPE;
+  return (
+    DATE_SCORE_MID_HISTORY_BASE +
+    (age - DATE_AGE_SLOPE_END_YEARS) * DATE_SCORE_MID_HISTORY_SLOPE
+  );
 }
 
-function normalizeSpecificity(category: QuestionCategory, specificityScore: number): number {
+function normalizeSpecificity(
+  category: QuestionCategory,
+  specificityScore: number,
+): number {
   const override = SPECIFICITY_OVERRIDES[category];
   if (override !== undefined) return override;
   const floor = SPECIFICITY_FLOORS[category];
-  const score = Number.isFinite(specificityScore) ? specificityScore : SPECIFICITY_DEFAULT;
+  const score = Number.isFinite(specificityScore)
+    ? specificityScore
+    : SPECIFICITY_DEFAULT;
   if (floor !== undefined) return Math.max(floor, score);
   return Math.max(1, Math.min(10, score));
 }
@@ -107,7 +125,11 @@ function resolveFixedDifficulty(category: QuestionCategory): Difficulty | null {
   return CATEGORY_FIXED_DIFFICULTY[category] ?? null;
 }
 
-function getAllowedDifficulties(raw: number, primaryDifficulty: Difficulty, t: ScoreThresholds): Difficulty[] {
+function getAllowedDifficulties(
+  raw: number,
+  primaryDifficulty: Difficulty,
+  t: ScoreThresholds,
+): Difficulty[] {
   const allowed: Difficulty[] = [primaryDifficulty];
   if (primaryDifficulty === 'EASY') return allowed;
   if (raw < t.rawThresholdEasy) {
@@ -120,12 +142,15 @@ function getAllowedDifficulties(raw: number, primaryDifficulty: Difficulty, t: S
     return allowed;
   }
   if (primaryDifficulty === 'HARD') {
-    if (raw < t.rawThresholdMedium + t.boundaryTolerance) allowed.unshift('MEDIUM');
-    if (raw >= RAW_THRESHOLD_EXPERT - t.boundaryTolerance) allowed.push('EXPERT');
+    if (raw < t.rawThresholdMedium + t.boundaryTolerance)
+      allowed.unshift('MEDIUM');
+    if (raw >= RAW_THRESHOLD_EXPERT - t.boundaryTolerance)
+      allowed.push('EXPERT');
     return allowed;
   }
   if (primaryDifficulty === 'EXPERT') {
-    if (raw < RAW_THRESHOLD_EXPERT + t.boundaryTolerance) allowed.unshift('HARD');
+    if (raw < RAW_THRESHOLD_EXPERT + t.boundaryTolerance)
+      allowed.unshift('HARD');
     return allowed;
   }
   return allowed;
@@ -142,10 +167,16 @@ function getRejectedResult(reason: string): DifficultyScoreResult {
   };
 }
 
-function resolveDynamicDifficulty(raw: number, tier: number, category: QuestionCategory, t: ScoreThresholds): Difficulty {
+function resolveDynamicDifficulty(
+  raw: number,
+  tier: number,
+  category: QuestionCategory,
+  t: ScoreThresholds,
+): Difficulty {
   if (raw < t.rawThresholdEasy) return 'EASY';
   if (raw < t.rawThresholdMedium) return 'MEDIUM';
-  if (tier > TIER_DOWNGRADE_THRESHOLD && category !== 'GUESS_SCORE') return 'MEDIUM';
+  if (tier > TIER_DOWNGRADE_THRESHOLD && category !== 'GUESS_SCORE')
+    return 'MEDIUM';
   if (raw < RAW_THRESHOLD_EXPERT) return 'HARD';
   return 'EXPERT';
 }
@@ -168,7 +199,11 @@ function applyModernEraFloor(
     next = 'MEDIUM';
   }
   const ageGatedCategory = category === 'HISTORY' || category === 'TOP_5';
-  if (ageGatedCategory && age >= MODERN_ERA_HARD_FLOOR_YEARS && (next === 'EASY' || next === 'MEDIUM')) {
+  if (
+    ageGatedCategory &&
+    age >= MODERN_ERA_HARD_FLOOR_YEARS &&
+    (next === 'EASY' || next === 'MEDIUM')
+  ) {
     next = 'HARD';
   }
   return next;
@@ -181,22 +216,26 @@ function computeRawScore(
   answerTypeModifier: number,
 ): number {
   const dateScore = computeDateScore(factors.event_year);
-  const year = Number.isFinite(factors.event_year) ? (factors.event_year as number) : CURRENT_YEAR;
+  const year = Number.isFinite(factors.event_year)
+    ? (factors.event_year as number)
+    : CURRENT_YEAR;
   const age = Math.max(0, CURRENT_YEAR - year);
   const familiarityScore = (tier - 1) / TIER_SCALE_DENOMINATOR;
   const fameScoreNormalized = normalizeFame(factors.fame_score, age);
   const specificityModifier =
-    ((specificityScore ?? SPECIFICITY_DEFAULT) - 1) / SPECIFICITY_SCALE_DENOMINATOR *
+    (((specificityScore ?? SPECIFICITY_DEFAULT) - 1) /
+      SPECIFICITY_SCALE_DENOMINATOR) *
     SPECIFICITY_MODIFIER_MAX;
   const combinationalMod =
-    ((factors.combinational_thinking_score ?? COMBINATIONAL_DEFAULT) - 1) /
-    SPECIFICITY_SCALE_DENOMINATOR *
+    (((factors.combinational_thinking_score ?? COMBINATIONAL_DEFAULT) - 1) /
+      SPECIFICITY_SCALE_DENOMINATOR) *
     COMBINATIONAL_MODIFIER_MAX;
   const categoryMod = CATEGORY_MODIFIERS[factors.category] ?? 0;
   const multiAnswerBonus = CATEGORY_MULTI_ANSWER_BONUSES[factors.category] ?? 0;
 
   const dateWeight = CATEGORY_DATE_WEIGHTS[factors.category] ?? WEIGHT_DATE;
-  const familiarityWeight = CATEGORY_FAMILIARITY_WEIGHTS[factors.category] ?? WEIGHT_FAMILIARITY;
+  const familiarityWeight =
+    CATEGORY_FAMILIARITY_WEIGHTS[factors.category] ?? WEIGHT_FAMILIARITY;
 
   return (
     RAW_SCORE_OFFSET +
@@ -211,12 +250,18 @@ function computeRawScore(
   );
 }
 
-function applyCategoryRawFloor(category: QuestionCategory, raw: number): number {
+function applyCategoryRawFloor(
+  category: QuestionCategory,
+  raw: number,
+): number {
   const floor = CATEGORY_RAW_FLOORS[category];
   return floor !== undefined ? Math.max(raw, floor) : raw;
 }
 
-function getRejectReason(factors: DifficultyFactors, tier: number): string | null {
+function getRejectReason(
+  factors: DifficultyFactors,
+  tier: number,
+): string | null {
   if (
     factors.category === 'GUESS_SCORE' &&
     factors.fame_score != null &&
@@ -224,7 +269,10 @@ function getRejectReason(factors: DifficultyFactors, tier: number): string | nul
   ) {
     return 'GUESS_SCORE questions must be from at least moderately known matches';
   }
-  if (tier >= REJECT_OBSCURE_TIER_MIN && (factors.fame_score ?? 0) <= REJECT_OBSCURE_FAME_MAX) {
+  if (
+    tier >= REJECT_OBSCURE_TIER_MIN &&
+    (factors.fame_score ?? 0) <= REJECT_OBSCURE_FAME_MAX
+  ) {
     return 'Low-familiarity competitions are too obscure for the main pool';
   }
   return null;
@@ -243,9 +291,10 @@ export class DifficultyScorer {
 
   score(factors: DifficultyFactors): DifficultyScoreResult {
     const t = this.thresholdConfig.getThresholds();
-    const competition = factors.competition && String(factors.competition).trim()
-      ? factors.competition
-      : 'Unknown';
+    const competition =
+      factors.competition && String(factors.competition).trim()
+        ? factors.competition
+        : 'Unknown';
     const tier = getLeagueFamiliarityTier(competition);
     const specificityScore = normalizeSpecificity(
       factors.category,
@@ -264,7 +313,11 @@ export class DifficultyScorer {
     }
     const fixedDifficulty = resolveFixedDifficulty(factors.category);
     if (fixedDifficulty) {
-      const allowedDifficulties = getAllowedDifficulties(raw, fixedDifficulty, t);
+      const allowedDifficulties = getAllowedDifficulties(
+        raw,
+        fixedDifficulty,
+        t,
+      );
       return {
         difficulty: fixedDifficulty,
         allowedDifficulties,
@@ -278,8 +331,17 @@ export class DifficultyScorer {
       return getRejectedResult(rejectReason);
     }
 
-    const baseDifficulty = resolveDynamicDifficulty(raw, tier, factors.category, t);
-    const difficulty = applyModernEraFloor(baseDifficulty, factors.event_year, factors.category);
+    const baseDifficulty = resolveDynamicDifficulty(
+      raw,
+      tier,
+      factors.category,
+      t,
+    );
+    const difficulty = applyModernEraFloor(
+      baseDifficulty,
+      factors.event_year,
+      factors.category,
+    );
     const allowedDifficulties = getAllowedDifficulties(raw, difficulty, t);
     const points = resolveQuestionPoints(factors.category, difficulty);
     return { difficulty, allowedDifficulties, points, raw };
