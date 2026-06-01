@@ -12,7 +12,11 @@ _Investigated 2026-06-01. Branch: `fix/landing-host-skips-api`._
 >
 > **A4 (partial):** fixed the safe duel-timeout `recordAnswerOutcome` gap. **Found but deferred to their own ticket** (don't fold into a difficulty PR): blitz `mark_blitz_questions_seen` FK mismatch (breaks per-user dedup **and** blitz `times_shown`), battle-royale never bumps `times_shown`, untracked `draw_blitz_*` RPCs, `record_answer_outcome` dual-match. ⇒ `times_shown` is unusable as an exposure denominator until these land (A3 sidesteps it via the dedicated `elo_games` counter).
 >
-> **Not yet done:** IC5 (optional per-category date weights); the A4 blitz/BR counter fixes; B2/D (distractor plausibility, inline verification); Tier C (activate on play volume).
+> **⚠ ROLLOUT FINDING (2026-06-02): the existing pool can't be re-banded.** The dry-run preview showed **0 changes across all 5,400 rows** — not agreement, but inability to score: Phase 2A/2D **strip `difficulty_factors` from the `question` jsonb**, and `fame_score` (intended for `popularity_score` but never wired) + the `competition` string were never promoted to columns. So `MigratePoolDifficultyService.scoreQuestionWithDetails(row.question)` returns `'missing difficulty_factors'` for every row → the migrate endpoint is a **no-op on the existing pool**, and `fame_score` is unrecoverable for those rows. Consequences: IC1-4 applies to **newly generated** questions only (scored in-memory at generation, before the strip); the `question_elo` migrate-seed also seeds nothing (RPC still lazy-seeds on first rated answer, so the loop is unaffected); existing rows acquire no EXPERT. **Decision: new-only + forward-fix.**
+>
+> **FORWARD-FIX DONE (2026-06-02):** stop stripping `difficulty_factors` from the jsonb so future rows stay re-scorable — `pool-seed.service.ts` (keep it in the insert payload) + migration `20260626000000` (recreate `enforce_question_jsonb_shape` to strip only the true duplicates). It's server-only (stripped before clients by `getQuestionById`). Typecheck clean, 21 tests pass. Existing rows stay as-is (their factors are already lost).
+>
+> **Not yet done:** IC5 (optional per-category date weights); the A4 blitz/BR counter fixes; B2/D (distractor plausibility, inline verification); Tier C (activate on play volume); optional one-off **fame-blind re-band** of the existing pool from columns if old questions must feel harder retroactively.
 
 ---
 

@@ -716,29 +716,31 @@ export class PoolSeedService {
         allowedDifficulties = [...allowedDifficulties, difficultyOverride];
       }
       const tax = taxonomyByQuestion.get(q.id);
-      // Phase 2A: strip fields from the jsonb payload that are already top-level
-      // columns (or derivable from them). The loader in question-draw.service.ts
-      // restores these on hydration from row top-level.
+      // Phase 2A: strip jsonb fields that are TRUE duplicates of top-level columns
+      // (the loader in question-draw.service.ts restores them on hydration):
       //   - id, category, difficulty: live as top-level columns on question_pool
       //   - points: derivable via resolveQuestionPoints(category, difficulty)
-      //   - difficulty_factors: generation-time scoring signal; its fields are
-      //     already promoted to top-level (event_year, answer_type, competition_id,
-      //     specificity_score, combo_score) or replaced by popularity_score (fame_score).
-      //     Stripping from jsonb. peekAnswer in game.service.ts will need to read
-      //     answer_type from the top-level column instead — covered in Phase 2B.
+      //   - raw_score / allowedDifficulties / analytics_tags: top-level or derived
+      // difficulty_factors is KEPT in the jsonb on purpose: it is the generation-time
+      // scoring signal and is NOT fully promoted — fame_score (never actually wired to
+      // popularity_score) and the competition string have no columns, so the jsonb is
+      // its only durable copy. Stripping it deleted the only fame/competition copy and
+      // made the existing pool un-rescorable. It is server-only and removed before
+      // clients by QuestionsService.getQuestionById. (Pairs with migration
+      // 20260626000000, which stops the enforce_question_jsonb_shape trigger from
+      // stripping it too.)
       const {
         id: _qId,
         category: _qCategory,
         difficulty: _qDifficulty,
         points: _qPoints,
-        difficulty_factors: _qDiffFactors,
         raw_score: _qRawScore,
         allowedDifficulties: _qAllowed,
         analytics_tags: _qAnalytics,
         ...questionPayload
       } = q;
       void _qId; void _qCategory; void _qDifficulty; void _qPoints;
-      void _qDiffFactors; void _qRawScore; void _qAllowed; void _qAnalytics;
+      void _qRawScore; void _qAllowed; void _qAnalytics;
       return {
         id: q.id,
         category,
