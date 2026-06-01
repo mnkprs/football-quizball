@@ -14,7 +14,11 @@ import {
   getLeagueFameGuidanceForBatch,
   getFactualAccuracyInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface MatchPayload {
   home_team: string;
@@ -65,15 +69,25 @@ combinational_thinking_score 1-10: 1 = single match recall, 5 = combines teams+c
 CRITICAL: Do NOT mention the final score anywhere in question_text. Describe the match context (teams, competition, significance) without revealing the score. Example: "What was the final score when Liverpool hosted Barcelona in the 2019 Champions League semi-final second leg?" NOT "where Liverpool completed the comeback".
 AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 World Cup semi-final (7-1), Barcelona vs PSG 6-1 2017, Liverpool vs Borussia Dortmund 4-3 2016. These are already in the pool.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GUESS_SCORE', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'GUESS_SCORE',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('GUESS_SCORE', options?.slotIndex, constraints);
     const userPrompt = `Generate a guess-the-score question. Only use matches whose exact score you are confident about. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<MatchPayload>(systemPrompt, userPrompt);
+    const result = await this.llmService.generateStructuredJson<MatchPayload>(
+      systemPrompt,
+      userPrompt,
+    );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 3;
     const systemPrompt = `You are a football historian. Generate ${questionCount} questions about matches and user need to remember the score.
 Prefer matches from the last decade (2015 onwards). Exception: very famous matches in football history (iconic World Cup/Euros finals, legendary Champions League comebacks, etc.) may be older. 
@@ -104,17 +118,30 @@ CRITICAL: Do NOT mention the final score anywhere in question_text. Describe the
 AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 World Cup semi-final (7-1), Barcelona vs PSG 6-1 2017, Liverpool vs Borussia Dortmund 4-3 2016. These are already in the pool.`;
     const userPrompt = `Generate ${questionCount} guess-the-score questions. Only include matches whose exact score you are confident about. ${getRelativityConstraint('GUESS_SCORE', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: MatchPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: MatchPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: MatchPayload): GeneratedQuestion {
-    if (!result.home_team || !result.away_team || result.home_score === undefined || result.away_score === undefined) {
+    if (
+      !result.home_team ||
+      !result.away_team ||
+      result.home_score === undefined ||
+      result.away_score === undefined
+    ) {
       throw new Error('Invalid LLM response: missing team names or scores');
     }
 
     const correct_answer = `${result.home_score}-${result.away_score}`;
-    const fifty_fifty_hint = this.buildWrongScore(result.home_score, result.away_score, correct_answer);
+    const fifty_fifty_hint = this.buildWrongScore(
+      result.home_score,
+      result.away_score,
+      correct_answer,
+    );
 
     const difficulty_factors: DifficultyFactors = {
       event_year: result.event_year ?? new Date().getFullYear(),
@@ -131,14 +158,19 @@ AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 
       category: 'GUESS_SCORE',
       difficulty: 'EASY',
       points: 1,
-      question_text: result.question_text
-        ?? `What was the final score in ${result.competition}?\n${result.home_team} vs ${result.away_team} — ${result.date}`,
+      question_text:
+        result.question_text ??
+        `What was the final score in ${result.competition}?\n${result.home_team} vs ${result.away_team} — ${result.date}`,
       correct_answer,
       fifty_fifty_hint,
       fifty_fifty_applicable: true,
-      explanation: result.explanation
-        ?? `The final score was ${result.home_team} ${result.home_score}-${result.away_score} ${result.away_team}. ${result.significance || ''}`,
-      source_url: typeof result.source_url === 'string' && result.source_url.trim() ? result.source_url.trim() : undefined,
+      explanation:
+        result.explanation ??
+        `The final score was ${result.home_team} ${result.home_score}-${result.away_score} ${result.away_team}. ${result.significance || ''}`,
+      source_url:
+        typeof result.source_url === 'string' && result.source_url.trim()
+          ? result.source_url.trim()
+          : undefined,
       image_url: null,
       meta: {
         home_team: result.home_team,
@@ -156,7 +188,11 @@ AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 
    * Generates a plausible wrong score for the 50-50 hint by shifting one score by ±1.
    * Guards against producing the same string as `correct_answer`.
    */
-  private buildWrongScore(homeScore: number, awayScore: number, correctAnswer: string): string {
+  private buildWrongScore(
+    homeScore: number,
+    awayScore: number,
+    correctAnswer: string,
+  ): string {
     let wrongHome = homeScore + (Math.random() < 0.5 ? 1 : -1);
     let wrongAway = wrongHome === homeScore ? awayScore + 1 : awayScore;
     wrongHome = Math.max(0, wrongHome);
@@ -164,7 +200,9 @@ AVOID OVERUSED MATCHES: Do NOT generate questions about: Germany vs Brazil 2014 
     const candidate = `${wrongHome}-${wrongAway}`;
     if (candidate === correctAnswer) {
       // 0-0 edge case: shift produces same score; fallback to 1-0
-      return homeScore === 0 && awayScore === 0 ? '1-0' : `${homeScore + 1}-${awayScore}`;
+      return homeScore === 0 && awayScore === 0
+        ? '1-0'
+        : `${homeScore + 1}-${awayScore}`;
     }
     return candidate;
   }

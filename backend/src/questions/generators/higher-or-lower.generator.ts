@@ -15,7 +15,11 @@ import {
   getFactualAccuracyInstruction,
   getSquadPlayerInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface HolPayload {
   player: string;
@@ -62,15 +66,25 @@ ${this.getFameScoreInstruction('stat')}
 specificity_score is 1-5: 1 = widely known career total, 3 = season-specific stat, 5 = very obscure sub-statistic.
 combinational_thinking_score 1-10: 1 = single stat recall, 5 = combines player+season+competition+stat type, 10 = multi-dimensional reasoning.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('HIGHER_OR_LOWER', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'HIGHER_OR_LOWER',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('HIGHER_OR_LOWER', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique Higher or Lower football question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<HolPayload>(systemPrompt, userPrompt);
+    const result = await this.llmService.generateStructuredJson<HolPayload>(
+      systemPrompt,
+      userPrompt,
+    );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 2;
     const systemPrompt = `You are a football statistics expert. Create ${questionCount} "Higher or Lower" questions.
 Each question must show a player's stat with a wrong number and ask whether the real number is higher or lower.
@@ -97,13 +111,23 @@ Return ONLY valid JSON:
 ${getLeagueFameGuidanceForBatch('HIGHER_OR_LOWER')}`;
     const userPrompt = `Generate ${questionCount} Higher or Lower questions in one batch. ${getRelativityConstraint('HIGHER_OR_LOWER', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: HolPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: HolPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: HolPayload): GeneratedQuestion {
-    if (!result.player || result.real_value === undefined || result.shown_value === undefined) {
-      throw new Error('Invalid LLM response: missing player, real_value, or shown_value');
+    if (
+      !result.player ||
+      result.real_value === undefined ||
+      result.shown_value === undefined
+    ) {
+      throw new Error(
+        'Invalid LLM response: missing player, real_value, or shown_value',
+      );
     }
 
     const isHigher = result.real_value > result.shown_value;
@@ -124,13 +148,15 @@ ${getLeagueFameGuidanceForBatch('HIGHER_OR_LOWER')}`;
       category: 'HIGHER_OR_LOWER',
       difficulty: 'EASY',
       points: 1,
-      question_text: result.question_text
-        ?? `${result.player} scored ${result.shown_value} ${result.stat_description} in ${result.season}. Is the real number higher or lower?`,
+      question_text:
+        result.question_text ??
+        `${result.player} scored ${result.shown_value} ${result.stat_description} in ${result.season}. Is the real number higher or lower?`,
       correct_answer,
       fifty_fifty_hint: null,
       fifty_fifty_applicable: false,
-      explanation: result.explanation
-        ?? `The real number is ${correct_answer}. ${result.player} actually scored ${result.real_value} ${result.stat_description} in ${result.season}.`,
+      explanation:
+        result.explanation ??
+        `The real number is ${correct_answer}. ${result.player} actually scored ${result.real_value} ${result.stat_description} in ${result.season}.`,
       image_url: null,
       meta: {
         player: result.player,

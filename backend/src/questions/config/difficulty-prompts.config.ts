@@ -1,4 +1,7 @@
-import type { QuestionCategory, Difficulty } from '../../common/interfaces/question.interface';
+import type {
+  QuestionCategory,
+  Difficulty,
+} from '../../common/interfaces/question.interface';
 
 /**
  * Score ranges for LLM prompts. Adjust these to tune difficulty without editing prompt text.
@@ -18,7 +21,10 @@ export interface DifficultyOverrideConfig extends DifficultyScoreRanges {
 }
 
 /** Default ranges used in DIFFICULTY_CRITERIA and as fallback for batch guidance. */
-export const DEFAULT_DIFFICULTY_RANGES: Record<Difficulty, DifficultyScoreRanges> = {
+export const DEFAULT_DIFFICULTY_RANGES: Record<
+  Difficulty,
+  DifficultyScoreRanges
+> = {
   EASY: {
     fame_score: [7, 9],
     specificity_score: [2, 3],
@@ -46,7 +52,10 @@ export const DEFAULT_DIFFICULTY_RANGES: Record<Difficulty, DifficultyScoreRanges
  * When seeding e.g. GUESS_SCORE/MEDIUM, these ranges are used instead of defaults.
  */
 export const CATEGORY_DIFFICULTY_OVERRIDES: Partial<
-  Record<QuestionCategory, Partial<Record<Difficulty, DifficultyOverrideConfig>>>
+  Record<
+    QuestionCategory,
+    Partial<Record<Difficulty, DifficultyOverrideConfig>>
+  >
 > = {
   GUESS_SCORE: {
     EASY: {
@@ -128,7 +137,9 @@ export const CATEGORY_DIFFICULTY_OVERRIDES: Partial<
  * Per-category default ranges for batch generation (when no target difficulty).
  * Used to build LEAGUE_FAME_GUIDANCE. Falls back to DEFAULT_DIFFICULTY_RANGES.
  */
-export const CATEGORY_DEFAULT_RANGES: Partial<Record<QuestionCategory, DifficultyScoreRanges>> = {
+export const CATEGORY_DEFAULT_RANGES: Partial<
+  Record<QuestionCategory, DifficultyScoreRanges>
+> = {
   HISTORY: {
     fame_score: [6, 9],
     specificity_score: [2, 4],

@@ -1,4 +1,8 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionsService } from './questions.service';
 import { RedisService } from '../redis/redis.service';
@@ -15,7 +19,11 @@ import {
   buildDrawRequirements,
   GENERATION_BATCH_SIZE,
 } from './config/pool.config';
-import { LIVE_CATEGORIES, SOLO_DRAW_CATEGORY_ORDER, DUEL_CATEGORIES } from './config/category.config';
+import {
+  LIVE_CATEGORIES,
+  SOLO_DRAW_CATEGORY_ORDER,
+  DUEL_CATEGORIES,
+} from './config/category.config';
 import type {
   DrawBoardResult,
   DrawBoardRow,
@@ -45,7 +53,11 @@ export class QuestionDrawService {
     userIds: string[] = [],
   ): Promise<DrawBoardResult> {
     // Draw from pool, then fallback to LLM for any missing slots
-    const { questions: poolQuestions, poolIds, missingByCategory } = await this.drawBoardFromDb(userIds);
+    const {
+      questions: poolQuestions,
+      poolIds,
+      missingByCategory,
+    } = await this.drawBoardFromDb(userIds);
     const board: GeneratedQuestion[] = [...poolQuestions];
 
     if (missingByCategory.size > 0) {
@@ -63,10 +75,14 @@ export class QuestionDrawService {
     }
     for (const [category] of missingByCategory.entries()) {
       if (category === 'NEWS') {
-        this.logger.warn(`[drawBoard] NEWS pool empty — run POST /api/news/ingest to populate`);
+        this.logger.warn(
+          `[drawBoard] NEWS pool empty — run POST /api/news/ingest to populate`,
+        );
       }
       if (category === 'LOGO_QUIZ') {
-        this.logger.warn(`[drawBoard] LOGO_QUIZ pool empty — seed logo quiz questions to populate`);
+        this.logger.warn(
+          `[drawBoard] LOGO_QUIZ pool empty — seed logo quiz questions to populate`,
+        );
       }
     }
 
@@ -90,9 +106,17 @@ export class QuestionDrawService {
    * @param excludeIds Optional list of question IDs to exclude (user question history).
    * @returns The drawn question or null if pool is empty for all categories.
    */
-  async drawOneForSolo(difficulty: Difficulty, excludeIds: string[] = []): Promise<GeneratedQuestion | null> {
+  async drawOneForSolo(
+    difficulty: Difficulty,
+    excludeIds: string[] = [],
+  ): Promise<GeneratedQuestion | null> {
     for (const category of SOLO_DRAW_CATEGORY_ORDER) {
-      const drawn = await this.drawSlot(category, difficulty, 1, excludeIds.length > 0 ? excludeIds : undefined);
+      const drawn = await this.drawSlot(
+        category,
+        difficulty,
+        1,
+        excludeIds.length > 0 ? excludeIds : undefined,
+      );
       if (drawn.length > 0) return drawn[0];
     }
     return null;
@@ -103,7 +127,10 @@ export class QuestionDrawService {
    * Distributes evenly across categories and difficulties (EASY/MEDIUM/HARD).
    * @param n Total number of questions to draw (default 30 for a buffer)
    */
-  async drawForDuel(n: number = 30, excludeIds: string[] = []): Promise<GeneratedQuestion[]> {
+  async drawForDuel(
+    n: number = 30,
+    excludeIds: string[] = [],
+  ): Promise<GeneratedQuestion[]> {
     const difficulties: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
     const results: GeneratedQuestion[] = [];
     const exclude = new Set(excludeIds);
@@ -112,7 +139,10 @@ export class QuestionDrawService {
     const slots: Array<[QuestionCategory, Difficulty]> = [];
     for (let i = 0; i < n; i++) {
       const cat = DUEL_CATEGORIES[i % DUEL_CATEGORIES.length];
-      const diff = difficulties[Math.floor(i / DUEL_CATEGORIES.length) % difficulties.length];
+      const diff =
+        difficulties[
+          Math.floor(i / DUEL_CATEGORIES.length) % difficulties.length
+        ];
       slots.push([cat, diff]);
     }
 
@@ -121,7 +151,12 @@ export class QuestionDrawService {
       const batch = slots.slice(i, i + 5);
       const fetched = await Promise.all(
         batch.map(([cat, diff]) =>
-          this.drawSlot(cat, diff, 1, exclude.size > 0 ? [...exclude] : undefined),
+          this.drawSlot(
+            cat,
+            diff,
+            1,
+            exclude.size > 0 ? [...exclude] : undefined,
+          ),
         ),
       );
       for (const drawn of fetched) {
@@ -139,14 +174,22 @@ export class QuestionDrawService {
    * Records that a set of questions was shown to a list of users (board modes).
    * Use this when a user joins a game whose board was already drawn (e.g. guest joining online/duel).
    */
-  async recordBoardHistory(questionIds: string[], userIds: string[]): Promise<void> {
+  async recordBoardHistory(
+    questionIds: string[],
+    userIds: string[],
+  ): Promise<void> {
     if (userIds.length === 0 || questionIds.length === 0) return;
-    const { error } = await this.supabaseService.client.rpc('record_board_question_history', {
-      p_user_ids: userIds,
-      p_question_ids: questionIds,
-    });
+    const { error } = await this.supabaseService.client.rpc(
+      'record_board_question_history',
+      {
+        p_user_ids: userIds,
+        p_question_ids: questionIds,
+      },
+    );
     if (error) {
-      this.logger.warn(`[recordBoardHistory] RPC error (non-fatal): ${error.message}`);
+      this.logger.warn(
+        `[recordBoardHistory] RPC error (non-fatal): ${error.message}`,
+      );
     }
   }
 
@@ -156,19 +199,28 @@ export class QuestionDrawService {
    */
   async returnUnansweredToPool(questionIds: string[]): Promise<number> {
     if (questionIds.length === 0) return 0;
-    this.logger.debug(`[returnUnansweredToPool] Returning ${questionIds.length} ids: ${questionIds.slice(0, 3).join(', ')}${questionIds.length > 3 ? '...' : ''}`);
-    const { data, error } = await this.supabaseService.client.rpc('return_questions_to_pool', {
-      p_question_ids: questionIds,
-    });
+    this.logger.debug(
+      `[returnUnansweredToPool] Returning ${questionIds.length} ids: ${questionIds.slice(0, 3).join(', ')}${questionIds.length > 3 ? '...' : ''}`,
+    );
+    const { data, error } = await this.supabaseService.client.rpc(
+      'return_questions_to_pool',
+      {
+        p_question_ids: questionIds,
+      },
+    );
     if (error) {
       this.logger.error(`[returnUnansweredToPool] RPC error: ${error.message}`);
       return 0;
     }
     const count = (data as number) ?? 0;
     if (count > 0) {
-      this.logger.debug(`[returnUnansweredToPool] Returned ${count} unanswered questions to pool`);
+      this.logger.debug(
+        `[returnUnansweredToPool] Returned ${count} unanswered questions to pool`,
+      );
     } else if (questionIds.length > 0) {
-      this.logger.warn(`[returnUnansweredToPool] RPC returned 0 updated rows for ${questionIds.length} ids — check id format matches question_pool`);
+      this.logger.warn(
+        `[returnUnansweredToPool] RPC returned 0 updated rows for ${questionIds.length} ids — check id format matches question_pool`,
+      );
     }
     return count;
   }
@@ -182,7 +234,10 @@ export class QuestionDrawService {
     missingByCategory: Map<QuestionCategory, Difficulty[]>;
   }> {
     const rpcParams: Record<string, unknown> = { p_exclude_ids: null };
-    const { data, error } = await this.supabaseService.client.rpc('draw_board', rpcParams);
+    const { data, error } = await this.supabaseService.client.rpc(
+      'draw_board',
+      rpcParams,
+    );
 
     if (error) {
       this.logger.error(`[drawBoardFromDb] RPC error: ${error.message}`);
@@ -212,8 +267,13 @@ export class QuestionDrawService {
         source_url: _jsonbSourceUrl,
         ...q
       } = row.question as GeneratedQuestion & { _embedding?: unknown };
-      void _embedding; void _jsonbId; void _jsonbCategory; void _jsonbDifficulty;
-      void _jsonbPoints; void _jsonbImageUrl; void _jsonbSourceUrl;
+      void _embedding;
+      void _jsonbId;
+      void _jsonbCategory;
+      void _jsonbDifficulty;
+      void _jsonbPoints;
+      void _jsonbImageUrl;
+      void _jsonbSourceUrl;
       return {
         ...q,
         id: row.id,
@@ -223,7 +283,10 @@ export class QuestionDrawService {
         // so q.category is undefined and resolveQuestionPoints would silently
         // fall through to the difficulty-only base value, ignoring any
         // CATEGORY_POINT_OVERRIDES entry that didn't match by coincidence.
-        points: resolveQuestionPoints(row.category as QuestionCategory, row.difficulty as Difficulty),
+        points: resolveQuestionPoints(
+          row.category as QuestionCategory,
+          row.difficulty as Difficulty,
+        ),
         image_url: row.image_url,
         source_url: row.source_url,
         source_question_text: q.question_text,
@@ -283,14 +346,21 @@ export class QuestionDrawService {
     if (excludeQuestionIds?.length) {
       rpcParams.p_exclude_ids = excludeQuestionIds;
     }
-    const { data, error } = await this.supabaseService.client.rpc('draw_questions', rpcParams);
+    const { data, error } = await this.supabaseService.client.rpc(
+      'draw_questions',
+      rpcParams,
+    );
 
     if (error) {
-      this.logger.error(`[drawSlot] RPC error for ${category}/${difficulty}: ${error.message}`);
+      this.logger.error(
+        `[drawSlot] RPC error for ${category}/${difficulty}: ${error.message}`,
+      );
       return [];
     }
 
-    const rows = (data ?? []) as Array<DrawQuestionsRow & { question_elo?: number | null }>;
+    const rows = (data ?? []) as Array<
+      DrawQuestionsRow & { question_elo?: number | null }
+    >;
 
     return rows.map((row) => {
       // Phase 2A + 2D: same pattern as drawBoard loader.
@@ -304,14 +374,22 @@ export class QuestionDrawService {
         source_url: _jsonbSourceUrl,
         ...q
       } = row.question as GeneratedQuestion & { _embedding?: unknown };
-      void _embedding; void _jsonbId; void _jsonbCategory; void _jsonbDifficulty;
-      void _jsonbPoints; void _jsonbImageUrl; void _jsonbSourceUrl;
+      void _embedding;
+      void _jsonbId;
+      void _jsonbCategory;
+      void _jsonbDifficulty;
+      void _jsonbPoints;
+      void _jsonbImageUrl;
+      void _jsonbSourceUrl;
       return {
         ...q,
         id: row.id,
         category: row.category as QuestionCategory,
         difficulty: row.difficulty as Difficulty,
-        points: resolveQuestionPoints(row.category as QuestionCategory, row.difficulty as Difficulty),
+        points: resolveQuestionPoints(
+          row.category as QuestionCategory,
+          row.difficulty as Difficulty,
+        ),
         question_elo: row.question_elo,
         image_url: row.image_url,
         source_url: row.source_url,
@@ -337,7 +415,9 @@ export class QuestionDrawService {
       const used = new Set<number>();
       for (let i = 0; i < remaining.length; i++) {
         const difficulty = remaining[i];
-        const matchIdx = batch.findIndex((q, idx) => !used.has(idx) && q.difficulty === difficulty);
+        const matchIdx = batch.findIndex(
+          (q, idx) => !used.has(idx) && q.difficulty === difficulty,
+        );
         if (matchIdx !== -1) {
           used.add(matchIdx);
           generated.push(batch[matchIdx]);
@@ -349,10 +429,15 @@ export class QuestionDrawService {
 
     for (const difficulty of remaining) {
       try {
-        const question = await this.questionsService.generateOne(category, difficulty);
+        const question = await this.questionsService.generateOne(
+          category,
+          difficulty,
+        );
         generated.push(question);
       } catch (err) {
-        this.logger.error(`[generateCategoryFallback] Failed ${category}/${difficulty}: ${(err as Error).message}`);
+        this.logger.error(
+          `[generateCategoryFallback] Failed ${category}/${difficulty}: ${(err as Error).message}`,
+        );
       }
     }
 

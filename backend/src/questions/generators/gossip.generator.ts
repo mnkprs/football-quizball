@@ -14,7 +14,11 @@ import {
   getLeagueFameGuidanceForBatch,
   getFactualAccuracyInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface GossipPayload {
   question_text: string;
@@ -58,15 +62,25 @@ ${this.getFameScoreInstruction('story')}
 specificity_score is 1-5: 1 = widely known celebrity story, 3 = specific incident detail, 5 = very niche off-pitch fact.
 combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (person+event+context), 10 = multi-dimensional reasoning.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GOSSIP', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'GOSSIP',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('GOSSIP', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football gossip trivia question about a real off-pitch event, controversy, or celebrity moment. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<GossipPayload>(systemPrompt, userPrompt);
+    const result = await this.llmService.generateStructuredJson<GossipPayload>(
+      systemPrompt,
+      userPrompt,
+    );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 2;
     const currentYear = new Date().getFullYear();
     const systemPrompt = `You are a football celebrity gossip expert. Generate ${questionCount} factual and entertaining football gossip questions.
@@ -76,13 +90,19 @@ fifty_fifty_hint: Must be the SAME type as correct_answer (e.g. if answer is a p
 ${getLeagueFameGuidanceForBatch('GOSSIP')}`;
     const userPrompt = `Generate ${questionCount} football gossip questions in one batch. ${getRelativityConstraint('GOSSIP', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: GossipPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: GossipPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: GossipPayload): GeneratedQuestion {
     if (!result.question_text || !result.correct_answer) {
-      throw new Error('Invalid LLM response: missing question_text or correct_answer');
+      throw new Error(
+        'Invalid LLM response: missing question_text or correct_answer',
+      );
     }
     return {
       id: crypto.randomUUID(),
@@ -91,11 +111,17 @@ ${getLeagueFameGuidanceForBatch('GOSSIP')}`;
       points: 2,
       question_text: result.question_text,
       correct_answer: result.correct_answer,
-      wrong_choices: this.extractWrongChoices(result.wrong_choices, result.correct_answer),
+      wrong_choices: this.extractWrongChoices(
+        result.wrong_choices,
+        result.correct_answer,
+      ),
       fifty_fifty_hint: result.fifty_fifty_hint || null,
       fifty_fifty_applicable: true,
       explanation: result.explanation || '',
-      source_url: typeof result.source_url === 'string' && result.source_url.trim() ? result.source_url.trim() : undefined,
+      source_url:
+        typeof result.source_url === 'string' && result.source_url.trim()
+          ? result.source_url.trim()
+          : undefined,
       image_url: null,
       difficulty_factors: {
         event_year: result.event_year ?? new Date().getFullYear(),

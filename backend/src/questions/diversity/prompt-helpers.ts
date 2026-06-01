@@ -10,8 +10,14 @@ import {
   CATEGORY_DEFAULT_RANGES,
   type DifficultyScoreRanges,
 } from '../config/difficulty-prompts.config';
-import { RAW_THRESHOLD_EASY, RAW_THRESHOLD_MEDIUM } from '../config/difficulty-scoring.config';
-import { CATEGORY_FIXED_DIFFICULTY, CATEGORY_DIFFICULTY_SLOTS } from '../config/category.config';
+import {
+  RAW_THRESHOLD_EASY,
+  RAW_THRESHOLD_MEDIUM,
+} from '../config/difficulty-scoring.config';
+import {
+  CATEGORY_FIXED_DIFFICULTY,
+  CATEGORY_DIFFICULTY_SLOTS,
+} from '../config/category.config';
 
 function formatRanges(ranges: DifficultyScoreRanges): string {
   const parts = [
@@ -31,7 +37,9 @@ function formatRanges(ranges: DifficultyScoreRanges): string {
  * GUESS_SCORE uses a softer version to reduce obscurity.
  */
 export function getAntiConvergenceInstruction(category?: string): string {
-  const avoidPlayers = (FAMOUS_PLAYERS_TO_AVOID as readonly string[]).join(', ');
+  const avoidPlayers = (FAMOUS_PLAYERS_TO_AVOID as readonly string[]).join(
+    ', ',
+  );
 
   if (category === 'GUESS_SCORE') {
     return `
@@ -134,10 +142,8 @@ const BATCH_GUIDANCE_TEMPLATES: Partial<Record<QuestionCategory, string>> = {
     'Tier 1-2 competitions. Prefer recognizable but not trivial players.',
   HIGHER_OR_LOWER:
     'Tier 1-2 competitions. Prefer stats that require some knowledge.',
-  TOP_5:
-    'Multi-dimensional rankings. Keep findable: Tier 1 competitions only.',
-  GOSSIP:
-    'Use recognizable gossip contexts. Avoid trivial tabloid headlines.',
+  TOP_5: 'Multi-dimensional rankings. Keep findable: Tier 1 competitions only.',
+  GOSSIP: 'Use recognizable gossip contexts. Avoid trivial tabloid headlines.',
 };
 
 function buildSlotGuidance(category: QuestionCategory): string {
@@ -148,15 +154,23 @@ function buildSlotGuidance(category: QuestionCategory): string {
     return ` All questions must be ${fixedDiff}: use ${formatRanges(ranges)}.`;
   }
   // Dynamic categories: per-slot guidance derived from CATEGORY_DIFFICULTY_SLOTS
-  const slots = (CATEGORY_DIFFICULTY_SLOTS as Partial<Record<QuestionCategory, readonly Difficulty[]>>)[category];
+  const slots = (
+    CATEGORY_DIFFICULTY_SLOTS as Partial<
+      Record<QuestionCategory, readonly Difficulty[]>
+    >
+  )[category];
   if (!slots?.length) {
-    const fallback = CATEGORY_DEFAULT_RANGES[category] ?? DEFAULT_DIFFICULTY_RANGES.MEDIUM;
+    const fallback =
+      CATEGORY_DEFAULT_RANGES[category] ?? DEFAULT_DIFFICULTY_RANGES.MEDIUM;
     return ` Use ${formatRanges(fallback)}.`;
   }
   return (
     ' ' +
     (slots as Difficulty[])
-      .map((diff, i) => `Q${i + 1} ${diff} (${formatRanges(DEFAULT_DIFFICULTY_RANGES[diff])})`)
+      .map(
+        (diff, i) =>
+          `Q${i + 1} ${diff} (${formatRanges(DEFAULT_DIFFICULTY_RANGES[diff])})`,
+      )
       .join(', ') +
     '.'
   );
@@ -185,11 +199,16 @@ DIFFICULTY CRITERIA (your scores drive raw difficulty; use them to hit target ba
 Target bands: EASY raw < ${RAW_THRESHOLD_EASY}, MEDIUM ${RAW_THRESHOLD_EASY}-${RAW_THRESHOLD_MEDIUM}, HARD > ${RAW_THRESHOLD_MEDIUM}. Prefer questions that require some football knowledge.`;
 }
 
-function getTargetDifficultyOverride(category: QuestionCategory, targetDifficulty?: Difficulty): string | undefined {
+function getTargetDifficultyOverride(
+  category: QuestionCategory,
+  targetDifficulty?: Difficulty,
+): string | undefined {
   if (!targetDifficulty) return undefined;
   const override = CATEGORY_DIFFICULTY_OVERRIDES[category]?.[targetDifficulty];
   if (!override) return undefined;
-  const extra = override.extraInstructions ? ` ${override.extraInstructions}` : '';
+  const extra = override.extraInstructions
+    ? ` ${override.extraInstructions}`
+    : '';
   return `ALL questions must score as ${targetDifficulty}: use ${formatRanges(override)}.${extra}`;
 }
 
@@ -210,10 +229,13 @@ export function getLeagueFameGuidanceForBatch(
 /**
  * Returns an "avoid" instruction if answers to avoid are provided.
  */
-export function getAvoidInstruction(avoidAnswers: string[] | undefined): string {
+export function getAvoidInstruction(
+  avoidAnswers: string[] | undefined,
+): string {
   if (!avoidAnswers?.length) return '';
   const sample = avoidAnswers.slice(0, 25).join(', ');
-  const suffix = avoidAnswers.length > 25 ? ` (and ${avoidAnswers.length - 25} more)` : '';
+  const suffix =
+    avoidAnswers.length > 25 ? ` (and ${avoidAnswers.length - 25} more)` : '';
   return `\n\nDO NOT generate questions with any of these answers — pick something entirely different: ${sample}${suffix}`;
 }
 
@@ -221,9 +243,14 @@ export function getAvoidInstruction(avoidAnswers: string[] | undefined): string 
  * Returns an instruction to avoid generating questions similar to those already in the pool.
  * Pass a random sample of existing question texts (not all — 20-25 is enough).
  */
-export function getAvoidQuestionsInstruction(avoidQuestions: string[] | undefined): string {
+export function getAvoidQuestionsInstruction(
+  avoidQuestions: string[] | undefined,
+): string {
   if (!avoidQuestions?.length) return '';
-  const sample = avoidQuestions.slice(0, 25).map((q) => `"${q.slice(0, 90)}"`).join(', ');
+  const sample = avoidQuestions
+    .slice(0, 25)
+    .map((q) => `"${q.slice(0, 90)}"`)
+    .join(', ');
   return `\n\nDO NOT generate questions similar to these already in the pool — pick entirely different topics, angles, and facts: ${sample}`;
 }
 

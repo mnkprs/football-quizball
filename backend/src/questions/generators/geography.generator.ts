@@ -15,7 +15,11 @@ import {
   getFactualAccuracyInstruction,
   getNonInferableAnswerInstruction,
 } from '../diversity-hints';
-import { BaseGenerator, GeneratorOptions, GeneratorBatchOptions } from './base-generator';
+import {
+  BaseGenerator,
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './base-generator';
 
 interface GeographyPayload {
   question_text: string;
@@ -62,15 +66,26 @@ export class GeographyGenerator extends BaseGenerator {
       specificity_score is 1-5: 1 = general knowledge (country/continent), 3 = moderate (city/stadium), 5 = very specific (confederation zone, exact capacity).
       combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (country+competition+context), 10 = multi-dimensional reasoning.`;
 
-    const { promptPart, constraints } = getExplicitConstraintsWithMeta('GEOGRAPHY', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);
+    const { promptPart, constraints } = getExplicitConstraintsWithMeta(
+      'GEOGRAPHY',
+      options?.slotIndex,
+      options?.minorityScale,
+      options?.targetDifficulty,
+    );
     this.logConstraints('GEOGRAPHY', options?.slotIndex, constraints);
     const userPrompt = `Generate a unique football geography trivia question. Return JSON only.${promptPart}${getAvoidInstruction(options?.avoidAnswers)}`;
 
-    const result = await this.llmService.generateStructuredJson<GeographyPayload>(systemPrompt, userPrompt);
+    const result =
+      await this.llmService.generateStructuredJson<GeographyPayload>(
+        systemPrompt,
+        userPrompt,
+      );
     return this.mapQuestion(result);
   }
 
-  async generateBatch(options?: GeneratorBatchOptions): Promise<GeneratedQuestion[]> {
+  async generateBatch(
+    options?: GeneratorBatchOptions,
+  ): Promise<GeneratedQuestion[]> {
     const questionCount = options?.questionCount ?? 3;
     const systemPrompt = `You are a football geography expert. Generate ${questionCount} football geography questions.
 CRITICAL: Each question MUST use a DIFFERENT entity type and phrasing. Use exactly one of: (1) a city question, (2) a stadium question, (3) a country/nation question that is NOT trivially inferable from a club named in the question. Do NOT use "Which country hosted..." for more than one question. Vary: "Which city...", "Which stadium...", "Which nationality (born vs represented)...", "Which confederation hosted...", etc.
@@ -81,13 +96,19 @@ fifty_fifty_hint: Must be the SAME type as correct_answer (e.g. if answer is a c
     ${getLeagueFameGuidanceForBatch('GEOGRAPHY', options?.targetDifficulty)}`;
     const userPrompt = `Generate ${questionCount} football geography questions in one batch. ${getRelativityConstraint('GEOGRAPHY', questionCount)}${getConceptSteeringInstruction(options?.concept)}${getEntityTargetsInstruction(options?.entityTargets)}${getAvoidInstruction(options?.avoidAnswers)}${getAvoidQuestionsInstruction(options?.avoidQuestions)}`;
 
-    const result = await this.llmService.generateStructuredJson<{ questions: GeographyPayload[] }>(systemPrompt, userPrompt);
-    return this.mapBatchItems(result.questions ?? [], (item) => this.mapQuestion(item));
+    const result = await this.llmService.generateStructuredJson<{
+      questions: GeographyPayload[];
+    }>(systemPrompt, userPrompt);
+    return this.mapBatchItems(result.questions ?? [], (item) =>
+      this.mapQuestion(item),
+    );
   }
 
   private mapQuestion(result: GeographyPayload): GeneratedQuestion {
     if (!result.question_text || !result.correct_answer) {
-      throw new Error('Invalid LLM response: missing question_text or correct_answer');
+      throw new Error(
+        'Invalid LLM response: missing question_text or correct_answer',
+      );
     }
     return {
       id: crypto.randomUUID(),
@@ -96,18 +117,25 @@ fifty_fifty_hint: Must be the SAME type as correct_answer (e.g. if answer is a c
       points: 1,
       question_text: result.question_text,
       correct_answer: result.correct_answer,
-      wrong_choices: this.extractWrongChoices(result.wrong_choices, result.correct_answer),
+      wrong_choices: this.extractWrongChoices(
+        result.wrong_choices,
+        result.correct_answer,
+      ),
       fifty_fifty_hint: result.fifty_fifty_hint || null,
       fifty_fifty_applicable: true,
       explanation: result.explanation || '',
-      source_url: typeof result.source_url === 'string' && result.source_url.trim() ? result.source_url.trim() : undefined,
+      source_url:
+        typeof result.source_url === 'string' && result.source_url.trim()
+          ? result.source_url.trim()
+          : undefined,
       image_url: null,
       difficulty_factors: {
         event_year: result.event_year ?? new Date().getFullYear(),
         competition: result.competition ?? 'Unknown',
         fame_score: result.fame_score ?? null,
         category: 'GEOGRAPHY',
-        answer_type: (result.answer_type ?? 'country').trim().toLowerCase() || 'country',
+        answer_type:
+          (result.answer_type ?? 'country').trim().toLowerCase() || 'country',
         specificity_score: result.specificity_score ?? 2,
         combinational_thinking_score: result.combinational_thinking_score,
       },
