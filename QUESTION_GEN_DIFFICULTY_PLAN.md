@@ -6,7 +6,9 @@ _Investigated 2026-06-01. Branch: `fix/landing-host-skips-api`._
 >
 > **Tuning note for the dry-run:** with these constants, a HISTORY World Cup final scores **HARD at fame ≤9 but MEDIUM at fame 10** (1998 → 0.433). That's intended (true present-day-iconic survives as MEDIUM, not EASY — the modern-era floor still bars EASY). If you want pre-2000 to read HARD *even at fame 10*, nudge HISTORY date weight / `DATE_SCORE_MID_HISTORY_SLOPE` / lower `FAME_MIN_DECAY` and re-check the dry-run distribution.
 >
-> **Not yet done (deferred per plan):** IC5 (optional per-category date weights), IC6 (tighten `YEAR_RANGES_EASY` → ~2010+) — do IC6 right after the apply.
+> **IC6 DONE (2026-06-01):** `YEAR_RANGES_EASY` → 2010+ and `YEAR_RANGES_MEDIUM` → 2000+ (dropped the 1990s, now HARD for HISTORY) in `diversity-dimensions.config.ts`, aligning generation sampling with the steeper scorer. Typecheck clean, 290/290 pass. Final windows still to be confirmed against the dry-run distribution.
+>
+> **Not yet done (deferred per plan):** IC5 (optional per-category date weights). Next phase: A3/A4 (per-question ELO + counter audit).
 
 ---
 
