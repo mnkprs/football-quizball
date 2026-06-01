@@ -273,7 +273,7 @@ img { max-width: 100%; display: block; }
     .float-chip__val { font-weight: 700; font-size: 18px; }
   }
   &--streak {
-    left: -32px; bottom: 96px;
+    left: -32px; bottom: 150px;
     color: var(--color-warning);
     background: var(--color-surface-highest);
   }
@@ -538,11 +538,13 @@ img { max-width: 100%; display: block; }
   text-transform: uppercase; padding: 4px 10px;
   border-radius: var(--radius-full);
   min-width: 100px; text-align: center;
-  &[data-tier="legend"]     { background: rgba(0,122,255,0.18);   color: var(--tier-legend); box-shadow: inset 0 0 0 1px rgba(0,122,255,0.3); }
-  &[data-tier="elite"]      { background: rgba(192,192,192,0.12); color: var(--tier-elite); }
-  &[data-tier="challenger"] { background: rgba(205,127,50,0.15);  color: var(--tier-challenger); }
-  &[data-tier="contender"]  { background: rgba(74,144,217,0.15);  color: var(--tier-contender); }
-  &[data-tier="grassroots"] { background: rgba(107,122,141,0.18); color: var(--tier-grassroots); }
+  &[data-tier="goat"]          { background: rgba(232,255,122,0.16); color: #e8ff7a; box-shadow: inset 0 0 0 1px rgba(232,255,122,0.3); }
+  &[data-tier="ballon_dor"]    { background: rgba(234,179,8,0.16);   color: #eab308; }
+  &[data-tier="starting_xi"]   { background: rgba(37,99,235,0.20);   color: #4f8cff; }
+  &[data-tier="pro"]           { background: rgba(16,185,129,0.16);  color: #10b981; }
+  &[data-tier="substitute"]    { background: rgba(148,163,184,0.16); color: #aab4c2; }
+  &[data-tier="academy"]       { background: rgba(180,83,9,0.20);    color: #d97706; }
+  &[data-tier="sunday_league"] { background: rgba(107,114,128,0.20); color: #9aa3af; }
 }
 
 .board {
@@ -579,7 +581,8 @@ img { max-width: 100%; display: block; }
     font-family: var(--font-display); font-weight: 700;
     font-size: 16px; color: var(--color-fg-muted); text-align: center;
   }
-  &[data-tier="legend"] .board-row__rank { color: var(--tier-legend); }
+  &[data-tier="goat"] .board-row__rank       { color: #e8ff7a; }
+  &[data-tier="ballon_dor"] .board-row__rank { color: #eab308; }
   &__name b { font-size: 14px; font-weight: 600; }
   &__sub {
     display: block;
