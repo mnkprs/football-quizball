@@ -9,6 +9,19 @@ import { ThresholdConfigService, type ScoreThresholds } from './threshold-config
 
 const PAGE_SIZE = 1000;
 
+/**
+ * Local mirror of DIFFICULTY_ELO from solo/solo.types.ts (the source of truth).
+ * Duplicated here intentionally to avoid a questions -> solo import cycle.
+ * Used to seed the learned-difficulty Elo (question_elo) for trivia rows so the
+ * seed always tracks the freshly-written difficulty band.
+ */
+const SEED_ELO: Record<string, number> = {
+  EASY: 700,
+  MEDIUM: 1100,
+  HARD: 1550,
+  EXPERT: 2100,
+};
+
 type PoolRow = {
   id: string;
   category: string;
@@ -16,6 +29,7 @@ type PoolRow = {
   raw_score?: number | null;
   allowed_difficulties?: string[] | null;
   generation_version?: string | null;
+  question_elo?: number | null;
   question: GeneratedQuestion;
 };
 
@@ -47,6 +61,8 @@ export interface MigratePoolDifficultyResult {
   updated: number;
   wouldUpdate: number;
   rejected: number;
+  /** Rows whose question_elo would be (or was) seeded this run. Reported in both apply and dry-run modes. */
+  seeded: number;
   changes: MigratePoolDifficultyChange[];
   generationVersion: string;
   thresholds: ScoreThresholds;
@@ -174,8 +190,10 @@ export class MigratePoolDifficultyService {
       question_version: rowById.get(u.id)?.generation_version ?? null,
     }));
 
+    const seeded = updates.filter((u) => u.question_elo != null).length;
+
     this.logger.debug(
-      `[migrate-pool-difficulty] scanned=${rows.length} updates=${updates.length} rejected=${rejectedIds.length} apply=${apply}`,
+      `[migrate-pool-difficulty] scanned=${rows.length} updates=${updates.length} rejected=${rejectedIds.length} seeded=${seeded} apply=${apply}`,
     );
 
     return {
@@ -183,6 +201,7 @@ export class MigratePoolDifficultyService {
       updated: apply ? updates.length : 0,
       wouldUpdate: updates.length,
       rejected: rejectedIds.length,
+      seeded,
       changes,
       generationVersion: GENERATION_VERSION,
       thresholds: this.thresholdConfig.getThresholds(),
@@ -192,7 +211,7 @@ export class MigratePoolDifficultyService {
   private buildRowQuery(slotFilter: SlotFilter | null) {
     let query = this.supabase.client
       .from('question_pool')
-      .select('id, category, difficulty, raw_score, allowed_difficulties, generation_version, question')
+      .select('id, category, difficulty, raw_score, allowed_difficulties, generation_version, question_elo, question')
       .order('id', { ascending: true });
 
     if (slotFilter?.category) {
@@ -247,6 +266,7 @@ export class MigratePoolDifficultyService {
       difficulty: string;
       allowed_difficulties: string[];
       raw_score: number | null;
+      question_elo?: number;
       question: GeneratedQuestion;
       before: { difficulty: string; raw_score: number | null; allowed_difficulties: string[] };
     }>;
@@ -257,6 +277,7 @@ export class MigratePoolDifficultyService {
       difficulty: string;
       allowed_difficulties: string[];
       raw_score: number | null;
+      question_elo?: number;
       question: GeneratedQuestion;
       before: { difficulty: string; raw_score: number | null; allowed_difficulties: string[] };
     }> = [];
@@ -278,11 +299,21 @@ export class MigratePoolDifficultyService {
         typeof raw_score === 'number' && Number.isFinite(raw_score) ? raw_score : null;
       const allowed = allowedDifficulties ?? [scored.difficulty];
       const beforeAllowed = row.allowed_difficulties ?? (row.difficulty ? [row.difficulty] : []);
+      // Seed question_elo ONLY for trivia rows that have no learned value yet.
+      // Guard: category != LOGO_QUIZ (LOGO_QUIZ uses question_elo as a free-pool
+      // gate — never write it) AND existing question_elo IS NULL (== null catches
+      // null/undefined; a stored 0 or any learned value is preserved). Idempotent:
+      // a row with an existing value never gets the key, so re-runs cannot wipe it.
+      const seedElo =
+        row.category !== 'LOGO_QUIZ' && row.question_elo == null
+          ? SEED_ELO[scored.difficulty]
+          : undefined;
       updates.push({
         id: row.id,
         difficulty: scored.difficulty,
         allowed_difficulties: allowed,
         raw_score: safeRaw,
+        ...(seedElo != null ? { question_elo: seedElo } : {}),
         question: questionWithoutRaw,
         before: {
           difficulty: row.difficulty,
@@ -301,6 +332,7 @@ export class MigratePoolDifficultyService {
       difficulty: string;
       allowed_difficulties: string[];
       raw_score: number | null;
+      question_elo?: number;
       question: GeneratedQuestion;
     }>,
   ): Promise<void> {
@@ -312,6 +344,9 @@ export class MigratePoolDifficultyService {
           allowed_difficulties: update.allowed_difficulties,
           raw_score: update.raw_score,
           question: update.question,
+          // Conditionally seed question_elo (immutable spread — never overwrite a
+          // learned value; key is absent unless collectUpdates flagged this row).
+          ...(update.question_elo != null ? { question_elo: update.question_elo } : {}),
         })
         .eq('id', update.id);
 

@@ -29,6 +29,31 @@ export class EloService {
     return change;
   }
 
+  /**
+   * Question-side K-factor, decaying with the number of games the question has
+   * been scored against (32 → 16 → 8). Mirrors the SQL RPC.
+   */
+  getKQuestion(eloGames: number): number {
+    return eloGames < 30 ? 32 : eloGames < 100 ? 16 : 8;
+  }
+
+  /**
+   * Reference implementation of the question-side ELO delta.
+   *
+   * The authoritative, atomic compute lives in the `update_question_elo` RPC
+   * (SELECT FOR UPDATE inside a SECURITY DEFINER function); this mirrors it for
+   * unit-testing / parity and is NOT the production write path.
+   *
+   * actualQ is inverted relative to the player side: a correct player answer is
+   * a "loss" for the question (actualQ = 0), a wrong answer is a "win" (1).
+   * There is no timeout penalty on the question side.
+   */
+  calculateQuestionEloDelta(questionElo: number, eloGames: number, playerElo: number, correct: boolean): number {
+    const expectedQ = 1 / (1 + Math.pow(10, (playerElo - questionElo) / 400));
+    const actualQ = correct ? 0 : 1;
+    return Math.round(this.getKQuestion(eloGames) * (actualQ - expectedQ));
+  }
+
   applyChange(playerElo: number, change: number): number {
     return Math.max(500, playerElo + change);
   }

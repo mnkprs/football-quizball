@@ -209,6 +209,63 @@ describe('EloService', () => {
     });
   });
 
+  describe('getKQuestion — question-side K decay (A3)', () => {
+    it.each([
+      { eloGames: 0, expectedK: 32, label: 'fresh question (0 games) → K 32' },
+      { eloGames: 29, expectedK: 32, label: 'just below 30 → K 32' },
+      { eloGames: 30, expectedK: 16, label: 'exactly 30 → K 16' },
+      { eloGames: 99, expectedK: 16, label: 'just below 100 → K 16' },
+      { eloGames: 100, expectedK: 8, label: 'exactly 100 → K 8' },
+      { eloGames: 5000, expectedK: 8, label: 'far past 100 → K stays 8' },
+    ])('$label', ({ eloGames, expectedK }) => {
+      expect(service.getKQuestion(eloGames)).toBe(expectedK);
+    });
+  });
+
+  describe('calculateQuestionEloDelta — learned question difficulty (A3)', () => {
+    it('a higher-ELO player answering CORRECTLY yields a NEGATIVE delta (question gets easier)', () => {
+      // Player 1100 beats a question seeded at 1000 → the question "loses",
+      // so its ELO should drop (negative delta).
+      const delta = service.calculateQuestionEloDelta(1000, 0, 1100, true);
+      expect(delta).toBeLessThan(0);
+      expect(delta).toBe(-12);
+    });
+
+    it('a lower-ELO player answering WRONG yields a POSITIVE delta (question gets harder)', () => {
+      // Player 1000 fails a question seeded at 1100 → the question "wins",
+      // so its ELO should rise (positive delta).
+      const delta = service.calculateQuestionEloDelta(1100, 0, 1000, false);
+      expect(delta).toBeGreaterThan(0);
+      expect(delta).toBe(12);
+    });
+
+    it('delta magnitude shrinks as eloGames grows for the same matchup (K decay)', () => {
+      // Same matchup (question 1000, player 1100, wrong answer); only eloGames varies.
+      const young = service.calculateQuestionEloDelta(1000, 0, 1100, false); // K=32
+      const mid = service.calculateQuestionEloDelta(1000, 30, 1100, false); // K=16
+      const old = service.calculateQuestionEloDelta(1000, 100, 1100, false); // K=8
+
+      // 20 → 10 → 5: each step strictly smaller in magnitude.
+      expect(Math.abs(young)).toBeGreaterThan(Math.abs(mid));
+      expect(Math.abs(mid)).toBeGreaterThan(Math.abs(old));
+      expect([young, mid, old]).toEqual([20, 10, 5]);
+    });
+
+    it('has NO timeout penalty on the question side (a wrong answer == a timed-out non-answer)', () => {
+      // The question-side delta takes no timedOut argument; a missed/timed-out
+      // question is scored identically to a plain wrong answer (actualQ = 1).
+      const wrong = service.calculateQuestionEloDelta(1100, 0, 1000, false);
+      expect(wrong).toBe(12);
+    });
+
+    it('is the inverse of the player side: a correct answer is a question "loss"', () => {
+      // Equal ELOs, fresh question: expectedQ = 0.5, correct → actualQ = 0,
+      // delta = round(32 * (0 - 0.5)) = -16. Wrong → +16. Symmetric.
+      expect(service.calculateQuestionEloDelta(1000, 0, 1000, true)).toBe(-16);
+      expect(service.calculateQuestionEloDelta(1000, 0, 1000, false)).toBe(16);
+    });
+  });
+
   describe('MAX rating clamp — current behavior (Step 8 audit)', () => {
     it('permits unbounded upward growth — no ceiling enforced (no overflow at realistic ELO ranges)', () => {
       // applyChange only floors at MIN (500); there is no upper MAX bound.

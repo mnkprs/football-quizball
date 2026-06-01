@@ -53,6 +53,7 @@ export interface SoloQuestion {
   difficulty_factor: number;
   category: string;
   points: number;
+  question_elo?: number | null;
   analytics_tags?: AnalyticsTags;
 }
 

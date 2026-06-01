@@ -8,7 +8,11 @@ _Investigated 2026-06-01. Branch: `fix/landing-host-skips-api`._
 >
 > **IC6 DONE (2026-06-01):** `YEAR_RANGES_EASY` → 2010+ and `YEAR_RANGES_MEDIUM` → 2000+ (dropped the 1990s, now HARD for HISTORY) in `diversity-dimensions.config.ts`, aligning generation sampling with the steeper scorer. Typecheck clean, 290/290 pass. Final windows still to be confirmed against the dry-run distribution.
 >
-> **Not yet done (deferred per plan):** IC5 (optional per-category date weights). Next phase: A3/A4 (per-question ELO + counter audit).
+> **A3 DONE (2026-06-01, solo + duel):** per-question `question_elo` learning loop — new `elo_games` counter + atomic `update_question_elo` RPC (`SELECT FOR UPDATE`, LOGO_QUIZ-guarded), **flat** band seed folded into the `MigratePoolDifficultyService` rescore pass (idempotent, `WHERE question_elo IS NULL`), solo read-swap (no-op until ELOs drift) + solo/duel flag-gated write-back via `ENABLE_QUESTION_ELO_LOOP` (default off). Migration `20260625000000` **written, NOT applied**. Typecheck clean, 443 tests pass, adversarial verify GREEN. **Note:** solo & duel *do* draw LOGO rows — the RPC's LOGO_QUIZ guard is load-bearing.
+>
+> **A4 (partial):** fixed the safe duel-timeout `recordAnswerOutcome` gap. **Found but deferred to their own ticket** (don't fold into a difficulty PR): blitz `mark_blitz_questions_seen` FK mismatch (breaks per-user dedup **and** blitz `times_shown`), battle-royale never bumps `times_shown`, untracked `draw_blitz_*` RPCs, `record_answer_outcome` dual-match. ⇒ `times_shown` is unusable as an exposure denominator until these land (A3 sidesteps it via the dedicated `elo_games` counter).
+>
+> **Not yet done:** IC5 (optional per-category date weights); the A4 blitz/BR counter fixes; B2/D (distractor plausibility, inline verification); Tier C (activate on play volume).
 
 ---
 

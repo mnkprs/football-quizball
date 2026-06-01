@@ -135,6 +135,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
         }),
       getSeenQuestionIds: jest.fn().mockResolvedValue([]),
       recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
+      updateQuestionElo: jest.fn().mockResolvedValue(undefined),
       incrementQuestionStats: jest.fn().mockResolvedValue(undefined),
       consumeDuelTrial: jest.fn().mockResolvedValue(0),
       updateElo: jest.fn().mockResolvedValue(undefined),
@@ -242,6 +243,49 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
     expect(appendedResults).toHaveLength(1);
     expect(appendedResults[0].winner).toBeNull();
     expect(appendedResults[0].index).toBe(2);
+  });
+
+  it('advanceTimedOutQuestion records the timed-out question via recordAnswerOutcome(questionId, false, true, null)', async () => {
+    // current_question_index 2 → questions[2] is q3 (index0=q1, index1=q2).
+    const row = makeRow({
+      status: 'active',
+      current_question_index: 2,
+      question_results: [],
+    });
+    const updateChain = makeChainable({ data: null, error: null });
+    supabase.client.from = jest.fn().mockReturnValue(updateChain);
+    jest
+      .spyOn(service as any, 'finalizeDuelGame')
+      .mockImplementation(() => undefined);
+
+    await (service as any).advanceTimedOutQuestion(row);
+
+    // Duel timeouts: timed_out=true, correct=false, response_ms=null.
+    expect(supabase.recordAnswerOutcome).toHaveBeenCalledWith(
+      'q3',
+      false,
+      true,
+      null,
+    );
+  });
+
+  it('advanceTimedOutQuestion never writes question-side ELO (the timeout path has no flag-gated updateQuestionElo)', async () => {
+    const row = makeRow({
+      status: 'active',
+      current_question_index: 2,
+      question_results: [],
+    });
+    const updateChain = makeChainable({ data: null, error: null });
+    supabase.client.from = jest.fn().mockReturnValue(updateChain);
+    jest
+      .spyOn(service as any, 'finalizeDuelGame')
+      .mockImplementation(() => undefined);
+
+    await (service as any).advanceTimedOutQuestion(row);
+
+    // The question-elo write-back lives only on the duel submit (correct-claim)
+    // path — a timed-out non-answer must never move the question's ELO.
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
   });
 
   it('advanceTimedOutQuestion at MAX_QUESTIONS-1 finalizes (status=finished, calls finalizeDuelGame)', async () => {

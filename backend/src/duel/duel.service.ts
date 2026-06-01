@@ -5,7 +5,9 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
@@ -71,6 +73,7 @@ export class DuelService {
     private readonly notificationsService: NotificationsService,
     private readonly xpService: XpService,
     private readonly redisService: RedisService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   // ── Create / Join ─────────────────────────────────────────────────────────
@@ -920,6 +923,31 @@ export class DuelService {
       this.logger.warn(`[submitAnswer] incrementQuestionStats failed: ${err?.message}`),
     );
 
+    // Fire-and-forget question-side ELO write-back (flag-gated, default off).
+    // Only on the confirmed-claim path (CAS winner) — never on the lostRace
+    // early-return. correct is always true here. Loads the answering user's
+    // ELO off the response hot path via an async IIFE.
+    const eloLoopEnabled =
+      (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
+        process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
+    if (eloLoopEnabled) {
+      void (async () => {
+        try {
+          const profile = await this.supabaseService.getProfile(userId);
+          if (profile?.elo != null) {
+            await this.supabaseService.updateQuestionElo(
+              question.id,
+              profile.elo,
+              correct,
+              false,
+            );
+          }
+        } catch {
+          // fire-and-forget
+        }
+      })();
+    }
+
     // Award XP for correct answer
     const correctXp = await this.xpService.awardForAnswer(userId, true, 'duel');
 
@@ -1083,6 +1111,11 @@ export class DuelService {
       this.logger.warn(`Failed to advance timed-out question for game ${row.id}: ${error.message}`);
       return;
     }
+
+    // Fire-and-forget: duel timeouts were never recorded — bump times_timed_out
+    // for the question that just timed out. recordAnswerOutcome no-ops on a
+    // null/undefined id, so the optional-chained id is safe for empty slots.
+    void this.supabaseService.recordAnswerOutcome(question?.id, false, true, null).catch(() => {});
 
     if (gameFinished && row.guest_id) {
       const winnerId = row.scores.host > row.scores.guest ? row.host_id : row.scores.guest > row.scores.host ? row.guest_id : null;

@@ -887,6 +887,34 @@ export class SupabaseService {
     }
   }
 
+  /**
+   * Fire-and-forget question-side ELO write-back. Invokes the atomic
+   * `update_question_elo` RPC (SELECT FOR UPDATE; symmetric, question-side K
+   * decay; no timeout penalty on the question side). Never throws — a failure is
+   * logged at debug level so the caller's gameplay flow is unaffected.
+   *
+   * Gated upstream by the ENABLE_QUESTION_ELO_LOOP env flag; only solo + duel
+   * write back. `questionId` must be the question_pool row id.
+   */
+  async updateQuestionElo(
+    questionId: string,
+    playerElo: number,
+    correct: boolean,
+    timedOut: boolean,
+  ): Promise<void> {
+    try {
+      const { error } = await this.client.rpc('update_question_elo', {
+        p_question_id: questionId,
+        p_player_elo: Math.round(playerElo),
+        p_correct: correct,
+        p_timed_out: timedOut,
+      });
+      if (error) this.logger.debug(`[updateQuestionElo] ${error.message}`);
+    } catch {
+      // fire-and-forget
+    }
+  }
+
   // --- Mayhem Mode Stats ---
 
   async getMayhemStats(userId: string): Promise<MayhemStats | null> {
