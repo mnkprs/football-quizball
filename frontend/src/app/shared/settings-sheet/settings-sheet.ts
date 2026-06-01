@@ -21,6 +21,7 @@ import { ConfirmModalComponent } from '../confirm-modal/confirm-modal';
 import { environment } from '../../../environments/environment';
 import { BUILD_INFO } from '../../core/build-info';
 import { AdService, type AdDiagnostics } from '../../core/ad.service';
+import * as Sentry from '@sentry/angular';
 
 /** Taps on the build footer required to reveal the hidden ad-diagnostics panel. */
 const DEBUG_TAP_THRESHOLD = 7;
@@ -98,6 +99,13 @@ export class SettingsSheetComponent implements OnInit {
   readonly adActionBusy = signal(false);
   readonly adActionResult = signal<string | null>(null);
 
+  // ── Sentry self-test (debug panel) ───────────────────────────────────
+  // Lets us confirm error reporting from a real device/build without a
+  // console: the button reports whether the SDK initialised in THIS build
+  // (DSN present) and whether an event actually flushed to Sentry.
+  readonly sentryBusy = signal(false);
+  readonly sentryStatus = signal<string | null>(null);
+
   /** Flattened, display-ready diagnostics rows for the panel. */
   readonly diagnosticsRows = computed<{ label: string; value: string }[]>(() => {
     const d = this.diagnostics();
@@ -150,6 +158,7 @@ export class SettingsSheetComponent implements OnInit {
     this.showDebug.set(false);
     this.buildTaps = 0;
     this.adActionResult.set(null);
+    this.sentryStatus.set(null);
   }
 
   managePro(): void {
@@ -279,6 +288,44 @@ export class SettingsSheetComponent implements OnInit {
       this.refreshDiagnostics();
     } finally {
       this.adActionBusy.set(false);
+    }
+  }
+
+  /**
+   * Fire a test error through Sentry and report exactly what happened.
+   *
+   * Three outcomes, each a distinct diagnosis:
+   * - no client → SDK never initialised (empty DSN). Expected on dev/localhost;
+   *   if seen on the deployed build, the prod DSN isn't reaching the bundle.
+   * - flushed → event left the device. Search the returned id in Sentry.
+   * - flush timed out → captured locally but the network POST didn't land
+   *   (ad blocker, offline, or DSN region mismatch).
+   *
+   * We `captureException` (not a raw `throw`) so the event id and flush result
+   * are observable in-panel; the throw → GlobalErrorHandler → Sentry path is
+   * already wired, this verifies the SDK itself can reach Sentry.
+   */
+  async runSentryTest(): Promise<void> {
+    if (this.sentryBusy()) return;
+    this.sentryBusy.set(true);
+    this.sentryStatus.set('Sending test event…');
+    try {
+      if (!Sentry.getClient()) {
+        this.sentryStatus.set(
+          'Not initialised — no DSN in this build. Expected on dev/localhost; test on the deployed build.',
+        );
+        return;
+      }
+      const env = this.isProduction ? 'production' : 'development';
+      const eventId = Sentry.captureException(new Error('Sentry Test Error'));
+      const flushed = await Sentry.flush(2000);
+      this.sentryStatus.set(
+        flushed
+          ? `Sent ✓ — event ${eventId} (env: ${env}). Search this id in the stepovr-frontend project.`
+          : `Captured ${eventId} but flush timed out — transport blocked (ad blocker / offline / region).`,
+      );
+    } finally {
+      this.sentryBusy.set(false);
     }
   }
 
