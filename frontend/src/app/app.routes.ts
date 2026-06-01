@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
-import { environment } from '../environments/environment';
+import { isLandingContext } from './core/landing-mode';
 
 const fullRoutes: Routes = [
   {
@@ -63,4 +63,7 @@ const landingRoutes: Routes = [
   { path: '**', redirectTo: '' },
 ];
 
-export const routes: Routes = environment.landingMode ? landingRoutes : fullRoutes;
+// Landing context (marketing host like stepover.xyz, or an explicit landing
+// build) serves only the slim landing + legal routes — NOT the full app shell,
+// which boots root services that call the backend. See core/landing-mode.ts.
+export const routes: Routes = isLandingContext() ? landingRoutes : fullRoutes;
