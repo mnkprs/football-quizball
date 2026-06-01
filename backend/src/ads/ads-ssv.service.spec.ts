@@ -65,7 +65,9 @@ describe('AdsSsvService — duel SSV verification', () => {
 
   it('rejects a forged/garbage signature (400) and does not grant', async () => {
     const content = `transaction_id=${TX}&user_id=${USER_ID}`;
-    const res = await service.handleDuelCallback(url(content, 'not-a-real-sig'));
+    const res = await service.handleDuelCallback(
+      url(content, 'not-a-real-sig'),
+    );
     expect(res.status).toBe(400);
     expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
   });

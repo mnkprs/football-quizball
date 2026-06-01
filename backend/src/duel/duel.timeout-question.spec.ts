@@ -126,13 +126,11 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
 
     supabase = {
       client: defaultChain,
-      getProfile: jest
-        .fn()
-        .mockResolvedValue({
-          id: 'host-user',
-          username: 'hostUser',
-          elo: 1000,
-        }),
+      getProfile: jest.fn().mockResolvedValue({
+        id: 'host-user',
+        username: 'hostUser',
+        elo: 1000,
+      }),
       getSeenQuestionIds: jest.fn().mockResolvedValue([]),
       recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
       updateQuestionElo: jest.fn().mockResolvedValue(undefined),
@@ -144,18 +142,16 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
     };
 
     questionPool = {
-      drawForDuel: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'q1',
-            question_text: 'Q1',
-            correct_answer: 'A1',
-            explanation: '',
-            category: 'H',
-            difficulty: 'medium',
-          },
-        ]),
+      drawForDuel: jest.fn().mockResolvedValue([
+        {
+          id: 'q1',
+          question_text: 'Q1',
+          correct_answer: 'A1',
+          explanation: '',
+          category: 'H',
+          difficulty: 'medium',
+        },
+      ]),
       recordBoardHistory: jest.fn().mockResolvedValue(undefined),
       returnUnansweredToPool: jest.fn().mockResolvedValue(undefined),
     };
@@ -166,18 +162,16 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
 
     logoQuiz = {
       getFreePoolCutoff: jest.fn().mockResolvedValue(null),
-      drawLogosForTeamMode: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'logo1',
-            correct_answer: 'Barcelona',
-            explanation: '',
-            difficulty: 'medium',
-            image_url: 'x',
-            original_image_url: 'y',
-          },
-        ]),
+      drawLogosForTeamMode: jest.fn().mockResolvedValue([
+        {
+          id: 'logo1',
+          correct_answer: 'Barcelona',
+          explanation: '',
+          difficulty: 'medium',
+          image_url: 'x',
+          original_image_url: 'y',
+        },
+      ]),
       fuzzyMatch: jest.fn().mockReturnValue(true),
     };
 
