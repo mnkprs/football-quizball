@@ -68,7 +68,13 @@ describe('EloService', () => {
 
   describe('provisional multiplier', () => {
     it('applies 1.5x for < 30 questions', () => {
-      const provisionalChange = service.calculate(1000, 'MEDIUM', true, false, 10);
+      const provisionalChange = service.calculate(
+        1000,
+        'MEDIUM',
+        true,
+        false,
+        10,
+      );
       const settledChange = service.calculate(1000, 'MEDIUM', true, false, 200);
       expect(provisionalChange).toBeGreaterThan(settledChange);
     });
@@ -142,10 +148,26 @@ describe('EloService', () => {
         // change = round(60 * (1 - 0.0001)) = round(59.994) = 60
         expectedChange: 60,
       },
-    ])('$label → change = $expectedChange', ({ playerElo, questionElo, correct, timedOut, totalQuestionsAnswered, expectedChange }) => {
-      const change = service.calculateWithQuestionElo(playerElo, questionElo, correct, timedOut, totalQuestionsAnswered);
-      expect(change).toBe(expectedChange);
-    });
+    ])(
+      '$label → change = $expectedChange',
+      ({
+        playerElo,
+        questionElo,
+        correct,
+        timedOut,
+        totalQuestionsAnswered,
+        expectedChange,
+      }) => {
+        const change = service.calculateWithQuestionElo(
+          playerElo,
+          questionElo,
+          correct,
+          timedOut,
+          totalQuestionsAnswered,
+        );
+        expect(change).toBe(expectedChange);
+      },
+    );
   });
 
   describe('calculate — difficulty-to-questionElo mapping', () => {
@@ -154,15 +176,30 @@ describe('EloService', () => {
       { difficulty: 'MEDIUM' as const, questionElo: 1100 },
       { difficulty: 'HARD' as const, questionElo: 1550 },
       { difficulty: 'EXPERT' as const, questionElo: 2100 },
-    ])('calculate with $difficulty uses questionElo $questionElo', ({ difficulty, questionElo }) => {
-      const playerElo = 1200;
-      const totalQ = 100;
+    ])(
+      'calculate with $difficulty uses questionElo $questionElo',
+      ({ difficulty, questionElo }) => {
+        const playerElo = 1200;
+        const totalQ = 100;
 
-      const viaCalculate = service.calculate(playerElo, difficulty, true, false, totalQ);
-      const viaQuestionElo = service.calculateWithQuestionElo(playerElo, questionElo, true, false, totalQ);
+        const viaCalculate = service.calculate(
+          playerElo,
+          difficulty,
+          true,
+          false,
+          totalQ,
+        );
+        const viaQuestionElo = service.calculateWithQuestionElo(
+          playerElo,
+          questionElo,
+          true,
+          false,
+          totalQ,
+        );
 
-      expect(viaCalculate).toBe(viaQuestionElo);
-    });
+        expect(viaCalculate).toBe(viaQuestionElo);
+      },
+    );
   });
 
   describe('K-factor boundary values', () => {
@@ -177,15 +214,33 @@ describe('EloService', () => {
       // Use a fixed questionElo equal to playerElo so expected = 0.5
       // With correct=true: change = round(K * (1 - 0.5)) = round(K * 0.5)
       // With totalQuestionsAnswered=100 so multiplier is 1.0
-      const change = service.calculateWithQuestionElo(elo, elo, true, false, 100);
+      const change = service.calculateWithQuestionElo(
+        elo,
+        elo,
+        true,
+        false,
+        100,
+      );
       expect(change).toBe(Math.round(expectedK * 0.5));
     });
   });
 
   describe('timeout + wrong answer combo', () => {
     it('timeout penalty stacks on top of wrong answer loss', () => {
-      const wrongNoTimeout = service.calculateWithQuestionElo(1000, 1100, false, false, 100);
-      const wrongWithTimeout = service.calculateWithQuestionElo(1000, 1100, false, true, 100);
+      const wrongNoTimeout = service.calculateWithQuestionElo(
+        1000,
+        1100,
+        false,
+        false,
+        100,
+      );
+      const wrongWithTimeout = service.calculateWithQuestionElo(
+        1000,
+        1100,
+        false,
+        true,
+        100,
+      );
 
       // wrong + timeout should be exactly 5 worse than wrong alone
       expect(wrongWithTimeout).toBe(wrongNoTimeout - 5);
@@ -198,15 +253,40 @@ describe('EloService', () => {
   describe('symmetry — correct vs wrong with same params', () => {
     it.each([
       { playerElo: 1000, questionElo: 1000, totalQ: 100, label: 'equal ELOs' },
-      { playerElo: 800, questionElo: 1200, totalQ: 50, label: 'player below question' },
-      { playerElo: 1500, questionElo: 900, totalQ: 150, label: 'player above question' },
-    ])('correct gives positive, wrong gives negative ($label)', ({ playerElo, questionElo, totalQ }) => {
-      const correctChange = service.calculateWithQuestionElo(playerElo, questionElo, true, false, totalQ);
-      const wrongChange = service.calculateWithQuestionElo(playerElo, questionElo, false, false, totalQ);
+      {
+        playerElo: 800,
+        questionElo: 1200,
+        totalQ: 50,
+        label: 'player below question',
+      },
+      {
+        playerElo: 1500,
+        questionElo: 900,
+        totalQ: 150,
+        label: 'player above question',
+      },
+    ])(
+      'correct gives positive, wrong gives negative ($label)',
+      ({ playerElo, questionElo, totalQ }) => {
+        const correctChange = service.calculateWithQuestionElo(
+          playerElo,
+          questionElo,
+          true,
+          false,
+          totalQ,
+        );
+        const wrongChange = service.calculateWithQuestionElo(
+          playerElo,
+          questionElo,
+          false,
+          false,
+          totalQ,
+        );
 
-      expect(correctChange).toBeGreaterThan(0);
-      expect(wrongChange).toBeLessThan(0);
-    });
+        expect(correctChange).toBeGreaterThan(0);
+        expect(wrongChange).toBeLessThan(0);
+      },
+    );
   });
 
   describe('getKQuestion — question-side K decay (A3)', () => {
@@ -278,5 +358,4 @@ describe('EloService', () => {
       expect(service.applyChange(10_000, 1)).toBe(10_001);
     });
   });
-
 });
