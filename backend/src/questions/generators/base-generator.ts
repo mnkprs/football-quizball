@@ -45,6 +45,15 @@ export abstract class BaseGenerator {
   }
 
   /**
+   * Centralized fame_score definition. fame_score now means PRESENT-DAY RECALL
+   * (how likely a typical current casual fan is to recall this), NOT all-time
+   * historical importance — so older subjects naturally score lower.
+   */
+  protected getFameScoreInstruction(subject = 'event'): string {
+    return `fame_score is 1-10 = how likely a TYPICAL PRESENT-DAY CASUAL FAN is to recall this ${subject} TODAY (score present-day recall, NOT all-time historical importance): 10 = almost everyone recalls it instantly now, 5 = a regular fan might, 1 = only dedicated enthusiasts. An older ${subject} is recalled by FEWER people today even if it was historically huge — lower the score accordingly.`;
+  }
+
+  /**
    * Returns the source_url schema line. LLM provides a URL to verify the answer.
    */
   protected getSourceUrlInstruction(): string {

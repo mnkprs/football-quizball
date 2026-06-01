@@ -58,7 +58,7 @@ Return ONLY valid JSON:
   "question_text": "Full question sentence shown to the player",
   "explanation": "Brief explanation of the correct answer"
 }
-fame_score is 1-10: 10 = universally iconic stat, 1 = obscure niche stat.
+${this.getFameScoreInstruction('stat')}
 specificity_score is 1-5: 1 = widely known career total, 3 = season-specific stat, 5 = very obscure sub-statistic.
 combinational_thinking_score 1-10: 1 = single stat recall, 5 = combines player+season+competition+stat type, 10 = multi-dimensional reasoning.`;
 

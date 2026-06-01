@@ -59,7 +59,7 @@ Return ONLY valid JSON. home_score and away_score must be the EXACT numbers you 
   "question_text": "Full question sentence shown to the player",
   "explanation": "Brief explanation of the correct answer"
 }
-fame_score is 1-10: 10 = universally iconic, 8-9 = well-known match most fans recall. Prefer 8-10 for relevant questions.
+${this.getFameScoreInstruction('match')} Prefer 8-10 for relevant questions.
 specificity_score is 1-5: Prefer 1-2 (famous finals, widely recallable matches). Avoid 4-5 (obscure).
 combinational_thinking_score 1-10: 1 = single match recall, 5 = combines teams+competition+context, 10 = multi-dimensional reasoning.
 CRITICAL: Do NOT mention the final score anywhere in question_text. Describe the match context (teams, competition, significance) without revealing the score. Example: "What was the final score when Liverpool hosted Barcelona in the 2019 Champions League semi-final second leg?" NOT "where Liverpool completed the comeback".

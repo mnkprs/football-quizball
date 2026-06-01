@@ -2,7 +2,7 @@ import type { QuestionCategory, Difficulty } from '../../common/interfaces/quest
 
 /**
  * Score ranges for LLM prompts. Adjust these to tune difficulty without editing prompt text.
- * fame_score: 10 = easiest, 1 = hardest
+ * fame_score: present-day recall (10 = easiest/most recalled today, 1 = hardest/least recalled; older events score lower)
  * specificity_score: 1 = easiest, 5+ = hardest
  * combinational_thinking_score: 1 = easiest, 10 = hardest
  */

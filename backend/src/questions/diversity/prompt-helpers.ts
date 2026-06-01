@@ -176,7 +176,7 @@ function buildDifficultyCriteria(): string {
   const hComb = h.combinational_thinking_score ?? [5, 10];
   return `
 DIFFICULTY CRITERIA (your scores drive raw difficulty; use them to hit target bands):
-- fame_score: 10 = easiest, 1 = hardest. Use ${e.fame_score[0]}-${e.fame_score[1]} for EASY, ${m.fame_score[0]}-${m.fame_score[1]} for MEDIUM, ${h.fame_score[0]}-${h.fame_score[1]} for HARD. Avoid fame 9-10 (too trivial).
+- fame_score (present-day recall: 10 = almost everyone recalls it today, 1 = only enthusiasts; older = lower): use ${e.fame_score[0]}-${e.fame_score[1]} for EASY, ${m.fame_score[0]}-${m.fame_score[1]} for MEDIUM, ${h.fame_score[0]}-${h.fame_score[1]} for HARD. Avoid fame 9-10 (too trivial).
 - specificity_score: 1 = easiest, 5+ = hardest. Use ${e.specificity_score[0]}-${e.specificity_score[1]} for EASY, ${m.specificity_score[0]}-${m.specificity_score[1]} for MEDIUM, ${h.specificity_score[0]}-${h.specificity_score[1]} for HARD.
 - combinational_thinking_score: 1 = easiest, 10 = hardest. Use ${eComb[0]}-${eComb[1]} for EASY, ${mComb[0]}-${mComb[1]} for MEDIUM, ${hComb[0]}+ for HARD.
 - event_year: Recent (last 5 years) = easier. Older = harder.

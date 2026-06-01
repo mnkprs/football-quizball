@@ -3,13 +3,16 @@ import type { QuestionCategory } from '../../common/interfaces/question.interfac
 // ─── Category-specific weight overrides ─────────────────────────────────────
 
 /** Date weight overrides per category (falls back to WEIGHT_DATE). */
-export const CATEGORY_DATE_WEIGHTS: Partial<Record<QuestionCategory, number>> = {
-  HISTORY: 0.30,
-};
+export const CATEGORY_DATE_WEIGHTS: Partial<Record<QuestionCategory, number>> =
+  {
+    HISTORY: 0.3,
+  };
 
 /** Familiarity weight overrides per category (falls back to WEIGHT_FAMILIARITY). */
-export const CATEGORY_FAMILIARITY_WEIGHTS: Partial<Record<QuestionCategory, number>> = {
-  HISTORY: 0.10,
+export const CATEGORY_FAMILIARITY_WEIGHTS: Partial<
+  Record<QuestionCategory, number>
+> = {
+  HISTORY: 0.1,
 };
 
 /**
@@ -44,7 +47,7 @@ export const WEIGHT_DATE = 0.15;
 export const WEIGHT_FAMILIARITY = 0.35;
 
 /** Weight for fame_score from LLM (10 = iconic = easier). */
-export const WEIGHT_FAME = 0.30;
+export const WEIGHT_FAME = 0.3;
 
 /** Max contribution from specificity_score (1–10 scale). */
 export const SPECIFICITY_MODIFIER_MAX = 0.12;
@@ -53,7 +56,7 @@ export const SPECIFICITY_MODIFIER_MAX = 0.12;
 export const SPECIFICITY_SCALE_DENOMINATOR = 9;
 
 /** Max contribution from combinational_thinking_score (1–10 scale). Higher = more dimensions/reasoning required. */
-export const COMBINATIONAL_MODIFIER_MAX = 0.10;
+export const COMBINATIONAL_MODIFIER_MAX = 0.1;
 
 /** Offset added to all raw scores to push distribution toward MEDIUM/HARD. */
 export const RAW_SCORE_OFFSET = 0.06;
@@ -91,14 +94,17 @@ export const DATE_SCORE_SLOPE_BASE = 0.3;
 /** Slope: score increases by this per year from age 5 to 15. */
 export const DATE_SCORE_SLOPE_PER_YEAR = 0.025;
 
-/** Capped score for ages 15–30 (recent history). */
-export const DATE_SCORE_RECENT_HISTORY_CAP = 0.58;
+/** Date score at age 15 (continuous with the 5–15 slope). */
+export const DATE_SCORE_MID_HISTORY_BASE = 0.55;
+
+/** 15→30y: 0.55→0.76, replaces the old flat plateau (the bug). */
+export const DATE_SCORE_MID_HISTORY_SLOPE = 0.014;
 
 /** Age at which "old history" exponential growth begins. */
 export const DATE_AGE_DECAY_START_YEARS = 30;
 
 /** Base score at age 30 (start of old-event exponential curve). */
-export const DATE_SCORE_OLD_BASE = 0.58;
+export const DATE_SCORE_OLD_BASE = 0.76;
 
 /** Scale divisor for old-event exponential: (age-30)/scale in the exponent. */
 export const DATE_SCORE_OLD_EXP_SCALE = 50;
@@ -107,10 +113,27 @@ export const DATE_SCORE_OLD_EXP_SCALE = 50;
 export const DATE_SCORE_OLD_EXP_POWER = 1.5;
 
 /** Max additional contribution from exponential curve (caps total at DATE_SCORE_CEILING). */
-export const DATE_SCORE_OLD_MAX_ADD = 0.37;
+export const DATE_SCORE_OLD_MAX_ADD = 0.19;
 
 /** Hard ceiling for date score (very old events max out here). */
 export const DATE_SCORE_CEILING = 0.95;
+
+// ─── Fame attenuation (age decay) ───────────────────────────────────────────
+// Old famous events lose part of the famous-discount as memory fades, so an
+// iconic-but-old event no longer cancels its age forever. Applied
+// multiplicatively to fame_score in normalizeFame.
+
+/** Fame discount lost per year beyond the grace window. */
+export const FAME_DECAY_PER_YEAR = 0.013;
+
+/** Events within this age keep full fame. */
+export const FAME_DECAY_GRACE_YEARS = 5;
+
+/** Floor so iconic-old events stay HARD, not EXPERT. */
+export const FAME_MIN_DECAY = 0.55;
+
+/** Neutral fameNorm when fame_score is null (IC3: no tier reuse). */
+export const FAME_NULL_FALLBACK = 0.5;
 
 // ─── Specificity overrides per category ────────────────────────────────────
 // LLM provides specificity_score 1–10. Some categories override or clamp.
@@ -174,11 +197,12 @@ export const REJECTED_RESULT_RAW = 1;
 
 // ─── Category-specific specificity (for normalizeSpecificity) ────────────────
 
-export const SPECIFICITY_OVERRIDES: Partial<Record<QuestionCategory, number>> = {
-  TOP_5: SPECIFICITY_OVERRIDE_TOP_5,
-  PLAYER_ID: SPECIFICITY_OVERRIDE_PLAYER_HOL,
-  HIGHER_OR_LOWER: SPECIFICITY_OVERRIDE_PLAYER_HOL,
-};
+export const SPECIFICITY_OVERRIDES: Partial<Record<QuestionCategory, number>> =
+  {
+    TOP_5: SPECIFICITY_OVERRIDE_TOP_5,
+    PLAYER_ID: SPECIFICITY_OVERRIDE_PLAYER_HOL,
+    HIGHER_OR_LOWER: SPECIFICITY_OVERRIDE_PLAYER_HOL,
+  };
 
 export const SPECIFICITY_FLOORS: Partial<Record<QuestionCategory, number>> = {
   GUESS_SCORE: SPECIFICITY_FLOOR_GUESS_SCORE,
