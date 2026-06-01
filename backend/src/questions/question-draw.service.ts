@@ -290,7 +290,7 @@ export class QuestionDrawService {
       return [];
     }
 
-    const rows = (data ?? []) as DrawQuestionsRow[];
+    const rows = (data ?? []) as Array<DrawQuestionsRow & { question_elo?: number | null }>;
 
     return rows.map((row) => {
       // Phase 2A + 2D: same pattern as drawBoard loader.
@@ -312,6 +312,7 @@ export class QuestionDrawService {
         category: row.category as QuestionCategory,
         difficulty: row.difficulty as Difficulty,
         points: resolveQuestionPoints(row.category as QuestionCategory, row.difficulty as Difficulty),
+        question_elo: row.question_elo,
         image_url: row.image_url,
         source_url: row.source_url,
         source_question_text: q.question_text,

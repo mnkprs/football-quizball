@@ -13,24 +13,28 @@ export const YEAR_RANGES = [
 ] as const;
 
 /**
- * Difficulty-tiered year ranges. Solo ranked at low ELO was surfacing too many
- * pre-1990s cup-final questions because YEAR_RANGES was picked uniformly
- * regardless of target difficulty. EASY and MEDIUM now exclude deep history;
- * HARD/EXPERT keep the full range so niche eras still appear at higher ELO.
+ * Difficulty-tiered year ranges for generation, kept aligned with the scorer's
+ * age model (difficulty-scorer.service.ts). The post-IC1 steeper date curve +
+ * fame-attenuation push older events up the ladder, so the EASY/MEDIUM sampling
+ * windows are LATER than the raw modern-era floors:
+ *  - EASY draws from ~2010+ (a fame-9 HISTORY event older than ~2018 already
+ *    re-bands to MEDIUM, so sampling pre-2010 for EASY mostly wastes generation).
+ *  - MEDIUM draws from ~2000+ (the 1990s now scores HARD for HISTORY).
+ *  - HARD/EXPERT keep the full range so niche/deep-history eras still appear at
+ *    higher ELO.
+ * Final windows should be confirmed against a migrate-pool-difficulty dry-run.
  */
 export const YEAR_RANGES_EASY = [
+  '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
+  '2020', '2021', '2022', '2023', '2024', '2025',
+  '2010s', '2020s',
+] as const;
+
+export const YEAR_RANGES_MEDIUM = [
   '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009',
   '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
   '2020', '2021', '2022', '2023', '2024', '2025',
   '2000s', '2010s', '2020s',
-] as const;
-
-export const YEAR_RANGES_MEDIUM = [
-  '1990', '1991', '1992', '1993', '1994', '1995', '1996', '1997', '1998', '1999',
-  '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008', '2009',
-  '2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019',
-  '2020', '2021', '2022', '2023', '2024', '2025',
-  '1990s', '2000s', '2010s', '2020s',
 ] as const;
 
 export const YEAR_RANGES_BY_DIFFICULTY: Record<'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT', readonly string[]> = {

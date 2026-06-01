@@ -54,7 +54,7 @@ Return ONLY a valid JSON object with these exact fields:
   "specificity_score": 1,
   "combinational_thinking_score": 2
 }
-fame_score is 1-10: 10 = tabloid front page that everyone knows, 1 = very obscure gossip.
+${this.getFameScoreInstruction('story')}
 specificity_score is 1-5: 1 = widely known celebrity story, 3 = specific incident detail, 5 = very niche off-pitch fact.
 combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (person+event+context), 10 = multi-dimensional reasoning.`;
 

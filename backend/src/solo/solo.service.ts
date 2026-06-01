@@ -4,7 +4,9 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SessionStoreService } from '../session/session-store.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
@@ -16,6 +18,7 @@ import {
   SoloAnswerResult,
   TIME_LIMITS,
   MIN_THINK_MS,
+  DIFFICULTY_ELO,
 } from './solo.types';
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { AchievementsService } from '../achievements/achievements.service';
@@ -50,6 +53,7 @@ export class SoloService {
     private readonly notificationsService: NotificationsService,
     private readonly xpService: XpService,
     private readonly anomalyFlagService: AnomalyFlagService,
+    @Optional() private readonly configService?: ConfigService,
   ) {}
 
   private sessionKey(id: string) {
@@ -371,9 +375,11 @@ export class SoloService {
     const eloBefore = session.currentElo;
     const totalQuestionsAnswered =
       session.profileQuestionsAnswered + session.questionsAnswered;
-    const eloChange = this.eloService.calculate(
+    const effectiveQuestionElo =
+      question.question_elo ?? DIFFICULTY_ELO[question.difficulty];
+    const eloChange = this.eloService.calculateWithQuestionElo(
       eloBefore,
-      question.difficulty,
+      effectiveQuestionElo,
       correct,
       timedOut,
       totalQuestionsAnswered,
@@ -424,6 +430,21 @@ export class SoloService {
         Math.round(elapsed * 1000),
       )
       .catch(() => {});
+
+    // Fire-and-forget question-side ELO write-back (flag-gated, default off).
+    // Uses eloBefore — the answerer's ELO before this answer. Pool questions
+    // only (synthetic 'solo-' ids resolve to null questionPoolId).
+    const eloLoopEnabled =
+      (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
+        process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
+    if (eloLoopEnabled && questionPoolId) {
+      void this.supabaseService.updateQuestionElo(
+        questionPoolId,
+        eloBefore,
+        correct,
+        timedOut,
+      );
+    }
 
     // Fire-and-forget anomaly check — only runs for HARD/EXPERT answers (the
     // flagger short-circuits below that). Gameplay is never blocked even if

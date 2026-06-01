@@ -60,6 +60,7 @@ export class SoloQuestionGenerator {
         difficulty_factor: 0.5,
         category: fromPool.category,
         points: fromPool.points,
+        question_elo: fromPool.question_elo,
       };
     }
 

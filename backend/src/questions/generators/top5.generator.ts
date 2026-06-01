@@ -68,7 +68,7 @@ Return ONLY valid JSON:
 The top5 array must have exactly 5 entries ordered from 1st to 5th place.
 combinational_thinking_score 1-10: 1 = iconic all-time list everyone knows, 5 = combines league+season+stat type, 10 = obscure multi-criteria ranking requiring reasoning across many facts.
 All data must be factually accurate. Do not mention any of the 5 answer names anywhere in question_text.
-fame_score is 1-10: 10 = universally iconic ranking everyone knows, 1 = very obscure niche stat.
+${this.getFameScoreInstruction('ranking')}
 specificity_score is 1-5: 1 = all-time list everyone can name, 3 = specific season/competition ranking, 5 = very obscure sub-statistic ranking.`;
 
     const { promptPart, constraints } = getExplicitConstraintsWithMeta('TOP_5', options?.slotIndex, options?.minorityScale, options?.targetDifficulty);

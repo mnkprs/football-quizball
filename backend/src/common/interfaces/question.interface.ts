@@ -34,6 +34,7 @@ export interface GeneratedQuestion {
   allowedDifficulties?: Difficulty[];
   points: number;
   raw_score?: number;
+  question_elo?: number | null;
   question_text: string;
   correct_answer: string;
   wrong_choices?: string[];

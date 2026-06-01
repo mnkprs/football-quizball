@@ -20,6 +20,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SoloService } from './solo.service';
 import { SessionStoreService } from '../session/session-store.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -93,6 +94,7 @@ function makeSupabaseService(profile: object | null = makeProfile()) {
     recordSeenQuestion: jest.fn().mockResolvedValue(undefined),
     commitSoloAnswer: jest.fn().mockResolvedValue(undefined),
     recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
+    updateQuestionElo: jest.fn().mockResolvedValue(undefined),
     incrementGamesPlayed: jest.fn().mockResolvedValue(undefined),
     incrementTotalQuestions: jest.fn().mockResolvedValue(30),
     getCorrectStreak: jest.fn().mockResolvedValue(3),
@@ -125,6 +127,9 @@ function makeEloService() {
   return {
     getDifficultyForElo: jest.fn().mockReturnValue('MEDIUM'),
     calculate: jest.fn().mockReturnValue(16),
+    // submitAnswer scores via calculateWithQuestionElo (question-elo aware path);
+    // mirror calculate's constant so the existing characterization tests hold.
+    calculateWithQuestionElo: jest.fn().mockReturnValue(16),
     applyChange: jest
       .fn()
       .mockImplementation((elo: number, delta: number) => elo + delta),
@@ -169,6 +174,7 @@ async function buildModule(
     xp?: object;
     anomaly?: object;
     questionPool?: object;
+    config?: object;
   } = {},
 ): Promise<TestingModule> {
   return Test.createTestingModule({
@@ -176,6 +182,12 @@ async function buildModule(
       SoloService,
       { provide: SessionStoreService, useValue: sessionStore },
       { provide: SupabaseService, useValue: supabase },
+      // ConfigService is @Optional() in SoloService. Only provided when a test
+      // needs to drive the ENABLE_QUESTION_ELO_LOOP flag deterministically;
+      // otherwise SoloService falls back to process.env (unset → flag off).
+      ...(overrides.config
+        ? [{ provide: ConfigService, useValue: overrides.config }]
+        : []),
       {
         provide: QuestionPoolService,
         useValue: overrides.questionPool ?? {
@@ -451,6 +463,111 @@ describe('SoloService — submitAnswer', () => {
     );
     expect(rDup.already_answered).toBe(true);
     expect(rDup.elo_change).toBe(0);
+  });
+});
+
+// ─── question-elo loop (A3, flag-gated) ─────────────────────────────────────────
+
+describe('SoloService — question-elo write-back (ENABLE_QUESTION_ELO_LOOP)', () => {
+  // A valid, scored answer: 5s elapsed clears the MEDIUM min-think floor and is
+  // within the time limit, so submitAnswer reaches the flag-gated write.
+  function makeAnswerableSession() {
+    return makeSession({
+      currentQuestion: makeQuestion(),
+      servedAt: new Date(Date.now() - 5000),
+    });
+  }
+
+  it('does NOT call updateQuestionElo when the flag is unset (no ConfigService, env unset)', async () => {
+    const prev = process.env.ENABLE_QUESTION_ELO_LOOP;
+    delete process.env.ENABLE_QUESTION_ELO_LOOP;
+    try {
+      const store = makeSessionStore(makeAnswerableSession());
+      const supabase = makeSupabaseService();
+      const module = await buildModule(store, supabase); // no config override → flag off
+      const service = module.get<SoloService>(SoloService);
+
+      await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+      expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.ENABLE_QUESTION_ELO_LOOP;
+      else process.env.ENABLE_QUESTION_ELO_LOOP = prev;
+    }
+  });
+
+  it("does NOT call updateQuestionElo when ConfigService returns 'false'", async () => {
+    const store = makeSessionStore(makeAnswerableSession());
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('false') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it("calls updateQuestionElo exactly once with eloBefore when ConfigService returns 'true' and the question is a pool UUID", async () => {
+    const store = makeSessionStore(makeAnswerableSession());
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('true') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+    // (questionPoolId, eloBefore, correct, timedOut). eloBefore = session.currentElo = 1000;
+    // the validator mock grades this answer correct, and it did not time out.
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'pool-q-uuid-1',
+      1000,
+      true,
+      false,
+    );
+  });
+
+  it("does NOT call updateQuestionElo for a synthetic 'solo-' question id even when the flag is on (no FK row to update)", async () => {
+    const syntheticQuestion = { ...makeQuestion(), id: 'solo-llm-fallback-1' };
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: syntheticQuestion,
+        servedAt: new Date(Date.now() - 5000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('true') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('read-swap is a no-op when served question_elo is null — eloChange matches the pre-A3 difficulty-seeded computation', async () => {
+    // Regression guard: with question_elo null, effectiveQuestionElo falls back
+    // to DIFFICULTY_ELO[difficulty], so the scored delta must equal exactly what
+    // the legacy `calculate(player, difficulty, ...)` path produced. Uses the
+    // REAL EloService (the constant-returning mock can't prove parity).
+    const realElo = new EloService();
+    const question = { ...makeQuestion(), question_elo: null };
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: question,
+        servedAt: new Date(Date.now() - 5000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { elo: realElo });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    // totalQuestionsAnswered = profileQuestionsAnswered (20) + questionsAnswered (0)
+    const expected = realElo.calculate(1000, 'MEDIUM', true, false, 20);
+    expect(result.elo_change).toBe(expected);
   });
 });
 

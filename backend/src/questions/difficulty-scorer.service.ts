@@ -34,13 +34,18 @@ import {
   DATE_AGE_SLOPE_END_YEARS,
   DATE_SCORE_SLOPE_BASE,
   DATE_SCORE_SLOPE_PER_YEAR,
-  DATE_SCORE_RECENT_HISTORY_CAP,
+  DATE_SCORE_MID_HISTORY_BASE,
+  DATE_SCORE_MID_HISTORY_SLOPE,
   DATE_AGE_DECAY_START_YEARS,
   DATE_SCORE_OLD_BASE,
   DATE_SCORE_OLD_EXP_SCALE,
   DATE_SCORE_OLD_EXP_POWER,
   DATE_SCORE_OLD_MAX_ADD,
   DATE_SCORE_CEILING,
+  FAME_DECAY_PER_YEAR,
+  FAME_DECAY_GRACE_YEARS,
+  FAME_MIN_DECAY,
+  FAME_NULL_FALLBACK,
   CATEGORY_DATE_WEIGHTS,
   CATEGORY_FAMILIARITY_WEIGHTS,
   SPECIFICITY_OVERRIDES,
@@ -74,7 +79,8 @@ function computeRecentHistoricalScore(age: number): number {
   if (age <= DATE_AGE_SLOPE_END_YEARS) {
     return DATE_SCORE_SLOPE_BASE + (age - DATE_AGE_RECENT_YEARS) * DATE_SCORE_SLOPE_PER_YEAR;
   }
-  return DATE_SCORE_RECENT_HISTORY_CAP;
+  // 15–30y: continue rising instead of a flat plateau (IC1)
+  return DATE_SCORE_MID_HISTORY_BASE + (age - DATE_AGE_SLOPE_END_YEARS) * DATE_SCORE_MID_HISTORY_SLOPE;
 }
 
 function normalizeSpecificity(category: QuestionCategory, specificityScore: number): number {
@@ -86,9 +92,15 @@ function normalizeSpecificity(category: QuestionCategory, specificityScore: numb
   return Math.max(1, Math.min(10, score));
 }
 
-function normalizeFame(fameScore: number | null, tier: number): number {
-  if (fameScore !== null) return (10 - fameScore) / FAME_SCALE_DENOMINATOR;
-  return (tier - 1) / TIER_SCALE_DENOMINATOR;
+function fameDecay(age: number): number {
+  const d = 1 - FAME_DECAY_PER_YEAR * Math.max(0, age - FAME_DECAY_GRACE_YEARS);
+  return Math.min(1, Math.max(FAME_MIN_DECAY, d));
+}
+
+function normalizeFame(fameScore: number | null, age: number): number {
+  if (fameScore === null) return FAME_NULL_FALLBACK; // IC3: neutral, not (tier-1)/4
+  const effectiveFame = fameScore * fameDecay(age);
+  return (10 - effectiveFame) / FAME_SCALE_DENOMINATOR;
 }
 
 function resolveFixedDifficulty(category: QuestionCategory): Difficulty | null {
@@ -169,8 +181,10 @@ function computeRawScore(
   answerTypeModifier: number,
 ): number {
   const dateScore = computeDateScore(factors.event_year);
+  const year = Number.isFinite(factors.event_year) ? (factors.event_year as number) : CURRENT_YEAR;
+  const age = Math.max(0, CURRENT_YEAR - year);
   const familiarityScore = (tier - 1) / TIER_SCALE_DENOMINATOR;
-  const fameScoreNormalized = normalizeFame(factors.fame_score, tier);
+  const fameScoreNormalized = normalizeFame(factors.fame_score, age);
   const specificityModifier =
     ((specificityScore ?? SPECIFICITY_DEFAULT) - 1) / SPECIFICITY_SCALE_DENOMINATOR *
     SPECIFICITY_MODIFIER_MAX;

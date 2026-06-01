@@ -142,6 +142,7 @@ describe('submitAnswer', () => {
         }),
       getSeenQuestionIds: jest.fn().mockResolvedValue([]),
       recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
+      updateQuestionElo: jest.fn().mockResolvedValue(undefined),
       incrementQuestionStats: jest.fn().mockResolvedValue(undefined),
       consumeDuelTrial: jest.fn().mockResolvedValue(0),
       updateElo: jest.fn().mockResolvedValue(undefined),
@@ -410,6 +411,41 @@ describe('submitAnswer', () => {
 
     expect(answerValidator.validateAsync).toHaveBeenCalled();
     expect(logoQuiz.fuzzyMatch).not.toHaveBeenCalled();
+  });
+
+  it('does NOT write question-side ELO on a correct claim when ENABLE_QUESTION_ELO_LOOP is off (default)', async () => {
+    // No ConfigService is provided in this module, so the flag resolves from
+    // process.env — explicitly forced off here. With the flag off, the
+    // submitAnswer IIFE never reaches updateQuestionElo even on the winning
+    // CAS-claim path. Guards/restores env so a leak can't flip sibling specs.
+    const prev = process.env.ENABLE_QUESTION_ELO_LOOP;
+    delete process.env.ENABLE_QUESTION_ELO_LOOP;
+    try {
+      const row = makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        scores: { host: 0, guest: 0 },
+        current_question_index: 0,
+      });
+      (service as any).fetchGame = jest.fn().mockResolvedValue(row);
+      answerValidator.validateAsync.mockResolvedValue(true);
+      supabase.client.from = jest
+        .fn()
+        .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      // Let any (non-existent) fire-and-forget microtask settle before asserting.
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(result.correct).toBe(true);
+      expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.ENABLE_QUESTION_ELO_LOOP;
+      else process.env.ENABLE_QUESTION_ELO_LOOP = prev;
+    }
   });
 
   it('logo gameType uses logoQuizService.fuzzyMatch, not answerValidator.validateAsync', async () => {

@@ -58,7 +58,7 @@ export class GeographyGenerator extends BaseGenerator {
         "combinational_thinking_score": 2
       }
       answer_type: What the question asks for (e.g. country, city, stadium, player nationality). Use lowercase, 1-3 words.
-      fame_score is 1-10: 10 = universally known geography fact, 1 = very obscure.
+      ${this.getFameScoreInstruction('fact')}
       specificity_score is 1-5: 1 = general knowledge (country/continent), 3 = moderate (city/stadium), 5 = very specific (confederation zone, exact capacity).
       combinational_thinking_score 1-10: 1 = single fact recall, 5 = combines 2-3 dimensions (country+competition+context), 10 = multi-dimensional reasoning.`;
 

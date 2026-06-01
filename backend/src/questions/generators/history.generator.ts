@@ -56,7 +56,7 @@ Return ONLY a valid JSON object with these exact fields:
   "specificity_score": 2,
   "combinational_thinking_score": 2
 }
-fame_score is 1-10: 10 = universally iconic like Zidane headbutt, 1 = hyper-niche fact.
+${this.getFameScoreInstruction('moment')}
 combinational_thinking_score 1-10: 1 = single fact recall ("Who won X?"), 5 = combines 2-3 dimensions (league+season+event), 10 = multi-dimensional reasoning across many facts.
 answer_type: Short description of what the question asks for (e.g. country, team, player name, year, score, shirt number, number of assists, stadium). Use lowercase, 1-3 words.
 specificity_score is 1-5: 1 = general knowledge ("Who won the 2022 World Cup?"), 3 = moderate (specific match/season detail), 5 = very specific (exact shirt number or obscure stat).`;
