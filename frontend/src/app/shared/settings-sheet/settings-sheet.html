@@ -166,6 +166,19 @@
           @if (adActionResult()) {
             <div class="ss-debug__result" role="status">{{ adActionResult() }}</div>
           }
+
+          <!-- Sentry self-test — confirms error reporting works from this
+               build/device. Reports init state + whether the event flushed. -->
+          <h3 class="ss-debug__title">Sentry</h3>
+          <div class="ss-debug__actions">
+            <button type="button" class="ss-debug__btn"
+                    [disabled]="sentryBusy()" (click)="runSentryTest()">
+              Send test error to Sentry
+            </button>
+          </div>
+          @if (sentryStatus()) {
+            <div class="ss-debug__result" role="status">{{ sentryStatus() }}</div>
+          }
         </section>
       }
     </div>
