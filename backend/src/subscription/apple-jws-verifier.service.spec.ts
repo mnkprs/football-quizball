@@ -24,6 +24,7 @@
  */
 
 import { ConfigService } from '@nestjs/config';
+import { Environment } from '@apple/app-store-server-library';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
 
 // Capture constructor args so tests can assert on what we passed in.
@@ -127,6 +128,29 @@ describe('AppleJwsVerifierService — construction & lazy init', () => {
 
     expect(mockVerifierCtor).toHaveBeenCalledTimes(1);
     expect(mockVerifyAndDecodeTransaction).toHaveBeenCalledTimes(3);
+  });
+
+  it('builds a separate SANDBOX verifier on demand even when configured for PRODUCTION', async () => {
+    const service = buildService({
+      NODE_ENV: 'production',
+      APPLE_BUNDLE_ID: 'com.stepovr.app',
+      APPLE_APP_ID: '123456789',
+    });
+    mockVerifyAndDecodeTransaction.mockResolvedValue({
+      transactionId: 't1',
+      environment: 'Sandbox',
+    });
+
+    // Explicit sandbox env → sandbox verifier (tolerates a missing appAppleId).
+    await service.verifyTransaction('a.b.c', Environment.SANDBOX);
+    // Default (production) env → production verifier.
+    await service.verifyTransaction('d.e.f');
+
+    // One verifier built per environment, cached thereafter.
+    expect(mockVerifierCtor).toHaveBeenCalledTimes(2);
+    const envs = mockVerifierCtor.mock.calls.map((c) => c[2]);
+    expect(envs).toContain(Environment.SANDBOX);
+    expect(envs).toContain(Environment.PRODUCTION);
   });
 });
 

@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createPrivateKey } from 'crypto';
 import * as jose from 'jose';
 import { google } from 'googleapis';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
+import { normalizePrivateKeyPem } from './pem.util';
 import {
   AppStoreServerAPIClient,
   Environment as AppleEnvironment,
@@ -59,7 +61,10 @@ export class IapValidationService {
   private readonly appleBundleId: string;
   private readonly googleServiceAccountKey: string;
   private readonly isProduction: boolean;
-  private appleApiClient: AppStoreServerAPIClient | null = null;
+  private readonly appleApiClients = new Map<
+    AppleEnvironment,
+    AppStoreServerAPIClient
+  >();
 
   constructor(
     private readonly configService: ConfigService,
@@ -68,39 +73,79 @@ export class IapValidationService {
     this.appleKeyId = this.configService.get<string>('APPLE_IAP_KEY_ID') ?? '';
     this.appleIssuerId =
       this.configService.get<string>('APPLE_IAP_ISSUER_ID') ?? '';
-    this.applePrivateKey =
-      this.configService.get<string>('APPLE_IAP_PRIVATE_KEY') ?? '';
+    this.applePrivateKey = normalizePrivateKeyPem(
+      this.configService.get<string>('APPLE_IAP_PRIVATE_KEY') ?? '',
+    );
     this.appleBundleId =
       this.configService.get<string>('APPLE_BUNDLE_ID') ?? 'com.stepovr.app';
     this.googleServiceAccountKey =
       this.configService.get<string>('GOOGLE_SERVICE_ACCOUNT_KEY') ?? '';
     this.isProduction =
       this.configService.get<string>('NODE_ENV') === 'production';
+
+    // Fail loud at boot — not silently at the user's first purchase — if the
+    // signing key can't be loaded (the #1 cause of "payment failed").
+    this.assertApplePrivateKeyLoadable();
   }
 
   /**
-   * Lazy App Store Server API client. Local dev hits SANDBOX; prod hits PRODUCTION.
-   * The cordova-plugin-purchase v13 plugin on iOS does not surface the StoreKit 2
-   * JWS in any field we can read, so we fetch it server-side by transactionId.
+   * App Store Server API client for a specific environment, lazily built and
+   * cached per environment. A production deployment needs BOTH: PRODUCTION for
+   * real App Store purchases and SANDBOX for TestFlight / App Review / sandbox
+   * testers (see validateAppleTransactionId's prod→sandbox fallback).
+   *
+   * The cordova-plugin-purchase v13 plugin on iOS does not surface the StoreKit
+   * 2 JWS in any field we can read, so we fetch it server-side by transactionId.
    */
-  private getAppleApiClient(): AppStoreServerAPIClient {
-    if (this.appleApiClient) return this.appleApiClient;
+  private getAppleApiClient(env: AppleEnvironment): AppStoreServerAPIClient {
+    const cached = this.appleApiClients.get(env);
+    if (cached) return cached;
     if (!this.applePrivateKey || !this.appleKeyId || !this.appleIssuerId) {
       throw new Error(
         'Apple IAP credentials missing — set APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID, APPLE_IAP_PRIVATE_KEY',
       );
     }
-    const env = this.isProduction
-      ? AppleEnvironment.PRODUCTION
-      : AppleEnvironment.SANDBOX;
-    this.appleApiClient = new AppStoreServerAPIClient(
+    const client = new AppStoreServerAPIClient(
       this.applePrivateKey,
       this.appleKeyId,
       this.appleIssuerId,
       this.appleBundleId,
       env,
     );
-    return this.appleApiClient;
+    this.appleApiClients.set(env, client);
+    return client;
+  }
+
+  private appleEnvName(env: AppleEnvironment): string {
+    return env === AppleEnvironment.PRODUCTION ? 'production' : 'sandbox';
+  }
+
+  /**
+   * Boot-time self-check: confirm the (normalized) Apple signing key actually
+   * loads as a private key. We do NOT throw — a bad key must not crash the whole
+   * backend (every getProfile read shares this process). Instead we log loudly
+   * so a deploy's logs immediately reveal a misconfigured key, rather than the
+   * failure only surfacing later as a user's "payment failed".
+   */
+  private assertApplePrivateKeyLoadable(): void {
+    if (!this.applePrivateKey) {
+      this.logger.warn(
+        'APPLE_IAP_PRIVATE_KEY is not set — Apple purchase validation is disabled until it is configured.',
+      );
+      return;
+    }
+    try {
+      createPrivateKey(this.applePrivateKey);
+      this.logger.log('Apple IAP signing key loaded OK.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(
+        `APPLE_IAP_PRIVATE_KEY failed to load as a private key (${msg}). ` +
+          'Apple purchase validation WILL fail until fixed — re-set the .p8 ' +
+          'contents in the APPLE_IAP_PRIVATE_KEY env var (multi-line PEM, or a ' +
+          'single line with literal \\n escapes).',
+      );
+    }
   }
 
   /**
@@ -108,45 +153,91 @@ export class IapValidationService {
    * the App Store Server API, then runs it through the same JWS verification
    * path used for client-supplied receipts.
    *
-   * In sandbox, Apple sometimes returns 404 for transactions that were just
-   * made; the client should retry briefly. We surface that as an invalid
-   * result rather than throwing so the existing error path applies.
+   * A StoreKit transaction lives in exactly ONE environment, and TestFlight,
+   * Xcode, and App Review purchases are all Sandbox even when this backend runs
+   * with NODE_ENV=production. So a production deployment queries PRODUCTION
+   * first and falls back to SANDBOX when the transaction isn't there — Apple's
+   * documented "query production, then sandbox" pattern. The environment that
+   * actually returned the transaction is threaded into validateAppleReceipt so
+   * the JWS is verified against (and required to match) that same environment.
+   *
+   * In sandbox, Apple sometimes returns 404 for a transaction that was just
+   * made; the client should retry briefly. We surface that as an invalid result
+   * rather than throwing so the existing error path applies.
    */
   async validateAppleTransactionId(
     transactionId: string,
     expectedProductId: string,
   ): Promise<IapValidationResult> {
-    // Surface a config-shaped failure differently from an API-shaped failure
-    // so on-call doesn't waste time chasing Apple when the env vars are wrong.
-    let client: AppStoreServerAPIClient;
-    try {
-      client = this.getAppleApiClient();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(
-        `Apple IAP misconfigured (cannot construct API client): ${msg}`,
-      );
-      return this.invalidResult(expectedProductId);
-    }
+    const envChain: AppleEnvironment[] = this.isProduction
+      ? [AppleEnvironment.PRODUCTION, AppleEnvironment.SANDBOX]
+      : [AppleEnvironment.SANDBOX];
 
-    let signedTransaction: string;
-    try {
-      const response = await client.getTransactionInfo(transactionId);
-      signedTransaction = response.signedTransactionInfo ?? '';
-      if (!signedTransaction) {
-        this.logger.warn(
-          `Apple transactionInfo missing signedTransactionInfo for tx=${transactionId}`,
+    let lastError = '';
+    for (let i = 0; i < envChain.length; i++) {
+      const env = envChain[i];
+      const isLastEnv = i === envChain.length - 1;
+
+      // Config-shaped failure (missing creds) is identical for every env, so
+      // surface it immediately rather than retrying — and distinctly from an
+      // API-shaped failure, so on-call doesn't chase Apple over a bad env var.
+      let client: AppStoreServerAPIClient;
+      try {
+        client = this.getAppleApiClient(env);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.error(
+          `Apple IAP misconfigured (cannot construct API client): ${msg}`,
         );
         return this.invalidResult(expectedProductId);
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(
-        `Apple getTransactionInfo failed for tx=${transactionId}: ${msg}`,
-      );
-      return this.invalidResult(expectedProductId);
+
+      try {
+        const response = await client.getTransactionInfo(transactionId);
+        const signedTransaction = response.signedTransactionInfo ?? '';
+        if (!signedTransaction) {
+          if (!isLastEnv) continue;
+          this.logger.warn(
+            `Apple transactionInfo missing signedTransactionInfo for tx=${transactionId}`,
+          );
+          return this.invalidResult(expectedProductId);
+        }
+        const result = await this.validateAppleReceipt(
+          signedTransaction,
+          expectedProductId,
+          env,
+        );
+        if (i > 0 && result.valid) {
+          // Prod-visible (LOG, not DEBUG) confirmation that the prod→sandbox
+          // fallback fired and produced a valid entitlement — the signal to
+          // watch for when verifying a TestFlight purchase against production.
+          this.logger.log(
+            `Apple tx=${transactionId} validated via ${this.appleEnvName(env)} fallback.`,
+          );
+        }
+        return result;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
+        if (!isLastEnv) {
+          // Most likely the transaction lives in the other environment (prod
+          // deployment + a TestFlight/sandbox purchase). Try the next one.
+          this.logger.debug(
+            `Apple getTransactionInfo miss for tx=${transactionId} in ` +
+              `${this.appleEnvName(env)} (${lastError}); trying ` +
+              `${this.appleEnvName(envChain[i + 1])}`,
+          );
+          continue;
+        }
+        this.logger.warn(
+          `Apple getTransactionInfo failed for tx=${transactionId} in ` +
+            `${this.appleEnvName(env)}: ${lastError}`,
+        );
+        return this.invalidResult(expectedProductId);
+      }
     }
-    return this.validateAppleReceipt(signedTransaction, expectedProductId);
+
+    // Unreachable: the loop always returns. Kept for exhaustiveness.
+    return this.invalidResult(expectedProductId);
   }
 
   // ─── Apple App Store Server API v2 ──────────────────────────────────
@@ -165,10 +256,21 @@ export class IapValidationService {
   async validateAppleReceipt(
     signedTransaction: string,
     expectedProductId: string,
+    verifiedEnv?: AppleEnvironment,
   ): Promise<IapValidationResult> {
+    // The environment the transaction was actually fetched/verified from. The
+    // transactionId path threads this in (prod or sandbox, after the fallback);
+    // a directly-submitted receipt defaults to our configured environment,
+    // preserving prior behavior.
+    const env =
+      verifiedEnv ??
+      (this.isProduction
+        ? AppleEnvironment.PRODUCTION
+        : AppleEnvironment.SANDBOX);
+
     let decoded: JWSTransactionDecodedPayload;
     try {
-      decoded = await this.appleJws.verifyTransaction(signedTransaction);
+      decoded = await this.appleJws.verifyTransaction(signedTransaction, env);
     } catch (verifyErr) {
       const msg =
         verifyErr instanceof Error ? verifyErr.message : String(verifyErr);
@@ -199,18 +301,16 @@ export class IapValidationService {
       return this.invalidResult(expectedProductId, 'unknown_product');
     }
 
-    // Verify environment. The library binds itself to one Environment at
-    // construction time, but a sandbox token shouldn't grant prod access
-    // even if our env config drifts.
-    const expectedEnv = this.isProduction ? 'Production' : 'Sandbox';
+    // Verify the decoded environment matches the one we fetched/verified
+    // against. The verifier is already bound to `env`, so a mismatch means the
+    // payload disagrees with the API endpoint that produced it — reject it.
+    const expectedEnv =
+      env === AppleEnvironment.PRODUCTION ? 'Production' : 'Sandbox';
     if (environment !== expectedEnv) {
       this.logger.warn(
         `Apple receipt environment mismatch: expected ${expectedEnv}, got ${environment}`,
       );
-      // In development, allow sandbox receipts regardless.
-      if (this.isProduction) {
-        return this.invalidResult(expectedProductId);
-      }
+      return this.invalidResult(expectedProductId);
     }
 
     const purchaseType = this.getApplePurchaseType(productId!);
