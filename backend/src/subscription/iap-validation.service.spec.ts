@@ -92,8 +92,17 @@ jest.mock('jose', () => ({
 // ---------------------------------------------------------------------------
 
 import { ConfigService } from '@nestjs/config';
+import { generateKeyPairSync } from 'crypto';
+import { Environment } from '@apple/app-store-server-library';
 import { IapValidationService } from './iap-validation.service';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
+
+// A real EC P-256 key so the service's boot-time createPrivateKey() self-check
+// passes quietly. The AppStoreServerAPIClient ctor is mocked, so the exact bytes
+// are otherwise irrelevant to these tests.
+const TEST_APPLE_PRIVATE_KEY = generateKeyPairSync('ec', {
+  namedCurve: 'P-256',
+}).privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -140,8 +149,7 @@ function buildService(
     NODE_ENV: 'development',
     APPLE_IAP_KEY_ID: 'key-abc',
     APPLE_IAP_ISSUER_ID: 'issuer-xyz',
-    APPLE_IAP_PRIVATE_KEY:
-      '-----BEGIN EC PRIVATE KEY-----\nfake\n-----END EC PRIVATE KEY-----',
+    APPLE_IAP_PRIVATE_KEY: TEST_APPLE_PRIVATE_KEY,
     APPLE_BUNDLE_ID: 'com.stepovr.app',
     GOOGLE_SERVICE_ACCOUNT_KEY: JSON.stringify({
       type: 'service_account',
@@ -182,7 +190,10 @@ describe('IapValidationService — Apple: validateAppleTransactionId', () => {
 
     // Assert
     expect(mockGetTransactionInfo).toHaveBeenCalledWith('tx-apple-001');
-    expect(mockVerifyTransaction).toHaveBeenCalledWith('signed.jws.token');
+    expect(mockVerifyTransaction).toHaveBeenCalledWith(
+      'signed.jws.token',
+      Environment.SANDBOX,
+    );
     expect(result.valid).toBe(true);
     expect(result.productId).toBe('stepovr_pro_lifetime_v2');
     expect(result.purchaseType).toBe('lifetime');
@@ -266,6 +277,65 @@ describe('IapValidationService — Apple: validateAppleTransactionId', () => {
     expect(result.valid).toBe(false);
     // The client constructor must NOT have been invoked
     expect(mockAppleApiClientCtor).not.toHaveBeenCalled();
+  });
+
+  it('falls back to SANDBOX when the PRODUCTION lookup misses (TestFlight in prod)', async () => {
+    // Arrange — production deployment, sandbox (TestFlight) transaction.
+    // First lookup (production env) misses; second (sandbox env) hits.
+    const decoded = buildAppleDecodedTransaction({ environment: 'Sandbox' });
+    mockGetTransactionInfo
+      .mockRejectedValueOnce(new Error('Apple 404 TransactionId not found'))
+      .mockResolvedValueOnce({ signedTransactionInfo: 'signed.sandbox.jws' });
+    mockVerifyTransaction.mockResolvedValueOnce(decoded);
+    const service = buildService({
+      NODE_ENV: 'production',
+      APPLE_APP_ID: '123456789',
+    });
+
+    // Act
+    const result = await service.validateAppleTransactionId(
+      'tx-sandbox',
+      'stepovr_pro_lifetime_v2',
+    );
+
+    // Assert — valid, and we tried production THEN sandbox
+    expect(result.valid).toBe(true);
+    expect(mockAppleApiClientCtor).toHaveBeenCalledTimes(2);
+    expect(mockAppleApiClientCtor.mock.calls[0]![4]).toMatch(/production/i);
+    expect(mockAppleApiClientCtor.mock.calls[1]![4]).toMatch(/sandbox/i);
+    // The sandbox JWS was verified against the sandbox environment.
+    expect(mockVerifyTransaction).toHaveBeenCalledWith(
+      'signed.sandbox.jws',
+      Environment.SANDBOX,
+    );
+  });
+
+  it('does not hit SANDBOX when the PRODUCTION lookup succeeds', async () => {
+    // Arrange — production deployment, real production transaction.
+    const decoded = buildAppleDecodedTransaction({ environment: 'Production' });
+    mockGetTransactionInfo.mockResolvedValueOnce({
+      signedTransactionInfo: 'signed.prod.jws',
+    });
+    mockVerifyTransaction.mockResolvedValueOnce(decoded);
+    const service = buildService({
+      NODE_ENV: 'production',
+      APPLE_APP_ID: '123456789',
+    });
+
+    // Act
+    const result = await service.validateAppleTransactionId(
+      'tx-prod',
+      'stepovr_pro_lifetime_v2',
+    );
+
+    // Assert — valid on first try, sandbox client never built
+    expect(result.valid).toBe(true);
+    expect(mockAppleApiClientCtor).toHaveBeenCalledTimes(1);
+    expect(mockAppleApiClientCtor.mock.calls[0]![4]).toMatch(/production/i);
+    expect(mockVerifyTransaction).toHaveBeenCalledWith(
+      'signed.prod.jws',
+      Environment.PRODUCTION,
+    );
   });
 });
 

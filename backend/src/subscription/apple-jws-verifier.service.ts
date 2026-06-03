@@ -35,7 +35,7 @@ export class AppleJwsVerifierService {
   private readonly bundleId: string;
   private readonly appAppleId: number | undefined;
   private readonly environment: Environment;
-  private verifier: SignedDataVerifier | null = null;
+  private readonly verifiers = new Map<Environment, SignedDataVerifier>();
 
   constructor(private readonly configService: ConfigService) {
     this.bundleId = this.configService.get<string>('APPLE_BUNDLE_ID') ?? 'com.stepovr.app';
@@ -47,21 +47,27 @@ export class AppleJwsVerifierService {
   }
 
   /**
-   * Lazily build the verifier on first use. Reading certificate bytes off
-   * disk on every request would be wasteful — the verifier is safe to reuse
-   * across calls (it holds no per-request state).
+   * Lazily build a verifier per environment on first use, then cache it.
+   * Reading certificate bytes off disk on every request would be wasteful —
+   * a verifier is safe to reuse across calls (it holds no per-request state).
+   *
+   * A production deployment may need BOTH a PRODUCTION verifier (real App Store
+   * purchases) and a SANDBOX one (TestFlight / App Review / sandbox testers),
+   * so the environment is a parameter rather than a fixed field.
    *
    * Apple's library REQUIRES `appAppleId` when environment is PRODUCTION.
-   * If we're in production and APPLE_APP_ID is missing, we throw rather
-   * than silently fall back to the wrong environment — that fail-loud is
-   * the whole point of the B2/B3 fix.
+   * If we're asked for a PRODUCTION verifier and APPLE_APP_ID is missing, we
+   * throw rather than silently fall back to the wrong environment — that
+   * fail-loud is the whole point of the B2/B3 fix. SANDBOX tolerates a missing
+   * appAppleId, so the sandbox fallback still works without it.
    */
-  private getVerifier(): SignedDataVerifier {
-    if (this.verifier) return this.verifier;
+  private getVerifier(env: Environment): SignedDataVerifier {
+    const cached = this.verifiers.get(env);
+    if (cached) return cached;
 
-    if (this.environment === Environment.PRODUCTION && !this.appAppleId) {
+    if (env === Environment.PRODUCTION && !this.appAppleId) {
       throw new Error(
-        'APPLE_APP_ID env var is required when NODE_ENV=production — get it from App Store Connect (Apple\'s lib enforces this)',
+        'APPLE_APP_ID env var is required to verify Production receipts — get it from App Store Connect (Apple\'s lib enforces this)',
       );
     }
 
@@ -77,17 +83,18 @@ export class AppleJwsVerifierService {
     // a security-critical path that runs at most a few times per user.
     const enableOnlineChecks = true;
 
-    this.verifier = new SignedDataVerifier(
+    const verifier = new SignedDataVerifier(
       rootCAs,
       enableOnlineChecks,
-      this.environment,
+      env,
       this.bundleId,
       this.appAppleId,
     );
+    this.verifiers.set(env, verifier);
     this.logger.log(
-      `AppleJwsVerifier initialized: env=${this.environment === Environment.PRODUCTION ? 'PRODUCTION' : 'SANDBOX'}, bundleId=${this.bundleId}, appAppleId=${this.appAppleId ?? '<unset>'}`,
+      `AppleJwsVerifier initialized: env=${env === Environment.PRODUCTION ? 'PRODUCTION' : 'SANDBOX'}, bundleId=${this.bundleId}, appAppleId=${this.appAppleId ?? '<unset>'}`,
     );
-    return this.verifier;
+    return verifier;
   }
 
   /**
@@ -95,12 +102,22 @@ export class AppleJwsVerifierService {
    * receipt validation and by SubscriptionService for inner transaction
    * inside an ASN v2 notification).
    *
+   * `environment` selects which verifier to use (a transaction must be verified
+   * against the environment it came from). It defaults to the configured
+   * environment, preserving the notification path's behavior.
+   *
    * Throws on any verification failure. Callers should catch and treat
    * failure as "invalid receipt" — never as "trust the payload anyway".
    */
-  async verifyTransaction(signedTransaction: string): Promise<JWSTransactionDecodedPayload> {
+  async verifyTransaction(
+    signedTransaction: string,
+    environment?: Environment,
+  ): Promise<JWSTransactionDecodedPayload> {
+    const env = environment ?? this.environment;
     try {
-      return await this.getVerifier().verifyAndDecodeTransaction(signedTransaction);
+      return await this.getVerifier(env).verifyAndDecodeTransaction(
+        signedTransaction,
+      );
     } catch (err) {
       this.logVerificationError('verifyTransaction', err);
       throw err;
@@ -115,7 +132,9 @@ export class AppleJwsVerifierService {
    */
   async verifyNotification(signedPayload: string): Promise<ResponseBodyV2DecodedPayload> {
     try {
-      return await this.getVerifier().verifyAndDecodeNotification(signedPayload);
+      return await this.getVerifier(this.environment).verifyAndDecodeNotification(
+        signedPayload,
+      );
     } catch (err) {
       this.logVerificationError('verifyNotification', err);
       throw err;
