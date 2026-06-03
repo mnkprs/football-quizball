@@ -748,4 +748,24 @@ describe('LogoQuizComponent — submit failure recovery (authed)', () => {
     expect(component.revealing()).toBe(true);
     expect(component.loading()).toBe(false);
   });
+
+  // Regression: the root bug was a *backend* free-pool dead-end (every free-pool
+  // logo marked `used=true`, so getQuestion 404'd), but the *symptom* the user saw
+  // — "play again goes to the endgame screen immediately" — was the frontend
+  // routing a failed FIRST-question load to phase='finished' (the Full-Time
+  // endscreen for a 0/0 session). A fresh session that loads zero questions must
+  // return to the lobby so the player can retry, never the endscreen.
+  it('returns to the lobby (not the endscreen) when the first question fails to load', async () => {
+    const { component, stubs } = setup({ authed: true });
+    stubs.logoApiStub.getQuestion.mockReturnValue(
+      throwError(() => ({ status: 404, error: { message: 'No logo questions available' } })),
+    );
+
+    await component.startPlaying();
+
+    expect(component.phase()).toBe('idle');
+    expect(component.phase()).not.toBe('finished');
+    expect(component.loading()).toBe(false);
+    expect(stubs.toastStub.show).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
 });

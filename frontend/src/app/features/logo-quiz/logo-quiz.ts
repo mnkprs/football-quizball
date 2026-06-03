@@ -557,15 +557,18 @@ export class LogoQuizComponent implements OnDestroy {
         this.anonPool.set(pool);
       }
       if (pool.length === 0) {
+        // No content to play — stay on the lobby, not the Full-Time endscreen.
         this.error.set('No logos available');
-        this.phase.set('finished');
+        this.phase.set('idle');
+        this.toast.show('No logos available right now. Please try again.', 'error');
         return;
       }
       this.shuffleAnonOrder();
       this.serveNextAnonQuestion();
     } catch {
       this.error.set('Failed to load logos');
-      this.phase.set('finished');
+      this.phase.set('idle');
+      this.toast.show('Could not start the quiz. Please try again.', 'error');
     } finally {
       this.loading.set(false);
     }
@@ -586,8 +589,10 @@ export class LogoQuizComponent implements OnDestroy {
   private serveNextAnonQuestion(): void {
     const pool = this.anonPool();
     if (pool.length === 0) {
+      // No content to serve — return to the lobby rather than the endscreen.
       this.error.set('No logos available');
-      this.phase.set('finished');
+      this.phase.set('idle');
+      this.toast.show('No logos available right now. Please try again.', 'error');
       return;
     }
     if (this.anonOrderIndex >= this.anonOrder.length) {
@@ -648,10 +653,16 @@ export class LogoQuizComponent implements OnDestroy {
       this.phase.set('question');
       this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
     } catch (err: unknown) {
+      // A fresh session that never loaded a single question must NOT land on the
+      // Full-Time endscreen — that screen reports a *completed* run (it would show
+      // a bogus 0/0). Return to the lobby and surface the failure so the player can
+      // retry. (Mid-session next-question failures go through nextQuestion(), not
+      // here.) Mirrors solo.ts, which routes a failed load back to 'idle'.
       const msg = (err as { error?: { message?: string } })?.error?.message
-        ?? 'No more questions available';
+        ?? 'Could not start the quiz. Please try again.';
       this.error.set(msg);
-      this.phase.set('finished');
+      this.phase.set('idle');
+      this.toast.show(msg, 'error');
     } finally {
       this.loading.set(false);
     }
