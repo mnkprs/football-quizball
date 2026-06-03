@@ -514,3 +514,26 @@ body {
   letter-spacing: -0.03em;
   text-transform: uppercase;
 }
+
+/* =========================================================
+   Wide-screen layout (tablet / desktop web + native landscape, ≥768px).
+   The app is mobile-first and renders as a 480px phone column on phones
+   (--app-max-width). At/above the tablet breakpoint we widen that cap to
+   1100px so page content (leaderboard tables, profile, invite, etc.) fills
+   tablets and laptops instead of sitting in a narrow 480px strip — while
+   still bounding the column on large monitors so mobile-first content
+   doesn't sprawl edge-to-edge (a 4-col ranking row stretched to 1920px
+   reads worse than a centered column). 768–1100px viewports fill fully
+   (cap not reached); beyond 1100px the column centers.
+
+   Token indirection: every consumer of var(--app-max-width) widens at once
+   and stays centered (they use margin:0 auto / left:50%). The floating
+   bottom-nav PILL is the one exception — it is re-pinned to 480px in
+   layout/shell/shell.css so it stays phone-width, not 1100px-wide.
+   Below 768px (phones / native portrait) the 480px column is unchanged.
+   ========================================================= */
+@media (min-width: 768px) {
+  :root {
+    --app-max-width: 1100px;
+  }
+}

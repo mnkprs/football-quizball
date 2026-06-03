@@ -119,6 +119,17 @@
   touch-action: manipulation;
 }
 
+/* On wide screens (≥768px) page content widens to a 1100px column
+   (--app-max-width, tokens.css), but the bottom-nav is a floating glass
+   PILL — letting it grow to 1100px looks too wide. Re-pin it to the phone-
+   column width and keep it centred (left:50% + translateX above still
+   apply). 480px == the phone-portrait --app-max-width. */
+@media (min-width: 768px) {
+  .bottom-nav {
+    max-width: 480px;
+  }
+}
+
 /* Hide via transform + opacity, not display:none, so the bar can animate
    off-screen without layout thrash. translateX(-50%) is preserved for
    centering; the Y-axis carries the slide-out. pointer-events disabled so
