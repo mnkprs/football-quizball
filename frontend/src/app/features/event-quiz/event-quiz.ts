@@ -16,7 +16,7 @@ import type { QuestionData, RevealResult } from '../../shared/game-question/game
 import { ScreenComponent } from '../../shared/screen/screen';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 import { PrimaryBtnComponent } from '../../shared/primary-btn/primary-btn';
-import { QuestionChromeComponent, CorrectCellComponent, type Difficulty } from '../../shared/question-chrome';
+import { QuestionChromeComponent, CorrectCellComponent, StatCellComponent, type Difficulty } from '../../shared/question-chrome';
 import { AdService } from '../../core/ad.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShellUiService } from '../../core/shell-ui.service';
@@ -53,6 +53,7 @@ import type { EventQuizConfig, EventQuizQuestion } from './event-quiz.config';
     PrimaryBtnComponent,
     QuestionChromeComponent,
     CorrectCellComponent,
+    StatCellComponent,
   ],
   host: { class: 'event-quiz-host' },
   templateUrl: './event-quiz.html',
