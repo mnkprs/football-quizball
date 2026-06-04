@@ -25,6 +25,12 @@ export interface EventQuizDbConfig {
   readonly competitionType: string;
   /** competition_id column value (slug, e.g. 'uefa-champions-league'). */
   readonly competitionId: string;
+  /**
+   * Display competition name for the difficulty scorer's familiarity-tier
+   * lookup (league.config keys, e.g. 'UEFA Champions League'). Used only by the
+   * seed-migration generator to score raw_score; not read at runtime.
+   */
+  readonly competitionName: string;
   /** event_year column value. */
   readonly eventYear: number;
   /** generation_version marker — idempotent re-seed + precise dedicated-mode filtering. */
@@ -38,6 +44,7 @@ export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
     category: 'HISTORY',
     competitionType: 'continental_club',
     competitionId: 'uefa-champions-league',
+    competitionName: 'UEFA Champions League',
     eventYear: 2026,
     generationVersion: 'ucl2026-v1',
   },
@@ -45,7 +52,7 @@ export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
   // mundial2026: {
   //   key: 'mundial2026', label: 'FIFA World Cup 2026', category: 'HISTORY',
   //   competitionType: 'international_national', competitionId: 'fifa-world-cup',
-  //   eventYear: 2026, generationVersion: 'mundial2026-v1',
+  //   competitionName: 'FIFA World Cup', eventYear: 2026, generationVersion: 'mundial2026-v1',
   // },
 };
 
