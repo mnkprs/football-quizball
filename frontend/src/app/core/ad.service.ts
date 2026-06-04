@@ -514,6 +514,40 @@ export class AdService {
    * unit for this platform (so a Google test banner never reaches real users).
    */
   async showEndScreenBanner(): Promise<void> {
+    await this.showBannerAt('bottom', 'end_screen');
+  }
+
+  /**
+   * Show an adaptive banner pinned to the TOP of the screen, intended for the
+   * 2-player local lobby (the /game setup phase) where players linger entering
+   * names. Uses the SAME single native overlay as the end-screen banner —
+   * AdMob policy allows only one banner per screen, and these two surfaces are
+   * never on screen at the same time, so sharing one overlay both reuses the
+   * race-safe show/hide plumbing and structurally enforces the one-banner rule.
+   *
+   * Like the end-screen banner, every caller MUST pair this with hideBanner()
+   * on every exit path (kick-off into the board, navigation, ngOnDestroy) or
+   * the overlay bleeds over gameplay and home.
+   */
+  async showLobbyBanner(): Promise<void> {
+    await this.showBannerAt('top', 'lobby');
+  }
+
+  /**
+   * Shared banner show implementation. `position` picks the native overlay
+   * anchor (TOP for the lobby, BOTTOM for end screens). `placement` is the
+   * analytics label and also decides whether to toggle the bottom-space body
+   * class — only the bottom end-screen banner needs the finished layouts to
+   * reserve room; the top lobby banner drops into the lobby's empty top strip.
+   *
+   * Gated like interstitials: no banner for Pro, during the first (ad-free)
+   * session, on web, before init, or when a production build has no real banner
+   * unit for this platform (so a Google test banner never reaches real users).
+   */
+  private async showBannerAt(
+    position: 'top' | 'bottom',
+    placement: 'end_screen' | 'lobby',
+  ): Promise<void> {
     if (this.pro.isPro()) return;
     if (!Capacitor.isNativePlatform()) return;
     if (!this.initialized) return;
@@ -537,19 +571,19 @@ export class AdService {
       await AdMob.showBanner({
         adId,
         adSize: BannerAdSize.ADAPTIVE_BANNER,
-        position: BannerAdPosition.BOTTOM_CENTER,
+        position: position === 'top' ? BannerAdPosition.TOP_CENTER : BannerAdPosition.BOTTOM_CENTER,
       });
       this.lastBannerError = null;
       // A hideBanner() may have raced in while showBanner() was awaiting —
-      // honor the latest intent so the overlay can't outlive the end screen.
+      // honor the latest intent so the overlay can't outlive its screen.
       if (!this.bannerWanted) {
         await AdMob.removeBanner();
         this.bannerVisible = false;
         this.setEndBannerBodyClass(false);
       } else {
         this.bannerVisible = true;
-        this.setEndBannerBodyClass(true);
-        this.analytics.track('ad_banner_shown', { placement: 'end_screen' });
+        this.setEndBannerBodyClass(placement === 'end_screen');
+        this.analytics.track('ad_banner_shown', { placement });
       }
     } catch (err) {
       this.bannerWanted = false;

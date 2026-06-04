@@ -26,6 +26,7 @@ import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { LanguageService } from '../../core/language.service';
 import { ThemeService } from '../../core/theme.service';
 import { ShellUiService } from '../../core/shell-ui.service';
+import { AdService } from '../../core/ad.service';
 
 // ---------------------------------------------------------------------------
 // Stubs
@@ -83,6 +84,21 @@ function makeShellUiMock() {
   return { hideBottomNav: signal(false) };
 }
 
+// AdService is injected by GameComponent for the lobby banner. Stub the native
+// ad surface so TestBed never instantiates the real service (which pulls the
+// Capacitor/AdMob import chain). showLobbyBanner/hideBanner are the methods the
+// component calls; the rest are stubbed defensively per the CLAUDE.md gotcha.
+function makeAdServiceMock() {
+  return {
+    showLobbyBanner: vi.fn().mockResolvedValue(undefined),
+    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
+    hideBanner: vi.fn().mockResolvedValue(undefined),
+    onGameStart: vi.fn(),
+    onGameEnd: vi.fn().mockResolvedValue(false),
+    onAnswerSubmitted: vi.fn().mockResolvedValue(false),
+  };
+}
+
 function buildComponent(
   storeMock = makeStoreMock(),
   routerMock = makeRouterMock(),
@@ -98,6 +114,7 @@ function buildComponent(
       { provide: LanguageService, useValue: makeLanguageMock() },
       { provide: ThemeService, useValue: makeThemeMock() },
       { provide: ShellUiService, useValue: makeShellUiMock() },
+      { provide: AdService, useValue: makeAdServiceMock() },
     ],
   });
 
@@ -132,6 +149,7 @@ describe('GameComponent', () => {
           { provide: LanguageService, useValue: makeLanguageMock() },
           { provide: ThemeService, useValue: makeThemeMock() },
           { provide: ShellUiService, useValue: shellUi },
+          { provide: AdService, useValue: makeAdServiceMock() },
         ],
       });
       TestBed.overrideComponent(GameComponent, { set: { providers: [] } });
@@ -156,6 +174,7 @@ describe('GameComponent', () => {
           { provide: LanguageService, useValue: makeLanguageMock() },
           { provide: ThemeService, useValue: themeMock },
           { provide: ShellUiService, useValue: makeShellUiMock() },
+          { provide: AdService, useValue: makeAdServiceMock() },
         ],
       });
       TestBed.overrideComponent(GameComponent, { set: { providers: [] } });
