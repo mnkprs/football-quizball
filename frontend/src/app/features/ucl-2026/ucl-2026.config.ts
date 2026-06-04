@@ -14,6 +14,7 @@ export const UCL_2026: EventQuizConfig = {
   heroImage: '/ucl2026.webp',
   badge: 'LIMITED TIME',
   questionsUrl: 'ucl2026-questions.json',
-  perRun: 12,
+  // One full-set session: the curated pool is exactly 68, so serve them all.
+  perRun: 68,
   questionTime: 25,
 };

@@ -45,6 +45,7 @@
   font-family: var(--font-headline);
   font-size: 2.25rem;
   font-weight: 700;
+  line-height: 1;
   color: var(--color-fg);
   letter-spacing: -0.02em;
   text-align: center;
