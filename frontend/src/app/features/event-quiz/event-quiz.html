@@ -1,0 +1,95 @@
+<!-- INTRO phase — full-bleed lobby (matches solo / logo-quiz scaffolding) -->
+@if (phase() === 'intro') {
+  <app-screen mode="bleed">
+    <div class="eq-start lobby-screen">
+      <div class="hero-bg">
+        <img [src]="config().heroImage" [alt]="config().title" class="hero-bg__img" />
+        <div class="hero-bg__overlay"></div>
+      </div>
+      <app-lobby-header (back)="goHome()" />
+      <div class="eq-start__content lobby-content">
+        @if (config().badge; as badge) {
+          <span class="eq-badge">{{ badge }}</span>
+        }
+        <h1 class="eq-title lobby-title">{{ config().title }}</h1>
+        <p class="eq-subtitle lobby-subtitle">{{ config().subtitle }}</p>
+
+        <div class="eq-stats-row lobby-stats-row">
+          <div class="eq-stat-card lobby-stat-card">
+            <span class="lobby-stat-card__label">QUESTIONS</span>
+            <span class="lobby-stat-card__value">{{ runLength() }}</span>
+            <span class="lobby-stat-card__tier">PER RUN</span>
+          </div>
+          <div class="eq-stat-card lobby-stat-card">
+            <span class="lobby-stat-card__label">TIME</span>
+            <span class="lobby-stat-card__value">{{ config().questionTime }}<span class="eq-stat-unit">s</span></span>
+            <span class="lobby-stat-card__tier">PER Q</span>
+          </div>
+        </div>
+
+        <app-primary-btn
+          variant="accent"
+          size="lg"
+          fullWidth
+          [disabled]="loading() || poolSize() === 0"
+          (pressed)="startRun()"
+        >
+          {{ poolSize() === 0 ? (loading() ? 'LOADING…' : 'UNAVAILABLE') : 'START QUIZ' }}
+        </app-primary-btn>
+
+        @if (loadError()) {
+          <p class="eq-inline-error">{{ loadError() }}</p>
+        }
+      </div>
+    </div>
+  </app-screen>
+}
+
+<!-- QUESTION phase — canonical chrome owns the surface (no <app-screen> wrapper),
+     exactly like solo. The timer is the shared <so-meta-strip> inside the chrome. -->
+@if (phase() === 'question' && questionData(); as qd) {
+  <so-question-chrome
+    [modeLabel]="config().modeLabel"
+    [difficulty]="chromeDifficulty()"
+    [timer]="timeLeft()"
+    [totalTime]="config().questionTime"
+    [reportDisabled]="true"
+    (closed)="quitToIntro()"
+  >
+    <so-correct-cell right [correct]="score()" />
+
+    <app-game-question
+      mode="solo"
+      [hostsChrome]="true"
+      [question]="qd"
+      [timeLeft]="revealing() ? -1 : timeLeft()"
+      [totalTime]="config().questionTime"
+      [showPoints]="false"
+      [submitting]="false"
+      [reveal]="revealing()"
+      [revealResult]="revealResult()"
+      (optionSelected)="answerOption($event)"
+      (nextClicked)="next()"
+      (closeClicked)="quitToIntro()"
+    />
+  </so-question-chrome>
+}
+
+<!-- FINISHED phase — simple unranked score card; host flex centres it. -->
+@if (phase() === 'finished') {
+  <div class="eq-finish">
+    <span class="eq-badge eq-badge--finish">FULL TIME</span>
+    <div class="eq-finish-score">
+      {{ score() }}<span class="eq-finish-score__total">/{{ totalInRun() }}</span>
+    </div>
+    <p class="eq-finish-sub">{{ accuracy() }}% correct</p>
+    <div class="eq-finish-actions">
+      <app-primary-btn variant="accent" size="lg" fullWidth (pressed)="playAgain()">
+        PLAY AGAIN
+      </app-primary-btn>
+      <app-primary-btn variant="ghost" size="md" fullWidth (pressed)="goHome()">
+        HOME
+      </app-primary-btn>
+    </div>
+  </div>
+}

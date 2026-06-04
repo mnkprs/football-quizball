@@ -1,0 +1,886 @@
+[
+  {
+    "id": "ucl26-001",
+    "question_text": "Which two clubs contested the 2025-26 UEFA Champions League final on 30 May 2026 in Budapest?",
+    "options": [
+      "Paris Saint-Germain and Arsenal",
+      "Real Madrid and Manchester City",
+      "Bayern Munich and Inter Milan",
+      "Barcelona and Liverpool"
+    ],
+    "correct_answer": "Paris Saint-Germain and Arsenal",
+    "explanation": "The 2025-26 Champions League final was played between Paris Saint-Germain and Arsenal at the Puskas Arena in Budapest on 30 May 2026.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-002",
+    "question_text": "How did Paris Saint-Germain win the 2025-26 Champions League final after the match finished 1-1 following extra time?",
+    "options": [
+      "4-3 on penalties",
+      "5-4 on penalties",
+      "3-2 on penalties",
+      "4-2 on penalties"
+    ],
+    "correct_answer": "4-3 on penalties",
+    "explanation": "After a 1-1 draw following extra time, Paris Saint-Germain beat Arsenal 4-3 in the penalty shootout.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-003",
+    "question_text": "At which stadium was the 2025-26 UEFA Champions League final played?",
+    "options": [
+      "Puskas Arena, Budapest",
+      "Allianz Arena, Munich",
+      "Wembley Stadium, London",
+      "San Siro, Milan"
+    ],
+    "correct_answer": "Puskas Arena, Budapest",
+    "explanation": "The 2025-26 Champions League final was hosted at the Puskas Arena in Budapest, Hungary.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-004",
+    "question_text": "Which Arsenal player scored the opening goal of the 2025-26 Champions League final?",
+    "options": [
+      "Kai Havertz",
+      "Bukayo Saka",
+      "Viktor Gyokeres",
+      "Gabriel Martinelli"
+    ],
+    "correct_answer": "Kai Havertz",
+    "explanation": "Kai Havertz scored early to put Arsenal 1-0 ahead in the 2025-26 Champions League final.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-005",
+    "question_text": "In which minute did Kai Havertz score Arsenal's opener in the 2025-26 Champions League final?",
+    "options": [
+      "6th minute",
+      "12th minute",
+      "23rd minute",
+      "1st minute"
+    ],
+    "correct_answer": "6th minute",
+    "explanation": "Kai Havertz put Arsenal ahead in the 6th minute of the final.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-006",
+    "question_text": "Which Paris Saint-Germain player scored the equaliser in the 2025-26 Champions League final?",
+    "options": [
+      "Ousmane Dembele",
+      "Goncalo Ramos",
+      "Achraf Hakimi",
+      "Desire Doue"
+    ],
+    "correct_answer": "Ousmane Dembele",
+    "explanation": "Ousmane Dembele converted a penalty to level the final at 1-1 for PSG.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-007",
+    "question_text": "How did Ousmane Dembele score PSG's equaliser in the 2025-26 Champions League final?",
+    "options": [
+      "From a penalty",
+      "With a header from a corner",
+      "With a long-range free kick",
+      "From a counterattack tap-in"
+    ],
+    "correct_answer": "From a penalty",
+    "explanation": "Ousmane Dembele equalised for PSG from the penalty spot in the second half.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-008",
+    "question_text": "In which minute did Ousmane Dembele convert PSG's equalising penalty in the 2025-26 Champions League final?",
+    "options": [
+      "65th minute",
+      "78th minute",
+      "52nd minute",
+      "90th minute"
+    ],
+    "correct_answer": "65th minute",
+    "explanation": "Dembele's penalty levelled the final for PSG in the 65th minute.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-009",
+    "question_text": "Which Arsenal player missed the decisive final penalty by firing over the crossbar in the 2025-26 Champions League final shootout?",
+    "options": [
+      "Gabriel Magalhaes",
+      "Declan Rice",
+      "Eberechi Eze",
+      "Martin Odegaard"
+    ],
+    "correct_answer": "Gabriel Magalhaes",
+    "explanation": "Gabriel Magalhaes blazed Arsenal's decisive penalty over the bar, handing PSG the 4-3 shootout win.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-010",
+    "question_text": "Which PSG penalty did Arsenal goalkeeper David Raya save during the 2025-26 Champions League final shootout?",
+    "options": [
+      "Nuno Mendes's penalty",
+      "Achraf Hakimi's penalty",
+      "Goncalo Ramos's penalty",
+      "Lucas Beraldo's penalty"
+    ],
+    "correct_answer": "Nuno Mendes's penalty",
+    "explanation": "David Raya saved Nuno Mendes's spot kick during the shootout, the only PSG penalty not scored.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-011",
+    "question_text": "Who refereed the 2025-26 UEFA Champions League final?",
+    "options": [
+      "Daniel Siebert",
+      "Szymon Marciniak",
+      "Clement Turpin",
+      "Michael Oliver"
+    ],
+    "correct_answer": "Daniel Siebert",
+    "explanation": "German official Daniel Siebert was the referee for the 2025-26 Champions League final.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-012",
+    "question_text": "By retaining the trophy in 2025-26, Paris Saint-Germain matched which club as the only sides to win back-to-back titles in the UEFA Champions League era?",
+    "options": [
+      "Real Madrid",
+      "Barcelona",
+      "Bayern Munich",
+      "AC Milan"
+    ],
+    "correct_answer": "Real Madrid",
+    "explanation": "PSG became only the second club to defend the Champions League title, matching Real Madrid's 2016-17 back-to-back feat.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-013",
+    "question_text": "Who was Paris Saint-Germain's captain who lifted the trophy after the 2025-26 Champions League final?",
+    "options": [
+      "Marquinhos",
+      "Achraf Hakimi",
+      "Ousmane Dembele",
+      "Vitinha"
+    ],
+    "correct_answer": "Marquinhos",
+    "explanation": "Marquinhos captained PSG and lifted the Champions League trophy for the second season in a row.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-014",
+    "question_text": "Who captained Arsenal in the 2025-26 UEFA Champions League final?",
+    "options": [
+      "Martin Odegaard",
+      "Declan Rice",
+      "Bukayo Saka",
+      "William Saliba"
+    ],
+    "correct_answer": "Martin Odegaard",
+    "explanation": "Martin Odegaard, Arsenal's skipper, captained the side in the 2025-26 Champions League final.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-015",
+    "question_text": "What was the reported attendance for the 2025-26 UEFA Champions League final at the Puskas Arena?",
+    "options": [
+      "61,035",
+      "75,024",
+      "52,400",
+      "68,789"
+    ],
+    "correct_answer": "61,035",
+    "explanation": "The 2025-26 Champions League final drew an attendance of 61,035 at the Puskas Arena.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-016",
+    "question_text": "In the 2025-26 UEFA Champions League knockout phase play-off round, which team did eventual finalists Paris Saint-Germain eliminate?",
+    "options": [
+      "Monaco",
+      "Galatasaray",
+      "Club Brugge",
+      "Inter Milan"
+    ],
+    "correct_answer": "Monaco",
+    "explanation": "PSG beat fellow French side Monaco 5-4 on aggregate in the knockout phase play-off round of the 2025-26 Champions League.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-017",
+    "question_text": "What was the aggregate scoreline by which Paris Saint-Germain knocked Monaco out in the 2025-26 Champions League knockout phase play-offs?",
+    "options": [
+      "5-4",
+      "4-2",
+      "3-1",
+      "6-3"
+    ],
+    "correct_answer": "5-4",
+    "explanation": "PSG eliminated Monaco 5-4 on aggregate (3-2 away, 2-2 at home) in the 2025-26 play-off round.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-018",
+    "question_text": "Which English club did Paris Saint-Germain eliminate in the round of 16 of the 2025-26 UEFA Champions League?",
+    "options": [
+      "Chelsea",
+      "Arsenal",
+      "Liverpool",
+      "Manchester City"
+    ],
+    "correct_answer": "Chelsea",
+    "explanation": "Holders PSG beat Chelsea 8-2 on aggregate in the 2025-26 round of 16, winning 5-2 at home and 3-0 away.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-019",
+    "question_text": "What was the aggregate score of Paris Saint-Germain's round-of-16 win over Chelsea in the 2025-26 Champions League?",
+    "options": [
+      "8-2",
+      "5-3",
+      "6-1",
+      "4-0"
+    ],
+    "correct_answer": "8-2",
+    "explanation": "PSG beat Chelsea 8-2 on aggregate (5-2 then 3-0) in the 2025-26 round of 16.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-020",
+    "question_text": "Which team did Paris Saint-Germain beat in the quarter-finals of the 2025-26 UEFA Champions League?",
+    "options": [
+      "Liverpool",
+      "Bayern Munich",
+      "Galatasaray",
+      "Real Madrid"
+    ],
+    "correct_answer": "Liverpool",
+    "explanation": "PSG eliminated Liverpool 4-0 on aggregate in the 2025-26 quarter-finals.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-021",
+    "question_text": "What was the aggregate scoreline of Paris Saint-Germain's 2025-26 Champions League quarter-final victory over Liverpool?",
+    "options": [
+      "4-0",
+      "3-1",
+      "2-1",
+      "5-2"
+    ],
+    "correct_answer": "4-0",
+    "explanation": "PSG won the 2025-26 quarter-final against Liverpool 4-0 on aggregate, with 2-0 wins in each leg.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-022",
+    "question_text": "In the 2025-26 UEFA Champions League semi-finals, which team did Paris Saint-Germain eliminate to reach the final?",
+    "options": [
+      "Bayern Munich",
+      "Atletico Madrid",
+      "Arsenal",
+      "Real Madrid"
+    ],
+    "correct_answer": "Bayern Munich",
+    "explanation": "PSG beat Bayern Munich 6-5 on aggregate in the 2025-26 semi-finals to reach the final.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-023",
+    "question_text": "What was the aggregate score of Paris Saint-Germain's 2025-26 Champions League semi-final win over Bayern Munich?",
+    "options": [
+      "6-5",
+      "5-4",
+      "4-2",
+      "3-2"
+    ],
+    "correct_answer": "6-5",
+    "explanation": "PSG edged Bayern Munich 6-5 on aggregate (5-4 at home, 1-1 away) in the 2025-26 semi-finals.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-024",
+    "question_text": "Which team did Arsenal eliminate in the round of 16 of the 2025-26 UEFA Champions League?",
+    "options": [
+      "Bayer Leverkusen",
+      "Sporting CP",
+      "Atletico Madrid",
+      "Tottenham Hotspur"
+    ],
+    "correct_answer": "Bayer Leverkusen",
+    "explanation": "Arsenal beat Bayer Leverkusen 3-1 on aggregate in the 2025-26 round of 16.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-025",
+    "question_text": "What was the aggregate scoreline of Arsenal's 2025-26 Champions League round-of-16 win over Bayer Leverkusen?",
+    "options": [
+      "3-1",
+      "2-0",
+      "4-2",
+      "5-3"
+    ],
+    "correct_answer": "3-1",
+    "explanation": "Arsenal won 3-1 on aggregate over Bayer Leverkusen (1-1 away, 2-0 home) in the 2025-26 round of 16.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-026",
+    "question_text": "Which side did Arsenal beat in the quarter-finals of the 2025-26 UEFA Champions League?",
+    "options": [
+      "Sporting CP",
+      "Bayern Munich",
+      "Barcelona",
+      "Liverpool"
+    ],
+    "correct_answer": "Sporting CP",
+    "explanation": "Arsenal eliminated Sporting CP 1-0 on aggregate in the 2025-26 quarter-finals.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-027",
+    "question_text": "What was the aggregate scoreline of Arsenal's 2025-26 Champions League quarter-final victory over Sporting CP?",
+    "options": [
+      "1-0",
+      "2-1",
+      "3-1",
+      "2-0"
+    ],
+    "correct_answer": "1-0",
+    "explanation": "Arsenal won the 2025-26 quarter-final against Sporting CP 1-0 on aggregate (1-0 away, 0-0 home).",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-028",
+    "question_text": "Which team did Arsenal beat in the semi-finals of the 2025-26 UEFA Champions League to reach the final?",
+    "options": [
+      "Atletico Madrid",
+      "Bayern Munich",
+      "Paris Saint-Germain",
+      "Sporting CP"
+    ],
+    "correct_answer": "Atletico Madrid",
+    "explanation": "Arsenal beat Atletico Madrid 2-1 on aggregate in the 2025-26 semi-finals to reach their first final in 20 years.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-029",
+    "question_text": "What was the aggregate score of Arsenal's 2025-26 Champions League semi-final win over Atletico Madrid?",
+    "options": [
+      "2-1",
+      "3-2",
+      "1-0",
+      "3-1"
+    ],
+    "correct_answer": "2-1",
+    "explanation": "Arsenal won 2-1 on aggregate over Atletico Madrid (1-1 away, 1-0 home) in the 2025-26 semi-finals.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-030",
+    "question_text": "Which club finished top of the 36-team league phase table in the 2025-26 UEFA Champions League?",
+    "options": [
+      "Arsenal",
+      "Bayern Munich",
+      "Liverpool",
+      "Paris Saint-Germain"
+    ],
+    "correct_answer": "Arsenal",
+    "explanation": "Arsenal finished 1st in the league phase with 24 points from a perfect eight wins.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-031",
+    "question_text": "How many points did Arsenal accumulate to top the 2025-26 Champions League league phase?",
+    "options": [
+      "24",
+      "21",
+      "18",
+      "22"
+    ],
+    "correct_answer": "24",
+    "explanation": "Arsenal won all eight league phase matches to finish on 24 points.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-032",
+    "question_text": "Arsenal were the only club to do what in the 2025-26 Champions League league phase?",
+    "options": [
+      "Win all eight matches",
+      "Keep eight clean sheets",
+      "Score in every match",
+      "Qualify with a game to spare"
+    ],
+    "correct_answer": "Win all eight matches",
+    "explanation": "Arsenal posted a perfect 8-0-0 record, the only club to win all eight league phase games.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-033",
+    "question_text": "Which club finished 2nd in the 2025-26 Champions League league phase table, with 21 points?",
+    "options": [
+      "Bayern Munich",
+      "Liverpool",
+      "Barcelona",
+      "Real Madrid"
+    ],
+    "correct_answer": "Bayern Munich",
+    "explanation": "Bayern Munich finished 2nd on 21 points behind Arsenal.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-034",
+    "question_text": "Which of these heavyweight clubs FAILED to finish in the top 8 of the 2025-26 league phase and so had to play in the knockout play-off round?",
+    "options": [
+      "Real Madrid",
+      "Bayern Munich",
+      "Liverpool",
+      "Arsenal"
+    ],
+    "correct_answer": "Real Madrid",
+    "explanation": "Real Madrid finished 9th on 15 points and dropped into the knockout play-off round.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-035",
+    "question_text": "Eventual 2025-26 champions Paris Saint-Germain did NOT finish in the top 8 of the league phase, meaning they had to do what before the round of 16?",
+    "options": [
+      "Play in the knockout play-off round",
+      "Qualify automatically as title holders",
+      "Win a relegation play-off",
+      "Enter via the Europa League"
+    ],
+    "correct_answer": "Play in the knockout play-off round",
+    "explanation": "PSG finished 11th on 14 points and went through the knockout play-off round on their way to winning the trophy.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-036",
+    "question_text": "Which traditional powerhouse was eliminated in the 2025-26 league phase, finishing below 24th and out of European competition entirely?",
+    "options": [
+      "Napoli",
+      "Inter Milan",
+      "Atalanta",
+      "Juventus"
+    ],
+    "correct_answer": "Napoli",
+    "explanation": "Napoli finished 30th on 8 points, below the 24th-place cutoff, and were eliminated from Europe.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-037",
+    "question_text": "Two clubs finished joint-bottom of the 2025-26 league phase on just 1 point each. Villarreal was one; which was the other?",
+    "options": [
+      "Kairat Almaty",
+      "Slavia Prague",
+      "Pafos",
+      "Copenhagen"
+    ],
+    "correct_answer": "Kairat Almaty",
+    "explanation": "Villarreal and Kairat Almaty both finished the league phase on only 1 point, the lowest totals in the table.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-038",
+    "question_text": "In a standout 2025-26 league phase result, Paris Saint-Germain thrashed which side 7-2 away from home on matchday 3?",
+    "options": [
+      "Bayer Leverkusen",
+      "Borussia Dortmund",
+      "Atalanta",
+      "Bayern Munich"
+    ],
+    "correct_answer": "Bayer Leverkusen",
+    "explanation": "PSG beat Bayer Leverkusen 7-2 away in the league phase, one of the heaviest scorelines of the round.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-039",
+    "question_text": "Which club did Barcelona beat 6-1 in the 2025-26 Champions League league phase?",
+    "options": [
+      "Olympiacos",
+      "Sporting CP",
+      "Club Brugge",
+      "Galatasaray"
+    ],
+    "correct_answer": "Olympiacos",
+    "explanation": "Barcelona thumped Olympiacos 6-1 in the league phase.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-040",
+    "question_text": "Which club finished 3rd in the 2025-26 Champions League league phase, on 18 points?",
+    "options": [
+      "Liverpool",
+      "Tottenham Hotspur",
+      "Chelsea",
+      "Manchester City"
+    ],
+    "correct_answer": "Liverpool",
+    "explanation": "Liverpool finished 3rd in the league phase with 18 points.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-041",
+    "question_text": "Who finished as the top scorer of the 2025-26 UEFA Champions League?",
+    "options": [
+      "Kylian Mbappé",
+      "Harry Kane",
+      "Erling Haaland",
+      "Khvicha Kvaratskhelia"
+    ],
+    "correct_answer": "Kylian Mbappé",
+    "explanation": "Kylian Mbappé of Real Madrid finished as the 2025-26 Champions League top scorer with 15 goals.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-042",
+    "question_text": "How many goals did Kylian Mbappé score to win the 2025-26 UEFA Champions League scoring title?",
+    "options": [
+      "15",
+      "13",
+      "17",
+      "11"
+    ],
+    "correct_answer": "15",
+    "explanation": "Mbappé scored 15 goals in 11 matches to finish as the competition's top scorer.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-043",
+    "question_text": "Which player finished as runner-up in the 2025-26 Champions League scoring charts, just one goal behind Mbappé?",
+    "options": [
+      "Harry Kane",
+      "Ousmane Dembélé",
+      "Victor Osimhen",
+      "Julián Álvarez"
+    ],
+    "correct_answer": "Harry Kane",
+    "explanation": "Harry Kane of Bayern München finished second with 14 goals, one behind Mbappé's 15.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-044",
+    "question_text": "How many goals did Harry Kane score in the 2025-26 UEFA Champions League?",
+    "options": [
+      "14",
+      "10",
+      "12",
+      "16"
+    ],
+    "correct_answer": "14",
+    "explanation": "Harry Kane scored 14 goals to finish as runner-up in the 2025-26 Champions League scoring race.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-045",
+    "question_text": "Kylian Mbappé set a new record for most goals in a single Champions League league phase / group stage in 2025-26. How many did he score in that stage?",
+    "options": [
+      "13",
+      "11",
+      "15",
+      "9"
+    ],
+    "correct_answer": "13",
+    "explanation": "Mbappé scored 13 goals in the 2025-26 league phase, a new record for that stage of the competition.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-046",
+    "question_text": "Mbappé's 13 league-phase goals in 2025-26 broke whose previous record for goals in a single Champions League group stage?",
+    "options": [
+      "Cristiano Ronaldo",
+      "Robert Lewandowski",
+      "Lionel Messi",
+      "Erling Haaland"
+    ],
+    "correct_answer": "Cristiano Ronaldo",
+    "explanation": "Mbappé surpassed Cristiano Ronaldo's previous group-stage record of 11 goals, set in 2015/16.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-047",
+    "question_text": "Against which club did Kylian Mbappé score the second-fastest hat-trick in Champions League history (6 minutes 42 seconds) during the 2025-26 season?",
+    "options": [
+      "Olympiacos",
+      "Kairat Almaty",
+      "Benfica",
+      "Marseille"
+    ],
+    "correct_answer": "Olympiacos",
+    "explanation": "Mbappé scored a hat-trick in 6 minutes 42 seconds against Olympiacos, the second-fastest in Champions League history, in Real Madrid's 4-3 win.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-048",
+    "question_text": "Mbappé scored four goals in one 2025-26 Champions League match. In which match did this happen?",
+    "options": [
+      "Real Madrid's 4-3 win over Olympiacos",
+      "Real Madrid's 5-0 win over Kairat Almaty",
+      "Real Madrid's 3-0 win over Manchester City",
+      "Real Madrid's win over Benfica"
+    ],
+    "correct_answer": "Real Madrid's 4-3 win over Olympiacos",
+    "explanation": "Mbappé scored four goals, including a rapid hat-trick, in Real Madrid's 4-3 victory over Olympiacos.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-049",
+    "question_text": "Khvicha Kvaratskhelia ended the 2025-26 Champions League with 10 goals and how many assists, leading him to be named Player of the Season?",
+    "options": [
+      "6",
+      "3",
+      "9",
+      "5"
+    ],
+    "correct_answer": "6",
+    "explanation": "Kvaratskhelia scored 10 goals and provided 6 assists, and was named the 2025-26 Champions League Player of the Season.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-050",
+    "question_text": "How many goals did Anthony Gordon score for Newcastle United in the 2025-26 Champions League, having scored four in one match at Qarabağ?",
+    "options": [
+      "10",
+      "7",
+      "13",
+      "5"
+    ],
+    "correct_answer": "10",
+    "explanation": "Anthony Gordon scored 10 goals, including four in Newcastle's 6-1 win at Qarabağ.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-051",
+    "question_text": "Which Real Madrid midfielder scored a hat-trick against Manchester City in the 2025-26 Champions League and won the Goal of the Season award?",
+    "options": [
+      "Federico Valverde",
+      "Jude Bellingham",
+      "Arda Güler",
+      "Aurélien Tchouaméni"
+    ],
+    "correct_answer": "Federico Valverde",
+    "explanation": "Federico Valverde scored a hat-trick in Real Madrid's 3-0 win over Manchester City and won the 2025-26 Goal of the Season for the volley that completed it.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-052",
+    "question_text": "Which striker scored a hat-trick for Galatasaray in their 3-0 win at Ajax during the 2025-26 Champions League?",
+    "options": [
+      "Victor Osimhen",
+      "Mauro Icardi",
+      "Álvaro Morata",
+      "Dries Mertens"
+    ],
+    "correct_answer": "Victor Osimhen",
+    "explanation": "Victor Osimhen scored a hat-trick in Galatasaray's 3-0 away win over Ajax.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-053",
+    "question_text": "Who managed Paris Saint-Germain in the 2025-26 UEFA Champions League final against Arsenal?",
+    "options": [
+      "Luis Enrique",
+      "Mikel Arteta",
+      "Carlo Ancelotti",
+      "Hansi Flick"
+    ],
+    "correct_answer": "Luis Enrique",
+    "explanation": "Luis Enrique was PSG's head coach when they beat Arsenal in the 2025-26 Champions League final in Budapest.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-054",
+    "question_text": "Who was Arsenal's manager for the 2025-26 UEFA Champions League final?",
+    "options": [
+      "Mikel Arteta",
+      "Luis Enrique",
+      "Unai Emery",
+      "Arne Slot"
+    ],
+    "correct_answer": "Mikel Arteta",
+    "explanation": "Mikel Arteta led Arsenal in their first-ever Champions League final, a 1-1 draw lost to PSG on penalties.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-055",
+    "question_text": "Both head coaches in the 2025-26 UEFA Champions League final shared the same nationality. What was it?",
+    "options": [
+      "Spanish",
+      "Italian",
+      "French",
+      "Portuguese"
+    ],
+    "correct_answer": "Spanish",
+    "explanation": "Both PSG's Luis Enrique and Arsenal's Mikel Arteta are Spanish, making it an all-Spanish managerial duel.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-056",
+    "question_text": "Which player was named official Player of the Match in the 2025-26 UEFA Champions League final?",
+    "options": [
+      "Vitinha",
+      "Ousmane Dembele",
+      "Khvicha Kvaratskhelia",
+      "Kai Havertz"
+    ],
+    "correct_answer": "Vitinha",
+    "explanation": "PSG midfielder Vitinha was named the final's Player of the Match for controlling midfield despite not scoring or assisting.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-057",
+    "question_text": "Who was named the 2025-26 UEFA Champions League Player of the Season?",
+    "options": [
+      "Khvicha Kvaratskhelia",
+      "Ousmane Dembele",
+      "Vitinha",
+      "Kylian Mbappe"
+    ],
+    "correct_answer": "Khvicha Kvaratskhelia",
+    "explanation": "PSG's Georgian winger Khvicha Kvaratskhelia was named Player of the Season after scoring 10 goals and providing 6 assists.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-058",
+    "question_text": "Real Madrid's Arda Guler won which new individual award introduced for the 2025-26 UEFA Champions League?",
+    "options": [
+      "Revelation of the Season",
+      "Player of the Season",
+      "Goal of the Season",
+      "Save of the Season"
+    ],
+    "correct_answer": "Revelation of the Season",
+    "explanation": "UEFA's new Revelation of the Season award, replacing Young Player of the Season, went to Real Madrid's Arda Guler.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-059",
+    "question_text": "The 2025-26 title was Luis Enrique's third Champions League win as a manager. He had previously lifted it with PSG (2024-25) and which other club?",
+    "options": [
+      "Barcelona",
+      "Real Madrid",
+      "Roma",
+      "Celta Vigo"
+    ],
+    "correct_answer": "Barcelona",
+    "explanation": "Luis Enrique first won the Champions League as a coach with Barcelona in 2015, before back-to-back PSG titles in 2025 and 2026.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-060",
+    "question_text": "With the 2025-26 win, Luis Enrique became only the second manager in the Champions League era to win back-to-back titles, after whom?",
+    "options": [
+      "Zinedine Zidane",
+      "Carlo Ancelotti",
+      "Pep Guardiola",
+      "Jurgen Klopp"
+    ],
+    "correct_answer": "Zinedine Zidane",
+    "explanation": "Zinedine Zidane (Real Madrid) was the only previous manager to win consecutive Champions League titles in the modern era before Luis Enrique's PSG repeat.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-061",
+    "question_text": "Which club had the most players (five) named in the 2025-26 UEFA Champions League Team of the Season?",
+    "options": [
+      "Paris Saint-Germain",
+      "Arsenal",
+      "Bayern Munich",
+      "Real Madrid"
+    ],
+    "correct_answer": "Paris Saint-Germain",
+    "explanation": "PSG led the 2025-26 Team of the Season with five players: Marquinhos, Nuno Mendes, Vitinha, Kvaratskhelia and Dembele.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-062",
+    "question_text": "In which city was the 2025-26 UEFA Champions League final hosted?",
+    "options": [
+      "Budapest",
+      "Munich",
+      "Lisbon",
+      "London"
+    ],
+    "correct_answer": "Budapest",
+    "explanation": "The final was held at the Puskás Aréna in Budapest, Hungary, on 30 May 2026.",
+    "difficulty": "EASY"
+  },
+  {
+    "id": "ucl26-063",
+    "question_text": "How many teams contested the league phase of the 2025-26 UEFA Champions League, each playing eight matches in a single combined table?",
+    "options": [
+      "36",
+      "32",
+      "24",
+      "48"
+    ],
+    "correct_answer": "36",
+    "explanation": "A total of 36 teams competed in the league phase, each playing eight matches against eight different opponents in a single league table.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-064",
+    "question_text": "The 2025-26 edition was the first Champions League season in which a single nation had six clubs in the competition. Which country achieved this?",
+    "options": [
+      "England",
+      "Spain",
+      "Italy",
+      "Germany"
+    ],
+    "correct_answer": "England",
+    "explanation": "2025-26 was the first Champions League season to feature six clubs from one nation, with England earning the additional place.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-065",
+    "question_text": "Arsenal reached the 2025-26 Champions League final, their first appearance in the final since which year?",
+    "options": [
+      "2006",
+      "2009",
+      "2001",
+      "2014"
+    ],
+    "correct_answer": "2006",
+    "explanation": "The 2026 final was Arsenal's first Champions League final appearance since they lost the 2006 final to Barcelona.",
+    "difficulty": "MEDIUM"
+  },
+  {
+    "id": "ucl26-066",
+    "question_text": "The 2025-26 UEFA Champions League was officially counted as which season of Europe's premier club competition?",
+    "options": [
+      "71st",
+      "68th",
+      "75th",
+      "60th"
+    ],
+    "correct_answer": "71st",
+    "explanation": "The 2025-26 edition was the 71st season of Europe's premier club football tournament and the 34th since it was rebranded as the Champions League.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-067",
+    "question_text": "Which Kazakh club made its Champions League debut in 2025-26 and set the record for the longest trip in UEFA competition history, travelling 6,911 km from Almaty to Lisbon?",
+    "options": [
+      "Kairat Almaty",
+      "Qarabağ",
+      "Pafos",
+      "Bodø/Glimt"
+    ],
+    "correct_answer": "Kairat Almaty",
+    "explanation": "Debutants Kairat Almaty broke the record for the longest trip in UEFA competitions, travelling 6,911 kilometres from Almaty to Lisbon to face Sporting CP.",
+    "difficulty": "HARD"
+  },
+  {
+    "id": "ucl26-068",
+    "question_text": "What was the final score (after extra time) of the 2025-26 Champions League final before PSG won the penalty shootout 4-3?",
+    "options": [
+      "1-1",
+      "0-0",
+      "2-2",
+      "1-0"
+    ],
+    "correct_answer": "1-1",
+    "explanation": "The 2026 final finished 1-1 after extra time, with Kai Havertz scoring for Arsenal and Ousmane Dembélé equalising from a penalty, before PSG won 4-3 on penalties.",
+    "difficulty": "EASY"
+  }
+]

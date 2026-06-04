@@ -123,6 +123,12 @@ export class HomeComponent implements OnInit {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'logo_quiz' });
     this.router.navigate(['/logo-quiz']);
   }
+  // Temporary limited-time mode — UEFA Champions League 2025-26. Remove with the
+  // rest of the UCL 2026 mode (see features/ucl-2026/ucl-2026.ts teardown note).
+  goUcl2026(): void {
+    this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'ucl_2026' });
+    this.router.navigate(['/ucl2026']);
+  }
   goToday(): void {
     this.analytics.track('select_content', { content_type: 'home_strip', item_id: 'today' });
     this.router.navigate(['/today']);
