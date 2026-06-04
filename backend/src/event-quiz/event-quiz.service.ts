@@ -1,0 +1,95 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { SupabaseService } from '../supabase/supabase.service';
+import { getEventQuiz } from './event-quiz.registry';
+
+/** Shape the dedicated frontend event-quiz engine consumes (one per question). */
+export interface EventQuizApiQuestion {
+  id: string;
+  question_text: string;
+  options: string[];
+  correct_answer: string;
+  explanation?: string;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
+}
+
+interface PoolRow {
+  id: string;
+  difficulty: string;
+  question: {
+    question_text?: string;
+    correct_answer?: string;
+    wrong_choices?: string[];
+    explanation?: string;
+  };
+}
+
+@Injectable()
+export class EventQuizService {
+  private readonly logger = new Logger(EventQuizService.name);
+
+  constructor(private readonly supabaseService: SupabaseService) {}
+
+  /**
+   * Read-only themed fetch of an event's questions from `question_pool`.
+   *
+   * Filters by the event's category + competition_id + event_year (see the
+   * registry) and returns only MCQ-shaped rows (correct_answer + 3 wrong_choices).
+   * This is a pure SELECT — it never touches `used`, so the dedicated mode can't
+   * dead-end and doesn't disturb the general category rotation.
+   */
+  async getQuestions(key: string): Promise<EventQuizApiQuestion[]> {
+    const cfg = getEventQuiz(key);
+    if (!cfg) throw new NotFoundException(`Unknown event quiz "${key}"`);
+
+    const { data, error } = await this.supabaseService.client
+      .from('question_pool')
+      .select('id, difficulty, question')
+      .eq('category', cfg.category)
+      .eq('competition_id', cfg.competitionId)
+      .eq('event_year', cfg.eventYear)
+      .limit(500);
+
+    if (error) {
+      this.logger.error(`[event-quiz] ${key} fetch failed: ${error.message}`);
+      return [];
+    }
+
+    const questions = ((data ?? []) as PoolRow[])
+      .map((r) => this.toApiQuestion(r))
+      .filter((q): q is EventQuizApiQuestion => q !== null);
+
+    if (questions.length === 0) {
+      this.logger.warn(`[event-quiz] ${key}: no MCQ questions matched the filter`);
+    }
+    return questions;
+  }
+
+  /** Pool row → API question. Returns null for non-MCQ rows (no/insufficient distractors). */
+  private toApiQuestion(row: PoolRow): EventQuizApiQuestion | null {
+    const q = row.question;
+    const text = q?.question_text?.trim();
+    const correct = q?.correct_answer?.trim();
+    const wrong = (q?.wrong_choices ?? [])
+      .map((w) => (typeof w === 'string' ? w.trim() : ''))
+      .filter(Boolean);
+    if (!text || !correct || wrong.length < 3) return null;
+
+    return {
+      id: row.id,
+      question_text: text,
+      options: this.shuffle([correct, ...wrong.slice(0, 3)]),
+      correct_answer: correct,
+      explanation: q.explanation?.trim() || undefined,
+      difficulty: row.difficulty as 'EASY' | 'MEDIUM' | 'HARD',
+    };
+  }
+
+  private shuffle<T>(items: T[]): T[] {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+}

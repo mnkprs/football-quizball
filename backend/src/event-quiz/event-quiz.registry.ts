@@ -1,0 +1,54 @@
+/**
+ * Event-quiz registry — one entry per temporary event mode (UCL 2026, Mundial 2026, …).
+ *
+ * Each event's questions live in `question_pool` tagged with this metadata, so:
+ *   - general modes (solo / duel / blitz / …) draw them via the normal category draw, and
+ *   - the dedicated mode draws the themed set READ-ONLY via GET /api/event-quiz/:key
+ *     (filtered by competition + event_year + the marker; never touches `used`, so it
+ *     can't dead-end and doesn't disturb the general rotation).
+ *
+ * Add an event:
+ *   1. add an entry here,
+ *   2. drop its questions at backend/seed-data/event-quiz/<key>.json
+ *      ({ id, question_text, options[4], correct_answer, explanation, difficulty }),
+ *   3. `npm run event-quiz:gen-migration <key>` and apply the generated migration.
+ * No Vertex — questions are inserted as-is (embedding stays NULL).
+ */
+export interface EventQuizDbConfig {
+  /** Dataset / API key, e.g. 'ucl2026'. */
+  readonly key: string;
+  /** Human label (logs / future UI). */
+  readonly label: string;
+  /** Existing question_pool category the questions live under. */
+  readonly category: string;
+  /** competition_type column value (e.g. 'continental_club'). */
+  readonly competitionType: string;
+  /** competition_id column value (slug, e.g. 'uefa-champions-league'). */
+  readonly competitionId: string;
+  /** event_year column value. */
+  readonly eventYear: number;
+  /** generation_version marker — idempotent re-seed + precise dedicated-mode filtering. */
+  readonly generationVersion: string;
+}
+
+export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
+  ucl2026: {
+    key: 'ucl2026',
+    label: 'UEFA Champions League 2025-26',
+    category: 'HISTORY',
+    competitionType: 'continental_club',
+    competitionId: 'uefa-champions-league',
+    eventYear: 2026,
+    generationVersion: 'ucl2026-v1',
+  },
+  // Future events, e.g.:
+  // mundial2026: {
+  //   key: 'mundial2026', label: 'FIFA World Cup 2026', category: 'HISTORY',
+  //   competitionType: 'international_national', competitionId: 'fifa-world-cup',
+  //   eventYear: 2026, generationVersion: 'mundial2026-v1',
+  // },
+};
+
+export function getEventQuiz(key: string): EventQuizDbConfig | undefined {
+  return EVENT_QUIZZES[key];
+}

@@ -1,10 +1,14 @@
+import { environment } from '../../../environments/environment';
 import type { EventQuizConfig } from '../event-quiz/event-quiz.config';
 
 /**
  * UEFA Champions League 2025-26 — temporary event-quiz config.
  *
- * Dataset: frontend/public/ucl2026-questions.json (68 web-verified MCQs).
- * Regenerate via the backend generator: `npm run event-quiz:generate ucl2026`.
+ * Questions live in question_pool (category HISTORY, competition_id
+ * uefa-champions-league, event_year 2026) and are served read-only by
+ * GET /api/event-quiz/ucl2026, so general modes (solo/duel/blitz) draw them too.
+ * Seed/update them via backend `npm run event-quiz:gen-migration ucl2026` and
+ * apply the generated migration (data in backend/seed-data/event-quiz/ucl2026.json).
  */
 export const UCL_2026: EventQuizConfig = {
   id: 'ucl_2026',
@@ -13,7 +17,7 @@ export const UCL_2026: EventQuizConfig = {
   subtitle: 'PSG, Arsenal & the road to Budapest — limited-time quiz',
   heroImage: '/ucl2026.webp',
   badge: 'LIMITED TIME',
-  questionsUrl: 'ucl2026-questions.json',
+  questionsUrl: `${environment.apiUrl}/api/event-quiz/ucl2026`,
   // One full-set session: the curated pool is exactly 68, so serve them all.
   perRun: 68,
   questionTime: 25,
