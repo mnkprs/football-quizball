@@ -38,7 +38,8 @@ export interface ProStatus {
 
 export interface SetProParams {
   isPro: boolean;
-  proSource?: 'subscription' | 'lifetime' | 'admin_grant';
+  /** Source of the Pro grant. Pass `null` to clear `purchase_type` (admin revoke / full entitlement clear). */
+  proSource?: 'subscription' | 'lifetime' | 'admin_grant' | null;
   proLifetimeOwned?: boolean;
   proExpiresAt?: string | null;
   iapPlatform?: 'ios' | 'android';

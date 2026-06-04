@@ -625,6 +625,8 @@ export class SupabaseService {
   async setProStatus(userId: string, params: SetProParams): Promise<void> {
     const update: Record<string, unknown> = { is_pro: params.isPro };
 
+    // proSource may be null to explicitly clear purchase_type (admin revoke).
+    // null !== undefined, so the assignment below writes SQL NULL as intended.
     if (params.proSource !== undefined) {
       update['purchase_type'] = params.proSource;
     }
