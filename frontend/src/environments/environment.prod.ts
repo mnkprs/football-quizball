@@ -58,10 +58,11 @@ export const environment = {
   /**
    * Sentry DSN for the frontend project.
    * Source: Sentry → Project `stepovr-frontend` → Client Keys (DSN).
-   * Captured from the setup wizard on 2026-05-26 — if init logs an
+   * Corrected on 2026-06-02 — the previous value pointed at a different
+   * Sentry org/project, so events were silently dropped. If init logs an
    * "invalid DSN" warning, verify against the dashboard and correct here.
    * DSNs are public client identifiers (designed to ship in JS bundles),
    * so committing them follows the same pattern as `supabaseAnonKey` above.
    */
-  sentryDsn: 'https://6e1b65a6b6cdf2b97b6f8b6c45a0b96e@o4511604538245121.ingest.de.sentry.io/4511604544098385',
+  sentryDsn: 'https://8505818f9a2cd6fac8ca407748a5c738@o4511054718304256.ingest.de.sentry.io/4511054722498640',
 };
