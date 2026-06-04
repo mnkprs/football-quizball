@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ErrorLogService } from './error-log.service';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface PaginatedUsers {
   data: any[];
@@ -49,14 +50,21 @@ export class AdminUserService {
     return UUID_RE.test(id);
   }
 
-  async getUsers(searchTerm: string, page: number, limit: number): Promise<PaginatedUsers> {
+  async getUsers(
+    searchTerm: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginatedUsers> {
     const p = Math.max(1, page);
     const l = Math.min(100, Math.max(1, limit));
     const offset = (p - 1) * l;
 
     let query = this.supabaseService.client
       .from('profiles')
-      .select('id, username, elo, games_played, questions_answered, correct_answers, is_pro, purchase_type, created_at', { count: 'exact' })
+      .select(
+        'id, username, elo, games_played, questions_answered, correct_answers, is_pro, purchase_type, created_at',
+        { count: 'exact' },
+      )
       .order('created_at', { ascending: false })
       .range(offset, offset + l - 1);
 
@@ -92,7 +100,9 @@ export class AdminUserService {
 
     const { data: recentMatches } = await this.supabaseService.client
       .from('match_history')
-      .select('id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at')
+      .select(
+        'id, player1_id, player2_id, player1_username, player2_username, winner_id, player1_score, player2_score, match_mode, played_at',
+      )
       .or(`player1_id.eq.${id},player2_id.eq.${id}`)
       .order('played_at', { ascending: false })
       .limit(10);
@@ -111,7 +121,10 @@ export class AdminUserService {
       return { changed: false, alreadyPro: true };
     }
 
-    await this.supabaseService.setProStatus(id, { isPro: true, proSource: 'admin_grant' });
+    await this.supabaseService.setProStatus(id, {
+      isPro: true,
+      proSource: 'admin_grant',
+    });
     await this.errorLogService.writeAuditLog('grant-pro', id, {});
     this.logger.warn(`[Admin] Granted Pro to user ${id}`);
 
@@ -122,20 +135,41 @@ export class AdminUserService {
     const proStatus = await this.supabaseService.getProStatus(id);
 
     let warning: string | undefined;
-    if (proStatus?.purchase_type === 'subscription' || proStatus?.purchase_type === 'lifetime') {
-      warning = `User has a paid ${proStatus.purchase_type} — revoking admin override only; subscription may re-activate on next webhook.`;
+    if (
+      proStatus?.purchase_type === 'subscription' ||
+      proStatus?.purchase_type === 'lifetime'
+    ) {
+      warning = `User has a paid ${proStatus.purchase_type} — the entitlement is now cleared, but restoring purchases or re-validating the store receipt can re-grant Pro since the underlying purchase still exists.`;
     }
 
-    await this.supabaseService.setProStatus(id, { isPro: false });
-    await this.errorLogService.writeAuditLog('revoke-pro', id, { hadWarning: !!warning });
-    this.logger.warn(`[Admin] Revoked Pro for user ${id}${warning ? ' (paid source warning)' : ''}`);
+    // Full entitlement clear (not just the is_pro flag): also drop
+    // pro_lifetime_owned, purchase_type and subscription_expires_at so the
+    // revoke sticks at the DB level rather than acting as a temporary override.
+    // The store transaction id and pro_purchased_at are intentionally kept for
+    // audit / refund records.
+    await this.supabaseService.setProStatus(id, {
+      isPro: false,
+      proLifetimeOwned: false,
+      proSource: null,
+      proExpiresAt: null,
+    });
+    await this.errorLogService.writeAuditLog('revoke-pro', id, {
+      hadWarning: !!warning,
+    });
+    this.logger.warn(
+      `[Admin] Revoked Pro for user ${id}${warning ? ' (paid source warning)' : ''}`,
+    );
 
     return { changed: true, ...(warning ? { warning } : {}) };
   }
 
   async resetElo(id: string, currentElo: number): Promise<ResetEloResult> {
     // Check for active games
-    const [{ count: activeDuels }, { count: activeOnline }, { count: activeBR }] = await Promise.all([
+    const [
+      { count: activeDuels },
+      { count: activeOnline },
+      { count: activeBR },
+    ] = await Promise.all([
       this.supabaseService.client
         .from('duel_games')
         .select('id', { count: 'exact', head: true })
@@ -153,7 +187,11 @@ export class AdminUserService {
         .is('finished_at', null),
     ]);
 
-    if ((activeDuels ?? 0) > 0 || (activeOnline ?? 0) > 0 || (activeBR ?? 0) > 0) {
+    if (
+      (activeDuels ?? 0) > 0 ||
+      (activeOnline ?? 0) > 0 ||
+      (activeBR ?? 0) > 0
+    ) {
       return { blocked: true, reason: 'User has active games' };
     }
 
@@ -173,7 +211,9 @@ export class AdminUserService {
     });
 
     await this.errorLogService.writeAuditLog('reset-elo', id, { eloBefore });
-    this.logger.warn(`[Admin] Reset ELO for user ${id}: ${eloBefore} → ${eloAfter}`);
+    this.logger.warn(
+      `[Admin] Reset ELO for user ${id}: ${eloBefore} → ${eloAfter}`,
+    );
 
     return { changed: true, eloBefore, eloAfter };
   }

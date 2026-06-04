@@ -54,11 +54,16 @@ describe('SupabaseService — duel/logo-duel methods', () => {
 
   describe('getDuelLeaderboardEntryForUser', () => {
     beforeEach(() => {
-      jest.spyOn(service, 'getProfile').mockResolvedValue({ id: 'u1', username: 'me' } as any);
+      jest
+        .spyOn(service, 'getProfile')
+        .mockResolvedValue({ id: 'u1', username: 'me' } as any);
     });
 
     it('returns null when user never played a duel (games_played === 0)', async () => {
-      rpcMock.mockResolvedValueOnce({ data: [{ wins: 0, losses: 0, games_played: 0 }], error: null });
+      rpcMock.mockResolvedValueOnce({
+        data: [{ wins: 0, losses: 0, games_played: 0 }],
+        error: null,
+      });
       const result = await service.getDuelLeaderboardEntryForUser('u1');
       expect(result).toBeNull();
     });
@@ -71,7 +76,10 @@ describe('SupabaseService — duel/logo-duel methods', () => {
 
     it('surfaces losses for 0W/5L player (the Fix #1 behavior)', async () => {
       rpcMock
-        .mockResolvedValueOnce({ data: [{ wins: 0, losses: 5, games_played: 5 }], error: null }) // get_duel_user_stats
+        .mockResolvedValueOnce({
+          data: [{ wins: 0, losses: 5, games_played: 5 }],
+          error: null,
+        }) // get_duel_user_stats
         .mockResolvedValueOnce({ data: 0, error: null }); // get_duel_rank (not called in this path)
       const result = await service.getDuelLeaderboardEntryForUser('u1');
       expect(result).not.toBeNull();
@@ -82,34 +90,47 @@ describe('SupabaseService — duel/logo-duel methods', () => {
 
     it('returns full record + rank for a ranked player', async () => {
       rpcMock
-        .mockResolvedValueOnce({ data: [{ wins: 10, losses: 3, games_played: 13 }], error: null })
+        .mockResolvedValueOnce({
+          data: [{ wins: 10, losses: 3, games_played: 13 }],
+          error: null,
+        })
         .mockResolvedValueOnce({ data: 7, error: null });
       const result = await service.getDuelLeaderboardEntryForUser('u1');
-      expect(result).toEqual(jasmine_like({
-        user_id: 'u1',
-        username: 'me',
-        wins: 10,
-        losses: 3,
-        games_played: 13,
-        rank: 7,
-      }));
+      expect(result).toEqual(
+        jasmine_like({
+          user_id: 'u1',
+          username: 'me',
+          wins: 10,
+          losses: 3,
+          games_played: 13,
+          rank: 7,
+        }),
+      );
     });
   });
 
   describe('getLogoDuelLeaderboardEntryForUser', () => {
     beforeEach(() => {
-      jest.spyOn(service, 'getProfile').mockResolvedValue({ id: 'u1', username: 'me' } as any);
+      jest
+        .spyOn(service, 'getProfile')
+        .mockResolvedValue({ id: 'u1', username: 'me' } as any);
     });
 
     it('mirrors standard-duel null-handling for never-played', async () => {
-      rpcMock.mockResolvedValueOnce({ data: [{ wins: 0, losses: 0, games_played: 0 }], error: null });
+      rpcMock.mockResolvedValueOnce({
+        data: [{ wins: 0, losses: 0, games_played: 0 }],
+        error: null,
+      });
       const result = await service.getLogoDuelLeaderboardEntryForUser('u1');
       expect(result).toBeNull();
     });
 
     it('surfaces losses for 0W/5L logo duel player', async () => {
       rpcMock
-        .mockResolvedValueOnce({ data: [{ wins: 0, losses: 5, games_played: 5 }], error: null })
+        .mockResolvedValueOnce({
+          data: [{ wins: 0, losses: 5, games_played: 5 }],
+          error: null,
+        })
         .mockResolvedValueOnce({ data: 0, error: null });
       const result = await service.getLogoDuelLeaderboardEntryForUser('u1');
       expect(result).not.toBeNull();
@@ -118,7 +139,10 @@ describe('SupabaseService — duel/logo-duel methods', () => {
 
     it('calls the logo-specific RPC names', async () => {
       rpcMock
-        .mockResolvedValueOnce({ data: [{ wins: 3, losses: 1, games_played: 4 }], error: null })
+        .mockResolvedValueOnce({
+          data: [{ wins: 3, losses: 1, games_played: 4 }],
+          error: null,
+        })
         .mockResolvedValueOnce({ data: 2, error: null });
       await service.getLogoDuelLeaderboardEntryForUser('u1');
       // First call should be get_logo_duel_user_stats, second get_logo_duel_rank
@@ -151,12 +175,20 @@ describe('SupabaseService — duel/logo-duel methods', () => {
     it('defaults to standard when gameType omitted', async () => {
       rpcMock.mockResolvedValueOnce({ data: 1, error: null });
       await service.incrementDuelWins('u1');
-      expect(rpcMock.mock.calls[0][1]).toEqual({ p_user_id: 'u1', p_game_type: 'standard' });
+      expect(rpcMock.mock.calls[0][1]).toEqual({
+        p_user_id: 'u1',
+        p_game_type: 'standard',
+      });
     });
 
     it('throws when the RPC returns an error', async () => {
-      rpcMock.mockResolvedValueOnce({ data: null, error: new Error('race condition') });
-      await expect(service.incrementDuelWins('u1', 'standard')).rejects.toThrow('race condition');
+      rpcMock.mockResolvedValueOnce({
+        data: null,
+        error: new Error('race condition'),
+      });
+      await expect(service.incrementDuelWins('u1', 'standard')).rejects.toThrow(
+        'race condition',
+      );
     });
 
     it('returns 0 when data is nullish but no error', async () => {
@@ -173,3 +205,73 @@ describe('SupabaseService — duel/logo-duel methods', () => {
 function jasmine_like<T extends object>(partial: T): T {
   return expect.objectContaining(partial) as unknown as T;
 }
+
+describe('SupabaseService — setProStatus entitlement writes', () => {
+  let service: SupabaseService;
+  let fromMock: jest.Mock;
+  let updateMock: jest.Mock;
+  let eqMock: jest.Mock;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        SupabaseService,
+        { provide: ConfigService, useValue: buildConfigStub() },
+        { provide: RedisService, useValue: buildRedisStub() },
+      ],
+    }).compile();
+    service = module.get<SupabaseService>(SupabaseService);
+
+    // Stub the from('profiles').update(payload).eq('id', userId) write chain
+    // and capture the payload — these methods route all writes through it.
+    eqMock = jest.fn().mockResolvedValue({ data: null, error: null });
+    updateMock = jest.fn(() => ({ eq: eqMock }));
+    fromMock = jest.fn(() => ({ update: updateMock }));
+    (service.client as any).from = fromMock;
+  });
+
+  it('admin revoke (proSource null) clears purchase_type, subscription_expires_at and pro_lifetime_owned', async () => {
+    await service.setProStatus('user-1', {
+      isPro: false,
+      proLifetimeOwned: false,
+      proSource: null,
+      proExpiresAt: null,
+    });
+
+    expect(fromMock).toHaveBeenCalledWith('profiles');
+    expect(updateMock).toHaveBeenCalledWith({
+      is_pro: false,
+      purchase_type: null,
+      subscription_expires_at: null,
+      pro_lifetime_owned: false,
+    });
+    expect(eqMock).toHaveBeenCalledWith('id', 'user-1');
+  });
+
+  it('revoke preserves iap_original_transaction_id and pro_purchased_at (omitted from the payload)', async () => {
+    await service.setProStatus('user-1', {
+      isPro: false,
+      proLifetimeOwned: false,
+      proSource: null,
+      proExpiresAt: null,
+    });
+
+    const payload = updateMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('iap_original_transaction_id');
+    expect(payload).not.toHaveProperty('pro_purchased_at');
+  });
+
+  it('still records purchase_type for a normal grant (guards the null-clear against regressions)', async () => {
+    await service.setProStatus('user-1', {
+      isPro: true,
+      proSource: 'subscription',
+      proExpiresAt: '2026-12-31T00:00:00.000Z',
+    });
+
+    expect(updateMock).toHaveBeenCalledWith({
+      is_pro: true,
+      purchase_type: 'subscription',
+      subscription_expires_at: '2026-12-31T00:00:00.000Z',
+    });
+  });
+});
