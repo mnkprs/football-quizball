@@ -40,6 +40,7 @@ import { XpModule } from './xp/xp.module';
 import { AppConfigModule } from './config/config.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
+import { EventQuizModule } from './event-quiz/event-quiz.module';
 import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
 import { AdsModule } from './ads/ads.module';
@@ -134,6 +135,7 @@ import { AdsModule } from './ads/ads.module';
     AppConfigModule,
     AnalyticsModule,
     OnboardingModule,
+    EventQuizModule,
     PushModule,
     RecordsModule,
     AdsModule,
