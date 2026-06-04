@@ -27,6 +27,19 @@
       <span class="home-today-strip__chev material-icons" aria-hidden="true">chevron_right</span>
     </button>
 
+    <!-- ─── LIMITED-TIME EVENT (temporary — UCL 2026) ─ -->
+    <!-- Remove with the rest of the UCL 2026 mode (see
+         features/ucl-2026/ucl-2026.ts teardown note). -->
+    <so-mode-card
+      title="Champions League 2026"
+      subtitle="PSG, Arsenal & the road to Budapest — limited-time quiz"
+      badge="NEW"
+      image="/ucl2026.webp"
+      [height]="220"
+      accent="var(--color-accent)"
+      (pressed)="goUcl2026()"
+    />
+
     <!-- ─── FEATURED ─────────────────────────────── -->
     <so-mode-card
       title="Logo Quiz"

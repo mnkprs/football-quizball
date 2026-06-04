@@ -44,3 +44,16 @@ Both surface as a "Watch an ad for…" CTA in `upgrade-modal` (context-driven vi
 - **Migration filenames** are sequential timestamps; new ones must sort after the current max (`ls supabase/migrations | tail`).
 - **Tests**: frontend `npm test` (Vitest) from `frontend/`; backend `npx jest` from `backend/`. Backend `tsconfig.json` includes specs/scripts (pre-existing errors there); use `tsconfig.build.json` for a clean production typecheck.
 - Component specs that inject `AdService` must stub `showEndScreenBanner`/`hideBanner` (and the other ad methods).
+
+---
+
+## Temporary event-quiz modes (UCL 2026, Mundial 2026, …)
+
+Limited-time trivia modes riding a just-finished tournament. They are **self-contained and client-side** — deliberately NOT touching the shared `question_pool` / draw RPCs / duel layer (a small finite themed set pushed through the `used`-cursor recycling path re-creates the logo-quiz dead-end). All gameplay lives in the reusable engine `frontend/src/app/features/event-quiz/` (`<app-event-quiz [config]>`), which reuses the canonical `<so-question-chrome>` + `<app-game-question hostsChrome>` so the timer / reveal / particles match solo. A `category:'CLASSIC'` question **with options** dispatches to `<so-body-mc>` (multiple choice).
+
+**Add a new event** (e.g. Mundial 2026):
+1. **Generate** — add an entry to `backend/scripts/event-quiz.config.ts` `EVENTS` (anchor facts in the system prompt + themes), then `npm run event-quiz:generate <key> [target]` (needs Vertex/Gemini keys; web-search-grounded). Writes `frontend/public/<key>-questions.json`.
+2. **Verify** — run the saved workflow: `Workflow({ name:'verify-event-quiz', args:{ event:'<key>', count:<N>, idPrefix:'<prefix>' } })`. It web-checks every question + triple-cross-checks the headline facts. Fix or cut any CONTRADICTED / UNVERIFIABLE before shipping.
+3. **Wire the mode** — copy `features/ucl-2026/`: a config (`<key>.config.ts` → `EventQuizConfig`) + a thin wrapper component (**`host: { style: 'display: contents' }` is required** so the engine host stays in the shell flex chain and fills height) + a `so-mode-card` in `home.html` + `goX()` in `home.ts` + a lazy route in `app.routes.ts`.
+
+**Teardown** = delete that event's wrapper folder + dataset + hero image + route + home card + the `EVENTS` entry. The shared engine stays.

@@ -10,6 +10,7 @@
   },
   "scripts": {
     "pool:seed": "ts-node -r tsconfig-paths/register scripts/seed-pool.ts",
+    "event-quiz:generate": "ts-node -r tsconfig-paths/register scripts/generate-event-quiz.ts",
     "pool:verify-integrity": "ts-node -r tsconfig-paths/register scripts/verify-pool-integrity.ts",
     "pool:delete-by-version": "ts-node -r tsconfig-paths/register scripts/delete-questions-by-version.ts",
     "pool:delete-by-id": "ts-node -r tsconfig-paths/register scripts/delete-questions-by-id.ts",
