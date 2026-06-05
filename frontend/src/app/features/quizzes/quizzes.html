@@ -1,0 +1,26 @@
+<div class="quizzes-page page-stagger">
+  <header class="quizzes-header">
+    <h1 class="quizzes-header__title">Football Quizzes</h1>
+    <p class="quizzes-header__subtitle">Tournaments, leagues &amp; clubs — pick a theme and play.</p>
+  </header>
+
+  @for (group of groups; track group.category) {
+    <section class="quizzes-group">
+      <so-section-header [label]="group.label" />
+      <div class="quizzes-list">
+        @for (quiz of group.quizzes; track quiz.config.id) {
+          <so-mode-card
+            [title]="quiz.config.title"
+            [subtitle]="quiz.config.subtitle"
+            [badge]="quiz.config.badge ?? ''"
+            [image]="quiz.config.heroImage"
+            accent="var(--color-accent)"
+            (pressed)="goQuiz(quiz)"
+          />
+        }
+      </div>
+    </section>
+  } @empty {
+    <p class="quizzes-empty">No quizzes available right now — check back soon.</p>
+  }
+</div>

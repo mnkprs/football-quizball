@@ -1,0 +1,44 @@
+import type { EventQuizConfig } from '../event-quiz/event-quiz.config';
+import { UCL_2026 } from '../ucl-2026/ucl-2026.config';
+
+/**
+ * Catalog of themed event-quiz modes (UCL 2026, Mundial 2026, Premier League,
+ * Real Madrid, …). Shared by:
+ *   • the home page  → "Football Quizzes" section (capped preview + "See all")
+ *   • the /quizzes page → full list, grouped by category
+ *
+ * This is the deliberately-lightweight catalog chosen over a full data-driven
+ * `quiz/:id` route: every entry still points at its own wrapper route, so the
+ * existing per-mode wrapper + lazy-route pattern is untouched. Adding a quiz is
+ * still "ship a dataset + config + wrapper + route" — plus ONE entry here.
+ */
+export type QuizCategory = 'event' | 'competition' | 'club';
+
+export interface ThemedQuiz {
+  /** Event-quiz engine config — drives title / subtitle / hero image / badge. */
+  readonly config: EventQuizConfig;
+  /** Router path of this quiz's wrapper route, e.g. '/ucl2026'. */
+  readonly route: string;
+  /** Browse group this quiz belongs to on the /quizzes page. */
+  readonly category: QuizCategory;
+}
+
+/** Category display order + labels for the /quizzes browse page. */
+export const QUIZ_CATEGORY_ORDER: readonly QuizCategory[] = ['event', 'competition', 'club'];
+
+export const QUIZ_CATEGORY_LABELS: Record<QuizCategory, string> = {
+  event: 'Limited-time events',
+  competition: 'Competitions',
+  club: 'Clubs',
+};
+
+/**
+ * Registry order doubles as the home-page preview order — keep the most
+ * time-sensitive entries (events) first.
+ */
+export const THEMED_QUIZZES: readonly ThemedQuiz[] = [
+  { config: UCL_2026, route: '/ucl2026', category: 'event' },
+];
+
+/** How many quizzes the home "Football Quizzes" section shows before "See all". */
+export const HOME_QUIZ_PREVIEW_COUNT = 3;
