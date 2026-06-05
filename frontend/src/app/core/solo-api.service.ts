@@ -77,6 +77,8 @@ export interface LeaderboardEntry {
   xp?: number;
   level?: number;
   current_daily_streak?: number;
+  /** StepOvr Points balance — soft currency earned by streaking, spent to unlock themed quizzes. */
+  stepovr_points?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -127,6 +129,8 @@ export class SoloApiService {
     duel_stats: { wins: number; losses: number; rank: number | null };
     logo_duel_stats: { wins: number; losses: number; rank: number | null };
     history: any[];
+    /** Keys of themed quizzes this user has unlocked with StepOvr Points (e.g. ['ucl2026']). */
+    unlocked_quiz_keys?: string[];
   }> {
     return this.http.get<any>(`${this.base}/profile/${userId}`, { headers: this.headers() });
   }

@@ -58,6 +58,14 @@
           <span class="top-nav__streak-num">{{ streak() }}</span>
         </a>
       }
+      @if (stepOvrPoints() > 0) {
+        <a routerLink="/quizzes" class="top-nav__points pressable"
+           [attr.aria-label]="stepOvrPoints() + ' StepOvr Points'"
+           [title]="stepOvrPoints() + ' StepOvr Points — unlock quizzes'">
+          <span class="material-icons">stars</span>
+          <span class="top-nav__points-num">{{ stepOvrPoints() }}</span>
+        </a>
+      }
       <button class="top-nav__icon-btn pressable" routerLink="/notifications"
               title="Notifications"
               [attr.aria-label]="notificationsApi.unreadCount() > 0 ? 'Notifications, unread' : 'Notifications'">

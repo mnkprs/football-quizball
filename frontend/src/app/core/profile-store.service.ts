@@ -39,11 +39,28 @@ export class ProfileStore {
   readonly xpProgressPct = computed(() => xpProgressPct(this.xp(), this.level()));
   readonly xpToNextLevel = computed(() => xpToNextLevel(this.xp(), this.level()));
   readonly dailyStreak = computed(() => this.profile()?.current_daily_streak ?? 0);
+  /** StepOvr Points balance — soft currency earned by streaking. */
+  readonly stepOvrPoints = computed(() => this.profile()?.stepovr_points ?? 0);
+  /** Keys of themed quizzes the user has unlocked. Sibling of `profile` in the
+   *  solo-profile envelope, so it gets its own signal rather than a computed. */
+  readonly unlockedQuizKeys = signal<string[]>([]);
+
+  /** Whether the user owns (has unlocked) a given themed quiz. */
+  isQuizUnlocked(quizKey: string): boolean {
+    return this.unlockedQuizKeys().includes(quizKey);
+  }
 
   /** Tracks which user id the cached profile belongs to, so a different
    *  account signing in (after a sign-out) invalidates the stale snapshot
    *  instead of being short-circuited by the `loaded` guard. */
   private loadedForUserId: string | null = null;
+
+  /** The active _fetch(), if any. Concurrent loadProfile()/refresh() callers (and
+   *  the identity effect) await THIS same promise, so they only resolve once the
+   *  profile + unlockedQuizKeys are populated. The quizUnlockGuard relies on that
+   *  contract — without it a cold deep-link could read empty keys mid-fetch and
+   *  wrongly redirect an owner. */
+  private inFlight: Promise<void> | null = null;
 
   constructor() {
     this.router.events.pipe(
@@ -62,7 +79,7 @@ export class ProfileStore {
       this.resetState();
       if (userId) {
         this.loadedForUserId = userId;
-        void this._fetch();
+        void this.runFetch();
       }
     }, { injector: this.injector });
   }
@@ -73,17 +90,32 @@ export class ProfileStore {
     this.duelStats.set(null);
     this.sessionDelta.set(0);
     this.correctStreak.set(0);
+    this.unlockedQuizKeys.set([]);
     this.loaded = false;
     this.loadedForUserId = null;
+    // Drop any in-flight fetch for the previous identity so a new user gets a
+    // fresh one (the orphaned _fetch discards its result via the userId guard).
+    this.inFlight = null;
   }
 
   async loadProfile(): Promise<void> {
-    if (this.loaded || this.loading()) return;
-    await this._fetch();
+    if (this.loaded) return;
+    await this.runFetch();
   }
 
   async refresh(): Promise<void> {
-    await this._fetch();
+    await this.runFetch();
+  }
+
+  /** Coalesce concurrent fetches onto one in-flight round-trip so every caller
+   *  resolves only after profile + unlockedQuizKeys are populated. */
+  private runFetch(): Promise<void> {
+    if (this.inFlight) return this.inFlight;
+    const p = this._fetch().finally(() => {
+      if (this.inFlight === p) this.inFlight = null;
+    });
+    this.inFlight = p;
+    return p;
   }
 
   private async _fetch(): Promise<void> {
@@ -105,6 +137,7 @@ export class ProfileStore {
         this.profile.set(profileRes.profile);
         this.sessionDelta.set((profileRes as any).session_elo_delta ?? 0);
         this.correctStreak.set((profileRes as any).correct_streak ?? 0);
+        this.unlockedQuizKeys.set((profileRes as any).unlocked_quiz_keys ?? []);
       }
       this.duelStats.set(profileRes?.duel_stats ?? null);
       this.blitzStats.set(blitzRes);

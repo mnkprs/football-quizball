@@ -1,0 +1,50 @@
+@if (quiz(); as q) {
+  <div class="qum__backdrop" (click)="unlock.close()" role="presentation"></div>
+  <div class="qum" role="dialog" aria-modal="true" aria-labelledby="qum-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <button class="qum__close" type="button" (click)="unlock.close()" aria-label="Close">
+      <span class="material-icons">close</span>
+    </button>
+
+    <div class="qum__hero"
+         [style.background-image]="q.config.heroImage ? 'url(' + q.config.heroImage + ')' : null">
+      <span class="qum__kicker">
+        <span class="material-icons qum__kicker-icon" aria-hidden="true">lock</span>
+        Unlock with StepOvr Points
+      </span>
+    </div>
+
+    <h2 id="qum-title" class="qum__title">{{ q.config.title }}</h2>
+    @if (q.config.subtitle) { <p class="qum__sub">{{ q.config.subtitle }}</p> }
+
+    <div class="qum__cost-row">
+      <span class="qum__cost">
+        <span class="material-icons qum__cost-icon" aria-hidden="true">stars</span>
+        {{ q.unlockCost }} points
+      </span>
+      <span class="qum__balance">You have {{ unlock.balance() }}</span>
+    </div>
+
+    @if (unlock.error(); as e) {
+      <div class="qum__error" role="alert">{{ e }}</div>
+    }
+
+    @if (!unlock.isLoggedIn()) {
+      <button class="qum__cta" type="button" (click)="signIn()">Sign in to unlock</button>
+      <p class="qum__hint">Earn StepOvr Points by keeping your daily streak.</p>
+    } @else if (unlock.canAfford()) {
+      <button class="qum__cta" type="button"
+              (click)="unlock.confirm()"
+              [disabled]="unlock.state() === 'unlocking'">
+        @if (unlock.state() === 'unlocking') { Unlocking… }
+        @else { Unlock for {{ q.unlockCost }} points }
+      </button>
+      <p class="qum__hint">Yours to replay any time once unlocked.</p>
+    } @else {
+      <button class="qum__cta" type="button" disabled>
+        Need {{ shortfall() }} more {{ shortfall() === 1 ? 'point' : 'points' }}
+      </button>
+      <p class="qum__hint">Keep your daily streak to earn more StepOvr Points.</p>
+    }
+  </div>
+}

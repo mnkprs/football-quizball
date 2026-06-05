@@ -478,3 +478,76 @@ describe('ProfileStore — identity change resets and refetches', () => {
     expect(store.profile()).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// StepOvr Points + quiz unlocks
+// ---------------------------------------------------------------------------
+
+describe('ProfileStore — StepOvr Points + quiz unlocks', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('stepOvrPoints defaults to 0 before load', () => {
+    const { store } = buildTestBed();
+    expect(store.stepOvrPoints()).toBe(0);
+  });
+
+  it('isQuizUnlocked is false for everything before load', () => {
+    const { store } = buildTestBed();
+    expect(store.isQuizUnlocked('ucl2026')).toBe(false);
+  });
+
+  it('reflects stepovr_points from the loaded profile', async () => {
+    const { store } = buildTestBed({
+      initialUser: { id: 'user-1' },
+      soloStub: makeSoloApiStub({
+        profile: { ...makeProfile(), stepovr_points: 120 },
+      }),
+      blitzStub: makeBlitzApiStub(),
+    });
+    await store.loadProfile();
+    expect(store.stepOvrPoints()).toBe(120);
+  });
+
+  it('exposes unlocked quiz keys from the envelope and isQuizUnlocked()', async () => {
+    const { store } = buildTestBed({
+      initialUser: { id: 'user-1' },
+      soloStub: makeSoloApiStub({
+        profile: makeProfile(),
+        unlocked_quiz_keys: ['ucl2026'],
+      }),
+      blitzStub: makeBlitzApiStub(),
+    });
+    await store.loadProfile();
+    expect(store.unlockedQuizKeys()).toEqual(['ucl2026']);
+    expect(store.isQuizUnlocked('ucl2026')).toBe(true);
+    expect(store.isQuizUnlocked('mundial2026')).toBe(false);
+  });
+
+  it('clears unlocked keys on sign-out', async () => {
+    const authStub = makeAuthStub({ id: 'user-1' });
+    const soloStub = makeSoloApiStub({
+      profile: makeProfile('user-1'),
+      unlocked_quiz_keys: ['ucl2026'],
+    });
+    const blitzStub = makeBlitzApiStub();
+    const routerEventsSubject = new Subject<unknown>();
+    TestBed.configureTestingModule({
+      providers: [
+        ProfileStore,
+        { provide: AuthService, useValue: authStub },
+        { provide: SoloApiService, useValue: soloStub },
+        { provide: BlitzApiService, useValue: blitzStub },
+        { provide: Router, useValue: { events: routerEventsSubject.asObservable() } },
+      ],
+    });
+    const store = TestBed.inject(ProfileStore);
+    await store.loadProfile();
+    expect(store.isQuizUnlocked('ucl2026')).toBe(true);
+
+    authStub.user.set(null);
+    TestBed.flushEffects();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(store.unlockedQuizKeys()).toEqual([]);
+  });
+});

@@ -24,6 +24,8 @@ export interface Profile {
   level: number;
   /** Cumulative bonus free logos unlocked via rewarded ads (widens the free pool). */
   logo_bonus_count: number;
+  /** StepOvr Points balance — soft currency earned by streaking, spent to unlock themed quizzes. */
+  stepovr_points: number;
 }
 
 export interface ProStatus {

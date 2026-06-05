@@ -35,6 +35,13 @@ export interface EventQuizDbConfig {
   readonly eventYear: number;
   /** generation_version marker — idempotent re-seed + precise dedicated-mode filtering. */
   readonly generationVersion: string;
+  /**
+   * StepOvr Points required to permanently unlock this quiz. Server-authoritative —
+   * the spend endpoint reads cost from here, never from the request. The client
+   * catalog (themed-quizzes.ts) carries a display copy that must match (guarded
+   * by a parity test).
+   */
+  readonly pointsCost: number;
 }
 
 export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
@@ -47,6 +54,7 @@ export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
     competitionName: 'UEFA Champions League',
     eventYear: 2026,
     generationVersion: 'ucl2026-v1',
+    pointsCost: 50,
   },
   // Future events, e.g.:
   // mundial2026: {

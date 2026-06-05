@@ -8,6 +8,7 @@ import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { OnlineGameApiService } from '../../core/online-game-api.service';
+import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import {
   SoModeCardComponent,
   SoModeRowComponent,
@@ -43,6 +44,7 @@ export class HomeComponent implements OnInit {
   private router = inject(Router);
   private analytics = inject(AnalyticsService);
   private onlineApi = inject(OnlineGameApiService);
+  private quizUnlock = inject(QuizUnlockService);
 
   /** Live count of players currently in a ranked online game. null = unknown / not loaded. */
   onlinePlayers = signal<number | null>(null);
@@ -133,10 +135,15 @@ export class HomeComponent implements OnInit {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'logo_quiz' });
     this.router.navigate(['/logo-quiz']);
   }
-  /** Navigate to a themed quiz (UCL 2026, …) from the "Football Quizzes" section. */
+  /** Navigate to a themed quiz (UCL 2026, …) from the "Football Quizzes" section.
+   *  Owned quizzes open directly; locked ones open the StepOvr Points unlock modal. */
   goQuiz(quiz: ThemedQuiz): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: quiz.config.id });
-    this.router.navigate([quiz.route]);
+    if (this.store.isQuizUnlocked(quiz.quizKey)) {
+      this.router.navigate([quiz.route]);
+    } else {
+      this.quizUnlock.open(quiz);
+    }
   }
   /** "See all" → the full themed-quiz catalog page. */
   goQuizzes(): void {

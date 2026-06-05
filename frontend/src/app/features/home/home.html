@@ -112,6 +112,8 @@
             [subtitle]="quiz.config.subtitle"
             [badge]="quiz.config.badge ?? ''"
             [image]="quiz.config.heroImage"
+            [locked]="!store.isQuizUnlocked(quiz.quizKey)"
+            [cost]="quiz.unlockCost"
             accent="var(--color-accent)"
             (pressed)="goQuiz(quiz)"
           />
