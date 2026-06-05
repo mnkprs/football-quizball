@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } fro
 import { Subscription, filter } from 'rxjs';
 import { LanguageService } from '../../core/language.service';
 import { UpgradeModalComponent } from '../../shared/upgrade-modal/upgrade-modal';
+import { QuizUnlockModalComponent } from '../../shared/quiz-unlock-modal/quiz-unlock-modal';
 import { TopNavComponent } from '../../shared/top-nav/top-nav';
 import { SoQueueWidgetComponent } from '../../shared/ui/so-queue-widget/so-queue-widget';
 import { ProService } from '../../core/pro.service';
@@ -30,6 +31,7 @@ export interface NavTab {
     RouterLink,
     RouterLinkActive,
     UpgradeModalComponent,
+    QuizUnlockModalComponent,
     TopNavComponent,
     SoQueueWidgetComponent,
     SoPullToRefreshDirective,

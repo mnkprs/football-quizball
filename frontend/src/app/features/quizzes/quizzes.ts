@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@
 import { Router } from '@angular/router';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { ProfileStore } from '../../core/profile-store.service';
+import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import { SoModeCardComponent, SoSectionHeaderComponent } from '@app/shared/ui';
 import {
   THEMED_QUIZZES,
@@ -34,6 +36,8 @@ export class QuizzesComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private shellUi = inject(ShellUiService);
   private analytics = inject(AnalyticsService);
+  store = inject(ProfileStore);
+  private quizUnlock = inject(QuizUnlockService);
 
   /** Themed quizzes grouped by category; empty groups are dropped. */
   readonly groups: readonly QuizGroup[] = QUIZ_CATEGORY_ORDER
@@ -56,6 +60,10 @@ export class QuizzesComponent implements OnInit, OnDestroy {
 
   goQuiz(quiz: ThemedQuiz): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: quiz.config.id });
-    this.router.navigate([quiz.route]);
+    if (this.store.isQuizUnlocked(quiz.quizKey)) {
+      this.router.navigate([quiz.route]);
+    } else {
+      this.quizUnlock.open(quiz);
+    }
   }
 }

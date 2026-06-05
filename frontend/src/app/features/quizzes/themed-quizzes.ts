@@ -21,6 +21,18 @@ export interface ThemedQuiz {
   readonly route: string;
   /** Browse group this quiz belongs to on the /quizzes page. */
   readonly category: QuizCategory;
+  /**
+   * Backend identity (event-quiz registry key + unlock route param), e.g. 'ucl2026'.
+   * NOTE: distinct from `config.id` (the analytics id, e.g. 'ucl_2026') — keep this
+   * matching the backend `EVENT_QUIZZES` key, since unlock state is keyed on it.
+   */
+  readonly quizKey: string;
+  /**
+   * StepOvr Points needed to unlock this quiz. DISPLAY ONLY — the spend endpoint
+   * reads the authoritative cost from the backend registry; a parity test asserts
+   * this matches `EVENT_QUIZZES[quizKey].pointsCost`.
+   */
+  readonly unlockCost: number;
 }
 
 /** Category display order + labels for the /quizzes browse page. */
@@ -37,7 +49,7 @@ export const QUIZ_CATEGORY_LABELS: Record<QuizCategory, string> = {
  * time-sensitive entries (events) first.
  */
 export const THEMED_QUIZZES: readonly ThemedQuiz[] = [
-  { config: UCL_2026, route: '/ucl2026', category: 'event' },
+  { config: UCL_2026, route: '/ucl2026', category: 'event', quizKey: 'ucl2026', unlockCost: 50 },
 ];
 
 /** How many quizzes the home "Football Quizzes" section shows before "See all". */

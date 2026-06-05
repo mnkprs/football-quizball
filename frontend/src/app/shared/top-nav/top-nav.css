@@ -232,6 +232,41 @@
   line-height: 1;
 }
 
+/* StepOvr Points chip — cool indigo to read distinct from the warm streak chip. */
+.top-nav__points {
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--radius-full);
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(99, 102, 241, 0.26);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  color: #a5b4fc;
+  margin-right: 2px;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.top-nav__points:hover {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.top-nav__points:active { transform: scale(0.96); }
+
+.top-nav__points .material-icons {
+  font-size: 16px;
+  color: #818cf8;
+}
+
+.top-nav__points-num {
+  font-family: var(--font-numeric);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 /* Bell + cog icon buttons (shared shape) */
 .top-nav__icon-btn {
   position: relative;

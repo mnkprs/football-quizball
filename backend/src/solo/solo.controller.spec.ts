@@ -218,7 +218,48 @@ describe('SoloController — success envelope shapes', () => {
       blitz_stats: expect.any(Object),
       duel_stats: expect.any(Object),
       history: expect.any(Array),
+      unlocked_quiz_keys: [],
     });
+  });
+
+  it('GET /profile/:userId folds unlocked_quiz_keys into the envelope', async () => {
+    // Full supabase mock so the happy-path Promise.allSettled batch resolves.
+    const fullSupabase = {
+      getProfile: jest.fn().mockResolvedValue({ id: 'u1', elo: 1000 }),
+      getSoloRank: jest.fn().mockResolvedValue(1),
+      getMaxElo: jest.fn().mockResolvedValue(1000),
+      getBlitzStatsForUser: jest.fn().mockResolvedValue(null),
+      getMayhemStats: jest.fn().mockResolvedValue(null),
+      getSessionEloDelta: jest.fn().mockResolvedValue(0),
+      getCorrectStreak: jest.fn().mockResolvedValue(0),
+      getDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+      getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+      getEloHistory: jest.fn().mockResolvedValue([]),
+      getUnlockedQuizKeys: jest.fn().mockResolvedValue(['ucl2026']),
+    };
+    const c = new SoloController(makeSoloService() as any, fullSupabase as any);
+    const result = await c.getProfile('u1');
+    expect(result.unlocked_quiz_keys).toEqual(['ucl2026']);
+    expect(fullSupabase.getUnlockedQuizKeys).toHaveBeenCalledWith('u1');
+  });
+
+  it('GET /profile/:userId falls back to [] when getUnlockedQuizKeys rejects', async () => {
+    const fullSupabase = {
+      getProfile: jest.fn().mockResolvedValue({ id: 'u1', elo: 1000 }),
+      getSoloRank: jest.fn().mockResolvedValue(1),
+      getMaxElo: jest.fn().mockResolvedValue(1000),
+      getBlitzStatsForUser: jest.fn().mockResolvedValue(null),
+      getMayhemStats: jest.fn().mockResolvedValue(null),
+      getSessionEloDelta: jest.fn().mockResolvedValue(0),
+      getCorrectStreak: jest.fn().mockResolvedValue(0),
+      getDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+      getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+      getEloHistory: jest.fn().mockResolvedValue([]),
+      getUnlockedQuizKeys: jest.fn().mockRejectedValue(new Error('db down')),
+    };
+    const c = new SoloController(makeSoloService() as any, fullSupabase as any);
+    const result = await c.getProfile('u1');
+    expect(result.unlocked_quiz_keys).toEqual([]);
   });
 });
 

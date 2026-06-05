@@ -1,11 +1,19 @@
 <button type="button" class="so-card so-overlay-vertical w-full text-left"
+        [class.so-card--locked]="locked()"
         [style.background-image]="image() ? 'url(' + image() + ')' : null"
         [style.height.px]="height()"
         [style.border-left-color]="accent()"
+        [attr.aria-label]="locked() ? title() + (cost() != null ? ' — locked, costs ' + cost() + ' StepOvr Points' : ' — locked') : null"
         (click)="pressed.emit()">
   <div class="so-content">
     <div class="so-top">
       @if (badge()) { <so-chip variant="overlay" size="sm">{{ badge() }}</so-chip> }
+      @if (locked()) {
+        <so-chip variant="overlay" size="sm" class="so-lock-chip">
+          <span class="material-icons so-lock-chip__icon" aria-hidden="true">lock</span>
+          @if (cost() != null) { {{ cost() }} pts } @else { Locked }
+        </so-chip>
+      }
     </div>
     <div>
       <div class="so-title type-hero-title">{{ title() }}</div>

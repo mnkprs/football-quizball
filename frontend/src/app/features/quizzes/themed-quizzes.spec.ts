@@ -41,4 +41,24 @@ describe('themed-quizzes registry', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(routes).size).toBe(routes.length);
   });
+
+  it('every entry has a backend quiz key and a positive unlock cost', () => {
+    for (const quiz of THEMED_QUIZZES) {
+      expect(quiz.quizKey?.length ?? 0).toBeGreaterThan(0);
+      expect(quiz.unlockCost).toBeGreaterThan(0);
+    }
+  });
+
+  it('has no duplicate quiz keys (unlock state is keyed on quizKey)', () => {
+    const keys = THEMED_QUIZZES.map((q) => q.quizKey);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  // Cross-package parity: the client cost is DISPLAY ONLY; the backend registry
+  // (EVENT_QUIZZES.ucl2026.pointsCost) is authoritative. The frontend can't import
+  // backend src, so we pin the shared value — change both sides together.
+  it('ucl2026 unlock cost mirrors the backend registry (50)', () => {
+    const ucl = THEMED_QUIZZES.find((q) => q.quizKey === 'ucl2026');
+    expect(ucl?.unlockCost).toBe(50);
+  });
 });

@@ -8,6 +8,7 @@ import type {
   SetProParams,
 } from '../common/interfaces/profile.interface';
 import { XP_VALUES } from '../xp/xp.constants';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
@@ -66,7 +67,7 @@ export class SupabaseService {
     const { data: profile } = await this.client
       .from('profiles')
       .select(
-        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level, logo_bonus_count',
+        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level, logo_bonus_count, stepovr_points',
       )
       .eq('id', userId)
       .maybeSingle();
@@ -107,7 +108,23 @@ export class SupabaseService {
       level: 1,
       bio: null,
       logo_bonus_count: 0,
+      stepovr_points: 0,
     };
+  }
+
+  /**
+   * Returns the keys of every themed quiz this user has unlocked with StepOvr
+   * Points (e.g. ['ucl2026']). Folded into the solo-profile payload so the
+   * frontend knows which quiz cards are owned. Best-effort: a read error yields
+   * an empty list (treat as "nothing unlocked") rather than failing the profile.
+   */
+  async getUnlockedQuizKeys(userId: string): Promise<string[]> {
+    const { data, error } = await this.client
+      .from('user_quiz_unlocks')
+      .select('quiz_key')
+      .eq('user_id', userId);
+    if (error || !data) return [];
+    return (data as Array<{ quiz_key: string }>).map((r) => r.quiz_key);
   }
 
   /** Returns max ELO ever reached (current elo or peak from history).
@@ -1176,10 +1193,25 @@ export class SupabaseService {
       newStreak = profile.current_daily_streak + 1;
     }
 
-    await this.client
+    // Atomically claim today. The conditional filter (last_active_date is NULL or
+    // not today) means only the call that actually advances the day mutates the
+    // row: under READ COMMITTED Postgres re-checks the predicate after row-locking,
+    // so a concurrent same-user call (two near-simultaneous game-ends, or an
+    // end-of-game racing a profile load) updates zero rows and must NOT re-award.
+    // This closes the TOCTOU on BOTH the XP and the StepOvr Points awards below —
+    // the read-based early-return above only covers the non-racing common case.
+    const { data: claimed } = await this.client
       .from('profiles')
       .update({ last_active_date: today, current_daily_streak: newStreak })
-      .eq('id', userId);
+      .eq('id', userId)
+      .or(`last_active_date.is.null,last_active_date.neq.${today}`)
+      .select('id');
+
+    if (!claimed || claimed.length === 0) {
+      // Lost the day-boundary race — another call already advanced today. Skip the
+      // awards so the streak day is credited exactly once.
+      return { current_daily_streak: newStreak, awarded_today: false };
+    }
 
     // Award daily streak XP once per day, centrally (any mode can trigger this).
     // XP is non-critical — log and continue so a transient RPC failure doesn't break
@@ -1199,6 +1231,25 @@ export class SupabaseService {
     } catch (err) {
       this.logger.warn(
         `[updateDailyStreak] daily_streak XP award threw: ${(err as Error)?.message}`,
+      );
+    }
+
+    // Credit StepOvr Points on the SAME once-per-day boundary (we only reach here
+    // when the streak actually advanced for a new day). Soft currency spent to
+    // unlock themed quizzes — non-critical, so a failed RPC is logged, never thrown.
+    try {
+      const { error } = await this.client.rpc('award_stepovr_points', {
+        p_user_id: userId,
+        p_amount: POINTS_VALUES.DAILY_LOGIN,
+      });
+      if (error) {
+        this.logger.warn(
+          `[updateDailyStreak] stepovr_points award failed: ${error.message}`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[updateDailyStreak] stepovr_points award threw: ${(err as Error)?.message}`,
       );
     }
 

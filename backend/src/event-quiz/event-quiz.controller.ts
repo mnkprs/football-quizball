@@ -1,10 +1,18 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import { EventQuizService, EventQuizApiQuestion } from './event-quiz.service';
+import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { AuthGuard } from '../auth/auth.guard';
+import type { AuthenticatedRequest } from '../common/interfaces/request.interface';
+import {
+  EventQuizService,
+  EventQuizApiQuestion,
+  EventQuizUnlockResult,
+} from './event-quiz.service';
 
 /**
- * Public, read-only question feed for the dedicated temporary event modes
- * (e.g. GET /api/event-quiz/ucl2026). Serves the curated themed set from
- * question_pool without consuming pool slots — see EventQuizService.
+ * Question feed + unlock endpoint for the dedicated temporary event modes
+ * (e.g. /api/event-quiz/ucl2026). The GET feed is public and read-only (serves
+ * the curated themed set from question_pool without consuming pool slots — see
+ * EventQuizService). The unlock POST spends StepOvr Points and is auth-gated.
  */
 @Controller('api/event-quiz')
 export class EventQuizController {
@@ -13,5 +21,21 @@ export class EventQuizController {
   @Get(':key')
   getQuestions(@Param('key') key: string): Promise<EventQuizApiQuestion[]> {
     return this.eventQuizService.getQuestions(key);
+  }
+
+  /**
+   * POST /api/event-quiz/:key/unlock
+   * Spends the quiz's StepOvr Points cost (server-authoritative) to permanently
+   * unlock it for the caller. Idempotent — already-owned is a success no-op.
+   * Auth + light rate-limit; the spend itself is atomic in the DB.
+   */
+  @Post(':key/unlock')
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  unlock(
+    @Param('key') key: string,
+    @Req() req: AuthenticatedRequest,
+  ): Promise<EventQuizUnlockResult> {
+    return this.eventQuizService.unlockQuiz(req.user.id, key);
   }
 }
