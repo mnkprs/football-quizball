@@ -34,3 +34,18 @@ Per global CLAUDE.md §3: after any user correction, capture the pattern here so
 3. **Thin-wrapper flex trap**: a routed wrapper component that sits between `shell-main` and a `:host{flex:1}` engine breaks the height chain — the wrapper needs `host: { style: 'display: contents' }` (or its own flex) or content floats. Specs pass green while the layout is broken; browser-verify height-filling screens.
 
 **Applies to**: any new mode/screen in `frontend/src/app/features/`, especially anything with an in-game question UI.
+
+---
+
+## 2026-06-05 — Event-quiz generation: full column set + Vertex ONLY for embeddings
+
+**Correction**: After I seeded UCL-2026 into `question_pool` with a minimal column set, the user said: *"questions are missing some data like popularity score, source_url etc. you should do exactly what we do in question generators"*, and then set the standing rule: *"if i ask you in the future to generate questions, you will do and ONLY use vertex for embeddings. do not omit the popularity score and the other columns you omitted before."*
+
+**What I did wrong**: Inserted event questions with only `category/difficulty/question/competition_*/event_year/question_style/generation_version` — omitting the taxonomy + scoring fields every *generated* row carries. Treated parity as a later retrofit instead of the default.
+
+**Rules** (when asked to generate event questions — Mundial 2026, etc., via the `event-quiz:gen-migration` path):
+1. **No LLM for generation/taxonomy/scoring.** Questions hand-authored + web-verified; taxonomy hand-assigned (`subject_id`/`tags` validated against `canonical-entities.cleaned.json`, null where not canonical — exactly as the classifier nulls unknowns); `raw_score`/`allowed_difficulties` from the real `DifficultyScorer` (boot-free via stub deps), with `fame_score` difficulty-calibrated so each row's `raw_score` lands in its curated band.
+2. **Populate the FULL column set from the start — never the minimal insert.** Required: `popularity_score`, `source_url`, `answer_type`, `subject_type/id/name`, `concept_id`, `tags`, `nationality`, `raw_score`, `allowed_difficulties`, plus `difficulty_factors` + `fifty_fifty_hint` in the `question` jsonb. (The upgraded `gen-event-pool-migration.ts` already emits all of these — keep it that way.) Do NOT populate `question_elo`/`specificity_score`/`combo_score` columns — those are null even on normal generated rows; populating them would *break* parity.
+3. **Vertex is permitted for exactly ONE step: embeddings.** Run `pool:backfill-embeddings` (Vertex `text-embedding-004`) after seeding so the vectors share the pool's dedup space. This is the only Vertex touch — not generation, not the classifier. Easy to forget because it's a separate manual step; do not skip it.
+
+**Applies to**: `backend/scripts/gen-event-pool-migration.ts`, `backend/seed-data/event-quiz/*.json`, the `EVENT_QUIZZES` registry, and any future event seeded into `question_pool`.
