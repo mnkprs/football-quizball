@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
-export type SoChipVariant = 'default' | 'accent' | 'success' | 'error' | 'warn' | 'gold' | 'glass';
+export type SoChipVariant = 'default' | 'accent' | 'success' | 'error' | 'warn' | 'gold' | 'glass' | 'overlay';
 export type SoChipSize    = 'xs' | 'sm' | 'md';
 
 @Component({
