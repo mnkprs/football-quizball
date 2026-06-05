@@ -74,7 +74,9 @@ export class EventQuizService {
       .filter((q): q is EventQuizApiQuestion => q !== null);
 
     if (questions.length === 0) {
-      this.logger.warn(`[event-quiz] ${key}: no MCQ questions matched the filter`);
+      this.logger.warn(
+        `[event-quiz] ${key}: no MCQ questions matched the filter`,
+      );
     }
     return questions;
   }
