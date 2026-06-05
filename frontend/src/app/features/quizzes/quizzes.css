@@ -1,0 +1,63 @@
+/* ============================================
+   Quizzes — "See all" catalog of themed quizzes.
+   Layout only; card visuals live in <so-*> components.
+   ============================================ */
+
+.quizzes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  /* Page opts into showTopNavBar(true): reserve the fixed top-nav height. */
+  padding: calc(var(--top-nav-reserve) + 1rem) 1rem 1rem;
+}
+
+.quizzes-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.quizzes-header__title {
+  margin: 0;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-fg, #fff);
+}
+.quizzes-header__subtitle {
+  margin: 0;
+  font-family: 'Lexend', 'Inter', sans-serif;
+  font-size: 0.875rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+}
+
+/* One category block (label + its stacked cards). */
+.quizzes-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Vertically-stacked quiz cards. */
+.quizzes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quizzes-empty {
+  margin: 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+}
+
+@media (min-width: 768px) {
+  .quizzes-page {
+    padding: calc(var(--top-nav-reserve) + 1.5rem) 1.5rem 1.5rem;
+    gap: clamp(1.25rem, 2.5vw, 1.75rem);
+  }
+}

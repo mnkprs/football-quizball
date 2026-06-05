@@ -14,6 +14,11 @@ import {
   SoMultiplayerCardComponent,
   SoSectionHeaderComponent,
 } from '@app/shared/ui';
+import {
+  THEMED_QUIZZES,
+  HOME_QUIZ_PREVIEW_COUNT,
+  type ThemedQuiz,
+} from '../quizzes/themed-quizzes';
 
 @Component({
   selector: 'app-home',
@@ -47,6 +52,11 @@ export class HomeComponent implements OnInit {
     const n = this.onlinePlayers();
     return n != null && n > 0 ? `${n} online · ranked` : 'Play ranked';
   });
+
+  /** Themed event-quiz catalog (UCL 2026, …): capped preview on home; the full
+   *  grouped list lives on /quizzes (the "See all" target). */
+  readonly homeQuizzes: readonly ThemedQuiz[] = THEMED_QUIZZES.slice(0, HOME_QUIZ_PREVIEW_COUNT);
+  readonly hasMoreQuizzes = THEMED_QUIZZES.length > HOME_QUIZ_PREVIEW_COUNT;
 
   private userElo(): number { return this.store.elo(); }
   private eloRank(): string {
@@ -123,15 +133,15 @@ export class HomeComponent implements OnInit {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'logo_quiz' });
     this.router.navigate(['/logo-quiz']);
   }
-  // Temporary limited-time mode — UEFA Champions League 2025-26. Remove with the
-  // rest of the UCL 2026 mode (see features/ucl-2026/ucl-2026.ts teardown note).
-  goUcl2026(): void {
-    this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'ucl_2026' });
-    this.router.navigate(['/ucl2026']);
+  /** Navigate to a themed quiz (UCL 2026, …) from the "Football Quizzes" section. */
+  goQuiz(quiz: ThemedQuiz): void {
+    this.analytics.track('select_content', { content_type: 'game_mode', item_id: quiz.config.id });
+    this.router.navigate([quiz.route]);
   }
-  goToday(): void {
-    this.analytics.track('select_content', { content_type: 'home_strip', item_id: 'today' });
-    this.router.navigate(['/today']);
+  /** "See all" → the full themed-quiz catalog page. */
+  goQuizzes(): void {
+    this.analytics.track('select_content', { content_type: 'home_section', item_id: 'quizzes_see_all' });
+    this.router.navigate(['/quizzes']);
   }
   goBattleRoyale(): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'battle_royale' });

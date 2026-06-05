@@ -13,33 +13,6 @@
 <div class="home-page" #homePage>
   <div class="home-content page-stagger">
 
-    <!-- ─── TODAY STRIP (CRO: daily hook for D1 retention) ── -->
-    <button
-      type="button"
-      class="home-today-strip"
-      (click)="goToday()"
-      [attr.aria-label]="lang.t().btnDaily">
-      <span class="home-today-strip__icon material-icons" aria-hidden="true">calendar_today</span>
-      <span class="home-today-strip__body">
-        <span class="home-today-strip__label">{{ lang.t().dailyChallenge }}</span>
-        <span class="home-today-strip__sub">{{ lang.t().btnDaily }}</span>
-      </span>
-      <span class="home-today-strip__chev material-icons" aria-hidden="true">chevron_right</span>
-    </button>
-
-    <!-- ─── LIMITED-TIME EVENT (temporary — UCL 2026) ─ -->
-    <!-- Remove with the rest of the UCL 2026 mode (see
-         features/ucl-2026/ucl-2026.ts teardown note). -->
-    <so-mode-card
-      title="Champions League 2026"
-      subtitle="PSG, Arsenal & the road to Budapest — limited-time quiz"
-      badge="NEW"
-      image="/ucl2026.webp"
-      [height]="220"
-      accent="var(--color-accent)"
-      (pressed)="goUcl2026()"
-    />
-
     <!-- ─── FEATURED ─────────────────────────────── -->
     <so-mode-card
       title="Logo Quiz"
@@ -121,6 +94,30 @@
         (pressed)="goBlitz()"
       />
     </div>
+
+    <!-- ─── FOOTBALL QUIZZES ─────────────────────── -->
+    <!-- Themed event-quiz modes (UCL 2026, Mundial 2026, leagues, clubs).
+         Capped preview; the full grouped list is the "See all" target at
+         /quizzes. Add/remove a mode via features/quizzes/themed-quizzes.ts. -->
+    @if (homeQuizzes.length > 0) {
+      <so-section-header
+        label="Football Quizzes"
+        [action]="hasMoreQuizzes ? 'See all' : ''"
+        (actionClicked)="goQuizzes()"
+      />
+      <div class="quiz-modes-tier">
+        @for (quiz of homeQuizzes; track quiz.config.id) {
+          <so-mode-card
+            [title]="quiz.config.title"
+            [subtitle]="quiz.config.subtitle"
+            [badge]="quiz.config.badge ?? ''"
+            [image]="quiz.config.heroImage"
+            accent="var(--color-accent)"
+            (pressed)="goQuiz(quiz)"
+          />
+        }
+      </div>
+    }
 
   </div>
 </div>

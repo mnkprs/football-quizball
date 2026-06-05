@@ -8,12 +8,13 @@ import { UCL_2026 } from './ucl-2026.config';
  * Thin wrapper over the reusable <app-event-quiz> engine. ALL gameplay lives in
  * the engine; this only supplies the UCL_2026 config. To add another event
  * (e.g. Mundial 2026) copy this 4-part recipe — a config + a dataset JSON + a
- * wrapper like this one + a route + a home card.
+ * wrapper like this one + a route + a THEMED_QUIZZES catalog entry.
  *
  * TEARDOWN (remove just this event — the shared engine stays):
  *   1. the `{ path:'ucl2026', ... }` route in app.routes.ts
- *   2. the `<so-mode-card ... (pressed)="goUcl2026()">` in features/home/home.html
- *      and `goUcl2026()` in features/home/home.ts
+ *   2. the `UCL_2026` entry (and its import) in the themed-quiz catalog
+ *      (features/quizzes/themed-quizzes.ts) — drops it from BOTH the home
+ *      "Football Quizzes" section and the /quizzes page
  *   3. this folder (features/ucl-2026/) and the two public assets
  *      (public/ucl2026.webp, public/ucl2026-questions.json)
  *   4. the `ucl2026` entry in the backend EVENTS registry
