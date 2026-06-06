@@ -4,6 +4,17 @@ import { Observable, finalize, shareReplay } from 'rxjs';
 import { AuthService } from './auth.service';
 import { environment } from '../../environments/environment';
 
+/**
+ * localStorage key for "this user finished today's daily". USER-SCOPED so that
+ * accounts sharing a device don't read each other's completion (the old
+ * date-only key leaked one account's "already played" to every other account on
+ * the device). Date is UTC, matching the server's daily key.
+ */
+export function dailyCompletedKey(userId: string | null | undefined): string {
+  const uid = userId ?? 'anon';
+  return `daily:completed:${uid}:${new Date().toISOString().slice(0, 10)}`;
+}
+
 export interface DailyQuestionTranslation {
   question_text: string;
   explanation: string;

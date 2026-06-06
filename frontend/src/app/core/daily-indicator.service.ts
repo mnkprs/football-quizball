@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from './auth.service';
-import { DailyApiService, DailyMetadata } from './daily-api.service';
+import { DailyApiService, DailyMetadata, dailyCompletedKey } from './daily-api.service';
 import { NewsApiService, NewsMetadata } from './news-api.service';
 
 /**
@@ -11,10 +11,11 @@ import { NewsApiService, NewsMetadata } from './news-api.service';
  * the bottom-nav dot on the Daily tab (issue #154):
  *
  *   1. Today-in-Football daily questions — backend provides today's question
- *      count via `daily.getMetadata().count`. There is no per-user
- *      server-side completion flag yet, so completion is mirrored in
- *      localStorage by `DailyComponent` under the key `daily:completed:YYYY-MM-DD`.
- *      Pending iff `count > 0` AND that localStorage marker is absent.
+ *      count via `daily.getMetadata().count`. Completion is mirrored in
+ *      localStorage by `DailyComponent` under a USER-SCOPED key
+ *      (`dailyCompletedKey`: `daily:completed:<userId>:YYYY-MM-DD`) so accounts
+ *      sharing a device don't share the flag. Pending iff `count > 0` AND that
+ *      marker is absent for the signed-in user.
  *
  *   2. News round questions — backend tracks per-user remaining via
  *      `news.getMetadata().questions_remaining`. Pending iff `> 0`.
@@ -27,8 +28,6 @@ export class DailyIndicatorService {
   private auth = inject(AuthService);
   private dailyApi = inject(DailyApiService);
   private newsApi = inject(NewsApiService);
-
-  private static readonly DAILY_COMPLETED_KEY_PREFIX = 'daily:completed:';
 
   private readonly dailyMeta = signal<DailyMetadata | null>(null);
   private readonly newsMeta = signal<NewsMetadata | null>(null);
@@ -55,8 +54,9 @@ export class DailyIndicatorService {
 
   private isDailyCompletedToday(): boolean {
     try {
-      const key = DailyIndicatorService.DAILY_COMPLETED_KEY_PREFIX
-        + new Date().toISOString().slice(0, 10);
+      // User-scoped: reading auth.user() here also makes hasPending re-evaluate
+      // when the signed-in account changes.
+      const key = dailyCompletedKey(this.auth.user()?.id);
       return localStorage.getItem(key) !== null;
     } catch {
       // localStorage unavailable (private mode / disabled) — best to assume

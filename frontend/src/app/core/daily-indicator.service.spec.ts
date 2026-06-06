@@ -149,7 +149,7 @@ describe('DailyIndicatorService — hasPending (daily source)', () => {
 
   it('hasPending is false when daily count > 0 but localStorage completion key exists for today', async () => {
     // Arrange — set the completion key for today
-    const todayKey = 'daily:completed:' + new Date().toISOString().slice(0, 10);
+    const todayKey = 'daily:completed:user-1:' + new Date().toISOString().slice(0, 10);
     localStorage.setItem(todayKey, '1');
 
     const { svc } = buildTestBed({
@@ -214,7 +214,7 @@ describe('DailyIndicatorService — hasPending (news source)', () => {
 
   it('hasPending is false when news questions_remaining is 0', async () => {
     // Arrange
-    const todayKey = 'daily:completed:' + new Date().toISOString().slice(0, 10);
+    const todayKey = 'daily:completed:user-1:' + new Date().toISOString().slice(0, 10);
     localStorage.setItem(todayKey, '1');
 
     const { svc } = buildTestBed({
@@ -276,7 +276,7 @@ describe('DailyIndicatorService — refresh()', () => {
 
   it('hasPending reflects combined state from both sources', async () => {
     // Arrange — daily done, news still has remaining
-    const todayKey = 'daily:completed:' + new Date().toISOString().slice(0, 10);
+    const todayKey = 'daily:completed:user-1:' + new Date().toISOString().slice(0, 10);
     localStorage.setItem(todayKey, '1');
 
     const { svc } = buildTestBed({
@@ -308,7 +308,7 @@ describe('DailyIndicatorService — notifyLocalCompletionChanged()', () => {
     expect(svc.hasPending()).toBe(true); // daily not completed yet
 
     // Simulate DailyComponent writing the completion key
-    const todayKey = 'daily:completed:' + new Date().toISOString().slice(0, 10);
+    const todayKey = 'daily:completed:user-1:' + new Date().toISOString().slice(0, 10);
     localStorage.setItem(todayKey, '1');
 
     const callsBefore = dailyStub.getMetadata.mock.calls.length;
