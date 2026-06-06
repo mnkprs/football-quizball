@@ -2,7 +2,7 @@ import { Component, inject, signal, computed, effect, OnDestroy, ChangeDetection
 import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { DailyApiService, DailyMetadata, DailyQuestionRef } from '../../core/daily-api.service';
+import { DailyApiService, DailyMetadata, DailyQuestionRef, dailyCompletedKey } from '../../core/daily-api.service';
 import { ProService } from '../../core/pro.service';
 import { LanguageService } from '../../core/language.service';
 import { AnalyticsService } from '../../core/analytics.service';
@@ -63,14 +63,13 @@ export class DailyComponent implements OnDestroy {
   });
 
   /**
-   * Local-only "already played today" flag. Backend doesn't yet track
-   * per-user completion for the daily, so we persist a date-keyed marker
-   * in localStorage when the user finishes today's run. Cheap to clear
-   * (cookies/storage), but acceptable until a server-side endpoint exists.
+   * Local-only "already played today" recap flag, persisted in localStorage when
+   * the user finishes today's run. USER-SCOPED (see dailyCompletedKey) so accounts
+   * sharing a device don't inherit each other's completion. Re-hydrated whenever
+   * the signed-in identity changes (constructor effect below).
    */
-  private static readonly COMPLETED_KEY_PREFIX = 'daily:completed:';
   private todayKey(): string {
-    return DailyComponent.COMPLETED_KEY_PREFIX + this.todayDate.toISOString().slice(0, 10);
+    return dailyCompletedKey(this.auth.user()?.id);
   }
   alreadyPlayed = signal(false);
   /** Stored result from the last completed daily run for the recap chip. */
@@ -107,8 +106,14 @@ export class DailyComponent implements OnDestroy {
       }
     });
 
-    // Hydrate completion flag + metadata once on construction.
-    this.hydrateCompletion();
+    // Re-hydrate the per-user completion flag whenever the signed-in identity
+    // changes (runs once on construction too). Without tracking the user, a
+    // different account on the same device would inherit the previous account's
+    // "already played today" state.
+    effect(() => {
+      this.auth.user();
+      this.hydrateCompletion();
+    });
     this.loadMetadata();
     this.clockInterval = setInterval(() => this.now.set(Date.now()), 60_000);
   }
@@ -131,6 +136,10 @@ export class DailyComponent implements OnDestroy {
 
   private hydrateCompletion(): void {
     if (typeof localStorage === 'undefined') return;
+    // Reset first so switching to an account that hasn't played today clears the
+    // previous account's recap rather than leaving it on screen.
+    this.alreadyPlayed.set(false);
+    this.lastResult.set(null);
     try {
       const raw = localStorage.getItem(this.todayKey());
       if (!raw) return;
