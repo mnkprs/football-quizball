@@ -122,6 +122,9 @@ function makeSupabaseMock(
           },
       ),
     },
+    updateDailyStreak: jest
+      .fn()
+      .mockResolvedValue({ current_daily_streak: 1, awarded_today: true }),
   };
 }
 
@@ -342,6 +345,43 @@ describe('DailyService — checkAnswer', () => {
       true,
       'daily',
     );
+  });
+
+  it('advances the daily-play streak on a first answer (so the reward becomes claimable)', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: null,
+      },
+      progressInsert: { data: [{ correct: true }], error: null },
+    });
+
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    await service.checkAnswer('user-1', 0, 'Geoff Hurst');
+
+    expect(supabase.updateDailyStreak).toHaveBeenCalledWith('user-1');
+  });
+
+  it('does NOT advance the streak on a duplicate answer', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: {
+        questions: makeStoredQuestions(),
+        created_at: FROZEN_DATE,
+        headline: null,
+      },
+      // Empty insert result = already answered (ignoreDuplicates).
+      progressInsert: { data: [], error: null },
+    });
+
+    const module = await buildModule(supabase, makeTodayGenerator());
+    const service = module.get<DailyService>(DailyService);
+
+    await service.checkAnswer('user-1', 0, 'Geoff Hurst');
+
+    expect(supabase.updateDailyStreak).not.toHaveBeenCalled();
   });
 
   it('is case-insensitive for answer matching', async () => {
