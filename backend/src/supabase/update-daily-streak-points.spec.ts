@@ -83,7 +83,10 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     expect(res).toEqual({ current_daily_streak: 3, awarded_today: true });
     expect(rpc).toHaveBeenCalledWith(
       'award_xp',
-      expect.objectContaining({ p_user_id: 'user-1', p_source: 'daily_streak' }),
+      expect.objectContaining({
+        p_user_id: 'user-1',
+        p_source: 'daily_streak',
+      }),
     );
     // Points are claimed now, never auto-granted here.
     expect(rpc).not.toHaveBeenCalledWith(

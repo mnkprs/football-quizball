@@ -90,9 +90,14 @@ export class TopNavComponent implements OnInit {
   streak = computed(() => this.store.dailyStreak());
 
   // ── StepOvr Points ──────────────────────────────────────
-  /** Soft-currency balance surfaced from ProfileStore. Hidden when 0.
-   *  Taps through to /quizzes where points are spent to unlock themed quizzes. */
+  /** Soft-currency balance surfaced from ProfileStore. The chip taps through to
+   *  the streak & rewards sheet (claim + spend live there). */
   stepOvrPoints = computed(() => this.store.stepOvrPoints());
+  /** Show the rewards chip once the user has a streak or any points — a played-
+   *  but-unclaimed user has 0 points but needs the chip to reach the claim. */
+  showRewardsChip = computed(() => this.streak() > 0 || this.stepOvrPoints() > 0);
+  /** Pulse a nudge dot on the chip when today's reward is claimable. */
+  rewardClaimable = computed(() => this.store.streakRewardClaimable());
 
   // ── Pro state ──────────────────────────────────────────
   proPending = computed(() => this.pro.statusLoading());
@@ -141,7 +146,12 @@ export class TopNavComponent implements OnInit {
   openAuth(): void { this.authModal.open(); }
 
   openSettings(): void { this.settingsSheet.open(); }
-  openStreak(): void { this.streakOpen.set(true); }
+  openStreak(): void {
+    // Refresh so the sheet reflects the latest claimable state (e.g. right after
+    // finishing today's daily) rather than a stale snapshot.
+    void this.store.refresh();
+    this.streakOpen.set(true);
+  }
   closeStreak(): void { this.streakOpen.set(false); }
 
   openEditPanel(): void {

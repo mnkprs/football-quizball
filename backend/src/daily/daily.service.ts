@@ -221,6 +221,18 @@ export class DailyService implements OnModuleInit {
       };
     }
 
+    // Playing the daily counts toward the daily-play streak: advance it and set
+    // last_active_date = today. This is also what makes the streak StepOvr Points
+    // reward claimable (claim requires having played today). Idempotent per day;
+    // non-critical, so a failure is logged and never blocks the answer.
+    void this.supabaseService
+      .updateDailyStreak(userId)
+      .catch((err) =>
+        this.logger.warn(
+          `[checkAnswer] updateDailyStreak failed: ${(err as Error)?.message}`,
+        ),
+      );
+
     const xpResult = await this.xpService.awardForAnswer(
       userId,
       correct,
