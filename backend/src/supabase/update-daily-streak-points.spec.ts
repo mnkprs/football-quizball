@@ -2,15 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from './supabase.service';
 import { RedisService } from '../redis/redis.service';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 
 /**
- * SupabaseService.updateDailyStreak — the daily StepOvr Points are NOT auto-granted
- * here (they're claimed via /api/streak/claim). updateDailyStreak advances the
- * streak, marks today active, and awards the daily-streak XP. These tests pin:
- * XP awarded (not points) on a new day, same-day is a no-op, and a failed streak
- * update doesn't award. They also guard the regression where a conditional
- * `.or()` update silently matched zero rows and dead-locked the streak system —
- * the update is now a plain `update().eq()` with explicit error handling.
+ * SupabaseService.updateDailyStreak — advances the streak, marks today active,
+ * awards the daily-streak XP, and AUTO-CLAIMS the daily StepOvr Points (via the
+ * atomic claim_daily_streak_reward RPC; the manual /api/streak/claim endpoint
+ * remains as a fallback). These tests pin: on a new day it updates + awards XP +
+ * auto-claims; same-day is a no-op; a failed streak update awards nothing. They
+ * also guard the regression where a conditional `.or()` update silently matched
+ * zero rows and dead-locked the streak — the update is a plain update().eq().
  */
 function buildConfigStub() {
   return {
@@ -65,7 +66,7 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     (service.client as any).rpc = rpc;
   });
 
-  it('marks today active and awards daily-streak XP (but NOT points) on a new-day advance', async () => {
+  it('marks today active, awards XP, and AUTO-CLAIMS the daily points on a new-day advance', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(-1), current_daily_streak: 2 },
     });
@@ -76,13 +77,16 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     expect(updateEq).toHaveBeenCalledWith('id', 'user-1');
     expect(rpc).toHaveBeenCalledWith(
       'award_xp',
-      expect.objectContaining({ p_user_id: 'user-1', p_source: 'daily_streak' }),
+      expect.objectContaining({
+        p_user_id: 'user-1',
+        p_source: 'daily_streak',
+      }),
     );
-    // Points are claimed now, never auto-granted here.
-    expect(rpc).not.toHaveBeenCalledWith(
-      'award_stepovr_points',
-      expect.anything(),
-    );
+    // Points are auto-claimed on play (no manual tap) via the atomic claim RPC.
+    expect(rpc).toHaveBeenCalledWith('claim_daily_streak_reward', {
+      p_user_id: 'user-1',
+      p_points: POINTS_VALUES.DAILY_LOGIN,
+    });
   });
 
   it('does nothing on a same-day repeat (no update, no awards)', async () => {

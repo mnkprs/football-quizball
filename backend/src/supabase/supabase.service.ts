@@ -8,6 +8,7 @@ import type {
   SetProParams,
 } from '../common/interfaces/profile.interface';
 import { XP_VALUES } from '../xp/xp.constants';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
@@ -1299,9 +1300,29 @@ export class SupabaseService {
       );
     }
 
-    // NOTE: StepOvr Points are NOT auto-granted here — they're CLAIMED via
-    // claim_daily_streak_reward (POST /api/streak/claim) from the streak sheet.
-    // Only XP auto-grants on play. See 20260701000000_streak_claim_reward.sql.
+    // Auto-claim the daily StepOvr Points (no manual tap). We just set
+    // last_active_date = today above, so claim_daily_streak_reward's play-today gate
+    // passes; the RPC is atomic + once-per-day (last_streak_claim_date), so
+    // concurrent plays can't double-grant, and it sets the claimed date so the
+    // streak sheet shows "claimed" and the manual claim button stays hidden. The
+    // POST /api/streak/claim endpoint remains as a fallback if this ever fails.
+    // Non-critical — log and continue on failure.
+    try {
+      const { error } = await this.client.rpc('claim_daily_streak_reward', {
+        p_user_id: userId,
+        p_points: POINTS_VALUES.DAILY_LOGIN,
+      });
+      if (error) {
+        this.logger.warn(
+          `[updateDailyStreak] auto-claim points failed: ${error.message}`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[updateDailyStreak] auto-claim points threw: ${(err as Error)?.message}`,
+      );
+    }
+
     return { current_daily_streak: newStreak, awarded_today: true };
   }
 
