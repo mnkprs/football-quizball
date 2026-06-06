@@ -1251,24 +1251,31 @@ export class SupabaseService {
       newStreak = profile.current_daily_streak + 1;
     }
 
-    // Atomically claim today. The conditional filter (last_active_date is NULL or
-    // not today) means only the call that actually advances the day mutates the
-    // row: under READ COMMITTED Postgres re-checks the predicate after row-locking,
-    // so a concurrent same-user call (two near-simultaneous game-ends, or an
-    // end-of-game racing a profile load) updates zero rows and must NOT re-award.
-    // This closes the TOCTOU on BOTH the XP and the StepOvr Points awards below —
-    // the read-based early-return above only covers the non-racing common case.
-    const { data: claimed } = await this.client
+    // Advance the streak / mark today active. The read-based early-return above
+    // (lastActive === today) already covers the common same-day no-op.
+    //
+    // This used to be a conditional update guarded by a PostgREST
+    // `.or('last_active_date.is.null,last_active_date.neq.<date>')` filter (to stop
+    // a concurrency double-fire). That filter matched zero rows AND the call only
+    // destructured `data`, not `error` — so the failure was swallowed and
+    // last_active_date never advanced for ANY user, dead-locking the whole streak
+    // system. Points are now CLAIMED separately (not granted here), so the only
+    // residual concurrency risk is a rare duplicate daily_streak XP award —
+    // acceptable and pre-existing — hence a plain, reliable update with explicit
+    // error handling.
+    const { error: updateError } = await this.client
       .from('profiles')
       .update({ last_active_date: today, current_daily_streak: newStreak })
-      .eq('id', userId)
-      .or(`last_active_date.is.null,last_active_date.neq.${today}`)
-      .select('id');
+      .eq('id', userId);
 
-    if (!claimed || claimed.length === 0) {
-      // Lost the day-boundary race — another call already advanced today. Skip the
-      // awards so the streak day is credited exactly once.
-      return { current_daily_streak: newStreak, awarded_today: false };
+    if (updateError) {
+      this.logger.warn(
+        `[updateDailyStreak] streak update failed: ${updateError.message}`,
+      );
+      return {
+        current_daily_streak: profile.current_daily_streak,
+        awarded_today: false,
+      };
     }
 
     // Award daily streak XP once per day, centrally (any mode can trigger this).

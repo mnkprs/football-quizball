@@ -4,11 +4,13 @@ import { SupabaseService } from './supabase.service';
 import { RedisService } from '../redis/redis.service';
 
 /**
- * SupabaseService.updateDailyStreak — after the claim refactor, the daily StepOvr
- * Points are NO LONGER auto-granted here; they're claimed via /api/streak/claim.
- * updateDailyStreak still advances the streak and auto-grants the daily-streak XP.
- * These tests pin that decoupling so a regression can't silently re-introduce a
- * points auto-grant (which would be a second, uncapped faucet alongside the claim).
+ * SupabaseService.updateDailyStreak — the daily StepOvr Points are NOT auto-granted
+ * here (they're claimed via /api/streak/claim). updateDailyStreak advances the
+ * streak, marks today active, and awards the daily-streak XP. These tests pin:
+ * XP awarded (not points) on a new day, same-day is a no-op, and a failed streak
+ * update doesn't award. They also guard the regression where a conditional
+ * `.or()` update silently matched zero rows and dead-locked the streak system —
+ * the update is now a plain `update().eq()` with explicit error handling.
  */
 function buildConfigStub() {
   return {
@@ -38,9 +40,7 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
   let service: SupabaseService;
   let rpc: jest.Mock;
   let maybeSingle: jest.Mock;
-  // Rows returned by the conditional claim UPDATE ... .select('id'). One row =
-  // this call won the day; empty = it lost the race (another call advanced first).
-  let claimRows: Array<{ id: string }>;
+  let updateEq: jest.Mock;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -52,28 +52,20 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     }).compile();
     service = module.get<SupabaseService>(SupabaseService);
 
-    claimRows = [{ id: 'user-1' }];
     maybeSingle = jest.fn();
     const selectChain = { eq: jest.fn().mockReturnValue({ maybeSingle }) };
-    const updateChain = {
-      eq: jest.fn().mockReturnValue({
-        or: jest.fn().mockReturnValue({
-          select: jest.fn(() =>
-            Promise.resolve({ data: claimRows, error: null }),
-          ),
-        }),
-      }),
-    };
+    // Plain update().eq() — resolves { error } (no .or()/.select() chain anymore).
+    updateEq = jest.fn().mockResolvedValue({ error: null });
     const from = jest.fn().mockReturnValue({
       select: jest.fn().mockReturnValue(selectChain),
-      update: jest.fn().mockReturnValue(updateChain),
+      update: jest.fn().mockReturnValue({ eq: updateEq }),
     });
     rpc = jest.fn().mockResolvedValue({ error: null });
     (service.client as any).from = from;
     (service.client as any).rpc = rpc;
   });
 
-  it('awards daily-streak XP but NOT StepOvr Points on a new-day advance', async () => {
+  it('marks today active and awards daily-streak XP (but NOT points) on a new-day advance', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(-1), current_daily_streak: 2 },
     });
@@ -81,12 +73,10 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     const res = await service.updateDailyStreak('user-1');
 
     expect(res).toEqual({ current_daily_streak: 3, awarded_today: true });
+    expect(updateEq).toHaveBeenCalledWith('id', 'user-1');
     expect(rpc).toHaveBeenCalledWith(
       'award_xp',
-      expect.objectContaining({
-        p_user_id: 'user-1',
-        p_source: 'daily_streak',
-      }),
+      expect.objectContaining({ p_user_id: 'user-1', p_source: 'daily_streak' }),
     );
     // Points are claimed now, never auto-granted here.
     expect(rpc).not.toHaveBeenCalledWith(
@@ -95,7 +85,7 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     );
   });
 
-  it('does nothing on a same-day repeat (no XP, no points)', async () => {
+  it('does nothing on a same-day repeat (no update, no awards)', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(0), current_daily_streak: 5 },
     });
@@ -103,18 +93,19 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
     const res = await service.updateDailyStreak('user-1');
 
     expect(res).toEqual({ current_daily_streak: 5, awarded_today: false });
+    expect(updateEq).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('awards nothing when it loses the day-boundary race (conditional claim updates 0 rows)', async () => {
+  it('does not award when the streak update errors', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(-1), current_daily_streak: 2 },
     });
-    claimRows = [];
+    updateEq.mockResolvedValueOnce({ error: { message: 'db down' } });
 
     const res = await service.updateDailyStreak('user-1');
 
-    expect(res).toEqual({ current_daily_streak: 3, awarded_today: false });
+    expect(res).toEqual({ current_daily_streak: 2, awarded_today: false });
     expect(rpc).not.toHaveBeenCalled();
   });
 });
