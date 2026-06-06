@@ -2,15 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from './supabase.service';
 import { RedisService } from '../redis/redis.service';
-import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 
 /**
- * SupabaseService.updateDailyStreak — the StepOvr Points EARN hook.
- *
- * Points are credited on the SAME once-per-day boundary as the daily_streak XP:
- * exactly when the streak advances for a new day (awarded_today === true), and
- * never on a same-day repeat. This pins that contract so the earn side can't
- * silently start double-crediting or stop crediting.
+ * SupabaseService.updateDailyStreak — after the claim refactor, the daily StepOvr
+ * Points are NO LONGER auto-granted here; they're claimed via /api/streak/claim.
+ * updateDailyStreak still advances the streak and auto-grants the daily-streak XP.
+ * These tests pin that decoupling so a regression can't silently re-introduce a
+ * points auto-grant (which would be a second, uncapped faucet alongside the claim).
  */
 function buildConfigStub() {
   return {
@@ -36,12 +34,12 @@ function dateStr(offsetDays: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () => {
+describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled', () => {
   let service: SupabaseService;
   let rpc: jest.Mock;
   let maybeSingle: jest.Mock;
   // Rows returned by the conditional claim UPDATE ... .select('id'). One row =
-  // this call won the day; empty = it lost the race (another call already advanced).
+  // this call won the day; empty = it lost the race (another call advanced first).
   let claimRows: Array<{ id: string }>;
 
   beforeEach(async () => {
@@ -57,7 +55,6 @@ describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () =>
     claimRows = [{ id: 'user-1' }];
     maybeSingle = jest.fn();
     const selectChain = { eq: jest.fn().mockReturnValue({ maybeSingle }) };
-    // update().eq().or().select('id') → resolves the claimed rows
     const updateChain = {
       eq: jest.fn().mockReturnValue({
         or: jest.fn().mockReturnValue({
@@ -76,8 +73,7 @@ describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () =>
     (service.client as any).rpc = rpc;
   });
 
-  it('credits DAILY_LOGIN points once when the streak advances for a new day', async () => {
-    // Last active yesterday → streak advances, awarded_today flips true.
+  it('awards daily-streak XP but NOT StepOvr Points on a new-day advance', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(-1), current_daily_streak: 2 },
     });
@@ -85,13 +81,18 @@ describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () =>
     const res = await service.updateDailyStreak('user-1');
 
     expect(res).toEqual({ current_daily_streak: 3, awarded_today: true });
-    expect(rpc).toHaveBeenCalledWith('award_stepovr_points', {
-      p_user_id: 'user-1',
-      p_amount: POINTS_VALUES.DAILY_LOGIN,
-    });
+    expect(rpc).toHaveBeenCalledWith(
+      'award_xp',
+      expect.objectContaining({ p_user_id: 'user-1', p_source: 'daily_streak' }),
+    );
+    // Points are claimed now, never auto-granted here.
+    expect(rpc).not.toHaveBeenCalledWith(
+      'award_stepovr_points',
+      expect.anything(),
+    );
   });
 
-  it('does NOT credit points on a same-day repeat (idempotent no-op)', async () => {
+  it('does nothing on a same-day repeat (no XP, no points)', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(0), current_daily_streak: 5 },
     });
@@ -99,15 +100,10 @@ describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () =>
     const res = await service.updateDailyStreak('user-1');
 
     expect(res).toEqual({ current_daily_streak: 5, awarded_today: false });
-    expect(rpc).not.toHaveBeenCalledWith(
-      'award_stepovr_points',
-      expect.anything(),
-    );
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('does NOT award when it loses the day-boundary race (conditional claim updates 0 rows)', async () => {
-    // Read sees yesterday (would advance), but a concurrent call already claimed
-    // today, so the conditional UPDATE matches zero rows.
+  it('awards nothing when it loses the day-boundary race (conditional claim updates 0 rows)', async () => {
     maybeSingle.mockResolvedValue({
       data: { last_active_date: dateStr(-1), current_daily_streak: 2 },
     });
@@ -117,20 +113,5 @@ describe('SupabaseService.updateDailyStreak — StepOvr Points earn hook', () =>
 
     expect(res).toEqual({ current_daily_streak: 3, awarded_today: false });
     expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it('does not throw if the points RPC fails (non-critical earn)', async () => {
-    maybeSingle.mockResolvedValue({
-      data: { last_active_date: dateStr(-1), current_daily_streak: 0 },
-    });
-    rpc.mockImplementation((fn: string) =>
-      fn === 'award_stepovr_points'
-        ? Promise.resolve({ error: { message: 'down' } })
-        : Promise.resolve({ error: null }),
-    );
-
-    await expect(service.updateDailyStreak('user-1')).resolves.toMatchObject({
-      awarded_today: true,
-    });
   });
 });

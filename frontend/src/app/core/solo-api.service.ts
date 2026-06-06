@@ -131,6 +131,10 @@ export class SoloApiService {
     history: any[];
     /** Keys of themed quizzes this user has unlocked with StepOvr Points (e.g. ['ucl2026']). */
     unlocked_quiz_keys?: string[];
+    /** Whether the daily streak StepOvr Points reward can be claimed right now. */
+    streak_reward_claimable?: boolean;
+    /** Whether the daily streak reward has already been claimed today. */
+    streak_reward_claimed_today?: boolean;
   }> {
     return this.http.get<any>(`${this.base}/profile/${userId}`, { headers: this.headers() });
   }

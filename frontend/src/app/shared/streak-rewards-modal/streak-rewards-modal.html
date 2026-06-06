@@ -1,0 +1,80 @@
+<div class="srm__backdrop" (click)="close.emit()" role="presentation"></div>
+<div class="srm" role="dialog" aria-modal="true" aria-labelledby="srm-title"
+     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <button class="srm__close" type="button" (click)="close.emit()" aria-label="Close">
+    <span class="material-icons">close</span>
+  </button>
+
+  <div class="srm__flame" aria-hidden="true">
+    <span class="material-icons srm__flame-icon">local_fire_department</span>
+  </div>
+  <h2 id="srm-title" class="srm__streak">{{ streak() }}</h2>
+  <p class="srm__streak-label">day{{ streak() === 1 ? '' : 's' }} in a row</p>
+  @if (nextMilestone(); as nm) {
+    <p class="srm__nudge">
+      {{ nm.days - streak() }} more {{ nm.days - streak() === 1 ? 'day' : 'days' }}
+      → <strong>{{ nm.name }}</strong>
+    </p>
+  } @else {
+    <p class="srm__nudge">You've hit every milestone — legend.</p>
+  }
+
+  <div class="srm__section-label">Earn every day you play</div>
+  <div class="srm__rewards">
+    <span class="srm__reward">
+      <span class="material-icons srm__reward-icon srm__reward-icon--xp" aria-hidden="true">bolt</span>
+      +{{ dailyXp }} XP
+    </span>
+    <span class="srm__reward">
+      <span class="material-icons srm__reward-icon srm__reward-icon--pts" aria-hidden="true">stars</span>
+      +{{ dailyPoints }} Points
+    </span>
+  </div>
+
+  <button type="button" class="srm__balance" (click)="goQuizzes()">
+    <span class="srm__balance-text">You have <strong>{{ points() }}</strong> StepOvr Points</span>
+    <span class="srm__balance-cta">
+      Spend on quizzes
+      <span class="material-icons" aria-hidden="true">chevron_right</span>
+    </span>
+  </button>
+
+  <div class="srm__section-label">Milestones</div>
+  <ul class="srm__milestones">
+    @for (m of milestones; track m.days) {
+      <li class="srm__milestone" [class.srm__milestone--done]="streak() >= m.days">
+        <span class="material-icons srm__milestone-icon" aria-hidden="true">{{ m.icon }}</span>
+        <span class="srm__milestone-name">{{ m.name }}</span>
+        <span class="srm__milestone-days">{{ m.days }}d</span>
+        <span class="srm__milestone-meta">
+          @if (streak() >= m.days) {
+            <span class="material-icons srm__milestone-check" aria-label="reached">check_circle</span>
+          } @else {
+            <span class="srm__milestone-remaining">{{ m.days - streak() }} to go</span>
+          }
+        </span>
+      </li>
+    }
+  </ul>
+
+  @if (claimedToday() || justClaimed()) {
+    <div class="srm__claimed" role="status">
+      <span class="material-icons" aria-hidden="true">check_circle</span>
+      Daily reward claimed — back tomorrow
+    </div>
+    <button type="button" class="srm__cta srm__cta--ghost" (click)="goDaily()">
+      Play more
+    </button>
+  } @else if (claimable()) {
+    @if (claimError(); as e) {
+      <div class="srm__error" role="alert">{{ e }}</div>
+    }
+    <button type="button" class="srm__cta srm__cta--claim" (click)="claim()"
+            [disabled]="claiming()">
+      @if (claiming()) { Claiming… } @else { Claim +{{ dailyPoints }} Points }
+    </button>
+  } @else {
+    <p class="srm__claim-hint">Play today to unlock your +{{ dailyPoints }} StepOvr Points.</p>
+    <button type="button" class="srm__cta" (click)="goDaily()">Play today's daily</button>
+  }
+</div>

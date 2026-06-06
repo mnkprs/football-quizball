@@ -51,12 +51,13 @@
     <!-- Right: streak chip (when active) + bell + cog -->
     <div class="top-nav__right">
       @if (streak() > 0) {
-        <a routerLink="/daily" class="top-nav__streak pressable"
-           [attr.aria-label]="streak() + '-day streak'"
-           [title]="streak() + '-day streak'">
+        <button type="button" class="top-nav__streak pressable"
+                (click)="openStreak()"
+                [attr.aria-label]="streak() + '-day streak — view rewards'"
+                [title]="streak() + '-day streak'">
           <span class="material-icons">local_fire_department</span>
           <span class="top-nav__streak-num">{{ streak() }}</span>
-        </a>
+        </button>
       }
       @if (stepOvrPoints() > 0) {
         <a routerLink="/quizzes" class="top-nav__points pressable"
@@ -178,3 +179,8 @@
      navbar cog (or call SettingsSheetService.open()) and reach the
      canonical home for account-level actions. -->
 <app-settings-sheet />
+
+<!-- Streak & rewards sheet — opened by tapping the streak chip. -->
+@if (streakOpen()) {
+  <app-streak-rewards-modal (close)="closeStreak()" />
+}

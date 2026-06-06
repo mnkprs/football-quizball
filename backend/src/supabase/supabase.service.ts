@@ -8,7 +8,6 @@ import type {
   SetProParams,
 } from '../common/interfaces/profile.interface';
 import { XP_VALUES } from '../xp/xp.constants';
-import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
@@ -125,6 +124,62 @@ export class SupabaseService {
       .eq('user_id', userId);
     if (error || !data) return [];
     return (data as Array<{ quiz_key: string }>).map((r) => r.quiz_key);
+  }
+
+  /**
+   * Whether the user can claim their daily streak StepOvr Points right now, and
+   * whether they've already claimed today. Folded into the solo-profile payload
+   * so the streak sheet renders the right CTA. Best-effort: a read error (e.g. the
+   * migration hasn't run yet) degrades to "not claimable" rather than breaking the
+   * profile — so this is deliberately NOT part of getProfile's core column list.
+   */
+  async getStreakClaimState(
+    userId: string,
+  ): Promise<{ claimable: boolean; claimed_today: boolean }> {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data, error } = await this.client
+      .from('profiles')
+      .select('last_active_date, last_streak_claim_date')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return { claimable: false, claimed_today: false };
+    const row = data as {
+      last_active_date: string | null;
+      last_streak_claim_date: string | null;
+    };
+    const playedToday = row.last_active_date === today;
+    const claimedToday = row.last_streak_claim_date === today;
+    return { claimable: playedToday && !claimedToday, claimed_today: claimedToday };
+  }
+
+  /**
+   * Atomically grant the daily streak reward (StepOvr Points). The whole
+   * play-today + once-per-day check-and-grant lives in claim_daily_streak_reward
+   * (FOR UPDATE), so this just forwards and returns the RPC's JSONB verdict.
+   */
+  async claimDailyStreakReward(
+    userId: string,
+    points: number,
+  ): Promise<{
+    claimed: boolean;
+    error?: string;
+    points_awarded?: number;
+    remaining_points?: number;
+  }> {
+    const { data, error } = await this.client.rpc('claim_daily_streak_reward', {
+      p_user_id: userId,
+      p_points: points,
+    });
+    if (error) {
+      this.logger.warn(`[claimDailyStreakReward] RPC failed: ${error.message}`);
+      return { claimed: false, error: 'rpc_failed' };
+    }
+    return (data ?? { claimed: false, error: 'unknown' }) as {
+      claimed: boolean;
+      error?: string;
+      points_awarded?: number;
+      remaining_points?: number;
+    };
   }
 
   /** Returns max ELO ever reached (current elo or peak from history).
@@ -1234,25 +1289,9 @@ export class SupabaseService {
       );
     }
 
-    // Credit StepOvr Points on the SAME once-per-day boundary (we only reach here
-    // when the streak actually advanced for a new day). Soft currency spent to
-    // unlock themed quizzes — non-critical, so a failed RPC is logged, never thrown.
-    try {
-      const { error } = await this.client.rpc('award_stepovr_points', {
-        p_user_id: userId,
-        p_amount: POINTS_VALUES.DAILY_LOGIN,
-      });
-      if (error) {
-        this.logger.warn(
-          `[updateDailyStreak] stepovr_points award failed: ${error.message}`,
-        );
-      }
-    } catch (err) {
-      this.logger.warn(
-        `[updateDailyStreak] stepovr_points award threw: ${(err as Error)?.message}`,
-      );
-    }
-
+    // NOTE: StepOvr Points are NOT auto-granted here — they're CLAIMED via
+    // claim_daily_streak_reward (POST /api/streak/claim) from the streak sheet.
+    // Only XP auto-grants on play. See 20260701000000_streak_claim_reward.sql.
     return { current_daily_streak: newStreak, awarded_today: true };
   }
 

@@ -13,6 +13,7 @@ import { ProfileStore } from '../../core/profile-store.service';
 import { ProfileEditService } from '../../core/profile-edit.service';
 import { SettingsSheetService } from '../../core/settings-sheet.service';
 import { SettingsSheetComponent } from '../settings-sheet/settings-sheet';
+import { StreakRewardsModalComponent } from '../streak-rewards-modal/streak-rewards-modal';
 import { xpForLevel } from '../../core/elo-tier';
 import { environment } from '../../../environments/environment';
 
@@ -30,7 +31,7 @@ import { environment } from '../../../environments/environment';
 @Component({
   selector: 'app-top-nav',
   standalone: true,
-  imports: [RouterLink, NgOptimizedImage, A11yModule, SettingsSheetComponent, DecimalPipe],
+  imports: [RouterLink, NgOptimizedImage, A11yModule, SettingsSheetComponent, StreakRewardsModalComponent, DecimalPipe],
   templateUrl: './top-nav.html',
   styleUrl: './top-nav.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +55,9 @@ export class TopNavComponent implements OnInit {
   private http = inject(HttpClient);
 
   avatarFailed = signal(false);
+
+  /** Streak & rewards sheet, opened by tapping the streak chip. */
+  streakOpen = signal(false);
 
   // Edit profile panel
   editPanelOpen = signal(false);
@@ -137,6 +141,8 @@ export class TopNavComponent implements OnInit {
   openAuth(): void { this.authModal.open(); }
 
   openSettings(): void { this.settingsSheet.open(); }
+  openStreak(): void { this.streakOpen.set(true); }
+  closeStreak(): void { this.streakOpen.set(false); }
 
   openEditPanel(): void {
     this.editUsername = this.store.profile()?.username ?? '';
