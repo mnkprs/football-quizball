@@ -86,6 +86,8 @@ export class SoloController {
         session_elo_delta: 0,
         correct_streak: 0,
         unlocked_quiz_keys: [],
+        streak_reward_claimable: false,
+        streak_reward_claimed_today: false,
       };
     }
     const results = await Promise.allSettled([
@@ -99,6 +101,7 @@ export class SoloController {
       this.supabaseService.getLogoDuelLeaderboardEntryForUser(userId, profile),
       this.supabaseService.getEloHistory(userId, 20),
       this.supabaseService.getUnlockedQuizKeys(userId),
+      this.supabaseService.getStreakClaimState(userId),
     ]);
     const val = <T>(r: PromiseSettledResult<T>, fallback: T) =>
       r.status === 'fulfilled' ? r.value : fallback;
@@ -112,6 +115,10 @@ export class SoloController {
     const logoDuelStats = val(results[7], null);
     const history = val(results[8], [] as any[]);
     const unlockedQuizKeys = val(results[9], [] as string[]);
+    const claimState = val(results[10], {
+      claimable: false,
+      claimed_today: false,
+    });
     return {
       profile: { ...profile, rank, max_elo: maxElo ?? profile.elo },
       blitz_stats: blitzStats ?? { bestScore: 0, totalGames: 0, rank: null },
@@ -134,6 +141,8 @@ export class SoloController {
       session_elo_delta: sessionDelta,
       correct_streak: correctStreak,
       unlocked_quiz_keys: unlockedQuizKeys,
+      streak_reward_claimable: claimState.claimable,
+      streak_reward_claimed_today: claimState.claimed_today,
     };
   }
 }

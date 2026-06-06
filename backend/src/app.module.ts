@@ -41,6 +41,7 @@ import { AppConfigModule } from './config/config.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { EventQuizModule } from './event-quiz/event-quiz.module';
+import { StreakModule } from './streak/streak.module';
 import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
 import { AdsModule } from './ads/ads.module';
@@ -136,6 +137,7 @@ import { AdsModule } from './ads/ads.module';
     AnalyticsModule,
     OnboardingModule,
     EventQuizModule,
+    StreakModule,
     PushModule,
     RecordsModule,
     AdsModule,

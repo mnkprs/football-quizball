@@ -236,6 +236,9 @@ describe('SoloController — success envelope shapes', () => {
       getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
       getEloHistory: jest.fn().mockResolvedValue([]),
       getUnlockedQuizKeys: jest.fn().mockResolvedValue(['ucl2026']),
+      getStreakClaimState: jest
+        .fn()
+        .mockResolvedValue({ claimable: false, claimed_today: false }),
     };
     const c = new SoloController(makeSoloService() as any, fullSupabase as any);
     const result = await c.getProfile('u1');
@@ -256,6 +259,9 @@ describe('SoloController — success envelope shapes', () => {
       getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
       getEloHistory: jest.fn().mockResolvedValue([]),
       getUnlockedQuizKeys: jest.fn().mockRejectedValue(new Error('db down')),
+      getStreakClaimState: jest
+        .fn()
+        .mockResolvedValue({ claimable: false, claimed_today: false }),
     };
     const c = new SoloController(makeSoloService() as any, fullSupabase as any);
     const result = await c.getProfile('u1');

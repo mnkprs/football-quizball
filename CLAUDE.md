@@ -30,7 +30,7 @@ Both surface as a "Watch an ad for…" CTA in `upgrade-modal` (context-driven vi
 
 ## Manual / operational steps (not done automatically)
 
-1. **Apply the migrations** before deploying the backend: `20260624000000_logo_ad_bonus.sql`, `20260624000001_duel_ad_bonus_ssv.sql`, and `20260630000000_stepovr_points.sql` (StepOvr Points: `stepovr_points` column + `user_quiz_unlocks` table + `award_stepovr_points`/`spend_points_unlock_quiz` RPCs). ⚠️ `getProfile` selects `logo_bonus_count` **and** `stepovr_points` — if the backend ships before the migration runs, **every profile read breaks**. Migrate first/together.
+1. **Apply the migrations** before deploying the backend: `20260624000000_logo_ad_bonus.sql`, `20260624000001_duel_ad_bonus_ssv.sql`, `20260630000000_stepovr_points.sql` (StepOvr Points: `stepovr_points` column + `user_quiz_unlocks` table + `award_stepovr_points`/`spend_points_unlock_quiz` RPCs), and `20260701000000_streak_claim_reward.sql` (`last_streak_claim_date` column + `claim_daily_streak_reward` RPC — the daily Points reward is now **claimed** via `POST /api/streak/claim`, not auto-granted in `updateDailyStreak`; XP still auto-grants on play). ⚠️ `getProfile` selects `logo_bonus_count` **and** `stepovr_points` — if the backend ships before that migration runs, **every profile read breaks**. (`last_streak_claim_date` is deliberately NOT in `getProfile`, so the claim migration lagging only disables claiming, not profile loads.) Migrate first/together.
 2. **Configure AdMob SSV callback URL** on the rewarded ad unit (both iOS `…/8084587342` and Android `…/7729899558`) → Server-side verification:
    `https://football-quizball-production.up.railway.app/api/ads/ssv/duel`
    Without this, the +1-duel reward plays the ad but never credits.

@@ -50,6 +50,10 @@ export class ProfileStore {
     return this.unlockedQuizKeys().includes(quizKey);
   }
 
+  /** Daily streak StepOvr Points reward state — envelope siblings of `profile`. */
+  readonly streakRewardClaimable = signal(false);
+  readonly streakRewardClaimedToday = signal(false);
+
   /** Tracks which user id the cached profile belongs to, so a different
    *  account signing in (after a sign-out) invalidates the stale snapshot
    *  instead of being short-circuited by the `loaded` guard. */
@@ -91,6 +95,8 @@ export class ProfileStore {
     this.sessionDelta.set(0);
     this.correctStreak.set(0);
     this.unlockedQuizKeys.set([]);
+    this.streakRewardClaimable.set(false);
+    this.streakRewardClaimedToday.set(false);
     this.loaded = false;
     this.loadedForUserId = null;
     // Drop any in-flight fetch for the previous identity so a new user gets a
@@ -138,6 +144,12 @@ export class ProfileStore {
         this.sessionDelta.set((profileRes as any).session_elo_delta ?? 0);
         this.correctStreak.set((profileRes as any).correct_streak ?? 0);
         this.unlockedQuizKeys.set((profileRes as any).unlocked_quiz_keys ?? []);
+        this.streakRewardClaimable.set(
+          (profileRes as any).streak_reward_claimable ?? false,
+        );
+        this.streakRewardClaimedToday.set(
+          (profileRes as any).streak_reward_claimed_today ?? false,
+        );
       }
       this.duelStats.set(profileRes?.duel_stats ?? null);
       this.blitzStats.set(blitzRes);

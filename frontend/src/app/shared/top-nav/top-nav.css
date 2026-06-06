@@ -210,6 +210,8 @@
   text-decoration: none;
   color: #ffb84a;
   margin-right: 2px;
+  font: inherit;
+  cursor: pointer;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 
