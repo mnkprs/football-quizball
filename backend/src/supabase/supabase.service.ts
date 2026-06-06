@@ -149,7 +149,10 @@ export class SupabaseService {
     };
     const playedToday = row.last_active_date === today;
     const claimedToday = row.last_streak_claim_date === today;
-    return { claimable: playedToday && !claimedToday, claimed_today: claimedToday };
+    return {
+      claimable: playedToday && !claimedToday,
+      claimed_today: claimedToday,
+    };
   }
 
   /**

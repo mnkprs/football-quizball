@@ -50,22 +50,17 @@
 
     <!-- Right: streak chip (when active) + bell + cog -->
     <div class="top-nav__right">
-      @if (streak() > 0) {
-        <button type="button" class="top-nav__streak pressable"
+      @if (showRewardsChip()) {
+        <button type="button" class="top-nav__points pressable"
                 (click)="openStreak()"
-                [attr.aria-label]="streak() + '-day streak — view rewards'"
-                [title]="streak() + '-day streak'">
-          <span class="material-icons">local_fire_department</span>
-          <span class="top-nav__streak-num">{{ streak() }}</span>
-        </button>
-      }
-      @if (stepOvrPoints() > 0) {
-        <a routerLink="/quizzes" class="top-nav__points pressable"
-           [attr.aria-label]="stepOvrPoints() + ' StepOvr Points'"
-           [title]="stepOvrPoints() + ' StepOvr Points — unlock quizzes'">
+                [attr.aria-label]="stepOvrPoints() + ' StepOvr Points, streak and rewards' + (rewardClaimable() ? ', daily reward ready to claim' : '')"
+                [title]="'StepOvr Points — streak &amp; rewards'">
           <span class="material-icons">stars</span>
           <span class="top-nav__points-num">{{ stepOvrPoints() }}</span>
-        </a>
+          @if (rewardClaimable()) {
+            <span class="top-nav__points-dot" aria-hidden="true"></span>
+          }
+        </button>
       }
       <button class="top-nav__icon-btn pressable" routerLink="/notifications"
               title="Notifications"
