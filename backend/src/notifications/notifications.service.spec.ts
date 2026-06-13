@@ -642,6 +642,155 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('broadcastToUsers', () => {
+    it('writes a DB row + push for each id in the targeted list only', async () => {
+      const notificationsChain = {
+        insert: jest.fn().mockResolvedValue({ error: null }),
+      };
+      const mockSupabase = {
+        client: { from: jest.fn().mockReturnValue(notificationsChain) },
+      };
+      const sendPush = jest.fn().mockResolvedValue(undefined);
+      const service = new NotificationsService(
+        mockSupabase as any,
+        { sendPush } as any,
+      );
+
+      const result = await service.broadcastToUsers(['u1', 'u2'], {
+        type: 'streak_reminder',
+        title: 'Keep your streak alive 🔥',
+        body: 'Your daily streak resets soon',
+        icon: '🔥',
+        route: '/today',
+      });
+
+      expect(result).toEqual({ usersTargeted: 2, pushBatches: 1 });
+      expect(notificationsChain.insert).toHaveBeenCalledWith([
+        expect.objectContaining({ user_id: 'u1', type: 'streak_reminder' }),
+        expect.objectContaining({ user_id: 'u2', type: 'streak_reminder' }),
+      ]);
+      expect(sendPush).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns zeros and skips writes for an empty id list', async () => {
+      const mockSupabase = { client: { from: jest.fn() } };
+      const sendPush = jest.fn();
+      const service = new NotificationsService(
+        mockSupabase as any,
+        { sendPush } as any,
+      );
+      jest.spyOn((service as any).logger, 'warn').mockImplementation(() => {});
+
+      const result = await service.broadcastToUsers([], {
+        type: 'streak_reminder',
+        title: 'T',
+        body: 'B',
+      });
+
+      expect(result).toEqual({ usersTargeted: 0, pushBatches: 0 });
+      expect(mockSupabase.client.from).not.toHaveBeenCalled();
+      expect(sendPush).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('sendStreakReminders', () => {
+    // Builds a profiles query mock: from('profiles').select('id').eq().gte().limit()
+    function buildProfilesSupabase(
+      data: { id: string }[] | null,
+      error: { message: string } | null = null,
+    ) {
+      const limit = jest.fn().mockResolvedValue({ data, error });
+      const gte = jest.fn().mockReturnValue({ limit });
+      const eq = jest.fn().mockReturnValue({ gte });
+      const select = jest.fn().mockReturnValue({ eq });
+      const from = jest.fn().mockReturnValue({ select });
+      return { mock: { client: { from } }, select, eq, gte, limit, from };
+    }
+
+    function yesterdayUtc(): string {
+      return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    }
+
+    it('claims the run, targets yesterday + live streak, and broadcasts a streak_reminder', async () => {
+      const sb = buildProfilesSupabase([{ id: 'u1' }, { id: 'u2' }]);
+      const service = new NotificationsService(
+        sb.mock as any,
+        { sendPush: jest.fn() } as any,
+      );
+      jest.spyOn(service, 'claimJobRun').mockResolvedValue(true);
+      const broadcastSpy = jest
+        .spyOn(service, 'broadcastToUsers')
+        .mockResolvedValue({ usersTargeted: 2, pushBatches: 1 });
+
+      await service.sendStreakReminders();
+
+      // Correctness guard: must target last_active_date = yesterday (NOT < today),
+      // because current_daily_streak is stale until the user next plays.
+      expect(sb.eq).toHaveBeenCalledWith('last_active_date', yesterdayUtc());
+      expect(sb.gte).toHaveBeenCalledWith('current_daily_streak', 1);
+      expect(broadcastSpy).toHaveBeenCalledWith(
+        ['u1', 'u2'],
+        expect.objectContaining({ type: 'streak_reminder', route: '/today' }),
+      );
+    });
+
+    it('skips entirely when another replica already claimed the run', async () => {
+      const sb = buildProfilesSupabase([{ id: 'u1' }]);
+      const service = new NotificationsService(
+        sb.mock as any,
+        { sendPush: jest.fn() } as any,
+      );
+      jest.spyOn(service, 'claimJobRun').mockResolvedValue(false);
+      const broadcastSpy = jest.spyOn(service, 'broadcastToUsers');
+      jest.spyOn((service as any).logger, 'log').mockImplementation(() => {});
+
+      await service.sendStreakReminders();
+
+      expect(broadcastSpy).not.toHaveBeenCalled();
+      expect(sb.from).not.toHaveBeenCalled(); // never queried profiles
+    });
+
+    it('sends nothing when no streak is at risk', async () => {
+      const sb = buildProfilesSupabase([]);
+      const service = new NotificationsService(
+        sb.mock as any,
+        { sendPush: jest.fn() } as any,
+      );
+      jest.spyOn(service, 'claimJobRun').mockResolvedValue(true);
+      const broadcastSpy = jest.spyOn(service, 'broadcastToUsers');
+      const logSpy = jest
+        .spyOn((service as any).logger, 'log')
+        .mockImplementation(() => {});
+
+      await service.sendStreakReminders();
+
+      expect(broadcastSpy).not.toHaveBeenCalled();
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringContaining('no at-risk'),
+      );
+    });
+
+    it('aborts without broadcasting when the profiles query fails', async () => {
+      const sb = buildProfilesSupabase(null, { message: 'profiles down' });
+      const service = new NotificationsService(
+        sb.mock as any,
+        { sendPush: jest.fn() } as any,
+      );
+      jest.spyOn(service, 'claimJobRun').mockResolvedValue(true);
+      const broadcastSpy = jest.spyOn(service, 'broadcastToUsers');
+      const errSpy = jest
+        .spyOn((service as any).logger, 'error')
+        .mockImplementation(() => {});
+
+      await service.sendStreakReminders();
+
+      expect(broadcastSpy).not.toHaveBeenCalled();
+      expect(errSpy).toHaveBeenCalledWith(
+        expect.stringContaining('profiles down'),
+      );
+    });
+  });
+
   describe('getUnreadCount', () => {
     it('returns the unread count for a user', async () => {
       const eqMock = jest.fn();
