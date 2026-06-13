@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { PushService } from '../push/push.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 
 export interface NotificationRow {
   id: string;
@@ -105,10 +106,36 @@ export class NotificationsService {
     }
 
     const userIds = (users as { id: string }[]).map((u) => u.id);
+    return this.broadcastToUsers(userIds, payload);
+  }
+
+  /**
+   * Fan-out a single notification payload to a SPECIFIC list of user ids.
+   *
+   * Same delivery guarantees as broadcastToAllUsers — a DB row per user so the
+   * bell badge / in-app feed lights up even if FCM is degraded, plus a
+   * best-effort chunked FCM push — but for a targeted audience (e.g. the
+   * daily streak-reminder cron). Extracted so the all-users and targeted
+   * paths share one batching/chunking implementation; broadcastToAllUsers
+   * now just enumerates every profile and delegates here.
+   *
+   * Best-effort: partial fan-out is acceptable, errors are logged not thrown.
+   */
+  async broadcastToUsers(
+    userIds: string[],
+    payload: {
+      type: string;
+      title: string;
+      body: string;
+      icon?: string;
+      route?: string;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<{ usersTargeted: number; pushBatches: number }> {
     const userCount = userIds.length;
 
     if (userCount === 0) {
-      this.logger.warn('[broadcastToAllUsers] no users to broadcast to');
+      this.logger.warn('[broadcastToUsers] no users to broadcast to');
       return { usersTargeted: 0, pushBatches: 0 };
     }
 
@@ -132,7 +159,7 @@ export class NotificationsService {
         .insert(batch);
       if (insertError) {
         this.logger.warn(
-          `[broadcastToAllUsers] DB insert batch ${Math.floor(i / DB_BATCH) + 1} failed: ${insertError.message} — continuing`,
+          `[broadcastToUsers] DB insert batch ${Math.floor(i / DB_BATCH) + 1} failed: ${insertError.message} — continuing`,
         );
       }
     }
@@ -161,13 +188,13 @@ export class NotificationsService {
         );
       } catch (err) {
         this.logger.warn(
-          `[broadcastToAllUsers] push batch ${pushBatches} unexpected error: ${(err as Error).message} — continuing`,
+          `[broadcastToUsers] push batch ${pushBatches} unexpected error: ${(err as Error).message} — continuing`,
         );
       }
     }
 
     this.logger.log(
-      `[broadcastToAllUsers] type=${payload.type} usersTargeted=${userCount} pushBatches=${pushBatches}`,
+      `[broadcastToUsers] type=${payload.type} usersTargeted=${userCount} pushBatches=${pushBatches}`,
     );
 
     return { usersTargeted: userCount, pushBatches };
@@ -384,6 +411,84 @@ export class NotificationsService {
     } catch (err) {
       this.logger.error(
         `[generateDailyChallenges] Unexpected error: ${(err as Error)?.message}`,
+      );
+    }
+  }
+
+  /**
+   * Daily streak-reminder push. The login streak (profiles.current_daily_streak)
+   * rolls over at UTC midnight — last_active_date is a UTC YYYY-MM-DD compared
+   * against `new Date().toISOString().slice(0,10)` (see SupabaseService.updateDailyStreak).
+   * We fire ~3h before that rollover (21:00 UTC) to nudge at-risk users to play
+   * (any mode credits the streak + auto-claims the daily +10 StepOvr Points).
+   *
+   * Targeting (the critical part): we push to users whose last_active_date is
+   * EXACTLY yesterday AND who still hold a live streak (>= 1). We deliberately
+   * do NOT target `last_active_date < today`: current_daily_streak is only
+   * recomputed on the user's NEXT play, so someone who lapsed days ago still
+   * carries a stale streak value — telling them "keep your N-day streak" would
+   * be a lie (it's already dead and resets to 1 when they return). Only the
+   * `= yesterday` cohort genuinely loses their streak at tonight's rollover.
+   *
+   * Copy is timezone-neutral on purpose: the deadline is UTC midnight, not the
+   * user's local midnight, so "resets soon" is accurate everywhere whereas
+   * "at midnight" would be wrong for anyone outside UTC.
+   *
+   * Multi-replica safe via claimJobRun (PK conflict → only one Railway replica
+   * fans out). Best-effort: a fan-out failure is logged, never thrown.
+   */
+  @Cron('0 21 * * *') // 21:00 UTC — ~3h before the UTC-midnight streak rollover
+  async sendStreakReminders(): Promise<void> {
+    try {
+      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+
+      const claimed = await this.claimJobRun('streak_reminder', today);
+      if (!claimed) {
+        this.logger.log(
+          `[sendStreakReminders] ${today} already claimed by another replica, skipping`,
+        );
+        return;
+      }
+
+      const yesterday = new Date(Date.now() - 86400000)
+        .toISOString()
+        .slice(0, 10);
+
+      const { data: users, error } = await this.supabaseService.client
+        .from('profiles')
+        .select('id')
+        .eq('last_active_date', yesterday)
+        .gte('current_daily_streak', 1)
+        .limit(5000);
+
+      if (error) {
+        this.logger.error(
+          `[sendStreakReminders] failed to load at-risk users: ${error.message}`,
+        );
+        return;
+      }
+
+      const userIds = (users ?? []).map((u: { id: string }) => u.id);
+      if (userIds.length === 0) {
+        this.logger.log('[sendStreakReminders] no at-risk streaks today');
+        return;
+      }
+
+      this.logger.log(
+        `[sendStreakReminders] nudging ${userIds.length} at-risk streaks`,
+      );
+
+      await this.broadcastToUsers(userIds, {
+        type: 'streak_reminder',
+        title: 'Keep your streak alive 🔥',
+        body: `Your daily streak resets soon — play today to keep it and earn ${POINTS_VALUES.DAILY_LOGIN} StepOvr Points.`,
+        icon: '🔥',
+        route: '/today',
+        metadata: { kind: 'streak_reminder' },
+      });
+    } catch (err) {
+      this.logger.error(
+        `[sendStreakReminders] unexpected error: ${(err as Error)?.message}`,
       );
     }
   }
