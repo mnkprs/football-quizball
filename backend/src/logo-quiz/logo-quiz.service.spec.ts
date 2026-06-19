@@ -1,5 +1,6 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { LogoQuizService } from './logo-quiz.service';
-import type { LogoQuestion } from './logo-quiz.types';
+import type { LogoQuestion, LogoShowcaseEntry } from './logo-quiz.types';
 
 /**
  * Tests for isEffectivelyTimedOut — the timeout verdict that drives
@@ -397,6 +398,100 @@ describe('LogoQuizService.invalidateTeamNamesCache', () => {
         'logo:anon_pool',
         'logo:team_logos',
       ]),
+    );
+  });
+});
+
+/**
+ * Tests for grantBonusLogos — the rewarded-ad reward that bumps logo_bonus_count
+ * AND returns the newly-unlocked logos for the one-shot unranked showcase.
+ *
+ * The atomic band computation lives in the grant_bonus_logos RPC (SQL); these
+ * tests pin the service's mapping contract: jsonb { bonus_logos, unlocked } →
+ * { bonus_logos, pool_size, unlocked_logos }, the empty-band (cap) case, and the
+ * error path. They also assert p_base_pool_size is forwarded so the SQL rank
+ * offset stays in sync with FREE_LOGO_POOL_SIZE.
+ */
+describe('LogoQuizService.grantBonusLogos (rewarded-ad showcase grant)', () => {
+  const buildService = (rpc: jest.Mock) => {
+    const supabaseClient = { rpc };
+    return new (LogoQuizService as unknown as new (
+      ...args: unknown[]
+    ) => unknown)(
+      { client: supabaseClient }, // supabaseService
+      null, // eloService
+      null, // achievementsService
+      null, // cacheService
+      null, // redisService
+      null, // xpService
+    ) as unknown as LogoQuizService;
+  };
+
+  const sampleEntry = (id: string): LogoShowcaseEntry => ({
+    id,
+    difficulty: 'EASY',
+    correct_answer: 'Sample FC',
+    image_url: `/logos/${id}.png`,
+    hard_image_url: `/logos/${id}-hard.png`,
+    original_image_url: `/logos/${id}-orig.png`,
+    league: 'Premier League',
+    country: 'England',
+    slug: id,
+  });
+
+  it('maps the RPC jsonb to { bonus_logos, pool_size, unlocked_logos } and forwards the base pool size', async () => {
+    const unlocked = [sampleEntry('club-101'), sampleEntry('club-102')];
+    const rpc = jest
+      .fn()
+      .mockResolvedValue({ data: { bonus_logos: 20, unlocked }, error: null });
+    const svc = buildService(rpc);
+
+    const out = await svc.grantBonusLogos('user-1');
+
+    expect(out.bonus_logos).toBe(20);
+    expect(out.pool_size).toBe(120); // FREE_LOGO_POOL_SIZE (100) + bonus
+    expect(out.unlocked_logos).toEqual(unlocked);
+    expect(rpc).toHaveBeenCalledWith(
+      'grant_bonus_logos',
+      expect.objectContaining({ p_user_id: 'user-1', p_base_pool_size: 100 }),
+    );
+  });
+
+  it('returns an empty unlocked_logos array when the band is empty (cap reached)', async () => {
+    const rpc = jest
+      .fn()
+      .mockResolvedValue({
+        data: { bonus_logos: 1000, unlocked: [] },
+        error: null,
+      });
+    const svc = buildService(rpc);
+
+    const out = await svc.grantBonusLogos('user-1');
+
+    expect(out.unlocked_logos).toEqual([]);
+    expect(out.bonus_logos).toBe(1000);
+  });
+
+  it('defaults unlocked_logos to [] when the RPC omits the `unlocked` key', async () => {
+    const rpc = jest
+      .fn()
+      .mockResolvedValue({ data: { bonus_logos: 10 }, error: null });
+    const svc = buildService(rpc);
+
+    const out = await svc.grantBonusLogos('user-1');
+
+    expect(out.unlocked_logos).toEqual([]);
+    expect(out.pool_size).toBe(110);
+  });
+
+  it('throws ServiceUnavailableException when the RPC returns an error', async () => {
+    const rpc = jest
+      .fn()
+      .mockResolvedValue({ data: null, error: { message: 'boom' } });
+    const svc = buildService(rpc);
+
+    await expect(svc.grantBonusLogos('user-1')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
     );
   });
 });

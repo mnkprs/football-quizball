@@ -17,6 +17,7 @@ import type {
   LogoQuestion,
   LogoQuestionPublic,
   LogoQuizAnswerResult,
+  LogoShowcaseEntry,
 } from './logo-quiz.types';
 
 /**
@@ -138,24 +139,35 @@ export class LogoQuizService {
    * ad (AdService.showRewardedAd() === true). The duel reward, which grants a
    * limited resource, is SSV-verified instead.
    */
-  async grantBonusLogos(
-    userId: string,
-  ): Promise<{ bonus_logos: number; pool_size: number }> {
+  async grantBonusLogos(userId: string): Promise<{
+    bonus_logos: number;
+    pool_size: number;
+    unlocked_logos: LogoShowcaseEntry[];
+  }> {
     const { data, error } = await this.supabaseService.client.rpc(
       'grant_bonus_logos',
       {
         p_user_id: userId,
         p_amount: LogoQuizService.BONUS_LOGOS_PER_AD,
+        p_base_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
       },
     );
     if (error) {
       this.logger.error(`grantBonusLogos RPC failed: ${error.message}`);
       throw new ServiceUnavailableException('Could not grant bonus logos');
     }
-    const bonus = (data as number) ?? 0;
+    // The RPC returns jsonb: { bonus_logos, unlocked[] }. `unlocked` is the band
+    // of logos this grant newly exposed (empty near the cap / once everything is
+    // unlocked) — the client plays them as a one-shot unranked showcase.
+    const result = (data ?? {}) as {
+      bonus_logos?: number;
+      unlocked?: LogoShowcaseEntry[];
+    };
+    const bonus = result.bonus_logos ?? 0;
     return {
       bonus_logos: bonus,
       pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
+      unlocked_logos: Array.isArray(result.unlocked) ? result.unlocked : [],
     };
   }
 

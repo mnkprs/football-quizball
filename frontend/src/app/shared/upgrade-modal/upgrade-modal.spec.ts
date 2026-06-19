@@ -35,12 +35,25 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of, throwError } from 'rxjs';
 import { UpgradeModalComponent } from './upgrade-modal';
 import { ProService } from '../../core/pro.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
+import { AdService } from '../../core/ad.service';
+import {
+  LogoQuizApiService,
+  type LogoAnonPoolEntry,
+} from '../../core/logo-quiz-api.service';
+import { LogoShowcaseService } from '../../core/logo-showcase.service';
+
+// The logo rewarded CTA is native-only — rewardedOffer() returns null on web.
+// Force native so the showcase flow is reachable under jsdom.
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => true },
+}));
 
 // ---------------------------------------------------------------------------
 // Stubs
@@ -506,5 +519,145 @@ describe('UpgradeModalComponent — close()', () => {
     // Assert
     expect(component.state()).toBe('idle');
     expect(component.errorMessage()).toBe('');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Logo rewarded showcase (watchRewarded, 'logo' context)
+//
+// A fully-watched logo rewarded ad grants +N logos AND hands the just-unlocked
+// pool to the showcase service so LogoQuizComponent auto-launches a one-shot
+// unranked session. These pin: grant-on-watch, auto-launch+close on a non-empty
+// grant, granted-state (no launch) at the cap, and no-grant when the ad is
+// skipped.
+// ---------------------------------------------------------------------------
+
+describe('UpgradeModalComponent — logo rewarded showcase', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  function buildLogoComponent(
+    opts: { watched?: boolean; unlocked?: LogoAnonPoolEntry[] } = {},
+  ) {
+    const watched = opts.watched ?? true;
+    const unlocked = opts.unlocked ?? [];
+
+    const proStub = {
+      isPro: signal(false),
+      showUpgradeModal: signal(true),
+      triggerContext: signal<string>('logo'),
+      statusLoading: signal(false),
+      loadStatus: vi.fn().mockResolvedValue(undefined),
+      claimDuelBonusViaAd: vi.fn().mockResolvedValue(undefined),
+    };
+    const iapStub = buildIapStub([]);
+    const adStub = { showRewardedAd: vi.fn().mockResolvedValue(watched) };
+    const logoApiStub = {
+      grantBonusLogos: vi.fn().mockReturnValue(
+        of({
+          bonus_logos: 100 + unlocked.length,
+          pool_size: 100 + unlocked.length,
+          unlocked_logos: unlocked,
+        }),
+      ),
+    };
+    const showcaseStub = {
+      pendingShowcasePool: signal<LogoAnonPoolEntry[] | null>(null),
+    };
+    const routerStub = { navigate: vi.fn().mockResolvedValue(true) };
+    const analyticsStub = { track: vi.fn() };
+    const authStub = {
+      isLoggedIn: vi.fn().mockReturnValue(true),
+      user: () => ({ id: 'u1' }),
+    };
+    const authModalStub = { open: vi.fn() };
+
+    TestBed.configureTestingModule({
+      imports: [UpgradeModalComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ProService, useValue: proStub },
+        { provide: IapService, useValue: iapStub },
+        { provide: Router, useValue: routerStub },
+        { provide: AnalyticsService, useValue: analyticsStub },
+        { provide: AuthService, useValue: authStub },
+        { provide: AuthModalService, useValue: authModalStub },
+        { provide: AdService, useValue: adStub },
+        { provide: LogoQuizApiService, useValue: logoApiStub },
+        { provide: LogoShowcaseService, useValue: showcaseStub },
+      ],
+    });
+
+    const component =
+      TestBed.createComponent(UpgradeModalComponent).componentInstance;
+    return { component, proStub, adStub, logoApiStub, showcaseStub };
+  }
+
+  const entry = (id: string): LogoAnonPoolEntry => ({
+    id,
+    difficulty: 'EASY',
+    correct_answer: 'X',
+    image_url: `/${id}.png`,
+    hard_image_url: `/${id}-h.png`,
+    original_image_url: `/${id}-o.png`,
+    league: '',
+    country: '',
+    slug: id,
+  });
+
+  it('auto-launches the showcase (sets pendingShowcasePool + closes) on a grant with new logos', async () => {
+    const unlocked = [entry('b1'), entry('b2')];
+    const { component, proStub, adStub, logoApiStub, showcaseStub } =
+      buildLogoComponent({ watched: true, unlocked });
+
+    await component.watchRewarded();
+
+    expect(adStub.showRewardedAd).toHaveBeenCalledWith('logo_unlock_more');
+    expect(logoApiStub.grantBonusLogos).toHaveBeenCalledTimes(1);
+    expect(showcaseStub.pendingShowcasePool()).toEqual(unlocked);
+    // Modal closes so the showcase session takes over the screen.
+    expect(proStub.showUpgradeModal()).toBe(false);
+  });
+
+  it('shows the granted state (no showcase) when the grant returns no new logos (cap reached)', async () => {
+    const { component, showcaseStub } = buildLogoComponent({
+      watched: true,
+      unlocked: [],
+    });
+
+    await component.watchRewarded();
+
+    expect(showcaseStub.pendingShowcasePool()).toBeNull();
+    expect(component.rewardedState()).toBe('granted');
+  });
+
+  it('does not grant or launch when the ad is not fully watched', async () => {
+    const { component, logoApiStub, showcaseStub } = buildLogoComponent({
+      watched: false,
+    });
+
+    await component.watchRewarded();
+
+    expect(logoApiStub.grantBonusLogos).not.toHaveBeenCalled();
+    expect(showcaseStub.pendingShowcasePool()).toBeNull();
+    expect(component.rewardedState()).toBe('idle');
+  });
+
+  it('resets to idle with a user-facing error when the grant fails after a watched ad', async () => {
+    const { component, logoApiStub, showcaseStub } = buildLogoComponent({
+      watched: true,
+    });
+    logoApiStub.grantBonusLogos.mockReturnValue(
+      throwError(() => new Error('boom')),
+    );
+
+    await component.watchRewarded();
+
+    expect(component.rewardedState()).toBe('idle');
+    expect(component.rewardedError()).not.toBe('');
+    expect(showcaseStub.pendingShowcasePool()).toBeNull();
   });
 });
