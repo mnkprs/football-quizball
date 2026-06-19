@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { OnlineGameStore } from './online-game.store';
 import { ShareService } from '../../core/share.service';
+import { TeamLogosService } from '../../core/team-logos.service';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { BoardComponent } from '../board/board';
 import {
@@ -42,6 +43,7 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private shareService = inject(ShareService);
+  private teamLogos = inject(TeamLogosService);
 
   copied = signal(false);
   answer = signal('');
@@ -84,6 +86,11 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
       question_text: q.question_text,
       image_url: q.image_url ?? undefined,
       fifty_fifty_hint: undefined,
+      // GUESS_SCORE team names + crests live under the question's `meta`
+      // (home_team/away_team/competition/date). The backend ships `meta` for
+      // the active player; map it the same way the solo board does so the
+      // match-meta card renders real teams instead of "Home/Away" placeholders.
+      match_meta: this.teamLogos.buildMatchMeta(q.meta),
     };
   });
 
@@ -135,6 +142,8 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const gameId = this.route.snapshot.params['id'] as string;
+    // Warm the team-logo map so GUESS_SCORE crests resolve on the first turn.
+    void this.teamLogos.ensureLoaded();
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
     });
