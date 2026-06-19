@@ -269,7 +269,7 @@
         />
 
         @if (revealing()) {
-          @if (showMasteryUpsell()) {
+          @if (showMasteryUpsell() && !showcaseMode()) {
             <div class="lq-mastery-upsell">
               <p class="lq-mastery-upsell__copy">
                 You've outgrown the free pool. Unlock 1,000+ more logos with Pro.

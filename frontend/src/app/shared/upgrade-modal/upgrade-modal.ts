@@ -1,16 +1,16 @@
 import { Component, inject, signal, computed, OnInit, ChangeDetectionStrategy, HostListener } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Capacitor } from '@capacitor/core';
-import { environment } from '../../../environments/environment';
 import { ProService } from '../../core/pro.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
+import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { LogoShowcaseService } from '../../core/logo-showcase.service';
 
 /** A rewarded-ad alternative to purchasing, contextual to why the modal opened. */
 interface RewardedOffer {
@@ -35,7 +35,8 @@ export class UpgradeModalComponent implements OnInit {
   private auth = inject(AuthService);
   private authModal = inject(AuthModalService);
   private ad = inject(AdService);
-  private http = inject(HttpClient);
+  private logoApi = inject(LogoQuizApiService);
+  private showcase = inject(LogoShowcaseService);
 
   state = signal<'idle' | 'loading' | 'purchasing' | 'success' | 'error'>('loading');
   errorMessage = signal('');
@@ -207,10 +208,21 @@ export class UpgradeModalComponent implements OnInit {
           this.rewardedState.set('idle');
           return;
         }
-        await firstValueFrom(
-          this.http.post(`${environment.apiUrl}/api/logo-quiz/grant-bonus-logos`, {}),
-        );
-        this.analytics.track('rewarded_grant_requested', { reward: 'logo_unlock_more' });
+        const grant = await firstValueFrom(this.logoApi.grantBonusLogos());
+        this.analytics.track('rewarded_grant_requested', {
+          reward: 'logo_unlock_more',
+          unlocked: grant.unlocked_logos.length,
+        });
+        if (grant.unlocked_logos.length > 0) {
+          // Auto-launch a one-shot unranked showcase of the just-unlocked logos.
+          // LogoQuizComponent watches this signal; close() tears down the modal
+          // so the showcase takes over the screen.
+          this.showcase.pendingShowcasePool.set(grant.unlocked_logos);
+          this.close();
+          return;
+        }
+        // Nothing new to reveal (every logo already unlocked / at the cap) —
+        // fall through to the 'granted' confirmation state.
       }
       this.rewardedState.set('granted');
     } catch {

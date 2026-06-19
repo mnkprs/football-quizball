@@ -11,7 +11,10 @@ import { environment } from '../../environments/environment';
  */
 export interface LogoQuestionResponse {
   id: string;
-  difficulty: 'EASY' | 'HARD';
+  // MEDIUM is a real question_pool.difficulty value (≈1100 LOGO_QUIZ rows); a
+  // bonus-showcase band or a high-ELO draw can surface it. chromeDifficulty()
+  // normalizes it for display.
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
   image_url: string;
   question_elo?: number;
 }
@@ -38,13 +41,25 @@ export interface TeamLogoEntry {
 }
 
 /**
+ * Response of POST /api/logo-quiz/grant-bonus-logos. `unlocked_logos` is the
+ * band of logos this rewarded-ad grant newly exposed — the client plays them as
+ * a one-shot unranked showcase. Empty once everything is unlocked / at the cap.
+ */
+export interface LogoBonusGrantResponse {
+  bonus_logos: number;
+  pool_size: number;
+  unlocked_logos: LogoAnonPoolEntry[];
+}
+
+/**
  * Anonymous (signed-out) free pool entry. Returned by GET /api/logo-quiz/anon-pool
  * with answers + image URLs baked in so the client can play the 100 free logos
  * entirely offline (no ELO, no leaderboard, no achievements for anon sessions).
  */
 export interface LogoAnonPoolEntry {
   id: string;
-  difficulty: 'EASY' | 'HARD';
+  // See LogoQuestionResponse.difficulty — the band/pool can include MEDIUM.
+  difficulty: 'EASY' | 'MEDIUM' | 'HARD';
   correct_answer: string;
   image_url: string;
   hard_image_url: string;
@@ -110,6 +125,19 @@ export class LogoQuizApiService {
         session_answered: sessionAnswered,
         session_elo_delta: sessionEloDelta,
       },
+      { headers: this.headers() },
+    );
+  }
+
+  /**
+   * Credit +N free logos after a fully-watched rewarded ad and return the
+   * newly-unlocked logos for the one-shot unranked showcase. Only call this once
+   * AdService.showRewardedAd() resolves true (ad watched to reward).
+   */
+  grantBonusLogos(): Observable<LogoBonusGrantResponse> {
+    return this.http.post<LogoBonusGrantResponse>(
+      `${this.base}/grant-bonus-logos`,
+      {},
       { headers: this.headers() },
     );
   }

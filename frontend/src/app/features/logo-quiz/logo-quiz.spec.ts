@@ -44,6 +44,7 @@ import { LanguageService } from '../../core/language.service';
 import { ToastService } from '../../core/toast.service';
 import { QueueStateService } from '../../core/queue-state.service';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
+import { LogoShowcaseService } from '../../core/logo-showcase.service';
 
 // ---------------------------------------------------------------------------
 // Test pool fixture
@@ -83,7 +84,13 @@ function makeStubs() {
     getAnonPool: () => of(ANON_POOL),
     getQuestion: vi.fn(),
     submitAnswer: vi.fn(),
-    checkAchievements: () => of({ newly_unlocked: [] }),
+    checkAchievements: vi.fn().mockReturnValue(of({ newly_unlocked: [] })),
+  };
+
+  // Bonus-logo showcase hand-off channel. Tests drive the launch by setting
+  // pendingShowcasePool (effect-wiring test) or call startShowcaseSession directly.
+  const showcaseStub = {
+    pendingShowcasePool: signal<LogoAnonPoolEntry[] | null>(null),
   };
 
   const leaderboardStub = {
@@ -98,9 +105,10 @@ function makeStubs() {
       }),
   };
 
-  // Anon auth — isLoggedIn() returns false
+  // Anon auth — isLoggedIn() returns false. `user` is settable so authed tests
+  // can make auth.user() truthy (the endSession earn-pipeline guard reads it).
   const authStub = {
-    user: signal<null>(null),
+    user: signal<{ id: string } | null>(null),
     isLoggedIn: () => false,
     accessToken: signal<string | null>(null),
     sessionReady: Promise.resolve(),
@@ -204,6 +212,7 @@ function makeStubs() {
     toastStub,
     queueStateStub,
     brStoreStub,
+    showcaseStub,
   };
 }
 
@@ -241,6 +250,7 @@ function setup(opts: { authed?: boolean } = {}) {
       { provide: ToastService,           useValue: stubs.toastStub },
       { provide: QueueStateService,      useValue: stubs.queueStateStub },
       { provide: BattleRoyaleStore,      useValue: stubs.brStoreStub },
+      { provide: LogoShowcaseService,    useValue: stubs.showcaseStub },
     ],
   });
 
@@ -767,5 +777,163 @@ describe('LogoQuizComponent — submit failure recovery (authed)', () => {
     expect(component.phase()).not.toBe('finished');
     expect(component.loading()).toBe(false);
     expect(stubs.toastStub.show).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bonus-logo showcase (logged-in, UNRANKED)
+//
+// After a rewarded ad unlocks +N logos, the user is auto-dropped into a finite,
+// unranked session of exactly those logos. The player IS logged in, so the
+// critical guarantee is that this session does NOT run the ranked earn pipeline:
+// no checkAchievements() — which would bump the daily streak (auto-claiming +10
+// StepOvr Points), award XP/achievements, and insert a logo_solo summary off a
+// freebie reveal.
+// ---------------------------------------------------------------------------
+
+describe('LogoQuizComponent — bonus-logo showcase (unranked)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SHOWCASE_POOL: LogoAnonPoolEntry[] = [
+    makeAnonEntry('bonus-1', 'Real Betis'),
+    makeAnonEntry('bonus-2', 'Sevilla'),
+  ];
+
+  /** Reach the private launcher directly (the modal hand-off is tested separately). */
+  const startShowcase = (
+    component: LogoQuizComponent,
+    pool: LogoAnonPoolEntry[],
+  ): Promise<void> =>
+    (
+      component as unknown as {
+        startShowcaseSession(p: LogoAnonPoolEntry[]): Promise<void>;
+      }
+    ).startShowcaseSession(pool);
+
+  it('plays each unlocked logo once then finishes (finite — no recycle)', async () => {
+    const { component, fixture } = setup({ authed: true });
+    fixture.detectChanges();
+
+    await startShowcase(component, SHOWCASE_POOL);
+    fixture.detectChanges();
+    expect(component.showcaseMode()).toBe(true);
+    expect(component.phase()).toBe('question');
+    expect(component.currentQuestion()!.id).toBe('bonus-1');
+
+    // Q1
+    await component.submitAnswer('Real Betis');
+    fixture.detectChanges();
+    await component.nextQuestion();
+    fixture.detectChanges();
+    expect(component.currentQuestion()!.id).toBe('bonus-2');
+
+    // Q2 → pool exhausted → finished (not recycled)
+    await component.submitAnswer('Sevilla');
+    fixture.detectChanges();
+    await component.nextQuestion();
+    fixture.detectChanges();
+
+    expect(component.phase()).toBe('finished');
+    expect(component.questionsAnswered()).toBe(2);
+  });
+
+  it('never POSTs answers or accrues server ELO during a showcase (unranked guarantee)', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    // Configure submitAnswer so that IF the local-routing guard were broken, the
+    // POST would succeed AND set ELO — this makes the assertion prove routing,
+    // not pass by the unconfigured mock throwing on firstValueFrom(undefined).
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of({
+        correct: true,
+        timed_out: false,
+        correct_answer: 'Real Betis',
+        elo_before: 1000,
+        elo_after: 1010,
+        elo_change: 10,
+      } satisfies LogoAnswerResponse),
+    );
+    fixture.detectChanges();
+    await startShowcase(component, SHOWCASE_POOL);
+
+    await component.submitAnswer('Real Betis'); // Q1 — must route locally
+    fixture.detectChanges();
+    await component.nextQuestion(); // Q2
+    fixture.detectChanges();
+    await component.onTimeout(); // Q2 — timeout shares the same local-route guard
+
+    expect(stubs.logoApiStub.submitAnswer).not.toHaveBeenCalled();
+    expect(component.eloDelta()).toBe(0);
+  });
+
+  it('does NOT run the earn pipeline (no checkAchievements) on showcase end — even when logged in', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    stubs.authStub.user.set({ id: 'u1' }); // make auth.user() truthy so the guard is the only thing skipping it
+    fixture.detectChanges();
+    await startShowcase(component, SHOWCASE_POOL);
+
+    await component.endSession();
+
+    expect(stubs.logoApiStub.checkAchievements).not.toHaveBeenCalled();
+    expect(component.phase()).toBe('finished');
+  });
+
+  it('a normal authed (ranked) session DOES call checkAchievements on end (contrast)', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    stubs.authStub.user.set({ id: 'u1' });
+    stubs.logoApiStub.getQuestion.mockReturnValue(
+      of({ id: 'q1', difficulty: 'EASY', image_url: '/q1.png' }),
+    );
+    fixture.detectChanges();
+    await component.startPlaying();
+
+    await component.endSession();
+
+    expect(stubs.logoApiStub.checkAchievements).toHaveBeenCalledTimes(1);
+  });
+
+  it('endConfig is flat with no ELO fields and a Bonus context label in showcase mode', async () => {
+    const { component, fixture } = setup({ authed: true });
+    fixture.detectChanges();
+    await startShowcase(component, SHOWCASE_POOL);
+    await component.endSession();
+
+    const cfg = component.endConfig();
+    expect(cfg.outcome).toBe('flat');
+    expect(cfg.eloFrom).toBeUndefined();
+    expect(cfg.eloTo).toBeUndefined();
+    expect(cfg.contextLabel).toContain('Bonus');
+  });
+
+  it('auto-launches a showcase when a pending pool is handed off, then clears the signal', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    fixture.detectChanges();
+
+    stubs.showcaseStub.pendingShowcasePool.set(SHOWCASE_POOL);
+    fixture.detectChanges(); // flush the launch effect
+    await Promise.resolve(); // flush the queueMicrotask consume/start
+    fixture.detectChanges();
+
+    expect(component.showcaseMode()).toBe(true);
+    expect(component.phase()).toBe('question');
+    expect(component.currentQuestion()!.id).toBe('bonus-1');
+    expect(stubs.showcaseStub.pendingShowcasePool()).toBeNull();
+  });
+
+  it('resetToIdle clears showcase mode', async () => {
+    const { component, fixture } = setup({ authed: true });
+    fixture.detectChanges();
+    await startShowcase(component, SHOWCASE_POOL);
+    await component.endSession();
+
+    component.resetToIdle();
+
+    expect(component.showcaseMode()).toBe(false);
+    expect(component.phase()).toBe('idle');
   });
 });
