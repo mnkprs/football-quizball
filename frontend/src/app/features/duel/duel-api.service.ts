@@ -16,6 +16,15 @@ export interface DuelPublicQuestion {
   difficulty: string;
   image_url?: string;
   original_image_url?: string;
+  /** GUESS_SCORE match card — team names + competition/date (scores stripped
+   *  server-side). Fed to TeamLogosService.buildMatchMeta to render the real
+   *  teams and resolve their crests. */
+  meta?: {
+    home_team: string;
+    away_team: string;
+    competition: string;
+    date: string;
+  };
 }
 
 export interface DuelQuestionResult {

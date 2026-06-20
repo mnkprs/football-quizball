@@ -1609,7 +1609,6 @@ export class DuelService {
     const currentQuestion = this.toPublicQuestion(
       row.questions,
       row.current_question_index,
-      isLogo,
     );
 
     // Enrich question results with is_pro_logo for logo duels
@@ -1687,22 +1686,37 @@ export class DuelService {
   private toPublicQuestion(
     questions: GeneratedQuestion[],
     index: number,
-    isLogo = false,
   ): DuelPublicQuestion | null {
     const q = questions[index];
     if (!q) return null;
+    // Forward image_url whenever present — not gated on game type. LOGO_QUIZ
+    // questions appear in *standard* duels too (DUEL_CATEGORIES), and their
+    // crest is the question; gating on the logo-duel flag dropped it.
+    const imageUrl = (q as GeneratedQuestion & { image_url?: string })
+      .image_url;
+    // GUESS_SCORE match meta: ship only the non-answer fields so the client
+    // renders real teams + crests. NEVER ship home_score/away_score — both
+    // racers see this live question, so the score is the answer.
+    const rawMeta = (
+      q as GeneratedQuestion & { meta?: Record<string, unknown> }
+    ).meta;
+    const safeMeta =
+      rawMeta && rawMeta['home_team']
+        ? {
+            home_team: rawMeta['home_team'] as string,
+            away_team: rawMeta['away_team'] as string,
+            competition: rawMeta['competition'] as string,
+            date: rawMeta['date'] as string,
+          }
+        : undefined;
     return {
       index,
       question_text: q.question_text,
       explanation: '', // revealed only after question is won
       category: q.category,
       difficulty: q.difficulty,
-      ...(isLogo && (q as GeneratedQuestion & { image_url?: string }).image_url
-        ? {
-            image_url: (q as GeneratedQuestion & { image_url?: string })
-              .image_url,
-          }
-        : {}),
+      ...(imageUrl ? { image_url: imageUrl } : {}),
+      ...(safeMeta ? { meta: safeMeta } : {}),
     };
   }
 }
