@@ -187,3 +187,99 @@ describe('DuelService.finalizeDuelGame', () => {
 function jasmine_like<T extends object>(partial: T): T {
   return expect.objectContaining(partial) as unknown as T;
 }
+
+/**
+ * Scoped to the private `toPublicQuestion` serializer — the boundary that
+ * decides which question fields reach the client.
+ *
+ * Locks in two guarantees the duel-display fix depends on:
+ *   1. GUESS_SCORE ships team names but NEVER home_score/away_score. Both
+ *      racers see the same live question, so the score is the answer and
+ *      must stay server-side. A future "just spread q.meta" refactor would
+ *      reintroduce the leak with every other test still green — this is the
+ *      guard against that.
+ *   2. LOGO_QUIZ surfaces its crest image_url even in a *standard* duel
+ *      (DUEL_CATEGORIES mixes logo questions into standard games); the crest
+ *      IS the question, so dropping it makes the round unplayable.
+ */
+describe('DuelService.toPublicQuestion', () => {
+  let service: DuelService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        DuelService,
+        { provide: SupabaseService, useValue: {} },
+        { provide: QuestionPoolService, useValue: {} },
+        { provide: AnswerValidator, useValue: {} },
+        { provide: LogoQuizService, useValue: {} },
+        { provide: AchievementsService, useValue: {} },
+        { provide: NotificationsService, useValue: {} },
+        { provide: XpService, useValue: {} },
+        { provide: RedisService, useValue: {} },
+      ],
+    }).compile();
+    service = module.get<DuelService>(DuelService);
+  });
+
+  // Invoke the private serializer directly — it only reads questions[index].
+  const toPublic = (q: any) => (service as any).toPublicQuestion([q], 0);
+
+  it('GUESS_SCORE: ships team names + competition/date but NOT the scores', () => {
+    const result = toPublic({
+      id: 'q1',
+      category: 'GUESS_SCORE',
+      difficulty: 'EASY',
+      question_text: 'What was the final score?',
+      explanation: 'secret',
+      meta: {
+        home_team: 'Valencia',
+        away_team: 'Real Madrid',
+        competition: 'La Liga',
+        date: '2024-05-11',
+        home_score: 2,
+        away_score: 2,
+      },
+    });
+
+    expect(result.meta).toEqual({
+      home_team: 'Valencia',
+      away_team: 'Real Madrid',
+      competition: 'La Liga',
+      date: '2024-05-11',
+    });
+    // The answer must never leave the server.
+    expect(result.meta).not.toHaveProperty('home_score');
+    expect(result.meta).not.toHaveProperty('away_score');
+    // explanation is withheld until the round is won.
+    expect(result.explanation).toBe('');
+  });
+
+  it('LOGO_QUIZ: forwards image_url even when the duel is standard (not a logo duel)', () => {
+    const result = toPublic({
+      id: 'q2',
+      category: 'LOGO_QUIZ',
+      difficulty: 'MEDIUM',
+      question_text: 'Identify this football club',
+      explanation: '',
+      image_url: 'https://cdn.example/crest-obscured.png',
+    });
+
+    expect(result.image_url).toBe('https://cdn.example/crest-obscured.png');
+    // No meta for a non-match question.
+    expect(result.meta).toBeUndefined();
+  });
+
+  it('non-match question with no meta and no image: omits both optional fields', () => {
+    const result = toPublic({
+      id: 'q3',
+      category: 'HISTORY',
+      difficulty: 'HARD',
+      question_text: 'Who won the 1966 World Cup?',
+      explanation: '',
+    });
+
+    expect(result.meta).toBeUndefined();
+    expect(result.image_url).toBeUndefined();
+  });
+});

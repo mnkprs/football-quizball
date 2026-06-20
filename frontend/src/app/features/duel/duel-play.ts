@@ -20,6 +20,7 @@ import { ProService } from '../../core/pro.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShareService } from '../../core/share.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { TeamLogosService } from '../../core/team-logos.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AuthService } from '../../core/auth.service';
 import { AnswerFlashComponent } from '../../shared/answer-flash/answer-flash';
@@ -100,6 +101,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   private analytics = inject(AnalyticsService);
   private shareService = inject(ShareService);
   private logoApi = inject(LogoQuizApiService);
+  private teamLogos = inject(TeamLogosService);
   private leaderboardApi = inject(LeaderboardApiService);
   private auth = inject(AuthService);
   private destroyRef = inject(DestroyRef);
@@ -131,6 +133,11 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       question_text: q.question_text,
       image_url: q.image_url ?? undefined,
       original_image_url: q.original_image_url ?? undefined,
+      // GUESS_SCORE team names + crests live under the question's `meta`
+      // (home_team/away_team/competition/date — scores stripped server-side).
+      // Map it the same way the solo board does so the match-meta card renders
+      // real teams instead of "Home/Away" placeholders.
+      match_meta: this.teamLogos.buildMatchMeta(q.meta),
     };
   });
 
@@ -458,6 +465,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const gameId = this.route.snapshot.params['id'] as string;
+    // Warm the team-logo map so GUESS_SCORE crests resolve on the first round.
+    void this.teamLogos.ensureLoaded();
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
       if (this.inQueueMode()) this.startQueueTimer();

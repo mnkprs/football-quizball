@@ -151,7 +151,12 @@ function makeShareServiceMock() {
 }
 
 function makeLogoApiMock() {
-  return { getTeamNames: vi.fn().mockReturnValue(of([])) };
+  return {
+    getTeamNames: vi.fn().mockReturnValue(of([])),
+    // TeamLogosService.ensureLoaded() (warmed in ngOnInit for GUESS_SCORE
+    // crests) calls this on the injected LogoQuizApiService.
+    getTeamLogos: vi.fn().mockReturnValue(of([])),
+  };
 }
 
 function makeLeaderboardApiMock() {
@@ -262,6 +267,34 @@ describe('DuelPlayComponent — 1. Question render', () => {
     expect(data!.category).toBe('FOOTBALL');
     expect(data!.difficulty).toBe('HARD');
     expect(data!.image_url).toBe('https://img.example.com/q.png');
+  });
+
+  it('questionDataForShell builds match_meta (real team names) for GUESS_SCORE', () => {
+    const q = {
+      category: 'GUESS_SCORE',
+      difficulty: 'EASY',
+      question_text: 'What was the final score?',
+      // Server ships team names + competition/date (scores stripped); the
+      // component must surface them as match_meta so the card renders real
+      // teams instead of the "Home/Away" placeholders.
+      meta: {
+        home_team: 'Valencia',
+        away_team: 'Real Madrid',
+        competition: 'La Liga',
+        date: '2024-05-11',
+      },
+    };
+    const storeMock = makeStoreMock(makeView({ currentQuestion: q }));
+    storeMock.currentQuestion.set(q);
+
+    const { component } = buildComponent({ storeMock });
+
+    const data = component.questionDataForShell();
+    expect(data).not.toBeNull();
+    expect(data!.match_meta).toBeDefined();
+    expect(data!.match_meta!.home_team).toBe('Valencia');
+    expect(data!.match_meta!.away_team).toBe('Real Madrid');
+    expect(data!.match_meta!.competition).toBe('La Liga');
   });
 
   it('questionDataForShell returns null when currentQuestion is null', () => {

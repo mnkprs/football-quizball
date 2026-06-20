@@ -1,4 +1,11 @@
-import { IsString, MaxLength, IsInt, Min, IsOptional, IsIn } from 'class-validator';
+import {
+  IsString,
+  MaxLength,
+  IsInt,
+  Min,
+  IsOptional,
+  IsIn,
+} from 'class-validator';
 import { GeneratedQuestion } from '../questions/question.types';
 import type { AnalyticsTags } from '../common/interfaces/question.interface';
 
@@ -70,6 +77,18 @@ export interface DuelPublicQuestion {
   difficulty: string;
   image_url?: string;
   original_image_url?: string;
+  /**
+   * GUESS_SCORE match card data — team names + competition/date so the client
+   * can render the real teams (and resolve their crests). DELIBERATELY omits
+   * `home_score`/`away_score`: both racers see this live question, so the score
+   * is the answer and must never leave the server.
+   */
+  meta?: {
+    home_team: string;
+    away_team: string;
+    competition: string;
+    date: string;
+  };
 }
 
 export interface DuelPublicView {
