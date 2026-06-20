@@ -31,6 +31,13 @@
   position: relative;
   width: 100%;
   min-height: 100%;
+  /* Flex column so the inner content stretches to fill the full viewport
+     height (the absolutely-positioned backdrop/flashes/confetti are out of
+     flow, so only .es__inner is laid out here). This is what lets the
+     existing `margin-top: auto` on .es__actions anchor the CTAs to the
+     bottom instead of floating mid-screen on short content. */
+  display: flex;
+  flex-direction: column;
   background: var(--es-bg);
   color: var(--es-fg);
   font-family: Inter, -apple-system, system-ui, sans-serif;
@@ -61,6 +68,9 @@
 .es__inner {
   position: relative;
   z-index: 2;
+  /* Grow to fill the full height of .es so .es__actions' margin-top:auto can
+     push the CTAs to the bottom of the viewport. */
+  flex: 1 1 auto;
   padding: 8px 20px 14px;
   display: flex;
   flex-direction: column;
