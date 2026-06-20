@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { LogoQuizApiService, TeamLogoEntry } from './logo-quiz-api.service';
+import type { MatchMeta } from '../shared/game-question/game-question.types';
 
 /**
  * Team-name → crest URL resolver.
@@ -85,6 +86,30 @@ export class TeamLogosService {
       if (hit) return hit;
     }
     return undefined;
+  }
+
+  /**
+   * Builds a renderable `MatchMeta` for the GUESS_SCORE card from a question's
+   * raw `meta` blob, resolving each team's crest from the LOGO_QUIZ pool.
+   * Returns `undefined` when the meta carries no `home_team` (non-match
+   * questions). Reads the `loaded` signal so callers invoking this inside a
+   * computed re-run once the crest map arrives — keeping the body's crests
+   * reactive without coupling it to the resolver. Shared by the solo board
+   * (features/question) and the 1v1 duel (features/online-game) adapters.
+   */
+  buildMatchMeta(meta: Record<string, unknown> | undefined): MatchMeta | undefined {
+    if (!meta || !meta['home_team']) return undefined;
+    const homeTeam = meta['home_team'] as string;
+    const awayTeam = meta['away_team'] as string;
+    this.loaded();
+    return {
+      home_team: homeTeam,
+      away_team: awayTeam,
+      competition: meta['competition'] as string,
+      date: meta['date'] as string,
+      home_crest_url: this.resolveCrest(homeTeam),
+      away_crest_url: this.resolveCrest(awayTeam),
+    };
   }
 }
 

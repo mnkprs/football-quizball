@@ -118,6 +118,7 @@ function makeTeamLogosMock() {
     loaded: signal(false),
     ensureLoaded: vi.fn().mockResolvedValue(undefined),
     resolveCrest: vi.fn().mockReturnValue(null),
+    buildMatchMeta: vi.fn().mockReturnValue(undefined),
   };
 }
 

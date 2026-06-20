@@ -177,29 +177,9 @@ export class QuestionComponent implements OnDestroy {
       image_url: q.image_url ?? undefined,
       options: meta?.['options'] as string[] | undefined,
       career_path: meta?.['career'] as QuestionData['career_path'],
-      match_meta: this.matchMetaFromMeta(meta),
+      match_meta: this.teamLogos.buildMatchMeta(meta),
     };
   });
-
-  private matchMetaFromMeta(
-    meta: Record<string, unknown> | undefined,
-  ): QuestionData['match_meta'] | undefined {
-    if (!meta || !meta['home_team']) return undefined;
-    const homeTeam = meta['home_team'] as string;
-    const awayTeam = meta['away_team'] as string;
-    // Read the `loaded` signal so the computed re-runs once the team-logo
-    // map arrives — keeps the body's `match_meta` reactive without coupling
-    // the body to the resolver service.
-    this.teamLogos.loaded();
-    return {
-      home_team: homeTeam,
-      away_team: awayTeam,
-      competition: meta['competition'] as string,
-      date: meta['date'] as string,
-      home_crest_url: this.teamLogos.resolveCrest(homeTeam),
-      away_crest_url: this.teamLogos.resolveCrest(awayTeam),
-    };
-  }
 
   /** Points for the current cell on the board (drives the chrome's points pill). */
   readonly currentPoints = computed<number>(() => {

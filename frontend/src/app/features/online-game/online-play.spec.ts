@@ -26,6 +26,8 @@ import { OnlineGameStore } from './online-game.store';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
 import { ShareService } from '../../core/share.service';
 import { AuthService } from '../../core/auth.service';
+import { TeamLogosService } from '../../core/team-logos.service';
+import { OnlineTurnState } from './online-game-api.service';
 
 // ---------------------------------------------------------------------------
 // Store stub
@@ -49,7 +51,7 @@ function makeStoreMock() {
     opponentPlayer: signal(null),
     board: signal(null),
     categories: signal([]),
-    turnState: signal(null),
+    turnState: signal<OnlineTurnState | null>(null),
     lastResult: signal(null),
     inviteCode: signal(null),
     players: signal([]),
@@ -114,11 +116,34 @@ function makeAuthServiceMock() {
   };
 }
 
+function makeTeamLogosMock() {
+  return {
+    loaded: signal(false),
+    ensureLoaded: vi.fn().mockResolvedValue(undefined),
+    resolveCrest: vi.fn().mockReturnValue(undefined),
+    // Echoes a recognizable MatchMeta so tests can assert the duel adapter
+    // both calls buildMatchMeta and threads its result into QuestionData.
+    buildMatchMeta: vi.fn((meta?: Record<string, unknown>) =>
+      meta?.['home_team']
+        ? {
+            home_team: meta['home_team'],
+            away_team: meta['away_team'],
+            competition: meta['competition'],
+            date: meta['date'],
+            home_crest_url: 'home.png',
+            away_crest_url: 'away.png',
+          }
+        : undefined,
+    ),
+  };
+}
+
 function buildComponent(
   storeMock: ReturnType<typeof makeStoreMock>,
   routerMock = makeRouterMock(),
   routeMock = makeActivatedRouteMock(),
   shareMock = makeShareServiceMock(),
+  teamLogosMock = makeTeamLogosMock(),
 ) {
   TestBed.configureTestingModule({
     imports: [OnlinePlayComponent],
@@ -131,6 +156,7 @@ function buildComponent(
       { provide: ActivatedRoute, useValue: routeMock },
       { provide: ShareService, useValue: shareMock },
       { provide: AuthService, useValue: makeAuthServiceMock() },
+      { provide: TeamLogosService, useValue: teamLogosMock },
     ],
   });
 
@@ -142,7 +168,7 @@ function buildComponent(
   });
 
   const fixture = TestBed.createComponent(OnlinePlayComponent);
-  return { fixture, component: fixture.componentInstance };
+  return { fixture, component: fixture.componentInstance, teamLogosMock };
 }
 
 // ---------------------------------------------------------------------------
@@ -190,6 +216,74 @@ describe('OnlinePlayComponent', () => {
 
       loadResolve();
       await vi.waitFor(() => expect(storeMock.subscribeRealtime).toHaveBeenCalled());
+    });
+
+    it('warms the team-logo map so GUESS_SCORE crests resolve on the first turn', () => {
+      const { component, teamLogosMock } = buildComponent(storeMock, routerMock);
+
+      component.ngOnInit();
+
+      expect(teamLogosMock.ensureLoaded).toHaveBeenCalled();
+    });
+  });
+
+  // ── questionDataForShell ─────────────────────────────────────────────────────
+
+  describe('questionDataForShell()', () => {
+    it('returns null when there is no active turnState', () => {
+      const { component } = buildComponent(storeMock, routerMock);
+
+      expect(component.questionDataForShell()).toBeNull();
+    });
+
+    it('maps match_meta from the question meta for a GUESS_SCORE turn', () => {
+      storeMock.turnState.set({
+        questionId: 'q1',
+        question: {
+          id: 'q1',
+          question_text: 'Predict the score',
+          category: 'GUESS_SCORE',
+          difficulty: 'MEDIUM',
+          meta: {
+            home_team: 'Arsenal',
+            away_team: 'Chelsea',
+            competition: 'Premier League',
+            date: '2024-01-01',
+          },
+        },
+        attempts: [],
+        top5Progress: null,
+        phase: 'answering',
+      });
+
+      const { component, teamLogosMock } = buildComponent(storeMock, routerMock);
+      const qd = component.questionDataForShell();
+
+      expect(teamLogosMock.buildMatchMeta).toHaveBeenCalledWith(
+        expect.objectContaining({ home_team: 'Arsenal', away_team: 'Chelsea' }),
+      );
+      expect(qd?.match_meta).toEqual({
+        home_team: 'Arsenal',
+        away_team: 'Chelsea',
+        competition: 'Premier League',
+        date: '2024-01-01',
+        home_crest_url: 'home.png',
+        away_crest_url: 'away.png',
+      });
+    });
+
+    it('leaves match_meta undefined when the question carries no team meta', () => {
+      storeMock.turnState.set({
+        questionId: 'q2',
+        question: { id: 'q2', question_text: 'Who?', category: 'HISTORY', difficulty: 'EASY' },
+        attempts: [],
+        top5Progress: null,
+        phase: 'answering',
+      });
+
+      const { component } = buildComponent(storeMock, routerMock);
+
+      expect(component.questionDataForShell()?.match_meta).toBeUndefined();
     });
   });
 

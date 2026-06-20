@@ -135,4 +135,45 @@ describe('TeamLogosService', () => {
       expect(svc.resolveCrest('Real Madrid')).toBe('https://cdn/real-strict.png');
     });
   });
+
+  describe('buildMatchMeta — GUESS_SCORE card meta', () => {
+    it('returns undefined when meta is missing or carries no home_team', async () => {
+      const svc = setup(entries([{ name: 'Arsenal', image_url: 'https://cdn/arsenal.png' }]));
+      await svc.ensureLoaded();
+      expect(svc.buildMatchMeta(undefined)).toBeUndefined();
+      expect(svc.buildMatchMeta({})).toBeUndefined();
+      expect(svc.buildMatchMeta({ competition: 'PL' })).toBeUndefined();
+    });
+
+    it('builds a MatchMeta with crests resolved from the pool', async () => {
+      const svc = setup(entries([
+        { name: 'Arsenal', image_url: 'https://cdn/arsenal.png' },
+        { name: 'Chelsea FC', image_url: 'https://cdn/chelsea.png' },
+      ]));
+      await svc.ensureLoaded();
+      expect(
+        svc.buildMatchMeta({
+          home_team: 'Arsenal',
+          away_team: 'Chelsea',
+          competition: 'Premier League',
+          date: '2024-01-01',
+        }),
+      ).toEqual({
+        home_team: 'Arsenal',
+        away_team: 'Chelsea',
+        competition: 'Premier League',
+        date: '2024-01-01',
+        home_crest_url: 'https://cdn/arsenal.png',
+        away_crest_url: 'https://cdn/chelsea.png',
+      });
+    });
+
+    it('leaves a crest URL undefined when the team is not in the pool (placeholder fallback)', async () => {
+      const svc = setup(entries([{ name: 'Arsenal', image_url: 'https://cdn/arsenal.png' }]));
+      await svc.ensureLoaded();
+      const meta = svc.buildMatchMeta({ home_team: 'Arsenal', away_team: 'Nowhere United' });
+      expect(meta?.home_crest_url).toBe('https://cdn/arsenal.png');
+      expect(meta?.away_crest_url).toBeUndefined();
+    });
+  });
 });
