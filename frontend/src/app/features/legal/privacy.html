@@ -2,7 +2,7 @@
   <app-lobby-header title="Privacy Policy" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <p class="legal-page__updated">Last updated: 2026-05-31</p>
+    <p class="legal-page__updated">Last updated: 2026-06-28</p>
 
     <h2>1. Introduction</h2>
     <p>
@@ -23,17 +23,20 @@
 
     <h3>Account Data</h3>
     <p>
-      When you create an account — either via Google OAuth or email/password — we collect and store:
+      When you create an account — via Google, Apple, or email/password — we collect and store:
     </p>
     <ul>
       <li>Email address</li>
       <li>Display name / username (chosen by you)</li>
       <li>Profile avatar (if provided by Google at sign-in)</li>
+      <li>Country / region (if you set one on your profile)</li>
       <li>Account creation date and last login date</li>
     </ul>
     <p>
       If you sign in with Google, we receive only the email address and name that Google shares with us at
-      sign-in. We do not receive your Google password.
+      sign-in. If you sign in with Apple, we receive your name and either your email address or an Apple
+      private-relay address, depending on what you choose to share. We never receive your Google or Apple
+      password.
     </p>
 
     <h3>Game Data</h3>
@@ -60,7 +63,8 @@
       <li>Referring URL (when accessing the companion website rather than the native app)</li>
     </ul>
     <p>
-      Firebase Analytics data is collected automatically to improve app quality. You can opt out via your device settings.
+      Firebase Analytics data is collected automatically to improve app quality. For how to opt out, see the
+      "Analytics and Diagnostics" controls described in Section 4 below.
     </p>
 
     <h3>Crash and Diagnostics Data</h3>
@@ -90,8 +94,9 @@
     </ul>
     <p>
       This data is used by Google to serve and measure ads. You can opt out of personalised ads via your device
-      settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Pro users do not
-      see ads and no advertising data is collected for them.
+      settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Users in the EEA
+      and UK can also review or change ad-personalisation consent at any time in the App via Settings → Manage
+      ad consent. Pro users do not see ads and no advertising data is collected for them.
     </p>
 
     <h3>Push Notification Data</h3>
@@ -161,14 +166,18 @@
     <h3>Analytics and Diagnostics</h3>
     <p>
       We use Firebase Analytics to understand how users interact with the App and Firebase Crashlytics to
-      detect stability issues. You can opt out of analytics data collection via your device settings or by
-      disabling "Analytics Storage" in the App's permissions.
+      detect stability issues. These services are keyed to an app-installation identifier rather than to your
+      name or email. You can limit the advertising and tracking identifiers available to them via your device
+      settings (iOS: Settings → Privacy &amp; Security → Tracking; Android: Settings → Privacy → Ads), and
+      you may email <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a> to request that we disable
+      analytics collection associated with your account.
     </p>
 
     <h3>Advertising</h3>
     <p>
       The App uses Google AdMob to display ads. You can opt out of personalised advertising via your device
-      settings. Pro users do not see ads.
+      settings, and EEA/UK users can manage ad-personalisation consent in the App via Settings → Manage ad
+      consent. Pro users do not see ads.
     </p>
 
     <h2>5. Data Storage</h2>
@@ -188,12 +197,18 @@
         <strong>Google LLC</strong> — Sign In with Google (OAuth identity provider), Google Play Billing
         (one-time Pro Unlock purchase), Firebase Analytics (product analytics), Firebase Crashlytics (crash
         reporting), Firebase Cloud Messaging (push notifications), Google AdMob (advertising), and
-        Google Gemini (AI-assisted quiz question generation, used server-side; quiz topic prompts only,
-        no personal data is sent to Gemini).
+        Google Gemini (AI-assisted quiz question generation, used server-side).
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
       </li>
       <li>
-        <strong>Apple Inc.</strong> — App Store distribution, in-app purchase processing.
+        <strong>DeepSeek</strong> — AI-assisted quiz question generation (used server-side; the primary
+        generation model, with Google Gemini as a fallback). Only quiz topic prompts are sent; no personal
+        data is sent to these AI models.
+        <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" target="_blank" rel="noopener noreferrer">DeepSeek Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Apple Inc.</strong> — Sign in with Apple (OAuth identity provider), App Store distribution,
+        and in-app purchase processing.
         <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple Privacy Policy</a>
       </li>
       <li>
@@ -240,7 +255,8 @@
         directly in the App under Profile settings.
       </li>
       <li>
-        <strong>Right to Data Portability</strong> — You can request an export of your personal data by emailing
+        <strong>Right to Data Portability</strong> — You can export your personal data directly in the App
+        (Settings → Export my data), which downloads a JSON copy. You can also request an export by emailing
         <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       </li>
       <li>
