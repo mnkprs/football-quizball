@@ -204,3 +204,37 @@
 .um-btn:hover:not(:disabled) {
   opacity: 0.88;
 }
+
+/* Leaderboard-consent gate (guideline 5.1.2) */
+.um-consent {
+  margin-top: 0.25rem;
+}
+
+.um-consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.um-consent-check {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.um-consent-text {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-muted-foreground);
+}
+
+.um-consent-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  font-weight: 600;
+}

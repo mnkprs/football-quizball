@@ -68,6 +68,10 @@
 	</array>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>StepOvr uses this identifier to deliver more relevant ads and measure in-app purchase conversion. You can decline without losing any gameplay features.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>StepOvr uses the camera so you can take a profile photo for your avatar.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>StepOvr accesses your photos so you can choose a profile photo for your avatar.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>GADApplicationIdentifier</key>

@@ -21,6 +21,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { UsernameModalComponent } from './username-modal';
@@ -85,6 +86,7 @@ function buildComponent(opts: BuildOpts = {}) {
   TestBed.configureTestingModule({
     imports: [UsernameModalComponent],
     providers: [
+      provideRouter([]),
       { provide: UsernameModalService, useValue: modalSvc },
       { provide: ProfileApiService, useValue: profileApi },
       { provide: ProfileStore, useValue: profileStore },
@@ -96,6 +98,10 @@ function buildComponent(opts: BuildOpts = {}) {
 
   const fixture = TestBed.createComponent(UsernameModalComponent);
   const component = fixture.componentInstance;
+  // Leaderboard consent is a required gate (guideline 5.1.2). Default it to
+  // checked so the pre-existing username/country/bio tests keep exercising
+  // their own concern; the consent gate has dedicated tests below.
+  component.consent = true;
 
   return { fixture, component, modalSvc, profileApi, profileStore, auth, analytics };
 }
@@ -641,5 +647,64 @@ describe('UsernameModalComponent — aria-describedby on country select', () => 
     // Assert
     const hint = fixture.debugElement.query(By.css('[id="um-country-hint"]'));
     expect(hint).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Consent gate (App Store guideline 5.1.2)
+// ---------------------------------------------------------------------------
+
+describe('UsernameModalComponent — consent gate (guideline 5.1.2)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('isValid() returns false when consent is unchecked, even if all else is valid', () => {
+    // Arrange
+    const { component } = buildComponent();
+    component.username = 'validuser';
+    component.countryCode = 'GR';
+    component.bio = '';
+    component.consent = false;
+
+    // Assert
+    expect(component.isValid()).toBe(false);
+  });
+
+  it('submit() sets consentError and does not call profileApi when consent is unchecked', async () => {
+    // Arrange
+    const { component, profileApi } = buildComponent();
+    component.username = 'validuser';
+    component.countryCode = 'GR';
+    component.bio = '';
+    component.consent = false;
+
+    // Act
+    await component.submit();
+
+    // Assert
+    expect(component.consentError()).not.toBeNull();
+    expect(profileApi.setProfileSetup).not.toHaveBeenCalled();
+  });
+
+  it('onConsentChange() clears consentError once the box is checked', () => {
+    // Arrange
+    const { component } = buildComponent();
+    component.consentError.set('Please agree before joining the leaderboard');
+    component.consent = true;
+
+    // Act
+    component.onConsentChange();
+
+    // Assert
+    expect(component.consentError()).toBeNull();
+  });
+
+  it('renders the required consent checkbox in the template', () => {
+    // Arrange
+    const { fixture } = buildComponent();
+    fixture.detectChanges();
+
+    // Assert
+    const checkbox = fixture.debugElement.query(By.css('#um-consent'));
+    expect(checkbox).not.toBeNull();
   });
 });

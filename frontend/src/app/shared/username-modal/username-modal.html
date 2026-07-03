@@ -77,6 +77,31 @@
       </p>
     </div>
 
+    <!-- Leaderboard-consent gate (App Store guideline 5.1.2): explicit,
+         required opt-in before the profile + scores are published. -->
+    <div class="um-field um-consent">
+      <label class="um-consent-label" for="um-consent">
+        <input
+          id="um-consent"
+          type="checkbox"
+          class="um-consent-check"
+          [(ngModel)]="consent"
+          name="consent"
+          (ngModelChange)="onConsentChange()"
+          [attr.aria-invalid]="consentError() ? 'true' : null"
+          aria-describedby="um-consent-hint"
+        />
+        <span class="um-consent-text">
+          I agree that my username, country, and scores will be shown on the public
+          leaderboard, as described in the
+          <a routerLink="/privacy" class="um-consent-link">Privacy Policy</a>.
+        </span>
+      </label>
+      @if (consentError()) {
+        <p id="um-consent-hint" class="um-hint um-hint--error">{{ consentError() }}</p>
+      }
+    </div>
+
     @if (serverError()) {
       <p class="um-error" role="alert">{{ serverError() }}</p>
     }
