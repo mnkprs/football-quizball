@@ -7,7 +7,7 @@
  */
 export const environment = {
   production: false,
-  appVersion: '2.3.3',
+  appVersion: '2.3.4',
   apiUrl: 'http://localhost:3001',
   /** Admin API key for /admin dashboard. Set in .env or environment.ts for local dev. */
   adminApiKey: 'Manos1995' as string | undefined,
@@ -16,8 +16,8 @@ export const environment = {
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wd25lcXdvcmd5Y2x6YW9mdWxuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5ODU3ODEsImV4cCI6MjA4ODU2MTc4MX0.RutdVolELWFbYNv1FKC74xb6ZUrjY62OxsPFJgXmhOo', // Dashboard → Project Settings → API → anon public
   /** Email to receive question reports. Leave empty to open mailto without pre-filled recipient. */
   reportEmail: 'admin@stepover.xyz',
-  /** Support/tip URL (Ko-fi, Buy Me a Coffee, etc.). Leave empty to hide the button. */
-  buyMeACoffeeUrl: 'https://ko-fi.com/manoskaparos',
+  /** Deprecated: external tip link. Tips now use IAP (guideline 3.1.1); keep empty. */
+  buyMeACoffeeUrl: '',
   /** Google Ads tag ID (e.g. AW-123456789). Leave empty to disable tracking. */
   googleAdsId: '',
   /** AdSense publisher ID (ca-pub-XXXXXXXXXXXXXXXX). Leave empty to hide display ads. */

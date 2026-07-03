@@ -7,7 +7,7 @@
  */
 export const environment = {
   production: true,
-  appVersion: '2.3.3',
+  appVersion: '2.3.4',
   apiUrl: 'https://football-quizball-production.up.railway.app',
   /** Frontend URL for OAuth redirects. Update to your production domain (e.g. Vercel, Netlify). */
   appUrl: 'https://football-quizball.vercel.app',
@@ -15,8 +15,8 @@ export const environment = {
   supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wd25lcXdvcmd5Y2x6YW9mdWxuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI5ODU3ODEsImV4cCI6MjA4ODU2MTc4MX0.RutdVolELWFbYNv1FKC74xb6ZUrjY62OxsPFJgXmhOo', // Dashboard → Project Settings → API → anon public
   /** Email to receive question reports. Set to your email to receive reports directly. */
   reportEmail: 'admin@stepover.xyz',
-  /** Support/tip URL (Ko-fi, Buy Me a Coffee, etc.). Leave empty to hide the button. */
-  buyMeACoffeeUrl: 'https://ko-fi.com/manoskaparos',
+  /** Deprecated: external tip link. Tips now use IAP (guideline 3.1.1); keep empty. */
+  buyMeACoffeeUrl: '',
   /** Google Ads tag ID (e.g. AW-123456789). Get from Google Ads → Tools → Conversions. Leave empty to disable. */
   googleAdsId: 'AW-18006514945',
   /** AdSense publisher ID (ca-pub-XXXXXXXXXXXXXXXX). Get from AdSense → Account → Sites. Leave empty to hide ads. */

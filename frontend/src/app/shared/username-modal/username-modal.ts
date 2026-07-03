@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { UsernameModalService } from '../../core/username-modal.service';
 import { ProfileApiService } from '../../core/profile-api.service';
 import { ProfileStore } from '../../core/profile-store.service';
@@ -18,7 +19,7 @@ import {
 @Component({
   selector: 'app-username-modal',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './username-modal.html',
   styleUrl: './username-modal.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,12 +34,18 @@ export class UsernameModalComponent {
   username = '';
   countryCode = '';
   bio = '';
+  // Leaderboard-consent gate (App Store guideline 5.1.2): the user must
+  // explicitly agree that their username, country and scores are published to
+  // the public leaderboard BEFORE the profile (and therefore any score) is
+  // uploaded. Save is disabled until this is true; submit() double-guards it.
+  consent = false;
 
   loading = signal(false);
   fieldError = signal<string | null>(null);
   serverError = signal<string | null>(null);
   countryError = signal<string | null>(null);
   bioError = signal<string | null>(null);
+  consentError = signal<string | null>(null);
 
   readonly countries: readonly Country[] = COUNTRIES;
   // Alias keeps the template binding unchanged while the source is the shared constant.
@@ -72,6 +79,10 @@ export class UsernameModalComponent {
     }
   }
 
+  onConsentChange(): void {
+    if (this.consent) this.consentError.set(null);
+  }
+
   isValid(): boolean {
     const v = this.username.trim();
     const usernameOk =
@@ -80,7 +91,7 @@ export class UsernameModalComponent {
       USERNAME_PATTERN.test(v);
     const countryOk = COUNTRY_PATTERN.test(this.countryCode);
     const bioOk = this.bio.trim().length <= BIO_MAX_LENGTH;
-    return usernameOk && countryOk && bioOk;
+    return usernameOk && countryOk && bioOk && this.consent;
   }
 
   async submit(): Promise<void> {
@@ -90,6 +101,14 @@ export class UsernameModalComponent {
     // isValid() is kept side-effect-free for the disabled-button binding.
     if (!COUNTRY_PATTERN.test(this.countryCode)) {
       this.countryError.set('Please select a country');
+      return;
+    }
+
+    // Consent is required before any profile/score upload (guideline 5.1.2).
+    // Guarded here too so the flow can never write a profile without it, even
+    // if the disabled-button binding is bypassed.
+    if (!this.consent) {
+      this.consentError.set('Please agree before joining the leaderboard');
       return;
     }
 
