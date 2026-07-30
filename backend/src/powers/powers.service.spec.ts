@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PowersService } from './powers.service';
-import { QUIZ_DRIP_POINTS } from './powers.constants';
+import { HARDCORE_DRIP_POINTS, QUIZ_DRIP_POINTS } from './powers.constants';
 
 /**
  * PowersService — charge consumption + server-side application invariants
@@ -169,5 +169,100 @@ describe('PowersService', () => {
     expect(await service.takeAnswerPowers('u1', 'q9')).toEqual(['fifty_fifty']);
     expect(await service.takeAnswerPowers('u1', 'q9')).toBeNull();
     expect(await service.takeAnswerPowers('u1', null)).toBeNull();
+  });
+
+  // ── Solo split (Monetization v3 Phase 1) ──────────────────────────────────
+
+  it('rejects every power in solo_hardcore mode (server-side, 403)', async () => {
+    await expect(
+      service.usePower('u1', 'fifty_fifty', 'solo_hardcore', 'q1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.usePower('u1', 'double_points', 'solo_hardcore'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('fifty_fifty is blocked on a solo-hardcore-served question even via forged mode=solo', async () => {
+    await service.markServedHardcoreSolo('u1', 'q7');
+
+    await expect(
+      service.usePower('u1', 'fifty_fifty', 'solo', 'q7'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(rpc).not.toHaveBeenCalled(); // no charge consumed
+  });
+
+  it('letter_reveal is blocked on a solo-hardcore-served question even via forged mode=logo_quiz', async () => {
+    await service.markServedHardcoreSolo('u1', 'q8');
+
+    await expect(
+      service.usePower('u1', 'letter_reveal', 'logo_quiz', 'q8'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('fireDoubleIfArmed consumes the solo arm exactly once', async () => {
+    expect(await service.fireDoubleIfArmed('u1')).toBe(false);
+
+    redisStore.set('power:2x:u1:solo', true);
+    expect(await service.fireDoubleIfArmed('u1')).toBe(true);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(false);
+    expect(await service.fireDoubleIfArmed('u1')).toBe(false);
+  });
+
+  it('grantSessionDrip with explicit doubled flag never touches the solo arm key', async () => {
+    // The solo arm persists across sessions (founder ruling): an armed-but-
+    // unfired 2x must survive a session end where doubled=false.
+    redisStore.set('power:2x:u1:solo', true);
+    rpc.mockResolvedValue({ data: { granted: true, amount: 5 }, error: null });
+
+    const res = await service.grantSessionDrip('u1', 'sess-2', 'solo', {
+      amount: QUIZ_DRIP_POINTS,
+      doubled: false,
+    });
+
+    expect(res.granted).toBe(true);
+    expect(res.doubled).toBe(false);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(true); // arm untouched
+    expect(rpc).toHaveBeenCalledWith('grant_quiz_drip', {
+      p_user_id: 'u1',
+      p_session_ref: 'sess-2',
+      p_amount: QUIZ_DRIP_POINTS,
+      p_daily_cap: expect.any(Number),
+    });
+  });
+
+  it('grantSessionDrip doubles the explicit amount when the 2x fired this session', async () => {
+    rpc.mockResolvedValue({ data: { granted: true, amount: 10 }, error: null });
+
+    await service.grantSessionDrip('u1', 'sess-3', 'solo', {
+      amount: QUIZ_DRIP_POINTS,
+      doubled: true,
+    });
+
+    expect(rpc).toHaveBeenCalledWith(
+      'grant_quiz_drip',
+      expect.objectContaining({ p_amount: QUIZ_DRIP_POINTS * 2 }),
+    );
+  });
+
+  it('solo_hardcore drip is never doubled, even with a stale arm or forced flag', async () => {
+    redisStore.set('power:2x:u1:solo', true);
+    rpc.mockResolvedValue({
+      data: { granted: true, amount: HARDCORE_DRIP_POINTS },
+      error: null,
+    });
+
+    const res = await service.grantSessionDrip('u1', 'sess-4', 'solo_hardcore', {
+      amount: HARDCORE_DRIP_POINTS,
+      doubled: true, // hostile caller — must be ignored for hardcore
+    });
+
+    expect(res.doubled).toBe(false);
+    expect(rpc).toHaveBeenCalledWith(
+      'grant_quiz_drip',
+      expect.objectContaining({ p_amount: HARDCORE_DRIP_POINTS }),
+    );
+    expect(redisStore.has('power:2x:u1:solo')).toBe(true); // hardcore never consumes arms
   });
 });
