@@ -53,9 +53,34 @@ import { DuelApiService } from '../../features/duel/duel-api.service';
 
 // The logo rewarded CTA is native-only — rewardedOffer() returns null on web.
 // Force native so the showcase flow is reachable under jsdom.
-vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => true },
-}));
+// Cross-file mock-registry bleed (#275): @capacitor/core is force-inlined
+// (vitest.config server.deps.inline), so when several spec files share a
+// worker (CI low-core / --no-file-parallelism) whichever file's vi.mock
+// factory loads first binds the module for everyone. A plain object factory
+// here poisoned the ad.service specs' vi.fn-based mock. Every file mocking
+// @capacitor/core MUST return the SAME globalThis-cached object, then
+// re-assert its own platform state in beforeEach.
+vi.mock('@capacitor/core', () => {
+  const g = globalThis as unknown as { __capacitorMock?: { Capacitor: unknown } };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return g.__capacitorMock;
+});
+
+import { Capacitor } from '@capacitor/core';
+
+// Re-assert this file's platform contract before every test: a sibling ad
+// spec sharing the worker may have left isNativePlatform mocked to false
+// (its non-native test), which would hide the modal's native-only CTAs.
+beforeEach(() => {
+  (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
+  (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('android');
+});
 
 // ---------------------------------------------------------------------------
 // Stubs
