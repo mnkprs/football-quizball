@@ -19,27 +19,37 @@ import { CrashlyticsService } from './crashlytics.service';
 // Module-level mocks — hoisted so they exist before any import resolution
 // ---------------------------------------------------------------------------
 
-const { mockCrashlytics, mockCapacitor } = vi.hoisted(() => ({
-  mockCrashlytics: {
-    recordException: vi.fn().mockResolvedValue(undefined),
-    log: vi.fn().mockResolvedValue(undefined),
-    setUserId: vi.fn().mockResolvedValue(undefined),
-    setCustomKey: vi.fn().mockResolvedValue(undefined),
-  },
-  mockCapacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(false),
-    getPlatform: vi.fn().mockReturnValue('web'),
-    isPluginAvailable: vi.fn().mockReturnValue(false),
-  },
-}));
+const { mockCrashlytics, mockCapacitor } = vi.hoisted(() => {
+  // #275: use the worker-shared Capacitor mock so this file's factory can't
+  // poison sibling specs (and vice versa) when files share a worker.
+  const g = globalThis as unknown as {
+    __capacitorMock?: { Capacitor: Record<string, ReturnType<typeof vi.fn>> };
+  };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return {
+    mockCrashlytics: {
+      recordException: vi.fn().mockResolvedValue(undefined),
+      log: vi.fn().mockResolvedValue(undefined),
+      setUserId: vi.fn().mockResolvedValue(undefined),
+      setCustomKey: vi.fn().mockResolvedValue(undefined),
+    },
+    mockCapacitor: g.__capacitorMock.Capacitor,
+  };
+});
 
 vi.mock('@capacitor-firebase/crashlytics', () => ({
   FirebaseCrashlytics: mockCrashlytics,
 }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: mockCapacitor,
-}));
+vi.mock('@capacitor/core', () =>
+  (globalThis as unknown as { __capacitorMock: object }).__capacitorMock,
+);
 
 // ---------------------------------------------------------------------------
 // Helper — build service inside TestBed with NgZone provided

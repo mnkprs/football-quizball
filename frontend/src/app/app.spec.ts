@@ -12,14 +12,31 @@ import { vi } from 'vitest';
 // remove the order-dependency that caused later specs (auth, pro) to fail
 // when their own `vi.mock` calls couldn't override a module the worker had
 // already loaded for this spec.
-vi.mock('@capacitor/core', () => ({
-  Capacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(false),
-    isPluginAvailable: vi.fn().mockReturnValue(false),
-    getPlatform: vi.fn().mockReturnValue('web'),
-  },
-  registerPlugin: vi.fn(),
-}));
+vi.mock('@capacitor/core', () => {
+  // #275: @capacitor/core is force-inlined and spec files can share a worker
+  // (CI low-core / coverage). Every file's factory MUST return the SAME
+  // globalThis-cached object — a private factory here would otherwise win the
+  // module cache for sibling files and poison their expectations. Each file
+  // re-asserts its own platform state in beforeEach.
+  const g = globalThis as unknown as { __capacitorMock?: { Capacitor: unknown; registerPlugin?: unknown } };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  g.__capacitorMock.registerPlugin ??= vi.fn();
+  return g.__capacitorMock;
+});
+// #275: the mock is shared across spec files — re-assert this file's platform
+// contract before every test so sibling files can't leak their state in.
+import { Capacitor as __cap } from '@capacitor/core';
+beforeEach(() => {
+  (__cap.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(false);
+  (__cap.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('web');
+  (__cap.isPluginAvailable as ReturnType<typeof vi.fn>).mockReturnValue(false);
+});
 
 vi.mock('@capacitor/app', () => ({
   App: { addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }) },
