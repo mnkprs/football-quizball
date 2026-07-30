@@ -891,7 +891,7 @@ describe('SoloService — normal mode (±Score)', () => {
     expect(res.options).toBeUndefined();
   });
 
-  it('correct MEDIUM answer scores +4, never touches ELO or commit_solo_answer', async () => {
+  it('correct MEDIUM answer scores +5, never touches ELO or commit_solo_answer', async () => {
     const store = makeSessionStore(makeNormalSession());
     const supabase = makeSupabaseService();
     const module = await buildModule(store, supabase);
@@ -905,17 +905,17 @@ describe('SoloService — normal mode (±Score)', () => {
     );
 
     expect(res.correct).toBe(true);
-    expect(res.score_change).toBe(4);
-    expect(res.session_score).toBe(4);
+    expect(res.score_change).toBe(5);
+    expect(res.session_score).toBe(5);
     expect(res.elo_change).toBe(0);
     expect(supabase.commitSoloAnswer).not.toHaveBeenCalled();
     const savedSession = (store.set as jest.Mock).mock.calls.at(-1)![1];
-    expect(savedSession.sessionScore).toBe(4);
+    expect(savedSession.sessionScore).toBe(5);
     expect(savedSession.answersAudit).toHaveLength(1);
     expect(savedSession.answersAudit[0]).toMatchObject({
       question_id: 'pool-q-uuid-1',
       correct: true,
-      score_change: 4,
+      score_change: 5,
     });
   });
 
@@ -955,7 +955,7 @@ describe('SoloService — normal mode (±Score)', () => {
     );
 
     expect(res.score_streak_bonus).toBe(3);
-    expect(res.score_change).toBe(7); // 4 base + 3 bonus
+    expect(res.score_change).toBe(8); // 5 base + 3 bonus
   });
 
   it('an armed 2x fires on the correct answer: gain doubled, doubleFired persisted, losses never doubled', async () => {
@@ -978,7 +978,7 @@ describe('SoloService — normal mode (±Score)', () => {
       'pool-q-uuid-1',
     );
 
-    expect(res.score_change).toBe(8); // (4 base) × 2
+    expect(res.score_change).toBe(10); // (5 base) × 2
     expect(res.double_fired).toBe(true);
     const savedSession = (store.set as jest.Mock).mock.calls.at(-1)![1];
     expect(savedSession.doubleFired).toBe(true);

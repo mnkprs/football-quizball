@@ -11,7 +11,9 @@
 - Backend: `mode` on `POST /api/solo/session` (`normal` | `hardcore`; omitted = hardcore
   for pre-split clients). Normal = MC-4 from MC-friendly categories (HISTORY, GEOGRAPHY;
   `drawOneForSoloMc`), random uniform difficulty, exact-match grading, ±Score engine
-  (+2/+4/+7/+10, flat −2, floor 0, streak +3@5/+5@10), weekly-ladder commit at session
+  (EASY +2 / MEDIUM +5 / HARD +10 — HARD is the top tier, the pool has no
+  EXPERT rows; flat −2, floor 0, streak +3@5/+5@10; a dry tier walks DOWN the
+  ladder rather than failing the fetch), weekly-ladder commit at session
   end, `GET /api/solo/score/leaderboard` + `/score/me`. Hardcore = the pre-split ELO path,
   now with `power_used` always NULL on commits.
 - Hardcore power guard (the invariant that did NOT previously exist for solo): power mode

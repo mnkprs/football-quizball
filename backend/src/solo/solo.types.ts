@@ -21,11 +21,17 @@ export type {
 // random picking; inverse-scaled ones bleed casuals), floored at 0, reset by
 // ISO week. Skill measurement stays hardcore ELO's job.
 
-/** Score gained per correct answer, by difficulty. */
+/**
+ * Score gained per correct answer, by difficulty. HARD is the top tier: the
+ * question pool has no EXPERT rows at all (CATEGORY_DIFFICULTY_SLOTS stops at
+ * HARD and nothing ever seeds above it), so the ladder tops out where the
+ * content does. The EXPERT entry exists only to satisfy the Difficulty union —
+ * normal mode never rolls it and no EXPERT row can be served.
+ */
 export const SCORE_GAINS: Record<Difficulty, number> = {
   EASY: 2,
-  MEDIUM: 4,
-  HARD: 7,
+  MEDIUM: 5,
+  HARD: 10,
   EXPERT: 10,
 };
 
@@ -40,23 +46,17 @@ export const SCORE_STREAK_BONUS: Record<number, number> = {
 };
 
 /** Normal mode picks its difficulty uniformly at random per question —
- *  deliberately NOT ELO-adaptive; the ±delta EV math assumes this spread. */
-export const NORMAL_DIFFICULTIES: Difficulty[] = [
-  'EASY',
-  'MEDIUM',
-  'HARD',
-  'EXPERT',
-];
+ *  deliberately NOT ELO-adaptive; the ±delta EV math assumes this spread.
+ *  EXPERT is absent because the pool contains no EXPERT questions. */
+export const NORMAL_DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
 
 /**
  * Hardest→easiest walk-down used when a rolled tier has no drawable MCQ left.
  * Serving a slightly easier question (and scoring it at that tier) is always
- * better than failing the fetch: normal mode is pool-only with no LLM
- * fallback, and EXPERT has no seeding slot for the MC categories at all, so a
- * strict roll would dead-end on ~25% of draws.
+ * better than failing the fetch: normal mode is pool-only, with no LLM
+ * fallback to rescue an empty tier the way the hardcore generator has.
  */
 export const DIFFICULTY_FALLBACK_ORDER: Difficulty[] = [
-  'EXPERT',
   'HARD',
   'MEDIUM',
   'EASY',
