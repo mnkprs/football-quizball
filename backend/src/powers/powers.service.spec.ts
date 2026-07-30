@@ -83,9 +83,9 @@ describe('PowersService', () => {
     expect(rpc).not.toHaveBeenCalled(); // already armed — no second charge
   });
 
-  it('fifty_fifty removes exactly 2 of the 3 wrong options and is idempotent per question', async () => {
+  it('fifty_fifty removes 2 of 3 wrongs, returns the two standing candidates, and is idempotent per question', async () => {
     maybeSingle.mockResolvedValue({
-      data: { question: { wrong_choices: ['A', 'B', 'C'] } },
+      data: { question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'X' } },
       error: null,
     });
     rpc.mockResolvedValue({ data: { success: true, charges: 4 }, error: null });
@@ -93,16 +93,24 @@ describe('PowersService', () => {
     const first = await service.usePower('u1', 'fifty_fifty', 'solo', 'q9');
     expect(first.removed).toHaveLength(2);
     expect(['A', 'B', 'C']).toEqual(expect.arrayContaining(first.removed!));
+    // Typed-answer hosts (solo) render `choices`: the correct answer + the
+    // one surviving wrong — never a removed option.
+    expect(first.choices).toHaveLength(2);
+    expect(first.choices).toContain('X');
+    const survivor = first.choices!.find((c) => c !== 'X')!;
+    expect(['A', 'B', 'C']).toContain(survivor);
+    expect(first.removed).not.toContain(survivor);
 
     rpc.mockClear();
     const replay = await service.usePower('u1', 'fifty_fifty', 'solo', 'q9');
     expect(replay.removed).toEqual(first.removed); // same stored effect
+    expect(replay.choices).toEqual(first.choices);
     expect(rpc).not.toHaveBeenCalled(); // no double charge
   });
 
   it('fifty_fifty surfaces no_charges as a 409 buy-flow state', async () => {
     maybeSingle.mockResolvedValue({
-      data: { question: { wrong_choices: ['A', 'B', 'C'] } },
+      data: { question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'X' } },
       error: null,
     });
     rpc.mockResolvedValue({

@@ -143,6 +143,9 @@ export class SoloComponent implements OnDestroy {
   // ── Powers (Monetization v2 Phase 5) ────────────────────────────────────
   /** Options removed by the server-side 50/50 for the CURRENT question. */
   powerRemovedOptions = signal<string[]>([]);
+  /** 50/50 for solo's TYPED answers: the two standing candidates (correct +
+   *  one wrong) rendered as game-question's pick-one UI. */
+  powerFiftyChoices = signal<string[] | null>(null);
   /** 2x armed for this session (server-side flag drives the actual drip). */
   powerDoubleArmed = signal(false);
   /** Pool id of the current question (null for generator fallbacks). */
@@ -153,6 +156,10 @@ export class SoloComponent implements OnDestroy {
 
   onPowerRemovedOptions(removed: string[]): void {
     this.powerRemovedOptions.set(removed);
+  }
+
+  onPowerChoices(choices: string[]): void {
+    this.powerFiftyChoices.set(choices);
   }
 
   onPowerDoubleArmed(): void {
@@ -260,6 +267,7 @@ export class SoloComponent implements OnDestroy {
     // and reset session-scoped effect state.
     void this.powersStore.ensureLoaded();
     this.powerRemovedOptions.set([]);
+    this.powerFiftyChoices.set(null);
     this.powerDoubleArmed.set(false);
     if (!this.auth.isLoggedIn()) return;
     this.loading.set(true);
@@ -290,6 +298,7 @@ export class SoloComponent implements OnDestroy {
       const q = await firstValueFrom(this.api.getNextQuestion(sid));
       this.typedAnswer.set('');
       this.powerRemovedOptions.set([]);
+      this.powerFiftyChoices.set(null);
       this.currentQuestion.set(q);
       this.questionsAnswered.set(q.questions_answered);
       this.currentElo.set(q.current_elo);

@@ -23,8 +23,14 @@ export type PowerMode = 'solo' | 'logo_quiz' | 'logo_quiz_hardcore';
 export interface UsePowerResult {
   power: PowerKey;
   charges: number;
-  /** fifty_fifty: the two wrong options the server removed. */
+  /** fifty_fifty: the two wrong options the server removed (MC hosts hide them). */
   removed?: string[];
+  /**
+   * fifty_fifty: the two candidates left standing — the correct answer + one
+   * wrong, shuffled. TYPED-ANSWER hosts (solo) render these as a pick-one UI,
+   * since they have no on-screen options to remove.
+   */
+  choices?: string[];
   /** letter_reveal: revealed (index, char) pairs of the correct answer. */
   revealed?: Array<{ index: number; char: string }>;
   /** double_points: active for the rest of the current game/session. */
@@ -202,10 +208,16 @@ export class PowersService {
     const existing = await this.redis.get<{
       powers: string[];
       removed?: string[];
+      choices?: string[];
     }>(markKey);
     if (existing?.removed) {
       // Idempotent re-fetch for the same question — no extra charge.
-      return { power: 'fifty_fifty', charges: -1, removed: existing.removed };
+      return {
+        power: 'fifty_fifty',
+        charges: -1,
+        removed: existing.removed,
+        choices: existing.choices,
+      };
     }
 
     const { data, error } = await this.supabase.client
@@ -214,24 +226,35 @@ export class PowersService {
       .eq('id', questionId)
       .maybeSingle();
     if (error || !data) throw new NotFoundException('question_not_found');
-    const wrong = ((data.question as { wrong_choices?: string[] })
-      ?.wrong_choices ?? []) as string[];
-    if (wrong.length < 3) {
-      // Not an MCQ pool question (or malformed) — 50/50 can't apply.
+    const q = data.question as {
+      wrong_choices?: string[];
+      correct_answer?: string;
+    };
+    const wrong = (q?.wrong_choices ?? []) as string[];
+    const correct = q?.correct_answer ?? '';
+    if (wrong.length < 3 || !correct) {
+      // Not an MCQ-shaped pool question (or malformed) — 50/50 can't apply.
       throw new BadRequestException('power_not_applicable');
     }
 
     const charges = await this.consume(userId, 'fifty_fifty');
     // Remove 2 of the 3 wrong options at random; the survivor keeps the
-    // question honest (correct + one wrong remain).
+    // question honest (correct + one wrong remain). MC hosts hide `removed`;
+    // typed-answer hosts (solo has NO on-screen options) render `choices` —
+    // the two standing candidates, shuffled — as a pick-one UI instead.
     const shuffled = [...wrong].sort(() => Math.random() - 0.5);
     const removed = shuffled.slice(0, 2);
+    const choices = [correct, shuffled[2]].sort(() => Math.random() - 0.5);
     await this.redis.set(
       markKey,
-      { powers: [...(existing?.powers ?? []), 'fifty_fifty'], removed },
+      {
+        powers: [...(existing?.powers ?? []), 'fifty_fifty'],
+        removed,
+        choices,
+      },
       POWER_MARK_TTL_SEC,
     );
-    return { power: 'fifty_fifty', charges, removed };
+    return { power: 'fifty_fifty', charges, removed, choices };
   }
 
   private async useLetterReveal(

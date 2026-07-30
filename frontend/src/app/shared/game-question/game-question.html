@@ -146,7 +146,7 @@
        migrate to body-mc's [hiddenOptions] integration. -->
   @if (fiftyFiftyOptions()?.length) {
     <div class="gq__fifty-fifty">
-      <div class="gq__fifty-fifty-label">50-50 - Pick one (1 pt if correct)</div>
+      <div class="gq__fifty-fifty-label">50:50 — it's one of these</div>
       <div class="gq__fifty-fifty-options">
         @for (opt of fiftyFiftyOptions(); track opt) {
           <button class="gq__fifty-fifty-btn" (click)="onSelectFiftyFifty(opt)">{{ opt }}</button>

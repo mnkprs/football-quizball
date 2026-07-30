@@ -55,6 +55,8 @@ export class PowerBarComponent {
   readonly disabled = input<boolean>(false);
 
   readonly removed = output<string[]>();
+  /** fifty_fifty on typed-answer hosts: the two standing candidates. */
+  readonly choices = output<string[]>();
   readonly revealed = output<Array<{ index: number; char: string }>>();
   readonly armed = output<void>();
 
@@ -96,6 +98,7 @@ export class PowerBarComponent {
     );
     if (!res) return;
     if (res.removed) this.removed.emit(res.removed);
+    if (res.choices) this.choices.emit(res.choices);
     if (res.revealed) this.revealed.emit(res.revealed);
     if (res.doubleActive) this.armed.emit();
   }

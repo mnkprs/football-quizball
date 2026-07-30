@@ -73,6 +73,7 @@
       [questionId]="currentQuestionPoolId()"
       [disabled]="revealing() || submitting()"
       (removed)="onPowerRemovedOptions($event)"
+      (choices)="onPowerChoices($event)"
       (armed)="onPowerDoubleArmed()"
     />
 
@@ -99,9 +100,11 @@
       [revealResult]="revealResultData()"
       [streak]="currentStreak()"
       [removedOptions]="powerRemovedOptions()"
+      [fiftyFiftyOptions]="revealing() ? null : powerFiftyChoices()"
       [doubleArmed]="powerDoubleArmed()"
       (answerSubmitted)="submitAnswer($event)"
       (optionSelected)="submitAnswer($event)"
+      (fiftyFiftySelected)="submitAnswer($event)"
       (holAnswered)="submitAnswer($event)"
       (typedAnswerChanged)="onTypedAnswerChanged($event)"
       (reportClicked)="reportQuestion()"
