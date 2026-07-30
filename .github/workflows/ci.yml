@@ -8,12 +8,27 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs on PRs only — every main commit keeps its full run
+  # (green check + coverage artifacts) even when merges land back-to-back.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# None of these jobs write to the repo; keep the token read-only.
+permissions:
+  contents: read
 
 jobs:
+  migrations:
+    name: Migration hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-migrations.sh
+
   backend-build:
     name: Backend build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -35,6 +50,7 @@ jobs:
     # jest.config.ts is the regression gate.
     name: Backend test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: false
     defaults:
       run:
@@ -60,6 +76,7 @@ jobs:
   frontend-build:
     name: Frontend build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -78,6 +95,7 @@ jobs:
     # Per-file thresholds in vitest.config.ts are the regression gate.
     name: Frontend test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: false
     defaults:
       run:
@@ -107,6 +125,7 @@ jobs:
     # scoped to shell-render assertions or skipped pending backend fixtures.
     name: Frontend E2E (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: frontend
@@ -119,18 +138,23 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Install Playwright browsers
-        # `--with-deps` (no browser arg) installs all configured browsers.
-        # Required because playwright.config.ts uses devices['iPhone 14'],
-        # which resolves to webkit — not just chromium.
-        run: npx playwright install --with-deps
+        # Only webkit: the sole project in playwright.config.ts uses
+        # devices['iPhone 14'], which resolves to webkit. Installing all
+        # browsers wastes ~2 min of chromium/firefox downloads per run.
+        run: npx playwright install --with-deps webkit
       - name: Build Angular app
         run: npm run build -- --configuration production
       - name: Serve built app and run Playwright tests
+        # serve is version-pinned (npx would otherwise fetch latest on every
+        # run) and -s enables SPA fallback so deep-link navigations don't 404.
+        # The curl loop waits for the server before tests start; the bare curl
+        # after it fails the step if the server never came up. No explicit
+        # kill — job teardown reaps the background server.
         run: |
-          npx serve dist/football-quizball-frontend/browser -p 4200 &
-          SERVER_PID=$!
+          npx -y serve@14 -s dist/football-quizball-frontend/browser -l 4200 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:4200 && break; sleep 1; done
+          curl -sf -o /dev/null http://localhost:4200
           npx playwright test --reporter=list
-          kill $SERVER_PID
         env:
           CI: 'true'
           PLAYWRIGHT_BASE_URL: 'http://localhost:4200'
