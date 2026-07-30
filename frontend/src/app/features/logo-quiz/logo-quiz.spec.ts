@@ -46,6 +46,7 @@ import { QueueStateService } from '../../core/queue-state.service';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
 import { LogoShowcaseService } from '../../core/logo-showcase.service';
 import { PowersStoreService } from '../../core/powers-store.service';
+import { IapService } from '../../core/iap.service';
 
 // ---------------------------------------------------------------------------
 // Test pool fixture
@@ -250,6 +251,7 @@ function setup(opts: { authed?: boolean } = {}) {
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
         } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
       { provide: TierPromotionService,   useValue: stubs.tierPromotionStub },
       { provide: AchievementUnlockService, useValue: stubs.achievementStub },

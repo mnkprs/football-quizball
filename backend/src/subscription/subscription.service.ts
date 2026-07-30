@@ -3,6 +3,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
 import { IapStatsService } from './iap-stats.service';
+import { POINTS_PACKS } from '../stepovr/stepovr.constants';
 
 @Injectable()
 export class SubscriptionService {
@@ -86,6 +87,35 @@ export class SubscriptionService {
     if (!acquired) {
       this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.debug(`Apple notification already processed: ${eventKey}`);
+      return;
+    }
+
+    // ─── Consumable Points-pack refunds (Monetization v2 Phase 7) ───────
+    // Packs never bind to profiles, so the profile lookup below would bail.
+    // A REFUND for a pack product resolves its owner from iap_consumptions
+    // and claws the Points back via a negative ledger row (refund_iap_
+    // consumption — idempotent; balance may legitimately go below zero).
+    const refundedProductId = transactionInfo.productId as string | undefined;
+    if (
+      notificationType === 'REFUND' &&
+      refundedProductId &&
+      refundedProductId in POINTS_PACKS
+    ) {
+      const txnId =
+        (transactionInfo.transactionId as string | undefined) ??
+        originalTransactionId;
+      const refund = await this.supabaseService.refundIapConsumption(txnId);
+      if (refund.success) {
+        this.iapStatsService.incrementNotification('apple_received');
+        this.logger.warn(
+          `Apple REFUND consumable: txn=${txnId} product=${refundedProductId} user=${refund.user_id ?? 'unknown'} idempotent=${refund.idempotent === true}`,
+        );
+      } else {
+        this.iapStatsService.incrementNotification('apple_rejected');
+        this.logger.warn(
+          `Apple REFUND consumable failed: txn=${txnId} error=${refund.error ?? 'unknown'}`,
+        );
+      }
       return;
     }
 

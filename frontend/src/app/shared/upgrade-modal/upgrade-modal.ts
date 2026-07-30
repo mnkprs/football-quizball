@@ -106,6 +106,8 @@ export class UpgradeModalComponent implements OnInit {
 
   /** Localized product info from the native store. */
   lifetimeProduct = signal<IAPProduct | null>(null);
+  monthlyProduct = signal<IAPProduct | null>(null);
+  yearlyProduct = signal<IAPProduct | null>(null);
 
   ngOnInit(): void {
     this.loadProducts();
@@ -119,6 +121,8 @@ export class UpgradeModalComponent implements OnInit {
       }
       const products = this.iap.getProducts();
       this.lifetimeProduct.set(products.find(p => p.id === 'stepovr_pro_lifetime_v2') ?? null);
+      this.monthlyProduct.set(products.find(p => p.id === 'stepovr_pro_monthly') ?? null);
+      this.yearlyProduct.set(products.find(p => p.id === 'stepovr_pro_yearly') ?? null);
       this.state.set('idle');
     } catch {
       // Fallback — show hardcoded prices
@@ -178,6 +182,38 @@ export class UpgradeModalComponent implements OnInit {
       } else {
         // Purchase was likely cancelled (no error, not pro)
         this.state.set('idle');
+      }
+    } catch {
+      this.state.set('error');
+      this.errorMessage.set('Purchase failed. Please try again.');
+    }
+  }
+
+  /**
+   * Subscription purchase (Monetization v2 Phase 7). Annual-first in the UI;
+   * the lifetime SKU stays visible as the anchor. Same state machine as
+   * subscribe().
+   */
+  async subscribeTo(productId: string): Promise<void> {
+    if (this.state() === 'purchasing') return;
+    if (this.pro.isPro()) { this.state.set('success'); return; }
+    if (!this.auth.isLoggedIn()) {
+      this.close();
+      this.authModal.open();
+      return;
+    }
+    this.state.set('purchasing');
+    this.errorMessage.set('');
+    try {
+      const plan = productId === 'stepovr_pro_yearly' ? 'yearly' : 'monthly';
+      this.analytics.track('paywall_purchase_started', { plan });
+      await this.iap.purchaseSubscription(productId);
+      await this.pro.loadStatus();
+      if (this.pro.isPro()) {
+        this.analytics.track('paywall_purchase_completed', { plan });
+        this.state.set('success');
+      } else {
+        this.state.set('idle'); // cancelled
       }
     } catch {
       this.state.set('error');

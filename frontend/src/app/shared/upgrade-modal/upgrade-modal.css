@@ -596,3 +596,11 @@
   color: var(--color-win);
   font-weight: 600;
 }
+
+/* Secondary purchase options (subs/lifetime anchor ordering, Phase 7) */
+.btn-cta--secondary {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 22%, transparent);
+  color: var(--color-foreground);
+  margin-top: 0.5rem;
+}

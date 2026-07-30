@@ -242,6 +242,71 @@ export class SupabaseService {
     return (data ?? { success: false, error: 'unknown' }) as PointsMutationResult;
   }
 
+  /**
+   * Credit a consumable Points pack exactly once per store transaction
+   * (record_iap_consumption: unique txn row + ledger grant in one tx).
+   * Throws on RPC error so validate-receipt can 5xx and the client retries
+   * without finishing the store transaction (no lost credits).
+   */
+  async recordIapConsumption(
+    userId: string,
+    platform: 'ios' | 'android',
+    transactionId: string,
+    productId: string,
+    points: number,
+  ): Promise<{
+    success: boolean;
+    idempotent?: boolean;
+    points_granted?: number;
+    remaining_points?: number;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('record_iap_consumption', {
+      p_user_id: userId,
+      p_platform: platform,
+      p_transaction_id: transactionId,
+      p_product_id: productId,
+      p_points: points,
+    });
+    if (error) {
+      this.logger.error(`recordIapConsumption RPC failed: ${error.message}`);
+      throw new Error(`record_iap_consumption failed: ${error.message}`);
+    }
+    return (data ?? { success: false, error: 'unknown' }) as {
+      success: boolean;
+      idempotent?: boolean;
+      points_granted?: number;
+      remaining_points?: number;
+      error?: string;
+    };
+  }
+
+  /**
+   * Refund a consumable pack: marks the consumption refunded and writes the
+   * negative ledger row (balance may go below zero — deliberate). Driven by
+   * store notifications only; idempotent per transaction.
+   */
+  async refundIapConsumption(transactionId: string): Promise<{
+    success: boolean;
+    idempotent?: boolean;
+    user_id?: string;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('refund_iap_consumption', {
+      p_transaction_id: transactionId,
+    });
+    if (error) {
+      this.logger.error(`refundIapConsumption RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as {
+      success: boolean;
+      idempotent?: boolean;
+      user_id?: string;
+      error?: string;
+    };
+  }
+
   /** A user's Points ledger, newest first (own history read for /api/points/ledger). */
   async getPointsLedger(
     userId: string,

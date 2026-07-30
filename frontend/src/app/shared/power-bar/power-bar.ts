@@ -11,6 +11,7 @@ import {
   PowersStoreService,
 } from '../../core/powers-store.service';
 import type { PowerKey, PowerMode } from '../../core/powers-api.service';
+import { IapService, IAPProduct } from '../../core/iap.service';
 
 interface PowerChip {
   key: PowerKey;
@@ -43,6 +44,7 @@ const CHIP_DEFS: Record<string, Omit<PowerChip, 'key'>> = {
 })
 export class PowerBarComponent {
   readonly store = inject(PowersStoreService);
+  readonly iap = inject(IapService);
 
   readonly mode = input.required<PowerMode>();
   /** Current question's pool id (required for 50/50 / letter reveal). */
@@ -117,5 +119,26 @@ export class PowerBarComponent {
   closeRecharge(): void {
     this.rechargeFor.set(null);
     this.rechargeError.set('');
+  }
+
+  /** Consumable Points packs (native store metadata; empty on web). */
+  readonly packProducts = computed<IAPProduct[]>(() =>
+    this.iap.products().filter((p) => p.type === 'consumable' && p.price),
+  );
+
+  readonly buyingPack = signal(false);
+
+  /** Buy a Points pack — credited server-side via validate-receipt. */
+  async buyPack(productId: string): Promise<void> {
+    if (this.buyingPack()) return;
+    this.buyingPack.set(true);
+    this.rechargeError.set('');
+    try {
+      await this.iap.purchasePointsPack(productId);
+    } catch {
+      this.rechargeError.set("Purchase didn't complete. Please try again.");
+    } finally {
+      this.buyingPack.set(false);
+    }
   }
 }

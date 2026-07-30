@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import { PowerBarComponent } from './power-bar';
 import { PowersStoreService } from '../../core/powers-store.service';
+import { IapService } from '../../core/iap.service';
 
 /**
  * <so-power-bar> — flag gating, hardcore badge precedence, charge-gated
@@ -39,7 +40,10 @@ describe('PowerBarComponent', () => {
 
     TestBed.configureTestingModule({
       imports: [PowerBarComponent],
-      providers: [{ provide: PowersStoreService, useValue: storeStub }],
+      providers: [
+        { provide: PowersStoreService, useValue: storeStub },
+        { provide: IapService, useValue: { products: signal([]), purchasePointsPack: vi.fn().mockResolvedValue(undefined) } },
+      ],
     });
     const fixture = TestBed.createComponent(PowerBarComponent);
     return { fixture, component: fixture.componentInstance, storeStub };

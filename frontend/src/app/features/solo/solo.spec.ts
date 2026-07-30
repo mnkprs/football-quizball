@@ -35,6 +35,7 @@ import { ShellUiService } from '../../core/shell-ui.service';
 import { ToastService } from '../../core/toast.service';
 import { LanguageService } from '../../core/language.service';
 import { PowersStoreService } from '../../core/powers-store.service';
+import { IapService } from '../../core/iap.service';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -184,6 +185,7 @@ function buildComponent(overrides: {
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
         } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
       { provide: ProfileStore, useValue: makeProfileStoreMock() },
       { provide: AdService, useValue: makeAdMock() },
@@ -371,6 +373,7 @@ describe('SoloComponent — in-round flow', () => {
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
         } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },
@@ -491,6 +494,7 @@ describe('SoloComponent — end flow', () => {
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
         } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },
@@ -546,6 +550,7 @@ describe('SoloComponent — end flow', () => {
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
         } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },

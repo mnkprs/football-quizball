@@ -25,6 +25,7 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { IapService } from './iap.service';
 import { ProService } from './pro.service';
+import { ProfileStore } from './profile-store.service';
 
 // ---------------------------------------------------------------------------
 // CdvPurchase mock factory
@@ -62,7 +63,7 @@ function buildCdvPurchaseMock(opts: {
     register: vi.fn(),
     when: vi.fn().mockReturnValue(whenChain),
     initialize: vi.fn().mockResolvedValue(undefined),
-    get: vi.fn().mockReturnValue(mockProduct),
+    get: vi.fn((id: string) => (id === 'stepovr_pro_lifetime_v2' ? mockProduct : undefined)),
     order: vi.fn().mockResolvedValue(undefined),
     restorePurchases: vi.fn().mockResolvedValue(undefined),
   };
@@ -75,6 +76,8 @@ function buildCdvPurchaseMock(opts: {
     },
     ProductType: {
       NON_CONSUMABLE: 'non_consumable',
+      PAID_SUBSCRIPTION: 'paid_subscription',
+      CONSUMABLE: 'consumable',
     },
     ErrorCode: {
       PAYMENT_CANCELLED: 'payment_cancelled',
@@ -114,6 +117,10 @@ function buildService(httpStub?: any, proStub?: any) {
       IapService,
       { provide: HttpClient, useValue: http },
       { provide: ProService, useValue: pro },
+      {
+        provide: ProfileStore,
+        useValue: { refresh: vi.fn().mockResolvedValue(undefined) },
+      },
     ],
   });
 
@@ -262,14 +269,25 @@ describe('IapService — getProducts() mapping', () => {
     // Act
     await service.initialize();
 
-    // Assert — registered with the correct type and platform
-    expect(cdv.store.register).toHaveBeenCalledWith([
-      expect.objectContaining({
-        id: 'stepovr_pro_lifetime_v2',
-        type: cdv.ProductType.NON_CONSUMABLE,
-        platform: cdv.Platform.APPLE_APPSTORE,
-      }),
-    ]);
+    // Assert — the v2 catalog registers lifetime (non-consumable), the two
+    // Pro subs, and the four consumable Points packs on the same platform.
+    expect(cdv.store.register).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'stepovr_pro_lifetime_v2',
+          type: cdv.ProductType.NON_CONSUMABLE,
+          platform: cdv.Platform.APPLE_APPSTORE,
+        }),
+        expect.objectContaining({
+          id: 'stepovr_pro_yearly',
+          type: cdv.ProductType.PAID_SUBSCRIPTION,
+        }),
+        expect.objectContaining({
+          id: 'stepovr_points_700',
+          type: cdv.ProductType.CONSUMABLE,
+        }),
+      ]),
+    );
   });
 });
 

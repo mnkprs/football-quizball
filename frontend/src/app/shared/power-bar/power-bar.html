@@ -40,6 +40,22 @@
         @if (rechargeError()) {
           <p class="pb-sheet__error" role="alert">{{ rechargeError() }}</p>
         }
+        @if (packProducts().length) {
+          <p class="pb-sheet__title pb-sheet__title--packs">Need more Points?</p>
+          <div class="pb-sheet__bundles">
+            @for (pack of packProducts(); track pack.id) {
+              <button
+                type="button"
+                class="pb-sheet__bundle"
+                [disabled]="buyingPack() || store.busy()"
+                (click)="buyPack(pack.id)"
+              >
+                {{ pack.title }}
+                <span class="pb-sheet__price">{{ pack.price }}</span>
+              </button>
+            }
+          </div>
+        }
         <button type="button" class="pb-sheet__close" (click)="closeRecharge()">
           Close
         </button>

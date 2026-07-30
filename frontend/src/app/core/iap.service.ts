@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ProService } from './pro.service';
+import { ProfileStore } from './profile-store.service';
 
 /**
  * Wraps cordova-plugin-purchase for native IAP (Apple / Google).
@@ -22,7 +23,7 @@ export interface IAPProduct {
   price: string | null;    // Localized price string from native store, null if metadata unavailable
   priceMicros: number | null;
   currency: string | null;
-  type: 'subscription' | 'non-consumable';
+  type: 'subscription' | 'non-consumable' | 'consumable';
 }
 
 // Pricing — launch offer $4.99 (Tier 5), anchored against a $9.99 baseline
@@ -40,16 +41,34 @@ export interface IAPProduct {
 // be reused for this team.
 const PRODUCT_LIFETIME = 'stepovr_pro_lifetime_v2';
 
+// Monetization v2 Phase 7: Pro subscriptions (backend-validated ids — kept on
+// the original SKUs, which were never re-usable anyway) + consumable Points
+// packs (amounts are server-authoritative in POINTS_PACKS on the backend).
+export const PRODUCT_PRO_MONTHLY = 'stepovr_pro_monthly';
+export const PRODUCT_PRO_YEARLY = 'stepovr_pro_yearly';
+export const POINTS_PACK_PRODUCTS = [
+  'stepovr_points_250',
+  'stepovr_points_700',
+  'stepovr_points_1500',
+  'stepovr_points_3400',
+] as const;
+
 // Set of IAP product IDs we actually validate server-side. Anything outside
 // this set (Apple's bundle-level "application" receipt, unregistered SKUs)
 // must be ignored — those transactions arrive on every app open and the
 // backend correctly rejects them as productId mismatches, spamming 400s.
-const KNOWN_IAP_PRODUCTS: ReadonlySet<string> = new Set([PRODUCT_LIFETIME]);
+const KNOWN_IAP_PRODUCTS: ReadonlySet<string> = new Set([
+  PRODUCT_LIFETIME,
+  PRODUCT_PRO_MONTHLY,
+  PRODUCT_PRO_YEARLY,
+  ...POINTS_PACK_PRODUCTS,
+]);
 
 @Injectable({ providedIn: 'root' })
 export class IapService {
   private http = inject(HttpClient);
   private pro = inject(ProService);
+  private profileStore = inject(ProfileStore);
   private base = `${environment.apiUrl}/api/subscription`;
 
   readonly products = signal<IAPProduct[]>([]);
@@ -105,13 +124,28 @@ export class IapService {
         ? CdvPurchase.Platform.APPLE_APPSTORE
         : CdvPurchase.Platform.GOOGLE_PLAY;
 
-    // Register products
+    // Register the full v2 catalog: lifetime (anchor), Pro subs, Points packs.
     store.register([
       {
         id: PRODUCT_LIFETIME,
         type: CdvPurchase.ProductType.NON_CONSUMABLE,
         platform,
       },
+      {
+        id: PRODUCT_PRO_MONTHLY,
+        type: CdvPurchase.ProductType.PAID_SUBSCRIPTION,
+        platform,
+      },
+      {
+        id: PRODUCT_PRO_YEARLY,
+        type: CdvPurchase.ProductType.PAID_SUBSCRIPTION,
+        platform,
+      },
+      ...POINTS_PACK_PRODUCTS.map((id) => ({
+        id,
+        type: CdvPurchase.ProductType.CONSUMABLE,
+        platform,
+      })),
     ]);
 
     // Listen for approved transactions — validate receipt on backend
@@ -136,6 +170,27 @@ export class IapService {
   /** Trigger native lifetime purchase. */
   async purchaseLifetime(): Promise<void> {
     await this.purchase(PRODUCT_LIFETIME);
+  }
+
+  /** Trigger a Pro subscription purchase (monthly or yearly SKU). */
+  async purchaseSubscription(productId: string): Promise<void> {
+    if (productId !== PRODUCT_PRO_MONTHLY && productId !== PRODUCT_PRO_YEARLY) {
+      throw new Error(`Unknown subscription product: ${productId}`);
+    }
+    await this.purchase(productId);
+  }
+
+  /**
+   * Trigger a consumable Points-pack purchase. The credit is applied by the
+   * backend (record_iap_consumption → ledger) during onApproved's
+   * validate-receipt call; the store transaction is finished only AFTER that
+   * succeeds, so a failed credit is retried by the store and never lost.
+   */
+  async purchasePointsPack(productId: string): Promise<void> {
+    if (!(POINTS_PACK_PRODUCTS as readonly string[]).includes(productId)) {
+      throw new Error(`Unknown points pack: ${productId}`);
+    }
+    await this.purchase(productId);
   }
 
   /** Restore previous purchases (required by Apple guidelines). */
@@ -287,20 +342,25 @@ export class IapService {
       });
       // store.order() resolves when Apple/Google confirms — but receipt
       // validation runs in the `approved` event listener afterwards, so we
-      // must wait for that to flip is_pro before returning to the caller.
+      // must wait for that to complete before returning to the caller.
       //
-      // Sandbox edge case: re-buying an already-owned non-consumable
-      // (Apple's "already purchased — download for free" flow) does NOT
-      // fire `approved` again because the transaction is already finished.
-      // In that case the user is already pro server-side, so we short-circuit
-      // before hitting the 60s approval timeout.
-      await this.pro.refreshStatus();
-      if (this.pro.isPro()) {
-        // Funnel event 4/4: entitlement granted (idempotent short-circuit path).
-        this.logIapEvent('iap.entitlement_granted', {
-          correlation_id: correlationId,
-        });
-        return;
+      // Sandbox edge case (ENTITLEMENTS only): re-buying an already-owned
+      // non-consumable (Apple's "already purchased — download for free" flow)
+      // does NOT fire `approved` again because the transaction is already
+      // finished. In that case the user is already pro server-side, so we
+      // short-circuit before hitting the 60s approval timeout. Consumable
+      // packs must NEVER take this shortcut — being Pro says nothing about a
+      // pack credit landing.
+      const isPack = (POINTS_PACK_PRODUCTS as readonly string[]).includes(productId);
+      if (!isPack) {
+        await this.pro.refreshStatus();
+        if (this.pro.isPro()) {
+          // Funnel event 4/4: entitlement granted (idempotent short-circuit path).
+          this.logIapEvent('iap.entitlement_granted', {
+            correlation_id: correlationId,
+          });
+          return;
+        }
       }
       await approval;
     } finally {
@@ -392,15 +452,26 @@ export class IapService {
         latency_ms: Date.now() - startedAt,
       });
 
-      // Backend has flipped is_pro — pull the new status before the store
-      // finishes the transaction so the success UI sees Pro state.
-      await this.pro.refreshStatus();
-
-      if (this.pro.isPro()) {
-        // Funnel event 4/4: entitlement granted (validated path).
-        this.logIapEvent('iap.entitlement_granted', {
+      const isPack = (POINTS_PACK_PRODUCTS as readonly string[]).includes(productId);
+      if (isPack) {
+        // Pack credit landed in the Points ledger — refresh the balance the
+        // UI reads (recharge sheet / upgrade modal).
+        void this.profileStore.refresh();
+        this.logIapEvent('iap.pack_credited', {
           correlation_id: correlationId,
+          product_id: productId,
         });
+      } else {
+        // Backend has flipped is_pro — pull the new status before the store
+        // finishes the transaction so the success UI sees Pro state.
+        await this.pro.refreshStatus();
+
+        if (this.pro.isPro()) {
+          // Funnel event 4/4: entitlement granted (validated path).
+          this.logIapEvent('iap.entitlement_granted', {
+            correlation_id: correlationId,
+          });
+        }
       }
 
       // Verification succeeded — tell the store to finish
@@ -439,19 +510,30 @@ export class IapService {
     if (!this.store) return;
 
     const mapped: IAPProduct[] = [];
-
-    const lifetime = this.store.get(PRODUCT_LIFETIME);
-    if (lifetime) {
-      const pricing = lifetime.pricing;
+    const push = (
+      id: string,
+      type: IAPProduct['type'],
+      fallbackTitle: string,
+    ): void => {
+      const product = this.store.get(id);
+      if (!product) return;
+      const pricing = product.pricing ?? product.getOffer?.()?.pricingPhases?.[0];
       mapped.push({
-        id: PRODUCT_LIFETIME,
-        title: lifetime.title || 'STEPOVR Pro Lifetime',
-        description: lifetime.description || 'One-time purchase',
+        id,
+        title: product.title || fallbackTitle,
+        description: product.description || '',
         price: pricing?.price ?? null,
         priceMicros: pricing?.priceMicros ?? null,
         currency: pricing?.currency ?? null,
-        type: 'non-consumable',
+        type,
       });
+    };
+
+    push(PRODUCT_LIFETIME, 'non-consumable', 'STEPOVR Pro Lifetime');
+    push(PRODUCT_PRO_MONTHLY, 'subscription', 'STEPOVR Pro Monthly');
+    push(PRODUCT_PRO_YEARLY, 'subscription', 'STEPOVR Pro Yearly');
+    for (const id of POINTS_PACK_PRODUCTS) {
+      push(id, 'consumable', `StepOvr Points (${id.split('_').pop()})`);
     }
 
     this.products.set(mapped);

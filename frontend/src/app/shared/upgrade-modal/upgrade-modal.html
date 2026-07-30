@@ -101,13 +101,40 @@
             <p class="info-message" role="status">{{ errorMessage() }}</p>
           }
 
-          <!-- CTA -->
+          <!-- Subscription options (Monetization v2 Phase 7) — annual first,
+               lifetime below as the anchor. Rendered only when the store
+               returned subscription metadata (native builds). -->
+          @if (yearlyProduct(); as yearly) {
+            <button
+              class="btn-cta"
+              [disabled]="state() === 'purchasing' || state() === 'loading'"
+              (click)="subscribeTo('stepovr_pro_yearly')"
+            >
+              @if (state() === 'purchasing') {
+                <span class="spinner"></span> Processing...
+              } @else {
+                Pro Yearly — {{ yearly.price }}
+              }
+            </button>
+          }
+          @if (monthlyProduct(); as monthly) {
+            <button
+              class="btn-cta btn-cta--secondary"
+              [disabled]="state() === 'purchasing' || state() === 'loading'"
+              (click)="subscribeTo('stepovr_pro_monthly')"
+            >
+              Pro Monthly — {{ monthly.price }}
+            </button>
+          }
+
+          <!-- CTA (lifetime — the anchor when subs are present) -->
           <button
             class="btn-cta"
+            [class.btn-cta--secondary]="yearlyProduct() !== null"
             [disabled]="state() === 'purchasing' || state() === 'loading'"
             (click)="subscribe()"
           >
-            @if (state() === 'purchasing') {
+            @if (state() === 'purchasing' && !yearlyProduct()) {
               <span class="spinner"></span> Processing...
             } @else {
               {{ selectedCtaLabel }}
