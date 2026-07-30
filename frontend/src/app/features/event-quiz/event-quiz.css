@@ -92,12 +92,3 @@
   width: 100%;
   max-width: 420px;
 }
-
-/* When the native end-screen banner is visible, AdService toggles
-   `body.stepovr-has-end-banner`. The banner is a bottom-pinned overlay (not
-   inline DOM), so reserve bottom space to keep the action buttons clear of it —
-   mirrors endscreen-scoreboard. `.eq-finish` centres its content, so the extra
-   padding shifts the buttons up, away from the banner. */
-:host-context(body.stepovr-has-end-banner) .eq-finish {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
-}

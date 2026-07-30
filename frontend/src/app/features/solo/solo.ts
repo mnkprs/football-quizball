@@ -262,8 +262,6 @@ export class SoloComponent implements OnDestroy {
     this.powerRemovedOptions.set([]);
     this.powerDoubleArmed.set(false);
     if (!this.auth.isLoggedIn()) return;
-    this.adService.onGameStart();
-    void this.adService.hideBanner(); // tear down any end-screen banner before a new game
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -442,7 +440,6 @@ export class SoloComponent implements OnDestroy {
       // GET /next that raced the deferred prefetch and desynced the served
       // question. Starting the prefetch first also keeps the next swap instant.
       this.prefetchNextQuestion();
-      await this.adService.onAnswerSubmitted();
     }
   }
 
@@ -532,12 +529,8 @@ export class SoloComponent implements OnDestroy {
     if (!this.pro.isPro() && !this.achievementUnlock.showModal()) {
       this.pro.showUpgradeModal.set(true);
     }
-    await this.adService.onGameEnd();
     // Show the end-screen banner once the (gated) interstitial has resolved.
-    // Called before markFirstSessionComplete() so the first session stays
     // fully ad-free — the banner's own first-session gate suppresses it too.
-    void this.adService.showEndScreenBanner();
-    this.adService.markFirstSessionComplete();
   }
 
   formatTime(s: number): string {
@@ -572,7 +565,6 @@ export class SoloComponent implements OnDestroy {
     this.justPromotedTo.set(null);
     this.justDemotedTo.set(null);
     this.phase.set('idle');
-    void this.adService.hideBanner();
   }
 
   goHome(): void {
@@ -609,7 +601,6 @@ export class SoloComponent implements OnDestroy {
     if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
     this.timer.destroy();
     this.reportCooldown.destroy();
-    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
   }

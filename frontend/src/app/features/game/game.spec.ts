@@ -90,12 +90,6 @@ function makeShellUiMock() {
 // component calls; the rest are stubbed defensively per the CLAUDE.md gotcha.
 function makeAdServiceMock() {
   return {
-    showLobbyBanner: vi.fn().mockResolvedValue(undefined),
-    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
-    hideBanner: vi.fn().mockResolvedValue(undefined),
-    onGameStart: vi.fn(),
-    onGameEnd: vi.fn().mockResolvedValue(false),
-    onAnswerSubmitted: vi.fn().mockResolvedValue(false),
   };
 }
 

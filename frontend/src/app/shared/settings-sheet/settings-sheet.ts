@@ -128,7 +128,6 @@ export class SettingsSheetComponent implements OnInit {
       { label: 'init error', value: fmt(d.lastInitError) },
       { label: 'load error', value: fmt(d.lastLoadError) },
       { label: 'isPro', value: fmt(d.isPro) },
-      { label: 'firstSession', value: fmt(d.firstSession) },
     ];
   });
 
@@ -283,7 +282,7 @@ export class SettingsSheetComponent implements OnInit {
     this.adActionBusy.set(true);
     this.adActionResult.set('Loading test ad…');
     try {
-      const r = await this.adService.showTestInterstitialNow();
+      const r = await this.adService.showTestRewardedNow();
       this.adActionResult.set(r.ok ? 'Test ad shown ✓' : `Failed: ${r.error}`);
       this.refreshDiagnostics();
     } finally {

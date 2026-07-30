@@ -62,12 +62,6 @@ const FIXTURE: EventQuizQuestion[] = [
 
 function makeAdMock() {
   return {
-    onGameStart: vi.fn(),
-    onAnswerSubmitted: vi.fn().mockResolvedValue(false),
-    onGameEnd: vi.fn().mockResolvedValue(false),
-    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
-    hideBanner: vi.fn().mockResolvedValue(undefined),
-    markFirstSessionComplete: vi.fn(),
   };
 }
 
@@ -135,7 +129,6 @@ describe('EventQuizComponent — run flow', () => {
     expect(component.totalInRun()).toBe(FIXTURE.length); // pool < perRun → all
     expect(component.questionNumber()).toBe(1);
     expect(component.score()).toBe(0);
-    expect(ad.onGameStart).toHaveBeenCalled();
     expect(analytics.track).toHaveBeenCalledWith('game_mode_started', { mode: 'test_event' });
   });
 
@@ -150,7 +143,6 @@ describe('EventQuizComponent — run flow', () => {
     expect(component.revealResult()!.correct).toBe(true);
     expect(component.score()).toBe(1);
     expect(component.answered()).toBe(1);
-    expect(ad.onAnswerSubmitted).toHaveBeenCalled();
   });
 
   it('answerOption() with a wrong answer reveals without scoring', async () => {
@@ -191,14 +183,10 @@ describe('EventQuizComponent — run flow', () => {
     expect(component.phase()).toBe('finished');
     expect(component.score()).toBe(FIXTURE.length);
     expect(component.accuracy()).toBe(100);
-    expect(ad.onGameEnd).toHaveBeenCalled();
     expect(analytics.track).toHaveBeenCalledWith(
       'session_ended',
       expect.objectContaining({ mode: 'test_event', correct: FIXTURE.length }),
     );
-    // finish() is async (awaits onGameEnd before the end-screen banner).
-    await vi.waitFor(() => expect(ad.showEndScreenBanner).toHaveBeenCalled());
-    expect(ad.markFirstSessionComplete).toHaveBeenCalled();
   });
 
   it('shuffles option order so the correct answer is not always first', async () => {
@@ -227,6 +215,5 @@ describe('EventQuizComponent — run flow', () => {
     component.goHome();
 
     expect(router.navigate).toHaveBeenCalledWith(['/']);
-    expect(ad.hideBanner).toHaveBeenCalled();
   });
 });

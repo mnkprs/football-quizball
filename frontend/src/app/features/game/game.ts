@@ -61,9 +61,7 @@ export class GameComponent implements OnInit, OnDestroy {
   //
   private readonly lobbyBannerEffect = effect(() => {
     if (this.store.phase() === 'setup') {
-      void this.adService.showLobbyBanner();
     } else {
-      void this.adService.hideBanner();
     }
   });
 
@@ -72,7 +70,6 @@ export class GameComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     // Final safety net: tear down the lobby banner overlay on any teardown path
     // (route change, app background) so it can never outlive this component.
-    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.theme.resetToDark();
   }

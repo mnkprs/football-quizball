@@ -590,15 +590,12 @@ export class LogoQuizComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.timer.destroy();
     this.reportCooldown.destroy();
-    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
   }
 
   async startPlaying(): Promise<void> {
-    this.adService.onGameStart();
-    void this.adService.hideBanner(); // tear down any end-screen banner before a new game
     this.error.set(null);
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
@@ -707,8 +704,6 @@ export class LogoQuizComponent implements OnDestroy {
    */
   private async startShowcaseSession(pool: LogoAnonPoolEntry[]): Promise<void> {
     if (pool.length === 0) return;
-    this.adService.onGameStart();
-    void this.adService.hideBanner();
     this.error.set(null);
     this.showcaseMode.set(true);
     this.showcasePool = pool;
@@ -858,7 +853,6 @@ export class LogoQuizComponent implements OnDestroy {
 
     if (this.isLocalSession()) {
       this.applyAnonAnswer(answer, false);
-      await this.adService.onAnswerSubmitted();
       return;
     }
 
@@ -868,7 +862,6 @@ export class LogoQuizComponent implements OnDestroy {
         this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
       );
       this.applyAnswerResult(result, answer, false);
-      await this.adService.onAnswerSubmitted();
     } catch (err: unknown) {
       await this.recoverFromSubmitFailure(err, false);
     } finally {
@@ -1099,11 +1092,6 @@ export class LogoQuizComponent implements OnDestroy {
     if (this.isAnon()) {
       this.anonSessionsCompleted.update(v => v + 1);
     }
-    await this.adService.onGameEnd();
-    // End-screen banner after the (gated) interstitial resolves; before
-    // markFirstSessionComplete() so the first session stays fully ad-free.
-    void this.adService.showEndScreenBanner();
-    this.adService.markFirstSessionComplete();
     // Showcase is UNRANKED: skip the entire end-of-session earn pipeline.
     // checkAchievements() → updateDailyStreak() auto-claims +10 StepOvr Points
     // (and awards XP / achievements / inserts a logo_solo summary) — none of
@@ -1147,7 +1135,6 @@ export class LogoQuizComponent implements OnDestroy {
 
   resetToIdle(): void {
     this.phase.set('idle');
-    void this.adService.hideBanner();
     this.powerRevealed.set(null);
     this.currentQuestion.set(null);
     this.prefetchedQuestion = null;

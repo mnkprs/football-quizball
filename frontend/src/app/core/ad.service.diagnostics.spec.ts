@@ -8,7 +8,7 @@
  *   - boot snapshot is NOT overwritten by a later manual re-init
  *   - setForceTestAds() persists to localStorage and re-initializes live
  *   - forceTestAds is read from localStorage at construction
- *   - showTestInterstitialNow() bypasses every gameplay gate
+ *   - showTestRewardedNow() bypasses every gameplay gate
  *
  * Uses the dev environment (production=false), matching ad.service.spec.ts.
  * The production-only contract (forceTestAds ⇒ test IDs in a prod build) is
@@ -68,7 +68,7 @@ vi.mock('@capacitor/core', () => {
 
 import { Capacitor } from '@capacitor/core';
 
-const TEST_INTERSTITIAL_ANDROID = 'ca-app-pub-3940256099942544/1033173712';
+const TEST_REWARDED_ANDROID = 'ca-app-pub-3940256099942544/5224354917';
 const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 
 function buildProStub(isProValue = false) {
@@ -199,36 +199,36 @@ describe('AdService — setForceTestAds() persistence', () => {
   });
 });
 
-describe('AdService — showTestInterstitialNow()', () => {
+describe('AdService — showTestRewardedNow()', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
     (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
     (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('android');
     mockAdMob.initialize.mockResolvedValue(undefined);
-    mockAdMob.prepareInterstitial.mockResolvedValue(undefined);
-    mockAdMob.showInterstitial.mockResolvedValue(undefined);
+    mockAdMob.prepareRewardVideoAd.mockResolvedValue(undefined);
+    mockAdMob.showRewardVideoAd.mockResolvedValue({ type: 'coin', amount: 1 });
   });
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows a TEST interstitial even for a Pro user in their first session (bypasses all gates)', async () => {
-    // Pro + first session would suppress every normal interstitial path.
+  it('shows a TEST rewarded ad even for a Pro user (bypasses the pro gate)', async () => {
+    // Pro would suppress the normal rewarded path.
     const pro = buildProStub(true);
     const { service } = configure(pro);
 
-    const result = await service.showTestInterstitialNow();
+    const result = await service.showTestRewardedNow();
 
     expect(result.ok).toBe(true);
-    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledWith({ adId: TEST_INTERSTITIAL_ANDROID });
-    expect(mockAdMob.showInterstitial).toHaveBeenCalled();
+    expect(mockAdMob.prepareRewardVideoAd).toHaveBeenCalledWith({ adId: TEST_REWARDED_ANDROID });
+    expect(mockAdMob.showRewardVideoAd).toHaveBeenCalled();
   });
 
   it('initializes on demand when not yet initialized', async () => {
     const { service } = configure();
     // Do NOT call initialize() first.
 
-    const result = await service.showTestInterstitialNow();
+    const result = await service.showTestRewardedNow();
 
     expect(result.ok).toBe(true);
     expect(mockAdMob.initialize).toHaveBeenCalled();
@@ -238,23 +238,23 @@ describe('AdService — showTestInterstitialNow()', () => {
   it('returns ok=false with the error and records lastLoadError when the load fails', async () => {
     const { service } = configure();
     await service.initialize();
-    mockAdMob.prepareInterstitial.mockRejectedValue(new Error('no fill'));
+    mockAdMob.prepareRewardVideoAd.mockRejectedValue(new Error('no fill'));
 
-    const result = await service.showTestInterstitialNow();
+    const result = await service.showTestRewardedNow();
 
     expect(result.ok).toBe(false);
     expect(result.error).toContain('no fill');
     expect(service.getDiagnostics().lastLoadError).toContain('no fill');
-    expect(mockAdMob.showInterstitial).not.toHaveBeenCalled();
+    expect(mockAdMob.showRewardVideoAd).not.toHaveBeenCalled();
   });
 
   it('returns not_supported on a non-native platform', async () => {
     (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(false);
     const { service } = configure();
 
-    const result = await service.showTestInterstitialNow();
+    const result = await service.showTestRewardedNow();
 
     expect(result.ok).toBe(false);
-    expect(mockAdMob.showInterstitial).not.toHaveBeenCalled();
+    expect(mockAdMob.showRewardVideoAd).not.toHaveBeenCalled();
   });
 });

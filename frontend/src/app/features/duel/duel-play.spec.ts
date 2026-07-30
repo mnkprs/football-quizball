@@ -123,11 +123,6 @@ function makeStoreMock(viewOverride: DuelPublicView | null = makeView()) {
 
 function makeAdServiceMock() {
   return {
-    onGameStart: vi.fn(),
-    onGameEnd: vi.fn().mockResolvedValue(undefined),
-    markFirstSessionComplete: vi.fn(),
-    showEndScreenBanner: vi.fn().mockResolvedValue(undefined),
-    hideBanner: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -834,7 +829,6 @@ describe('DuelPlayComponent — lifecycle', () => {
     component.ngOnInit();
     await vi.waitFor(() => expect(storeMock.loadGame).toHaveBeenCalled());
 
-    expect(adMock.onGameStart).toHaveBeenCalled();
   });
 
   it('ngOnDestroy calls store.unsubscribeRealtime', () => {

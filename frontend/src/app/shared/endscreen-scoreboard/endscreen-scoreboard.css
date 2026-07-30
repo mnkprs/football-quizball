@@ -9,15 +9,6 @@
   height: 100%;
 }
 
-/* When the native end-screen banner is visible, AdService toggles
-   `body.stepovr-has-end-banner`. The banner is an overlay pinned to the bottom
-   of the viewport (not inline DOM), so reserve bottom space here to keep the
-   action row clear of it. Adaptive banners are ~50–90px tall; 72px + the safe
-   area is a conservative reserve and may need on-device tuning. */
-:host-context(body.stepovr-has-end-banner) .es {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
-}
-
 .es {
   --es-accent: var(--color-win, #22C55E);
   --es-fg: var(--color-fg, #e5e2e1);
