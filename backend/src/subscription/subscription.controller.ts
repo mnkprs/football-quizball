@@ -11,6 +11,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import { SubscriptionService } from './subscription.service';
 import {
   IapValidationService,
@@ -86,7 +87,9 @@ export class SubscriptionController {
   }
 
   @Post('validate-receipt')
-  @UseGuards(AuthGuard)
+  // UserIdMatchGuard: money path — a body user_id/userId, if ever added to the
+  // DTO, must equal the authenticated caller (horizontal priv-esc guard).
+  @UseGuards(AuthGuard, UserIdMatchGuard)
   async validateReceipt(
     @Req() req: any,
     @Body()
