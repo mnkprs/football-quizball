@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
 import { QuestionRevealComponent } from '../../../question-reveal/question-reveal';
 import type { QuestionData, RevealResult } from '../../game-question.types';
 
@@ -105,7 +105,17 @@ export class BodyMcComponent {
   readonly optionTapped = output<string>();
   readonly nextClicked = output<void>();
 
-  readonly selected = signal<string | null>(null);
+  /**
+   * The player's pending pick, reset whenever the question changes. The same
+   * component instance is reused for every question of a session, so a plain
+   * signal leaked the previous pick: an identical option string rendered
+   * pre-selected on the next question, and on a timeout (where user_answer is
+   * undefined) revealMark stamped "your pick" on an answer never given.
+   */
+  readonly selected = linkedSignal<string | undefined, string | null>({
+    source: () => this.question()?.question_id,
+    computation: () => null,
+  });
 
   readonly visibleOptions = computed<string[]>(() => {
     const all = this.question().options ?? [];
@@ -120,7 +130,10 @@ export class BodyMcComponent {
     const r = this.revealResult();
     if (!r) return null;
     const isCorrectAnswer = option === r.correct_answer;
-    const isUserChoice = option === (r.user_answer ?? this.selected());
+    // On a timeout there IS no user answer — never fall back to local state,
+    // which would blame the player for a pick they didn't make.
+    const isUserChoice =
+      option === (r.user_answer ?? (r.timed_out ? null : this.selected()));
     if (r.correct && isCorrectAnswer) return 'correct';
     if (!r.correct && isUserChoice) return 'wrong';
     if (!r.correct && isCorrectAnswer) return 'correct-revealed';
@@ -142,5 +155,6 @@ export class BodyMcComponent {
     this.optionTapped.emit(option);
   }
 
+  /** @deprecated The pick now resets automatically on question change. */
   resetSelection(): void { this.selected.set(null); }
 }

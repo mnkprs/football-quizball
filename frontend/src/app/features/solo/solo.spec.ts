@@ -665,6 +665,62 @@ describe('SoloComponent — normal mode (±Score)', () => {
     expect(component.revealResultData()?.elo_change).toBeUndefined();
   });
 
+  it('commits the run (not discards it) when the next-question fetch fails mid-session', async () => {
+    // Normal-mode Score exists ONLY in the server session until endSession
+    // writes it to the weekly ladder — dropping to the lobby on a failed
+    // /next would silently bin every point earned.
+    const api = makeApiMock(
+      makeStartResponse({ mode: 'normal' }),
+      makeQuestion(),
+      makeAnswerResponse({ score_change: 4, session_score: 4 }),
+      makeEndResponse({ mode: 'normal', session_score: 4, week_score: 30 }),
+    );
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+    await component.submitAnswer('Geoff Hurst');
+    api.getNextQuestion.mockReturnValue(throwError(() => new Error('offline')));
+
+    await component.nextQuestion();
+
+    expect(api.endSession).toHaveBeenCalledWith('sess-1');
+    expect(component.weekScore()).toBe(30);
+    expect(component.phase()).toBe('finished');
+  });
+
+  it('leaving via goHome() commits an in-progress run', async () => {
+    const api = makeApiMock(
+      makeStartResponse({ mode: 'normal' }),
+      makeQuestion(),
+      makeAnswerResponse({ score_change: 4, session_score: 4 }),
+    );
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+    await component.submitAnswer('Geoff Hurst');
+    component.goHome();
+    await Promise.resolve();
+
+    expect(api.endSession).toHaveBeenCalledWith('sess-1');
+  });
+
+  it('clears the 2x banner once the server reports the power fired', async () => {
+    const api = makeApiMock(
+      makeStartResponse({ mode: 'normal', double_armed: true }),
+      makeQuestion(),
+      makeAnswerResponse({ score_change: 8, session_score: 8, double_fired: true }),
+    );
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+    // An unfired arm from a previous session must show up armed.
+    expect(component.powerDoubleArmed()).toBe(true);
+
+    await component.submitAnswer('Geoff Hurst');
+
+    expect(component.powerDoubleArmed()).toBe(false);
+  });
+
   it('endSession() captures week_score for the normal-mode endscreen', async () => {
     const api = makeApiMock(
       makeStartResponse({ mode: 'normal' }),

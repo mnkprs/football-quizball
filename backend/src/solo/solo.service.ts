@@ -25,6 +25,7 @@ import {
   SCORE_LOSS,
   SCORE_STREAK_BONUS,
   NORMAL_DIFFICULTIES,
+  DIFFICULTY_FALLBACK_ORDER,
 } from './solo.types';
 import {
   HARDCORE_DRIP_POINTS,
@@ -229,7 +230,15 @@ export class SoloService {
   async startSession(
     userId: string,
     mode: SoloMode = 'hardcore',
-  ): Promise<{ session_id: string; user_elo: number; mode: SoloMode }> {
+  ): Promise<{
+    session_id: string;
+    user_elo: number;
+    mode: SoloMode;
+    /** Normal mode: an unfired 2x reserved in a PREVIOUS session is still
+     *  armed and will fire on this session's first correct answer — the
+     *  client needs this to render the armed banner truthfully. */
+    double_armed?: boolean;
+  }> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new NotFoundException('User profile not found');
 
@@ -265,7 +274,16 @@ export class SoloService {
       session,
       SESSION_TTL,
     );
-    return { session_id: sessionId, user_elo: profile.elo, mode };
+    const doubleArmed =
+      mode === 'normal'
+        ? await this.powersService.isDoubleArmed(userId).catch(() => false)
+        : false;
+    return {
+      session_id: sessionId,
+      user_elo: profile.elo,
+      mode,
+      ...(mode === 'normal' ? { double_armed: doubleArmed } : {}),
+    };
   }
 
   /** Pre-split sessions carry no mode — they ARE the ELO mode. */
@@ -357,25 +375,48 @@ export class SoloService {
    * NOT ELO-adaptive), pool-only, and must be MCQ-shaped (correct_answer +
    * ≥3 wrong_choices) to serve 4 options. Non-MCQ draws are skipped but kept
    * in drawnQuestionIds so endSession returns them to the pool.
+   *
+   * A rolled difficulty NEVER dead-ends: if its tier is dry we walk DOWN the
+   * ladder within the same attempt and score by the difficulty actually
+   * served. EXPERT in particular has no seeding slot for the MC categories
+   * (CATEGORY_DIFFICULTY_SLOTS stops at HARD), so without the walk-down a
+   * quarter of all rolls would come back empty and a run of them would 503
+   * mid-session — with no LLM fallback to rescue it (unlike the hardcore
+   * path, whose generator falls back when the pool is empty).
    */
   private async drawNormalQuestion(
     session: SoloSession,
     seenIds: string[],
   ): Promise<SoloQuestion> {
     const exclude = [...seenIds];
+    // Ids drawn (and thus marked used) but rejected as non-MCQ. Tracked
+    // locally as well as on the session because the session mutation is
+    // DISCARDED on the throw path below — the caller persists it only on
+    // success — which would strand those rows as used=true forever.
+    const skipped: string[] = [];
     for (let attempt = 0; attempt < 5; attempt++) {
-      const difficulty =
+      const rolled =
         NORMAL_DIFFICULTIES[
           Math.floor(Math.random() * NORMAL_DIFFICULTIES.length)
         ];
-      const drawn = await this.questionPoolService.drawOneForSoloMc(
-        difficulty,
-        exclude,
-      );
+      let drawn: Awaited<
+        ReturnType<typeof this.questionPoolService.drawOneForSoloMc>
+      > = null;
+      let difficulty = rolled;
+      for (const tier of DIFFICULTY_FALLBACK_ORDER.slice(
+        DIFFICULTY_FALLBACK_ORDER.indexOf(rolled),
+      )) {
+        drawn = await this.questionPoolService.drawOneForSoloMc(tier, exclude);
+        if (drawn) {
+          difficulty = tier;
+          break;
+        }
+      }
       if (!drawn) continue;
       const wrongChoices = drawn.wrong_choices ?? [];
       if (wrongChoices.length < 3 || !drawn.correct_answer) {
         // Not MCQ-shaped — return it to the pool at session end and redraw.
+        skipped.push(drawn.id);
         session.drawnQuestionIds.push(drawn.id);
         exclude.push(drawn.id);
         continue;
@@ -397,6 +438,17 @@ export class SoloService {
         wrong_choices: wrongChoices.slice(0, 3),
         options,
       };
+    }
+    // Give the rejected rows back before bailing — the session mutation that
+    // would have returned them at endSession dies with this request.
+    if (skipped.length > 0) {
+      await this.questionPoolService
+        .returnUnansweredToPool(skipped)
+        .catch((err) =>
+          this.logger.warn(
+            `[drawNormalQuestion] returnUnansweredToPool failed: ${err?.message}`,
+          ),
+        );
     }
     throw new ServiceUnavailableException('no_mcq_questions_available');
   }

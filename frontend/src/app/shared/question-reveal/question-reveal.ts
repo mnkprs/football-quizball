@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 /**
@@ -32,6 +32,18 @@ export class QuestionRevealComponent {
    * for the StepOvr Points wallet currency.
    */
   deltaLabel = input<string>('ELO');
+
+  /**
+   * Whether the delta chip should read as a gain. A zero delta is ambiguous —
+   * solo normal floors the session Score at 0, so a WRONG answer at 0 yields
+   * score_change: 0 — and treating `>= 0` as a gain painted a green
+   * "+0 SCORE gained" chip on a miss. Fall back to the actual outcome.
+   */
+  readonly deltaIsGain = computed(() => {
+    const d = this.eloChange();
+    if (d === undefined) return false;
+    return d > 0 || (d === 0 && this.correct());
+  });
 
   nextClicked = output<void>();
 

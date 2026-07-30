@@ -48,6 +48,20 @@ export const NORMAL_DIFFICULTIES: Difficulty[] = [
   'EXPERT',
 ];
 
+/**
+ * Hardest→easiest walk-down used when a rolled tier has no drawable MCQ left.
+ * Serving a slightly easier question (and scoring it at that tier) is always
+ * better than failing the fetch: normal mode is pool-only with no LLM
+ * fallback, and EXPERT has no seeding slot for the MC categories at all, so a
+ * strict roll would dead-end on ~25% of draws.
+ */
+export const DIFFICULTY_FALLBACK_ORDER: Difficulty[] = [
+  'EXPERT',
+  'HARD',
+  'MEDIUM',
+  'EASY',
+];
+
 export const DIFFICULTY_ELO: Record<Difficulty, number> = {
   EASY: 700,
   MEDIUM: 1100,

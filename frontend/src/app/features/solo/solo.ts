@@ -308,6 +308,11 @@ export class SoloComponent implements OnDestroy {
     this.powerRemovedOptions.set([]);
     this.powerDoubleArmed.set(false);
     if (!this.auth.isLoggedIn()) return;
+    // Commit any run that was abandoned without an explicit end (a failed
+    // /next, a back-out). Normal-mode Score only reaches the weekly ladder via
+    // endSession, and the commit RPC is idempotent per session id, so this can
+    // only rescue points — never double-count them.
+    await this.commitAbandonedSession();
     this.loading.set(true);
     this.error.set(null);
     const mode: SoloMode = this.hardcoreMode() ? 'hardcore' : 'normal';
@@ -315,6 +320,8 @@ export class SoloComponent implements OnDestroy {
       const res = await firstValueFrom(this.api.startSession(mode));
       this.sessionId.set(res.session_id);
       this.sessionMode.set(res.mode ?? mode);
+      // An unfired 2x from a previous session is still reserved server-side.
+      this.powerDoubleArmed.set(res.double_armed === true);
       this.sessionScore.set(0);
       this.weekScore.set(null);
       this.startElo.set(res.user_elo);
@@ -332,6 +339,38 @@ export class SoloComponent implements OnDestroy {
     } catch (err: any) {
       this.error.set(err?.error?.message ?? 'Failed to start session');
       this.loading.set(false);
+    }
+  }
+
+  /**
+   * Fire-and-forget commit of a still-open session id. Normal-mode Score is
+   * held only in the server session until endSession writes it to the weekly
+   * ladder, so an abandoned run would otherwise expire in Redis and lose every
+   * point earned. Idempotent server-side (commit_solo_normal_session is keyed
+   * on the session id).
+   */
+  private async commitAbandonedSession(): Promise<void> {
+    const sid = this.sessionId();
+    if (!sid || this.questionsAnswered() === 0) return;
+    try {
+      await firstValueFrom(this.api.endSession(sid));
+    } catch {
+      /* best effort — never block starting the next run */
+    }
+    this.sessionId.set(null);
+  }
+
+  /**
+   * A question fetch failed mid-run. If the player already answered, end the
+   * session properly (which commits normal mode's Score to the weekly ladder
+   * and shows the endscreen) rather than dumping them back to the lobby with
+   * their run silently discarded. An unscored run just returns to idle.
+   */
+  private async endSessionIfScored(): Promise<void> {
+    if (this.sessionId() && this.questionsAnswered() > 0) {
+      await this.endSession();
+    } else {
+      this.phase.set('idle');
     }
   }
 
@@ -353,7 +392,8 @@ export class SoloComponent implements OnDestroy {
       this.timer.start(q.time_limit, () => this.submitTimeout());
     } catch (err: any) {
       this.error.set('Failed to load question');
-      this.phase.set('idle');
+      // Don't strand a run that already scored — end it so the Score commits.
+      await this.endSessionIfScored();
     } finally {
       this.loading.set(false);
     }
@@ -423,6 +463,9 @@ export class SoloComponent implements OnDestroy {
         return;
       }
       this.lastResult.set(result);
+      // The server consumed the 2x on this answer — stop promising a double
+      // on the next one (the charge is spent).
+      if (result.double_fired) this.powerDoubleArmed.set(false);
       this.correctAnswers.set(result.correct_answers);
       this.questionsAnswered.set(result.questions_answered);
       // Streak tracking
@@ -563,7 +606,8 @@ export class SoloComponent implements OnDestroy {
       this.applyNextQuestion(q);
     } catch {
       this.error.set('Failed to load question');
-      this.phase.set('idle');
+      // Don't strand a run that already scored — end it so the Score commits.
+      await this.endSessionIfScored();
     } finally {
       this.loading.set(false);
       this.loadingNext.set(false);
@@ -651,6 +695,9 @@ export class SoloComponent implements OnDestroy {
 
   goHome(): void {
     this.timer.stop();
+    // Leaving mid-run must not bin the Score — commit it on the way out
+    // (fire-and-forget; navigation shouldn't wait on the network).
+    void this.commitAbandonedSession();
     this.router.navigate(['/']);
   }
 

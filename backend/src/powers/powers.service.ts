@@ -92,17 +92,28 @@ export class PowersService {
   }
 
   /**
-   * Solo normal's 2x fire: if an arm is pending, atomically clear it and
+   * Solo normal's 2x fire: if an arm is pending, atomically claim it and
    * report fired. The charge was already reserved at arm time (consume-on-arm
    * is the reservation — founder ruling: the player never loses an unfired 2x,
    * which the long arm TTL delivers by carrying the arm to the next session).
+   *
+   * MUST be a single atomic op: startSession mints session ids freely, so a
+   * user can hold N concurrent normal sessions and fire an answer in each in
+   * parallel. A get-then-del would let all N read the same arm and each double
+   * its own answer AND its own session drip (distinct drip idempotency keys) —
+   * one reserved charge paying out N times.
    */
   async fireDoubleIfArmed(userId: string): Promise<boolean> {
-    const key = this.doubleKey(userId, 'solo');
-    const armed = await this.redis.get<boolean>(key);
-    if (!armed) return false;
-    await this.redis.del(key);
-    return true;
+    return (
+      (await this.redis.getDel<boolean>(this.doubleKey(userId, 'solo'))) === true
+    );
+  }
+
+  /** Read-only peek at the solo 2x arm — never consumes it. Used to hydrate
+   *  the client's armed banner at session start (an unfired arm carries over
+   *  from a previous session). */
+  async isDoubleArmed(userId: string): Promise<boolean> {
+    return (await this.redis.get<boolean>(this.doubleKey(userId, 'solo'))) === true;
   }
 
   /** Inventory + catalog. Seeds the one-time starter grant on first read. */
@@ -387,10 +398,12 @@ export class PowersService {
     questionId: string | null | undefined,
   ): Promise<string[] | null> {
     if (!questionId) return null;
-    const key = this.markKey(userId, questionId);
-    const mark = await this.redis.get<{ powers: string[] }>(key);
+    // Atomic claim — a get-then-del would let two concurrent commits for the
+    // same question both record the marker (audited twice, on two answers).
+    const mark = await this.redis.getDel<{ powers: string[] }>(
+      this.markKey(userId, questionId),
+    );
     if (!mark?.powers?.length) return null;
-    await this.redis.del(key);
     return mark.powers;
   }
 
@@ -416,9 +429,10 @@ export class PowersService {
     if (opts?.doubled !== undefined || mode === 'solo_hardcore') {
       doubled = opts?.doubled === true && mode !== 'solo_hardcore';
     } else {
-      const key = this.doubleKey(userId, mode);
-      doubled = (await this.redis.get<boolean>(key)) === true;
-      if (doubled) await this.redis.del(key);
+      // Legacy logo_quiz path: atomic claim so two concurrent sessions can't
+      // both consume the same one-game arm and both double their drip.
+      doubled =
+        (await this.redis.getDel<boolean>(this.doubleKey(userId, mode))) === true;
     }
     const amount = (opts?.amount ?? QUIZ_DRIP_POINTS) * (doubled ? 2 : 1);
 

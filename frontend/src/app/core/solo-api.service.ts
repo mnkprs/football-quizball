@@ -12,6 +12,9 @@ export interface StartSessionResponse {
   session_id: string;
   user_elo: number;
   mode: SoloMode;
+  /** Normal mode: an unfired 2x reserved in a previous session is still armed
+   *  and will fire on this session's first correct answer. */
+  double_armed?: boolean;
 }
 
 export interface NextQuestionResponse {

@@ -61,6 +61,30 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.client.del(key);
   }
 
+  /**
+   * Atomic read-and-delete: exactly one concurrent caller can win the value.
+   * Use instead of get()+del() wherever the value is a one-shot claim (a
+   * reserved power charge, a per-answer marker) — the two-command version has
+   * a full round-trip window in which N racing callers all read the same
+   * value and all act on it.
+   *
+   * Implemented with a Lua CAS rather than GETDEL so it also works on Redis
+   * < 6.2; both are a single round trip.
+   */
+  async getDel<T>(key: string): Promise<T | undefined> {
+    const raw = (await this.client.eval(
+      "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]) end; return v",
+      1,
+      key,
+    )) as string | null;
+    if (raw === null || raw === undefined) return undefined;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return raw as unknown as T;
+    }
+  }
+
   async has(key: string): Promise<boolean> {
     return (await this.client.exists(key)) > 0;
   }

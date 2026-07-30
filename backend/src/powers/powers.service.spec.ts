@@ -25,6 +25,13 @@ describe('PowersService', () => {
       redisStore.delete(key);
       return Promise.resolve();
     }),
+    // Modelled as genuinely atomic (read + delete in one step) so tests can
+    // exercise the exactly-one-winner contract the real Lua CAS provides.
+    getDel: jest.fn((key: string) => {
+      const value = redisStore.get(key);
+      redisStore.delete(key);
+      return Promise.resolve(value);
+    }),
   };
 
   beforeEach(() => {
@@ -208,6 +215,43 @@ describe('PowersService', () => {
     expect(await service.fireDoubleIfArmed('u1')).toBe(true);
     expect(redisStore.has('power:2x:u1:solo')).toBe(false);
     expect(await service.fireDoubleIfArmed('u1')).toBe(false);
+  });
+
+  it('one reserved 2x fires exactly once across CONCURRENT sessions', async () => {
+    // Sessions are minted freely, so a user can drive several in parallel. A
+    // get-then-del would let every racer read the same arm and double its own
+    // answer AND its own session drip — one charge paying out N times.
+    redisStore.set('power:2x:u1:solo', true);
+
+    const fires = await Promise.all([
+      service.fireDoubleIfArmed('u1'),
+      service.fireDoubleIfArmed('u1'),
+      service.fireDoubleIfArmed('u1'),
+    ]);
+
+    expect(fires.filter(Boolean)).toHaveLength(1);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(false);
+  });
+
+  it('isDoubleArmed peeks without consuming the arm', async () => {
+    redisStore.set('power:2x:u1:solo', true);
+
+    expect(await service.isDoubleArmed('u1')).toBe(true);
+    expect(await service.isDoubleArmed('u1')).toBe(true);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(true);
+    // …and the arm is still there to be fired.
+    expect(await service.fireDoubleIfArmed('u1')).toBe(true);
+  });
+
+  it('takeAnswerPowers records the marker on exactly one of two concurrent commits', async () => {
+    redisStore.set('power:mark:u1:q9', { powers: ['fifty_fifty'] });
+
+    const results = await Promise.all([
+      service.takeAnswerPowers('u1', 'q9'),
+      service.takeAnswerPowers('u1', 'q9'),
+    ]);
+
+    expect(results.filter(Boolean)).toHaveLength(1);
   });
 
   it('grantSessionDrip with explicit doubled flag never touches the solo arm key', async () => {

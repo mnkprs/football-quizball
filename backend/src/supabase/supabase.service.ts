@@ -1909,16 +1909,24 @@ export class SupabaseService {
     if (error || !data) {
       return { week_score: 0, sessions: 0, best_session: 0, rank: null };
     }
-    const { count } = await this.client
+    // A failed count returns count:null, which would silently render as rank
+    // #1 — the most flattering possible lie. Report an unknown rank instead
+    // (the client already renders null as "—").
+    const { count, error: rankError } = await this.client
       .from('solo_weekly_scores')
       .select('user_id', { count: 'exact', head: true })
       .eq('week_start', week)
       .gt('score', data.score ?? 0);
+    if (rankError) {
+      this.logger.error(
+        `getSoloWeeklyScoreForUser rank failed: ${rankError.message}`,
+      );
+    }
     return {
       week_score: data.score ?? 0,
       sessions: data.sessions ?? 0,
       best_session: data.best_session ?? 0,
-      rank: (count ?? 0) + 1,
+      rank: rankError ? null : (count ?? 0) + 1,
     };
   }
 
