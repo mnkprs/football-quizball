@@ -240,6 +240,17 @@ export class PowersService {
   ): Promise<UsePowerResult> {
     if (!questionId) throw new BadRequestException('question_id_required');
 
+    // Hardcore laundering guard: the mode param is client-said, so also check
+    // the serve-time sidecar written by LogoQuizService.markServed — a
+    // question served into a hardcore run can never be letter-revealed, even
+    // via a forged mode='logo_quiz' call (spec §2, server-side enforcement).
+    const servedHardcore = await this.redis.get<boolean>(
+      `logo:served:hardcore:${userId}:${questionId}`,
+    );
+    if (servedHardcore) {
+      throw new ForbiddenException('powers_disabled_in_hardcore');
+    }
+
     const markKey = this.markKey(userId, questionId);
     const existing = await this.redis.get<{
       powers: string[];

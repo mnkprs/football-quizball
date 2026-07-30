@@ -251,7 +251,7 @@ export class LogoQuizService {
           this.mapQuestion(row, row.difficulty as Difficulty, hardcore),
           row.question_elo,
         );
-        await this.markServed(userId, pub.id);
+        await this.markServed(userId, pub.id, hardcore);
         return pub;
       }
     }
@@ -269,15 +269,26 @@ export class LogoQuizService {
         const pub = this.toPublicQuestion(
           this.mapQuestion(fb[0], fallback, hardcore),
         );
-        await this.markServed(userId, pub.id);
+        await this.markServed(userId, pub.id, hardcore);
         return pub;
       }
     }
     throw new NotFoundException('No logo questions available');
   }
 
-  /** Record server time when a logo question was handed to a user. */
-  private async markServed(userId: string, questionId: string): Promise<void> {
+  /** Record server time when a logo question was handed to a user. A hardcore
+   *  serve ALSO writes a sidecar marker (same TTL) that PowersService checks
+   *  so letter_reveal can't be laundered through mode='logo_quiz' on a
+   *  question actually served into a hardcore run (spec §2: hardcore is
+   *  powers-free, enforced server-side). */
+  private async markServed(userId: string, questionId: string, hardcore = false): Promise<void> {
+    if (hardcore) {
+      await this.redisService.set(
+        `logo:served:hardcore:${userId}:${questionId}`,
+        true,
+        LogoQuizService.SERVED_KEY_TTL_SEC,
+      );
+    }
     await this.redisService.set(
       this.servedKey(userId, questionId),
       Date.now(),

@@ -1,0 +1,98 @@
+.pb {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.pb__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 20%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 7%, transparent);
+  color: var(--color-foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-body-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pb__chip:disabled { opacity: 0.45; cursor: default; }
+.pb__chip--empty { opacity: 0.6; border-style: dashed; }
+
+.pb__count {
+  min-width: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-foreground) 14%, transparent);
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.pb__hardcore {
+  font-size: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+  letter-spacing: 0.04em;
+}
+
+/* Recharge sheet */
+.pb-sheet__backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 55%);
+  z-index: 60;
+}
+
+.pb-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-radius: 1rem 1rem 0 0;
+  background: var(--color-background);
+  border-top: 1px solid color-mix(in srgb, var(--color-foreground) 15%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pb-sheet__title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-foreground);
+}
+
+.pb-sheet__bundles { display: flex; gap: 0.5rem; }
+
+.pb-sheet__bundle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 18%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  color: var(--color-foreground);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pb-sheet__bundle:disabled { opacity: 0.45; }
+.pb-sheet__price { font-size: 0.75rem; font-weight: 500; color: var(--color-muted-foreground); }
+
+.pb-sheet__error { margin: 0; color: var(--color-loss, #e5484d); font-size: var(--text-body-sm); }
+
+.pb-sheet__close {
+  align-self: center;
+  background: transparent;
+  border: 0;
+  color: var(--color-muted-foreground);
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}

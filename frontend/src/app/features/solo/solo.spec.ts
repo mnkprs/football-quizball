@@ -34,6 +34,7 @@ import { TierPromotionService } from '../../core/tier-promotion.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { ToastService } from '../../core/toast.service';
 import { LanguageService } from '../../core/language.service';
+import { PowersStoreService } from '../../core/powers-store.service';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -177,6 +178,19 @@ function buildComponent(overrides: {
       { provide: AchievementUnlockService, useValue: makeAchievementMock() },
       { provide: GameApiService, useValue: { reportProblem: vi.fn().mockReturnValue(of({})) } },
       { provide: AnalyticsService, useValue: { track: vi.fn() } },
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+
       { provide: ProfileStore, useValue: makeProfileStoreMock() },
       { provide: AdService, useValue: makeAdMock() },
       { provide: LevelUpService, useValue: { show: vi.fn() } },
@@ -351,6 +365,19 @@ describe('SoloComponent — in-round flow', () => {
         { provide: AchievementUnlockService, useValue: makeAchievementMock() },
         { provide: GameApiService, useValue: { reportProblem: vi.fn().mockReturnValue(of({})) } },
         { provide: AnalyticsService, useValue: analytics },
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },
         { provide: LevelUpService, useValue: { show: vi.fn() } },
@@ -458,6 +485,19 @@ describe('SoloComponent — end flow', () => {
         { provide: AchievementUnlockService, useValue: makeAchievementMock() },
         { provide: GameApiService, useValue: { reportProblem: vi.fn().mockReturnValue(of({})) } },
         { provide: AnalyticsService, useValue: analytics },
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },
         { provide: LevelUpService, useValue: { show: vi.fn() } },
@@ -500,6 +540,19 @@ describe('SoloComponent — end flow', () => {
         { provide: AchievementUnlockService, useValue: achievementMock },
         { provide: GameApiService, useValue: { reportProblem: vi.fn().mockReturnValue(of({})) } },
         { provide: AnalyticsService, useValue: { track: vi.fn() } },
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+
         { provide: ProfileStore, useValue: makeProfileStoreMock() },
         { provide: AdService, useValue: makeAdMock() },
         { provide: LevelUpService, useValue: { show: vi.fn() } },

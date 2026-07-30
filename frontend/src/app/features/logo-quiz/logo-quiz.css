@@ -502,3 +502,13 @@
     animation: none;
   }
 }
+
+/* Letter-reveal hint (powers, Monetization v2 Phase 5) */
+.lq-power-hint {
+  margin: 0.25rem 0 0;
+  text-align: center;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-body-md);
+  letter-spacing: 0.15em;
+  color: var(--color-accent, #d4af37);
+}

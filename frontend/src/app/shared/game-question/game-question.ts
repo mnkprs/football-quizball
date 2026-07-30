@@ -249,7 +249,10 @@ export class GameQuestionComponent {
    * (host computes the 2 wrong options and passes them here), the inline
    * picker can be removed.
    */
-  hiddenOptions = computed<string[]>(() => []);
+  /** Options removed by the server-side 50/50 power (Monetization v2 Phase 5)
+   *  — body-mc hides them. Distinct from the legacy fiftyFiftyOptions picker. */
+  removedOptions = input<string[]>([]);
+  hiddenOptions = computed<string[]>(() => this.removedOptions());
 
   /** Top-5 "stop early & bank" button shows when 4/5 are filled and not complete. */
   top5CanBank = computed<boolean>(() => {

@@ -119,6 +119,7 @@ export class LogoQuizApiService {
     sessionCorrect: number,
     sessionAnswered = 0,
     sessionEloDelta = 0,
+    sessionId?: string,
   ): Observable<{ newly_unlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }> }> {
     return this.http.post<{ newly_unlocked: Array<{ id: string; name: string; description: string; icon: string; category: string }> }>(
       `${this.base}/check-achievements`,
@@ -126,6 +127,8 @@ export class LogoQuizApiService {
         session_correct: sessionCorrect,
         session_answered: sessionAnswered,
         session_elo_delta: sessionEloDelta,
+        // Enables the server-side Points drip (idempotent per session).
+        session_id: sessionId,
       },
       { headers: this.headers() },
     );

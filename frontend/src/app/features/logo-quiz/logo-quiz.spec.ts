@@ -45,6 +45,7 @@ import { ToastService } from '../../core/toast.service';
 import { QueueStateService } from '../../core/queue-state.service';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
 import { LogoShowcaseService } from '../../core/logo-showcase.service';
+import { PowersStoreService } from '../../core/powers-store.service';
 
 // ---------------------------------------------------------------------------
 // Test pool fixture
@@ -243,6 +244,19 @@ function setup(opts: { authed?: boolean } = {}) {
       { provide: ProService,             useValue: stubs.proStub },
       { provide: DuelQuotaService,       useValue: stubs.duelQuotaStub },
       { provide: AnalyticsService,       useValue: stubs.analyticsStub },
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+
       { provide: TierPromotionService,   useValue: stubs.tierPromotionStub },
       { provide: AchievementUnlockService, useValue: stubs.achievementStub },
       { provide: GameApiService,         useValue: stubs.gameApiStub },

@@ -114,6 +114,14 @@ describe('PowersService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('letter_reveal refuses questions served into a hardcore run (laundering guard)', async () => {
+    redisStore.set('logo:served:hardcore:u1:q3', true);
+    await expect(
+      service.usePower('u1', 'letter_reveal', 'logo_quiz', 'q3'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('letter_reveal reveals the first letter plus one inner letter of the answer', async () => {
     maybeSingle.mockResolvedValue({
       data: { question: { correct_answer: 'Arsenal' } },

@@ -1,0 +1,49 @@
+@if (visible()) {
+  @if (hardcoreBadge()) {
+    <span class="pb__hardcore" title="Hardcore is powers-free — pure knowledge only">
+      ⛔ No powers
+    </span>
+  } @else if (chips().length) {
+    <div class="pb" role="group" aria-label="Powers">
+      @for (chip of chips(); track chip.key) {
+        <button
+          type="button"
+          class="pb__chip"
+          [class.pb__chip--empty]="store.chargesFor(chip.key) === 0"
+          [disabled]="disabled() || store.busy()"
+          [title]="chip.title"
+          (click)="onChip(chip.key)"
+        >
+          <span class="pb__label">{{ chip.label }}</span>
+          <span class="pb__count">{{ store.chargesFor(chip.key) }}</span>
+        </button>
+      }
+    </div>
+
+    @if (rechargeFor(); as power) {
+      <div class="pb-sheet__backdrop" (click)="closeRecharge()"></div>
+      <div class="pb-sheet" role="dialog" aria-label="Recharge power">
+        <p class="pb-sheet__title">Recharge — balance {{ store.pointsBalance() }} pts</p>
+        <div class="pb-sheet__bundles">
+          @for (bundle of bundleOptions; track bundle) {
+            <button
+              type="button"
+              class="pb-sheet__bundle"
+              [disabled]="store.busy()"
+              (click)="onRecharge(bundle)"
+            >
+              ×{{ bundle }}
+              <span class="pb-sheet__price">{{ bundlePrice(power, bundle) }} pts</span>
+            </button>
+          }
+        </div>
+        @if (rechargeError()) {
+          <p class="pb-sheet__error" role="alert">{{ rechargeError() }}</p>
+        }
+        <button type="button" class="pb-sheet__close" (click)="closeRecharge()">
+          Close
+        </button>
+      </div>
+    }
+  }
+}

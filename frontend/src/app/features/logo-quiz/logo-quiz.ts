@@ -46,6 +46,8 @@ import { AdService } from '../../core/ad.service';
 import { ProService } from '../../core/pro.service';
 import { DuelQuotaService } from '../../core/duel-quota.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { PowerBarComponent } from '../../shared/power-bar/power-bar';
+import { PowersStoreService } from '../../core/powers-store.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { QueueStateService } from '../../core/queue-state.service';
@@ -75,6 +77,7 @@ const QUESTION_TIME_SECONDS = 30;
     SoChipComponent,
     SoToggleComponent,
     EndscreenScoreboardComponent,
+    PowerBarComponent,
   ],
   templateUrl: './logo-quiz.html',
   styleUrl: './logo-quiz.css',
@@ -92,6 +95,7 @@ export class LogoQuizComponent implements OnDestroy {
   protected proService = inject(ProService);
   protected duelQuota = inject(DuelQuotaService);
   private analytics = inject(AnalyticsService);
+  private powersStore = inject(PowersStoreService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
   private tierPromotion = inject(TierPromotionService);
@@ -142,6 +146,42 @@ export class LogoQuizComponent implements OnDestroy {
 
   // Current question
   currentQuestion = signal<LogoQuestionResponse | null>(null);
+
+  // ── Powers (Monetization v2 Phase 5) ────────────────────────────────────
+  /** Client session id — keys the server-side Points drip (idempotent). */
+  private sessionRunId = this.newSessionRunId();
+  /** Letters revealed by the server-side letter_reveal for the CURRENT question. */
+  powerRevealed = signal<Array<{ index: number; char: string }> | null>(null);
+  powerDoubleArmed = signal(false);
+  /** Hint string rendered from the revealed letters, e.g. "A _ _ e _ a _". */
+  powerHint = computed<string | null>(() => {
+    const revealed = this.powerRevealed();
+    const answer = this.currentQuestion();
+    if (!revealed?.length || !answer) return null;
+    const len = Math.max(...revealed.map((r) => r.index)) + 1;
+    const chars: string[] = [];
+    for (let i = 0; i < len; i++) {
+      const hit = revealed.find((r) => r.index === i);
+      chars.push(hit ? hit.char : '_');
+    }
+    return chars.join(' ') + ' …';
+  });
+
+  onPowerRevealed(revealed: Array<{ index: number; char: string }>): void {
+    this.powerRevealed.set(revealed);
+  }
+
+  onPowerDoubleArmed(): void {
+    this.powerDoubleArmed.set(true);
+  }
+
+  private newSessionRunId(): string {
+    try {
+      return crypto.randomUUID();
+    } catch {
+      return `lq-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }
   revealing = signal(false);
   revealResultData = signal<RevealResult | null>(null);
   /**
@@ -563,6 +603,10 @@ export class LogoQuizComponent implements OnDestroy {
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
     this.currentStreak.set(0);
+    this.sessionRunId = this.newSessionRunId();
+    this.powerRevealed.set(null);
+    this.powerDoubleArmed.set(false);
+    void this.powersStore.ensureLoaded();
     this.previousTier.set(this.eloTier().tier);
     // Endscreen — start the session clock and clear any prior tier-change flags
     // from the previous run.
@@ -641,6 +685,7 @@ export class LogoQuizComponent implements OnDestroy {
     const entry = pool[this.anonOrder[this.anonOrderIndex++]];
     this.anonCurrent = entry;
     const imageUrl = this.hardcoreMode() ? entry.hard_image_url : entry.image_url;
+    this.powerRevealed.set(null);
     this.currentQuestion.set({
       id: entry.id,
       difficulty: this.hardcoreMode() ? 'HARD' : entry.difficulty,
@@ -700,6 +745,7 @@ export class LogoQuizComponent implements OnDestroy {
     }
     const entry = this.showcasePool[this.showcaseIndex++];
     this.anonCurrent = entry; // reuse the local-validation slot (applyAnonAnswer)
+    this.powerRevealed.set(null);
     this.currentQuestion.set({
       id: entry.id,
       difficulty: entry.difficulty,
@@ -747,7 +793,8 @@ export class LogoQuizComponent implements OnDestroy {
 
     try {
       const q = await this.fetchQuestion();
-      this.currentQuestion.set(q);
+      this.powerRevealed.set(null);
+    this.currentQuestion.set(q);
       this.typedAnswer.set('');
       this.phase.set('question');
       this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
@@ -794,6 +841,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.revealing.set(false);
     this.revealResultData.set(null);
     this.typedAnswer.set('');
+    this.powerRevealed.set(null);
     this.currentQuestion.set(q);
     this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
   }
@@ -1065,6 +1113,7 @@ export class LogoQuizComponent implements OnDestroy {
         this.correctAnswers(),
         this.questionsAnswered(),
         this.eloDelta(),
+        this.sessionRunId,
       )
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -1099,6 +1148,7 @@ export class LogoQuizComponent implements OnDestroy {
   resetToIdle(): void {
     this.phase.set('idle');
     void this.adService.hideBanner();
+    this.powerRevealed.set(null);
     this.currentQuestion.set(null);
     this.prefetchedQuestion = null;
     this.error.set(null);
