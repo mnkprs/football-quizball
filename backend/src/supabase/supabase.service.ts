@@ -1719,6 +1719,7 @@ export class SupabaseService {
       p_timed_out: params.timed_out,
       p_question_id: params.question_id ?? null,
       p_mode: 'solo',
+      p_power_used: params.power_used ?? null,
     });
     if (error) {
       const isCasConflict = /ELO conflict/i.test(error.message ?? '');

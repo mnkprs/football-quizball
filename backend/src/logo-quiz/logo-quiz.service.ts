@@ -14,6 +14,7 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { CacheService } from '../cache/cache.service';
 import { RedisService } from '../redis/redis.service';
 import { XpService } from '../xp/xp.service';
+import { PowersService } from '../powers/powers.service';
 import type { Difficulty } from '../common/interfaces/question.interface';
 import type {
   LogoQuestion,
@@ -100,6 +101,7 @@ export class LogoQuizService {
     private readonly cacheService: CacheService,
     private readonly redisService: RedisService,
     private readonly xpService: XpService,
+    private readonly powersService: PowersService,
   ) {}
 
   async getFreePoolCutoff(
@@ -188,6 +190,11 @@ export class LogoQuizService {
       remaining_points: result.remaining_points ?? 0,
       unlocked_logos: Array.isArray(result.unlocked) ? result.unlocked : [],
     };
+  }
+
+  /** Session-end Points drip passthrough (see PowersService.grantSessionDrip). */
+  grantSessionDrip(userId: string, sessionId: string) {
+    return this.powersService.grantSessionDrip(userId, sessionId, 'logo_quiz');
   }
 
   /**
@@ -507,6 +514,11 @@ export class LogoQuizService {
       ? 'commit_logo_quiz_hardcore_answer'
       : 'commit_logo_quiz_answer';
     const rpcMode = hardcore ? 'logo_quiz_hardcore' : 'logo_quiz';
+    // Per-answer power audit (Phase 4). Hardcore never has markers — power use
+    // is rejected server-side in PowersService for hardcore sessions.
+    const powerUsed = hardcore
+      ? null
+      : await this.powersService.takeAnswerPowers(userId, data.id);
     const { error: rpcError } = await client.rpc(rpcName, {
       p_user_id: userId,
       p_elo_before: logoElo,
@@ -517,6 +529,7 @@ export class LogoQuizService {
       p_timed_out: effectiveTimedOut,
       p_question_id: data.id,
       p_mode: rpcMode,
+      p_power_used: powerUsed,
     });
 
     if (rpcError) {

@@ -26,6 +26,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { XP_VALUES } from '../xp/xp.constants';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
+import { PowersService } from '../powers/powers.service';
 
 const SESSION_TTL = 7200; // 2h
 
@@ -53,6 +54,7 @@ export class SoloService {
     private readonly notificationsService: NotificationsService,
     private readonly xpService: XpService,
     private readonly anomalyFlagService: AnomalyFlagService,
+    private readonly powersService: PowersService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -406,6 +408,14 @@ export class SoloService {
       ? null
       : (question.id ?? null);
 
+    // Per-answer power audit (Monetization v2 Phase 4): pop the 50/50 marker
+    // (if the player used one on this question) so it lands on the history row
+    // and the anomaly flagger can discount assisted accuracy.
+    const powerUsed = await this.powersService.takeAnswerPowers(
+      userId,
+      questionPoolId,
+    );
+
     // Atomic DB write: updates elo + inserts history in a single transaction
     await Promise.all([
       this.sessionStore.set(this.sessionKey(sessionId), session, SESSION_TTL),
@@ -418,6 +428,7 @@ export class SoloService {
         correct,
         timed_out: timedOut,
         question_id: questionPoolId,
+        power_used: powerUsed,
       }),
     ]);
 
@@ -552,6 +563,15 @@ export class SoloService {
       XP_VALUES.SOLO_COMPLETE,
       { mode: 'solo' },
     );
+
+    // Quiz-completion Points drip (Monetization v2 Phase 4): idempotent per
+    // session, capped/day in grant_quiz_drip, doubled+consumed if the
+    // double_points power is armed. ≥5 answered gates 1-question farm sessions.
+    if (session.questionsAnswered >= 5) {
+      void this.powersService
+        .grantSessionDrip(userId, sessionId, 'solo')
+        .catch(() => {});
+    }
 
     await this.sessionStore.del(this.sessionKey(sessionId));
 

@@ -107,6 +107,8 @@ export class LogoQuizController {
       session_correct?: number;
       session_answered?: number;
       session_elo_delta?: number;
+      /** Client-generated per-session id — enables the Points drip (Phase 4). */
+      session_id?: string;
     },
   ) {
     const sessionCorrect = Math.max(
@@ -118,6 +120,15 @@ export class LogoQuizController {
       Math.floor(Number(body.session_answered) || 0),
     );
     const sessionEloDelta = Math.trunc(Number(body.session_elo_delta) || 0);
+    // Quiz-completion Points drip: idempotent per session id, capped/day in
+    // grant_quiz_drip, doubled if double_points is armed. ≥5 answered gates
+    // 1-question farm sessions; old clients (no session_id) simply get none.
+    const sessionId = (body.session_id ?? '').trim();
+    if (sessionAnswered >= 5 && /^[A-Za-z0-9_-]{8,64}$/.test(sessionId)) {
+      void this.logoQuizService
+        .grantSessionDrip(req.user.id, sessionId)
+        .catch(() => {});
+    }
     return this.logoQuizService.checkAchievements(
       req.user.id,
       sessionCorrect,
