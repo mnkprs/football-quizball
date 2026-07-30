@@ -25,7 +25,7 @@ export type IapValidationReason =
 export interface IapValidationResult {
   valid: boolean;
   productId: string;
-  purchaseType: 'subscription' | 'lifetime';
+  purchaseType: 'subscription' | 'lifetime' | 'consumable';
   transactionId: string;
   originalTransactionId?: string;
   expiresAt?: string;
@@ -50,6 +50,15 @@ const GOOGLE_SUBSCRIPTION_PRODUCTS = [
   'stepovr_pro_yearly',
 ];
 const GOOGLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
+
+// Consumable Points packs (Monetization v2 Phase 7) — same ids on both stores.
+// The Points amounts live server-side in POINTS_PACKS (stepovr.constants.ts).
+const CONSUMABLE_PRODUCTS = [
+  'stepovr_points_250',
+  'stepovr_points_700',
+  'stepovr_points_1500',
+  'stepovr_points_3400',
+];
 
 @Injectable()
 export class IapValidationService {
@@ -346,9 +355,12 @@ export class IapValidationService {
     return jwt;
   }
 
-  private getApplePurchaseType(productId: string): 'subscription' | 'lifetime' {
+  private getApplePurchaseType(
+    productId: string,
+  ): 'subscription' | 'lifetime' | 'consumable' {
     if (APPLE_SUBSCRIPTION_PRODUCTS.includes(productId)) return 'subscription';
     if (productId === APPLE_LIFETIME_PRODUCT) return 'lifetime';
+    if (CONSUMABLE_PRODUCTS.includes(productId)) return 'consumable';
     // Default to subscription for unknown products
     this.logger.warn(
       `Unknown Apple productId: ${productId}, defaulting to subscription`,
@@ -375,12 +387,15 @@ export class IapValidationService {
 
       const purchaseType = this.getGooglePurchaseType(productId);
 
-      if (purchaseType === 'lifetime') {
+      // Lifetime AND consumables are one-time products (purchases.products API);
+      // only the Pro subs go through purchases.subscriptions.
+      if (purchaseType === 'lifetime' || purchaseType === 'consumable') {
         return await this.validateGoogleProduct(
           androidPublisher,
           packageName,
           productId,
           purchaseToken,
+          purchaseType,
         );
       } else {
         return await this.validateGoogleSubscription(
@@ -401,6 +416,7 @@ export class IapValidationService {
     packageName: string,
     productId: string,
     purchaseToken: string,
+    purchaseType: 'lifetime' | 'consumable' = 'lifetime',
   ): Promise<IapValidationResult> {
     const response = await androidPublisher.purchases.products.get({
       packageName,
@@ -421,7 +437,7 @@ export class IapValidationService {
     return {
       valid: true,
       productId,
-      purchaseType: 'lifetime',
+      purchaseType,
       transactionId: purchase.orderId ?? '',
       originalTransactionId: purchase.orderId ?? undefined,
     };
@@ -466,8 +482,9 @@ export class IapValidationService {
 
   private getGooglePurchaseType(
     productId: string,
-  ): 'subscription' | 'lifetime' {
+  ): 'subscription' | 'lifetime' | 'consumable' {
     if (GOOGLE_SUBSCRIPTION_PRODUCTS.includes(productId)) return 'subscription';
+    if (CONSUMABLE_PRODUCTS.includes(productId)) return 'consumable';
     if (productId === GOOGLE_LIFETIME_PRODUCT) return 'lifetime';
     this.logger.warn(
       `Unknown Google productId: ${productId}, defaulting to subscription`,

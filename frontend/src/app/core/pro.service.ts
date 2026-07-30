@@ -135,25 +135,10 @@ export class ProService {
     return this.loadStatus();
   }
 
-  /**
-   * Claim a +1-duel reward after a fully-watched rewarded ad, then wait for the
-   * AdMob SSV callback to credit it server-side. SSV is async, so we poll
-   * /status (force-refreshing each tick) until daily_duels_remaining rises above
-   * the pre-watch baseline, or give up after a bounded window.
-   *
-   * Shared by the upgrade modal and the duel lobby so the claim/poll contract
-   * lives in one place. Returns true if the credit landed within the window.
-   * The actual grant is server-side (SSV) — this only observes the result.
-   */
-  async claimDuelBonusViaAd(): Promise<boolean> {
-    const before = this.duelQuota.dailyDuelsRemaining();
-    for (let i = 0; i < 6; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      await this.refreshStatus(); // force-refresh: bypass the inflight cache each tick
-      if (this.duelQuota.dailyDuelsRemaining() > before) return true;
-    }
-    return false;
-  }
+  // claimDuelBonusViaAd (the old rewarded→duel claim/poll) was removed in
+  // Monetization v2 Phase 3: the duel bonus is now a Points PURCHASE
+  // (DuelApiService.purchaseBonus, synchronous), and the async-SSV poll moved
+  // to ProfileStore.awaitPointsIncrease for the Points faucet.
 
   private async doLoadStatus(): Promise<void> {
     const userId = this.auth.user()?.id;

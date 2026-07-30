@@ -64,6 +64,12 @@ interface FeatureFlags {
   purchases: {
     enabled: boolean;
   };
+  /** Powers rollout (Monetization v2 Phase 5): normal modes first, ranked
+   *  after anomaly integration is verified in prod. */
+  powers: {
+    normal: boolean;
+    ranked: boolean;
+  };
 }
 
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -84,6 +90,10 @@ const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   purchases: {
     enabled: true,
   },
+  powers: {
+    normal: true,
+    ranked: false,
+  },
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -99,6 +109,7 @@ function mergeFeatureFlags(override: unknown): FeatureFlags {
   const purchases = isPlainObject(override['purchases'])
     ? override['purchases']
     : {};
+  const powers = isPlainObject(override['powers']) ? override['powers'] : {};
   return {
     modes: {
       ...DEFAULT_FEATURE_FLAGS.modes,
@@ -112,6 +123,10 @@ function mergeFeatureFlags(override: unknown): FeatureFlags {
       ...DEFAULT_FEATURE_FLAGS.purchases,
       ...purchases,
     } as FeatureFlags['purchases'],
+    powers: {
+      ...DEFAULT_FEATURE_FLAGS.powers,
+      ...powers,
+    } as FeatureFlags['powers'],
   };
 }
 

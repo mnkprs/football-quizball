@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
+import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import type { AuthenticatedRequest } from '../common/interfaces/request.interface';
 import {
   EventQuizService,
@@ -30,7 +31,8 @@ export class EventQuizController {
    * Auth + light rate-limit; the spend itself is atomic in the DB.
    */
   @Post(':key/unlock')
-  @UseGuards(AuthGuard)
+  // Money path (Points spend) — see UserIdMatchGuard doc for the contract.
+  @UseGuards(AuthGuard, UserIdMatchGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   unlock(
     @Param('key') key: string,

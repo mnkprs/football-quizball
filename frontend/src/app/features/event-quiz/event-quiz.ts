@@ -162,8 +162,6 @@ export class EventQuizComponent implements OnDestroy {
       void this.loadQuestions(this.config().questionsUrl);
       return;
     }
-    this.adService.onGameStart();
-    void this.adService.hideBanner(); // tear down any prior end-screen banner
     this.runQuestions.set(this.pickRun(pool));
     this.index.set(0);
     this.score.set(0);
@@ -207,7 +205,6 @@ export class EventQuizComponent implements OnDestroy {
     if (!q) return;
     this.timer.stop();
     this.reveal(q, answer, false);
-    void this.adService.onAnswerSubmitted();
   }
 
   private onTimeout(): void {
@@ -252,34 +249,25 @@ export class EventQuizComponent implements OnDestroy {
       correct: this.score(),
       accuracy: this.accuracy(),
     });
-    await this.adService.onGameEnd();
-    // End-screen banner after the (gated) interstitial resolves; before
-    // markFirstSessionComplete() so the first session stays fully ad-free.
-    void this.adService.showEndScreenBanner();
-    this.adService.markFirstSessionComplete();
   }
 
   playAgain(): void {
-    void this.adService.hideBanner();
     this.startRun();
   }
 
   quitToIntro(): void {
     this.timer.stop();
-    void this.adService.hideBanner();
     this.revealing.set(false);
     this.phase.set('intro');
   }
 
   goHome(): void {
     this.timer.stop();
-    void this.adService.hideBanner();
     this.router.navigate(['/']);
   }
 
   ngOnDestroy(): void {
     this.timer.destroy();
-    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
   }

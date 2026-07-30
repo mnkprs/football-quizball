@@ -10,6 +10,10 @@ import type {
 import { XP_VALUES } from '../xp/xp.constants';
 import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import type {
+  PointsMutationResult,
+  PointsLedgerEntry,
+} from '../common/interfaces/points.interface';
+import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
   LogoQuizLeaderboardEntry,
@@ -184,6 +188,141 @@ export class SupabaseService {
       points_awarded?: number;
       remaining_points?: number;
     };
+  }
+
+  /**
+   * Atomically credit StepOvr Points through the points ledger (grant_points
+   * RPC). Idempotent on `idempotencyKey`: a replayed key reports the original
+   * grant and moves nothing. Value-minting → RPC is service_role-only.
+   */
+  async grantPoints(
+    userId: string,
+    amount: number,
+    reason: string,
+    idempotencyKey: string,
+    refId?: string,
+  ): Promise<PointsMutationResult> {
+    const { data, error } = await this.client.rpc('grant_points', {
+      p_user_id: userId,
+      p_amount: amount,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+      p_ref_id: refId ?? null,
+    });
+    if (error) {
+      this.logger.warn(`[grantPoints] RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as PointsMutationResult;
+  }
+
+  /**
+   * Atomically debit StepOvr Points through the points ledger (spend_points
+   * RPC). Fails loud on insufficient balance (never clamps); idempotent on
+   * `idempotencyKey` like grantPoints.
+   */
+  async spendPoints(
+    userId: string,
+    amount: number,
+    reason: string,
+    idempotencyKey: string,
+    refId?: string,
+  ): Promise<PointsMutationResult> {
+    const { data, error } = await this.client.rpc('spend_points', {
+      p_user_id: userId,
+      p_amount: amount,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+      p_ref_id: refId ?? null,
+    });
+    if (error) {
+      this.logger.warn(`[spendPoints] RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as PointsMutationResult;
+  }
+
+  /**
+   * Credit a consumable Points pack exactly once per store transaction
+   * (record_iap_consumption: unique txn row + ledger grant in one tx).
+   * Throws on RPC error so validate-receipt can 5xx and the client retries
+   * without finishing the store transaction (no lost credits).
+   */
+  async recordIapConsumption(
+    userId: string,
+    platform: 'ios' | 'android',
+    transactionId: string,
+    productId: string,
+    points: number,
+  ): Promise<{
+    success: boolean;
+    idempotent?: boolean;
+    points_granted?: number;
+    remaining_points?: number;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('record_iap_consumption', {
+      p_user_id: userId,
+      p_platform: platform,
+      p_transaction_id: transactionId,
+      p_product_id: productId,
+      p_points: points,
+    });
+    if (error) {
+      this.logger.error(`recordIapConsumption RPC failed: ${error.message}`);
+      throw new Error(`record_iap_consumption failed: ${error.message}`);
+    }
+    return (data ?? { success: false, error: 'unknown' }) as {
+      success: boolean;
+      idempotent?: boolean;
+      points_granted?: number;
+      remaining_points?: number;
+      error?: string;
+    };
+  }
+
+  /**
+   * Refund a consumable pack: marks the consumption refunded and writes the
+   * negative ledger row (balance may go below zero — deliberate). Driven by
+   * store notifications only; idempotent per transaction.
+   */
+  async refundIapConsumption(transactionId: string): Promise<{
+    success: boolean;
+    idempotent?: boolean;
+    user_id?: string;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('refund_iap_consumption', {
+      p_transaction_id: transactionId,
+    });
+    if (error) {
+      this.logger.error(`refundIapConsumption RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as {
+      success: boolean;
+      idempotent?: boolean;
+      user_id?: string;
+      error?: string;
+    };
+  }
+
+  /** A user's Points ledger, newest first (own history read for /api/points/ledger). */
+  async getPointsLedger(
+    userId: string,
+    limit = 50,
+  ): Promise<PointsLedgerEntry[]> {
+    const { data, error } = await this.client
+      .from('points_ledger')
+      .select('id, delta, balance_after, reason, ref_id, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Math.max(limit, 1), 200));
+    if (error) {
+      this.logger.warn(`[getPointsLedger] query failed: ${error.message}`);
+      return [];
+    }
+    return (data ?? []) as PointsLedgerEntry[];
   }
 
   /** Returns max ELO ever reached (current elo or peak from history).
@@ -807,6 +946,44 @@ export class SupabaseService {
       throw new Error(`grant_duel_bonus_from_ad failed: ${error.message}`);
     }
     return data === true;
+  }
+
+  /**
+   * Credit the rewarded-ad Points faucet (+AD_REWARD via the ledger), deduped
+   * on the AdMob transaction_id and capped at AD_REWARD_DAILY_CAP/day inside
+   * grant_points_from_ad. Throws on RPC error (→ SSV 500 → AdMob retries);
+   * duplicates and cap hits come back as non-granted verdicts, not errors.
+   * Invoked ONLY from the signature-verified SSV callback.
+   */
+  async grantPointsFromAd(
+    userId: string,
+    transactionId: string,
+  ): Promise<{
+    granted: boolean;
+    duplicate?: boolean;
+    cap_reached?: boolean;
+    amount?: number;
+    remaining_points?: number;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('grant_points_from_ad', {
+      p_user_id: userId,
+      p_transaction_id: transactionId,
+      p_amount: POINTS_VALUES.AD_REWARD,
+      p_daily_cap: POINTS_VALUES.AD_REWARD_DAILY_CAP,
+    });
+    if (error) {
+      this.logger.error(`grantPointsFromAd RPC failed: ${error.message}`);
+      throw new Error(`grant_points_from_ad failed: ${error.message}`);
+    }
+    return (data ?? { granted: false, error: 'unknown' }) as {
+      granted: boolean;
+      duplicate?: boolean;
+      cap_reached?: boolean;
+      amount?: number;
+      remaining_points?: number;
+      error?: string;
+    };
   }
 
   /**
@@ -1607,6 +1784,7 @@ export class SupabaseService {
       p_timed_out: params.timed_out,
       p_question_id: params.question_id ?? null,
       p_mode: 'solo',
+      p_power_used: params.power_used ?? null,
     });
     if (error) {
       const isCasConflict = /ELO conflict/i.test(error.message ?? '');

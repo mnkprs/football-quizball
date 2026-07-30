@@ -19,7 +19,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-const TEST_INTERSTITIAL_IOS = 'ca-app-pub-3940256099942544/4411468910';
+const TEST_REWARDED_IOS = 'ca-app-pub-3940256099942544/1712485313';
 const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 
 const { mockAdMob, ENV } = vi.hoisted(() => ({
@@ -88,7 +88,7 @@ import { AdService } from './ad.service';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
 
-const PROD_INTERSTITIAL_IOS = ENV.admobInterstitialIos;
+const PROD_REWARDED_IOS = ENV.admobRewardedIos;
 const ENV_KEYS = Object.keys(ENV) as (keyof typeof ENV)[];
 
 function configure() {
@@ -126,7 +126,7 @@ describe('AdService — force-test-ads in a production build', () => {
     (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
     (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
     mockAdMob.initialize.mockResolvedValue(undefined);
-    mockAdMob.prepareInterstitial.mockResolvedValue(undefined);
+    mockAdMob.prepareRewardVideoAd.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -139,8 +139,8 @@ describe('AdService — force-test-ads in a production build', () => {
     await service.initialize();
 
     expect(mockAdMob.initialize).toHaveBeenCalledWith({ initializeForTesting: false });
-    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledWith({ adId: PROD_INTERSTITIAL_IOS });
-    expect(service.getDiagnostics().adUnitId).toBe(PROD_INTERSTITIAL_IOS);
+    expect(mockAdMob.prepareRewardVideoAd).toHaveBeenCalledWith({ adId: PROD_REWARDED_IOS });
+    expect(service.getDiagnostics().adUnitId).toBe(PROD_REWARDED_IOS);
   });
 
   it('uses the TEST ad unit + initializeForTesting:true when the override is on at boot', async () => {
@@ -150,18 +150,18 @@ describe('AdService — force-test-ads in a production build', () => {
     await service.initialize();
 
     expect(mockAdMob.initialize).toHaveBeenCalledWith({ initializeForTesting: true });
-    expect(mockAdMob.prepareInterstitial).toHaveBeenCalledWith({ adId: TEST_INTERSTITIAL_IOS });
-    expect(service.getDiagnostics().adUnitId).toBe(TEST_INTERSTITIAL_IOS);
+    expect(mockAdMob.prepareRewardVideoAd).toHaveBeenCalledWith({ adId: TEST_REWARDED_IOS });
+    expect(service.getDiagnostics().adUnitId).toBe(TEST_REWARDED_IOS);
   });
 
   it('switches from real to test ads live when toggled on via setForceTestAds()', async () => {
     const service = configure();
     await service.initialize();
-    expect(service.getDiagnostics().adUnitId).toBe(PROD_INTERSTITIAL_IOS);
+    expect(service.getDiagnostics().adUnitId).toBe(PROD_REWARDED_IOS);
 
     await service.setForceTestAds(true);
 
     expect(mockAdMob.initialize).toHaveBeenLastCalledWith({ initializeForTesting: true });
-    expect(service.getDiagnostics().adUnitId).toBe(TEST_INTERSTITIAL_IOS);
+    expect(service.getDiagnostics().adUnitId).toBe(TEST_REWARDED_IOS);
   });
 });

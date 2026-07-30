@@ -29,4 +29,17 @@ export class AdsController {
     const result = await this.ssv.handleDuelCallback(rawUrl);
     res.status(result.status).send(result.body);
   }
+
+  /**
+   * GET /api/ads/ssv/points — SSV callback for the generic rewarded→Points
+   * faucet (Monetization v2 Phase 3). Same public-by-design trust model as
+   * ssv/duel: the ECDSA signature is the auth. Configure this URL on the
+   * Points rewarded ad unit(s) → Server-side verification.
+   */
+  @Get('ssv/points')
+  async pointsSsv(@Req() req: Request, @Res() res: Response): Promise<void> {
+    const rawUrl = req.originalUrl || req.url || '';
+    const result = await this.ssv.handlePointsCallback(rawUrl);
+    res.status(result.status).send(result.body);
+  }
 }

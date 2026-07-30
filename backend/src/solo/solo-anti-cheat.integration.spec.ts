@@ -22,6 +22,7 @@ import { AnswerValidator } from '../questions/validators/answer.validator';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
+import { PowersService } from '../powers/powers.service';
 
 // --- Helpers (self-contained) -----------------------------------------------
 
@@ -125,6 +126,7 @@ describe('SoloService + real AntiCheatModule - too-fast rejection path', () => {
         { provide: AnswerValidator, useValue: { validate: jest.fn().mockReturnValue(true), validateAsync: jest.fn().mockResolvedValue(true) } },
         { provide: AchievementsService, useValue: { checkAndAward: jest.fn().mockResolvedValue([]), getByIds: jest.fn().mockResolvedValue([]) } },
         { provide: NotificationsService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
+        { provide: PowersService, useValue: { takeAnswerPowers: jest.fn().mockResolvedValue(null), grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }) } },
         {
           provide: XpService,
           useValue: {

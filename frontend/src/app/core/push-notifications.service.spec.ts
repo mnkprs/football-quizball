@@ -36,7 +36,19 @@ import { AuthService } from './auth.service';
 // Module-level mocks
 // ---------------------------------------------------------------------------
 
-const { mockFirebaseMessaging, mockCapacitor } = vi.hoisted(() => ({
+const { mockFirebaseMessaging, mockCapacitor } = vi.hoisted(() => {
+  // #275: worker-shared Capacitor mock — see crashlytics.service.spec.ts.
+  const g = globalThis as unknown as {
+    __capacitorMock?: { Capacitor: Record<string, ReturnType<typeof vi.fn>> };
+  };
+  g.__capacitorMock ??= {
+    Capacitor: {
+      isNativePlatform: vi.fn().mockReturnValue(true),
+      getPlatform: vi.fn().mockReturnValue('android'),
+      isPluginAvailable: vi.fn().mockReturnValue(true),
+    },
+  };
+  return {
   mockFirebaseMessaging: {
     requestPermissions: vi.fn(),
     getToken: vi.fn(),
@@ -44,19 +56,17 @@ const { mockFirebaseMessaging, mockCapacitor } = vi.hoisted(() => ({
     addListener: vi.fn(),
     deleteToken: vi.fn(),
   },
-  mockCapacitor: {
-    isNativePlatform: vi.fn().mockReturnValue(false),
-    getPlatform: vi.fn().mockReturnValue('web'),
-  },
-}));
+    mockCapacitor: g.__capacitorMock.Capacitor,
+  };
+});
 
 vi.mock('@capacitor-firebase/messaging', () => ({
   FirebaseMessaging: mockFirebaseMessaging,
 }));
 
-vi.mock('@capacitor/core', () => ({
-  Capacitor: mockCapacitor,
-}));
+vi.mock('@capacitor/core', () =>
+  (globalThis as unknown as { __capacitorMock: object }).__capacitorMock,
+);
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({

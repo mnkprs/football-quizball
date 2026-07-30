@@ -11,6 +11,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
+import { UserIdMatchGuard } from '../auth/user-id-match.guard';
+import { POINTS_PACKS } from '../stepovr/stepovr.constants';
 import { SubscriptionService } from './subscription.service';
 import {
   IapValidationService,
@@ -86,7 +88,9 @@ export class SubscriptionController {
   }
 
   @Post('validate-receipt')
-  @UseGuards(AuthGuard)
+  // UserIdMatchGuard: money path — a body user_id/userId, if ever added to the
+  // DTO, must equal the authenticated caller (horizontal priv-esc guard).
+  @UseGuards(AuthGuard, UserIdMatchGuard)
   async validateReceipt(
     @Req() req: any,
     @Body()
@@ -255,6 +259,57 @@ export class SubscriptionController {
         'Receipt validation failed',
         HttpStatus.BAD_REQUEST,
       );
+    }
+
+    // ─── Consumable Points packs (Monetization v2 Phase 7) ──────────────
+    // Packs never touch Pro/profile entitlement fields: the verified
+    // transaction is recorded once in iap_consumptions and credited through
+    // the Points ledger (key 'iap:{txn}'). The client finishes the store
+    // transaction only after this returns success — a 5xx leaves it
+    // unfinished so the store retries and no credit is ever lost.
+    if (result.purchaseType === 'consumable') {
+      const points = POINTS_PACKS[result.productId];
+      if (!points) {
+        this.iapStatsService.incrementValidation('rejected_other');
+        throw new HttpException('Unknown points pack', HttpStatus.BAD_REQUEST);
+      }
+      const txnId = result.transactionId || claimId || '';
+      const consume = await this.supabaseService.recordIapConsumption(
+        req.user.id,
+        platform,
+        txnId,
+        result.productId,
+        points,
+      );
+      if (!consume.success) {
+        if (consume.error === 'cross_user') {
+          this.logger.warn(
+            `validate-receipt consumable cross-user reject: correlation_id=${correlationId} txn=${txnId} attemptedBy=${req.user.id}`,
+          );
+          throw new HttpException(
+            {
+              error: 'TRANSACTION_ALREADY_CLAIMED',
+              message:
+                'This purchase is already associated with a different account.',
+            },
+            HttpStatus.CONFLICT,
+          );
+        }
+        throw new HttpException(
+          'Could not credit points pack',
+          HttpStatus.SERVICE_UNAVAILABLE,
+        );
+      }
+      this.logger.debug(
+        `validate-receipt consumable success: correlation_id=${correlationId} user=${req.user.id} product=${result.productId} points=${points} idempotent=${consume.idempotent === true}`,
+      );
+      return {
+        success: true,
+        purchaseType: 'consumable' as const,
+        points_granted: consume.idempotent ? 0 : points,
+        remaining_points: consume.remaining_points ?? 0,
+        idempotent: consume.idempotent === true,
+      };
     }
 
     // Set pro status in DB

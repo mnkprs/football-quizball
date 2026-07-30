@@ -12,9 +12,10 @@ import { AchievementsModule } from '../achievements/achievements.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { XpModule } from '../xp/xp.module';
 import { AntiCheatModule } from '../common/anti-cheat/anti-cheat.module';
+import { PowersModule } from '../powers/powers.module';
 
 @Module({
-  imports: [AuthModule, SessionStoreModule, SupabaseModule, QuestionsModule, LlmModule, AchievementsModule, NotificationsModule, XpModule, AntiCheatModule],
+  imports: [AuthModule, SessionStoreModule, SupabaseModule, QuestionsModule, LlmModule, AchievementsModule, NotificationsModule, XpModule, AntiCheatModule, PowersModule],
   controllers: [SoloController],
   providers: [SoloService, EloService, SoloQuestionGenerator],
 })

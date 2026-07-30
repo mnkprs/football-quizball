@@ -66,6 +66,16 @@
       <so-streak-badge footerRight [count]="currentStreak()" />
     }
 
+    <!-- Powers (Monetization v2 Phase 5) — flag-gated inside the bar -->
+    <so-power-bar
+      footerLeft
+      mode="solo"
+      [questionId]="currentQuestionPoolId()"
+      [disabled]="revealing() || submitting()"
+      (removed)="onPowerRemovedOptions($event)"
+      (armed)="onPowerDoubleArmed()"
+    />
+
     <!-- XP gain float -->
     @if (lastXpGain(); as xp) {
       <div class="solo-xp-float" [class.solo-xp-float--streak]="xp.streak">
@@ -88,6 +98,8 @@
       [reveal]="revealing()"
       [revealResult]="revealResultData()"
       [streak]="currentStreak()"
+      [removedOptions]="powerRemovedOptions()"
+      [doubleArmed]="powerDoubleArmed()"
       (answerSubmitted)="submitAnswer($event)"
       (optionSelected)="submitAnswer($event)"
       (holAnswered)="submitAnswer($event)"

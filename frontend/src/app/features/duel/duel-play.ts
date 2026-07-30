@@ -374,11 +374,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
           mode: view?.gameType === 'logo' ? 'logo_duel' : 'duel',
           result: this.store.gameWinner() === 'me' ? 'win' : this.store.gameWinner() === 'opponent' ? 'loss' : 'draw',
         });
-        void this.adService.onGameEnd();
         // End-screen banner after the (gated) interstitial; issued before
-        // markFirstSessionComplete() so the first session stays fully ad-free.
-        void this.adService.showEndScreenBanner();
-        this.adService.markFirstSessionComplete();
         // Re-fetch rank so the end-screen delta reflects the win bonus that
         // finalizeDuelGame just applied. There's a small race with the
         // server-side fire-and-forget rank update, but a single best-effort
@@ -393,7 +389,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     // so ngOnDestroy alone wouldn't catch the finished → active transition.
     effect(() => {
       if (this.store.phase() !== 'finished') {
-        void this.adService.hideBanner();
       }
     });
 
@@ -470,7 +465,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
       if (this.inQueueMode()) this.startQueueTimer();
-      this.adService.onGameStart();
       // Snapshot the user's rank at mount time so the end screen can show
       // a delta. We do this AFTER loadGame so we know the gameType. Logged
       // out users skip this entirely (the end-screen stats hide too).
@@ -504,7 +498,6 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    void this.adService.hideBanner();
     this.store.unsubscribeRealtime();
     if (this.opponentFlashTimer) clearTimeout(this.opponentFlashTimer);
     if (this.myFlashTimer) clearTimeout(this.myFlashTimer);

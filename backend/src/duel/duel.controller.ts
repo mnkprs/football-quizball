@@ -11,6 +11,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
 import { DuelProGuard } from '../auth/duel-pro.guard';
+import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DuelService } from './duel.service';
 import { CreateDuelDto, JoinDuelByCodeDto, JoinQueueDto, DuelAnswerDto, DuelTimeoutDto } from './duel.types';
@@ -44,6 +45,20 @@ export class DuelController {
     @Query('gameType') gameType?: DuelGameType,
   ) {
     return this.service.listMyGames(req.user.id, gameType);
+  }
+
+  /**
+   * POST /api/duel/bonus/purchase — Spend StepOvr Points for +1 duel today
+   * (Monetization v2 Phase 3; complements the SSV rewarded path). The
+   * purchase_duel_bonus RPC is once-per-day idempotent (calendar-day key) and
+   * refuses to charge when today's bonus is already active. 409 = normal
+   * buy-flow states (insufficient_points / bonus_already_active).
+   */
+  @UseGuards(AuthGuard, UserIdMatchGuard)
+  @Post('bonus/purchase')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async purchaseBonus(@Request() req: DuelRequest) {
+    return this.service.purchaseDuelBonus(req.user.id);
   }
 
   /** POST /api/duel/queue — Join random matchmaking queue */

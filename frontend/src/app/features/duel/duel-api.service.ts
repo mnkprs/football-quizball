@@ -131,6 +131,19 @@ export class DuelApiService {
     return this.http.post<DuelPublicView>(this.base, { gameType }, { headers: this.headers() });
   }
 
+  /**
+   * Spend StepOvr Points for +1 duel today (Monetization v2 Phase 3).
+   * Server-atomic and once/day idempotent; 409 = insufficient_points or
+   * bonus_already_active (normal buy-flow states, not errors).
+   */
+  purchaseBonus(): Observable<{ success: true; remaining_points: number }> {
+    return this.http.post<{ success: true; remaining_points: number }>(
+      `${this.base}/bonus/purchase`,
+      {},
+      { headers: this.headers() },
+    );
+  }
+
   listMyGames(gameType?: DuelGameType): Observable<DuelGameSummary[]> {
     const options: Record<string, unknown> = { headers: this.headers() };
     if (gameType) options['params'] = { gameType };

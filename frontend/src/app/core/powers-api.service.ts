@@ -1,0 +1,84 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { AuthService } from './auth.service';
+
+export type PowerKey =
+  | 'fifty_fifty'
+  | 'double_points'
+  | 'letter_reveal'
+  | 'time_plus'
+  | 'skip'
+  | 'second_chance';
+
+export type PowerMode = 'solo' | 'logo_quiz' | 'logo_quiz_hardcore';
+
+export interface PowerDef {
+  bundles: Record<'1' | '5' | '15', number>;
+  available: boolean;
+  modes: ReadonlyArray<'solo' | 'logo_quiz'>;
+}
+
+export interface PowersInventory {
+  charges: Record<string, number>;
+  catalog: Record<PowerKey, PowerDef>;
+}
+
+export interface UsePowerResult {
+  power: PowerKey;
+  /** −1 = idempotent replay (no charge consumed). */
+  charges: number;
+  removed?: string[];
+  revealed?: Array<{ index: number; char: string }>;
+  doubleActive?: boolean;
+}
+
+/**
+ * Powers API (Monetization v2 Phase 5). All effects are applied server-side —
+ * this client only reports inventory and relays the applied effect (removed
+ * options / revealed letters / 2x armed) back to the host component.
+ */
+@Injectable({ providedIn: 'root' })
+export class PowersApiService {
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private base = `${environment.apiUrl}/api/powers`;
+
+  private headers(): HttpHeaders {
+    const token = this.auth.accessToken();
+    return token
+      ? new HttpHeaders({ Authorization: `Bearer ${token}` })
+      : new HttpHeaders();
+  }
+
+  getInventory(): Observable<PowersInventory> {
+    return this.http.get<PowersInventory>(this.base, {
+      headers: this.headers(),
+    });
+  }
+
+  recharge(
+    power: PowerKey,
+    bundle: 1 | 5 | 15,
+    requestId: string,
+  ): Observable<{ charges: number; remaining_points: number }> {
+    return this.http.post<{ charges: number; remaining_points: number }>(
+      `${this.base}/recharge`,
+      { power, bundle, requestId },
+      { headers: this.headers() },
+    );
+  }
+
+  use(
+    power: PowerKey,
+    mode: PowerMode,
+    questionId?: string,
+  ): Observable<UsePowerResult> {
+    return this.http.post<UsePowerResult>(
+      `${this.base}/use`,
+      { power, mode, questionId },
+      { headers: this.headers() },
+    );
+  }
+}

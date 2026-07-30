@@ -17,6 +17,7 @@ import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { QueueStateService } from '../../core/queue-state.service';
 import { ToastService } from '../../core/toast.service';
+import { ProfileStore } from '../../core/profile-store.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
 import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
 
@@ -44,6 +45,7 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   protected pro = inject(ProService);
   private ad = inject(AdService);
   private analytics = inject(AnalyticsService);
+  private profileStore = inject(ProfileStore);
   private destroyRef = inject(DestroyRef);
   auth = inject(AuthService);
   lang = inject(LanguageService);
@@ -137,33 +139,52 @@ export class DuelLobbyComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Out-of-duels CTA: watch a rewarded ad for +1 duel. The grant is applied
-   * server-side via AdMob SSV (async), so on a fully-watched ad we poll status
-   * until the credit lands — DuelQuotaService then updates and playButtonState
-   * recomputes back to 'play'. On no-fill / dismiss / timeout we re-probe
-   * readiness (button falls back to 'exhausted' / "come back tomorrow").
+   * Out-of-duels CTA (Monetization v2 Phase 3): the +1 duel is a Points
+   * purchase. When the balance is short, watch a rewarded ad first — the
+   * +20 Points credit is applied server-side via AdMob SSV (async), so we poll
+   * the profile until it lands, then complete the purchase. Net effect matches
+   * the old flow (one ad ⇒ one duel) while all value moves through the ledger.
+   * DuelQuotaService updates on refreshStatus and playButtonState recomputes
+   * back to 'play'.
    */
   async watchForExtraDuel(): Promise<void> {
     if (this.watchingAd()) return;
     this.watchingAd.set(true);
     this.error.set(null);
     try {
-      const watched = await this.ad.showRewardedAd('duel_extra_game', {
-        ssvUserId: this.auth.user()?.id,
-      });
-      if (!watched) {
-        this.toast.show('No ad available right now. Please try again.', 'error');
-        return;
+      const DUEL_BONUS_COST = 20;
+      if (this.profileStore.stepOvrPoints() < DUEL_BONUS_COST) {
+        const baseline = this.profileStore.stepOvrPoints();
+        const watched = await this.ad.showRewardedAd('points_topup', {
+          ssvUserId: this.auth.user()?.id,
+        });
+        if (!watched) {
+          this.toast.show('No ad available right now. Please try again.', 'error');
+          return;
+        }
+        this.analytics.track('rewarded_grant_requested', { reward: 'points_topup', surface: 'duel_lobby' });
+        const landed = await this.profileStore.awaitPointsIncrease(baseline);
+        if (!landed) {
+          this.toast.show("Points are on the way — try again in a moment.", 'error');
+          return;
+        }
       }
-      this.analytics.track('rewarded_grant_requested', { reward: 'duel_extra_game', surface: 'duel_lobby' });
-      const credited = await this.pro.claimDuelBonusViaAd();
-      if (!credited) {
-        this.toast.show("Couldn't grant your duel. Please try again shortly.", 'error');
-      }
-      // Whether credited or not, refresh readiness for the next attempt.
+      await firstValueFrom(this.api.purchaseBonus());
+      this.analytics.track('points_spent', { sink: 'duel_bonus', amount: DUEL_BONUS_COST, surface: 'duel_lobby' });
+      await Promise.all([this.pro.refreshStatus(), this.profileStore.refresh()]);
+      // Refresh rewarded readiness for the next attempt either way.
       this.rewardedReady.set(this.ad.isRewardedReady());
-    } catch {
-      this.toast.show('Something went wrong with the ad. Please try again.', 'error');
+    } catch (err) {
+      const code = (err as { error?: { error?: string } })?.error?.error;
+      if (code === 'bonus_already_active') {
+        // The bonus already landed (e.g. SSV credit + earlier purchase) — treat
+        // as success and let the quota refresh flip the button back to 'play'.
+        await this.pro.refreshStatus();
+      } else if (code === 'insufficient_points') {
+        this.toast.show('Not enough Points yet — watch an ad to earn more.', 'error');
+      } else {
+        this.toast.show('Something went wrong. Please try again.', 'error');
+      }
     } finally {
       this.watchingAd.set(false);
     }

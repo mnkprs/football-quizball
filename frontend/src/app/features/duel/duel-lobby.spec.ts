@@ -12,6 +12,7 @@ import { MatchHistoryApiService } from '../../core/match-history-api.service';
 import { ProService } from '../../core/pro.service';
 import { DuelQuotaService } from '../../core/duel-quota.service';
 import { AdService } from '../../core/ad.service';
+import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import type { MatchHistoryEntry } from '../../core/match-history-api.service';
 
@@ -40,7 +41,7 @@ function setupLobby(opts: { modeParam: 'logo' | null; history: MatchHistoryEntry
     providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (k: string) => k === 'mode' ? opts.modeParam : null } } } },
-      { provide: DuelApiService, useValue: { listMyGames: () => of([]) } },
+      { provide: DuelApiService, useValue: { listMyGames: () => of([]), purchaseBonus: () => of({ success: true, remaining_points: 0 }) } },
       { provide: AuthService, useValue: { user: () => ({ id: USER_ID }), isLoggedIn: () => true } },
       { provide: LanguageService, useValue: { t: () => ({}) } },
       { provide: LeaderboardApiService, useValue: { getMyLeaderboardEntries: () => of({ soloMe: null, blitzMe: null, logoQuizMe: null, logoQuizHardcoreMe: null, duelMe: opts.duelMe, logoDuelMe: opts.logoDuelMe }) } },
@@ -49,7 +50,15 @@ function setupLobby(opts: { modeParam: 'logo' | null; history: MatchHistoryEntry
         provide: ProService,
         useValue: {
           ensureLoaded: () => Promise.resolve(),
-          claimDuelBonusViaAd: () => Promise.resolve(false),
+          refreshStatus: () => Promise.resolve(),
+        },
+      },
+      {
+        provide: ProfileStore,
+        useValue: {
+          stepOvrPoints: signal(0),
+          awaitPointsIncrease: () => Promise.resolve(true),
+          refresh: () => Promise.resolve(),
         },
       },
       {
@@ -156,6 +165,7 @@ describe('DuelLobbyComponent', () => {
       isLoggedIn?: boolean;
       rewardedReady?: boolean;
       isPro?: boolean;
+      points?: number;
     }) {
       const remaining = signal(opts.remaining);
       const adStub = {
@@ -168,12 +178,20 @@ describe('DuelLobbyComponent', () => {
         providers: [
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
-          { provide: DuelApiService, useValue: { listMyGames: () => of([]) } },
+          { provide: DuelApiService, useValue: { listMyGames: () => of([]), purchaseBonus: vi.fn().mockReturnValue(of({ success: true, remaining_points: 0 })) } },
           { provide: AuthService, useValue: { user: () => ({ id: USER_ID }), isLoggedIn: () => opts.isLoggedIn ?? true } },
           { provide: LanguageService, useValue: { t: () => ({}) } },
           { provide: LeaderboardApiService, useValue: { getMyLeaderboardEntries: () => of({ duelMe: null, logoDuelMe: null }) } },
           { provide: MatchHistoryApiService, useValue: { getHistory: () => of([]) } },
-          { provide: ProService, useValue: { ensureLoaded: () => Promise.resolve(), claimDuelBonusViaAd: () => Promise.resolve(true), isPro: signal(opts.isPro ?? false) } },
+          { provide: ProService, useValue: { ensureLoaded: () => Promise.resolve(), refreshStatus: () => Promise.resolve(), isPro: signal(opts.isPro ?? false) } },
+          {
+            provide: ProfileStore,
+            useValue: {
+              stepOvrPoints: signal(opts.points ?? 0),
+              awaitPointsIncrease: vi.fn().mockResolvedValue(true),
+              refresh: () => Promise.resolve(),
+            },
+          },
           {
             provide: DuelQuotaService,
             useValue: {
@@ -239,12 +257,20 @@ describe('DuelLobbyComponent', () => {
         providers: [
           provideRouter([]),
           { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: () => null } } } },
-          { provide: DuelApiService, useValue: { listMyGames: () => of([]) } },
+          { provide: DuelApiService, useValue: { listMyGames: () => of([]), purchaseBonus: () => of({ success: true, remaining_points: 0 }) } },
           { provide: AuthService, useValue: { user: () => ({ id: USER_ID }), isLoggedIn: () => true } },
           { provide: LanguageService, useValue: { t: () => ({}) } },
           { provide: LeaderboardApiService, useValue: { getMyLeaderboardEntries: () => of({ duelMe: null, logoDuelMe: null }) } },
           { provide: MatchHistoryApiService, useValue: { getHistory: () => of([]) } },
-          { provide: ProService, useValue: { ensureLoaded: () => Promise.resolve(), claimDuelBonusViaAd: () => Promise.resolve(true), isPro: signal(false) } },
+          { provide: ProService, useValue: { ensureLoaded: () => Promise.resolve(), refreshStatus: () => Promise.resolve(), isPro: signal(false) } },
+          {
+            provide: ProfileStore,
+            useValue: {
+              stepOvrPoints: signal(0),
+              awaitPointsIncrease: () => Promise.resolve(true),
+              refresh: () => Promise.resolve(),
+            },
+          },
           {
             provide: DuelQuotaService,
             useValue: {
@@ -287,15 +313,16 @@ describe('DuelLobbyComponent', () => {
       expect(component.playButtonState()).toBe('login');
     });
 
-    it("watchForExtraDuel grants via ad + SSV claim and flips back to play", async () => {
-      const { fixture, component, remaining, adStub } = setupButton({ remaining: 0, rewardedReady: true });
+    it("watchForExtraDuel with a short balance earns Points via ad then purchases (+flips back to play)", async () => {
+      const { fixture, component, remaining, adStub } = setupButton({ remaining: 0, rewardedReady: true, points: 0 });
       fixture.detectChanges();
       await fixture.whenStable();
       await new Promise((r) => setTimeout(r, 0)); // flush probe → rewardedProbed=true
       expect(component.rewardedProbed()).toBe(true);
       expect(component.playButtonState()).toBe('watch-ad');
 
-      // Simulate the SSV credit landing: claimDuelBonusViaAd resolves true and
+      // Balance 0 → the ad path runs first (SSV credits Points async, the
+      // stubbed awaitPointsIncrease observes it), then the purchase applies and
       // the quota signal rises (DuelQuotaService would update from /status).
       adStub.showRewardedAd.mockImplementation(async () => {
         return true;
@@ -304,7 +331,21 @@ describe('DuelLobbyComponent', () => {
       remaining.set(1); // credit landed
       await p;
 
-      expect(adStub.showRewardedAd).toHaveBeenCalledWith('duel_extra_game', { ssvUserId: USER_ID });
+      expect(adStub.showRewardedAd).toHaveBeenCalledWith('points_topup', { ssvUserId: USER_ID });
+      expect(component.playButtonState()).toBe('play');
+    });
+
+    it('watchForExtraDuel with sufficient Points purchases directly — no ad shown', async () => {
+      const { fixture, component, remaining, adStub } = setupButton({ remaining: 0, rewardedReady: true, points: 20 });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r, 0));
+
+      const p = component.watchForExtraDuel();
+      remaining.set(1);
+      await p;
+
+      expect(adStub.showRewardedAd).not.toHaveBeenCalled();
       expect(component.playButtonState()).toBe('play');
     });
   });

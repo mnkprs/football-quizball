@@ -1,10 +1,16 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
-import type { AdOptions, RewardAdOptions, AdmobConsentInfo } from '@capacitor-community/admob';
+import type { RewardAdOptions, AdmobConsentInfo } from '@capacitor-community/admob';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
 import { environment } from '../../environments/environment';
 
+/**
+ * Remote ad config shape (GET /api/config/ads). Interstitial/banner fields are
+ * retained for wire compatibility with the backend + older clients, but as of
+ * Monetization v2 Phase 6 the ONLY ad format is user-initiated rewarded video —
+ * the interstitial/banner fields are ignored.
+ */
 export interface AdConfig {
   answerReveal: { everyNthQuestion: number };
   endGame: { enabled: boolean };
@@ -36,29 +42,24 @@ export interface AdDiagnostics {
   bootInitError: string | null;
   /** Live state (may differ from boot* after a manual re-init from the panel). */
   initialized: boolean;
+  /** True when a rewarded ad is preloaded (the only format since ads v2). */
   adLoaded: boolean;
   attStatus: string | null;
   /** Latest UMP consent status (NOT_REQUIRED/OBTAINED/REQUIRED/UNKNOWN), or null. */
   consentStatus: string | null;
   /** UMP consent status captured by the startup init (boot snapshot). */
   bootConsentStatus: string | null;
+  /** Ad unit of the last rewarded prepare (test or prod), null if never. */
   adUnitId: string | null;
   lastInitError: string | null;
   lastLoadError: string | null;
-  /** True while the end-screen banner overlay is displayed. */
-  bannerVisible: boolean;
-  /** Ad unit id of the last banner shown (test or prod), null if never shown. */
-  bannerAdId: string | null;
-  /** Last banner show error, null on success. */
-  lastBannerError: string | null;
   isPro: boolean;
-  firstSession: boolean;
 }
 
 const DEFAULT_AD_CONFIG: AdConfig = {
   answerReveal: { everyNthQuestion: 3 },
   endGame: { enabled: true },
-  rewardedVideo: { enabled: false },
+  rewardedVideo: { enabled: true },
   firstSessionAdsDisabled: true,
   minIntervalMs: 30000,
   maxAdsPerSession: 4,
@@ -69,14 +70,9 @@ const DEFAULT_AD_CONFIG: AdConfig = {
 // is enabled. These return a test creative on any device unconditionally
 // (independent of fill, publish state, app-ads.txt, IDFA, or consent), so they
 // verify the integration pipeline rather than real demand.
-const TEST_INTERSTITIAL_ANDROID = 'ca-app-pub-3940256099942544/1033173712';
-const TEST_INTERSTITIAL_IOS = 'ca-app-pub-3940256099942544/4411468910';
 const TEST_REWARDED_ANDROID = 'ca-app-pub-3940256099942544/5224354917';
 const TEST_REWARDED_IOS = 'ca-app-pub-3940256099942544/1712485313';
-const TEST_BANNER_ANDROID = 'ca-app-pub-3940256099942544/6300978111';
-const TEST_BANNER_IOS = 'ca-app-pub-3940256099942544/2934735716';
 
-const FIRST_SESSION_KEY = 'stepovr_first_session_done';
 /** Per-device opt-in (hidden debug panel). Off by default; never set for normal users. */
 const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 
@@ -88,23 +84,25 @@ const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
  */
 const UMP_CONSENT_FORM_TIMEOUT_MS = 15000;
 
-/** Which surface triggered the ad attempt. */
-type AdTrigger = 'answer_reveal' | 'game_end' | 'rewarded';
-
 /** Why an ad impression was suppressed without showing. */
-type SuppressReason = 'pro' | 'first_session' | 'throttle' | 'cap' | 'not_loaded' | 'not_initialized' | 'not_supported';
+type SuppressReason = 'pro' | 'not_initialized' | 'not_supported';
 
+/**
+ * Rewarded-only AdMob wrapper (Monetization v2 Phase 6).
+ *
+ * Interstitials and banners are GONE — deleted, not gated (spec §5). Every ad
+ * is user-initiated rewarded video, whose reward (StepOvr Points) is granted
+ * exclusively by the server-verified SSV callback (/api/ads/ssv/points). This
+ * service only initializes the SDK (UMP consent + ATT), preloads/shows the
+ * rewarded unit, and exposes diagnostics for the hidden debug panel.
+ */
 @Injectable({ providedIn: 'root' })
 export class AdService {
   private pro = inject(ProService);
   private analytics = inject(AnalyticsService);
   private config = signal<AdConfig>(DEFAULT_AD_CONFIG);
-  private questionsSinceLastAd = 0;
-  private lastAdShownAt = 0;
   private initialized = false;
-  private adLoaded = false;
   private rewardedAdLoaded = false;
-  private adsShownThisSession = 0;
 
   // Per-device test-ad override (hidden debug panel). Read from localStorage at
   // construction so a tester's toggle survives relaunch and is applied at boot.
@@ -127,19 +125,9 @@ export class AdService {
   // ... and live state, updated on every (re)init / preload.
   private attStatus: string | null = null;
   private consentStatus: string | null = null;
-  private lastInterstitialAdId: string | null = null;
+  private lastRewardedAdId: string | null = null;
   private lastInitError: string | null = null;
   private lastLoadError: string | null = null;
-
-  // End-screen banner overlay state. `bannerWanted` is the *intent* (set on
-  // show, cleared on hide) and is the source of truth for the show/hide race:
-  // showBanner() is async, so a hide() that races in while showBanner is still
-  // awaiting clears the intent and the resolved show then removes itself.
-  // `bannerVisible` is the observed state, surfaced for diagnostics only.
-  private bannerWanted = false;
-  private bannerVisible = false;
-  private lastBannerAdId: string | null = null;
-  private lastBannerError: string | null = null;
 
   // Re-entrancy guards for the debug-panel actions (double-tap protection).
   private reinitInFlight = false;
@@ -152,10 +140,6 @@ export class AdService {
   private adMobModule?: Promise<typeof import('@capacitor-community/admob')>;
   private loadAdMob(): Promise<typeof import('@capacitor-community/admob')> {
     return (this.adMobModule ??= import('@capacitor-community/admob'));
-  }
-
-  private get isFirstSession(): boolean {
-    return !localStorage.getItem(FIRST_SESSION_KEY);
   }
 
   private readForceTestAds(): boolean {
@@ -172,9 +156,9 @@ export class AdService {
   }
 
   /**
-   * Initialize AdMob and preload the first interstitial. Call once at app
-   * startup. This is the *boot* init — its outcome is captured immutably into
-   * the boot diagnostics snapshot.
+   * Initialize AdMob and warm the rewarded unit. Call once at app startup.
+   * This is the *boot* init — its outcome is captured immutably into the boot
+   * diagnostics snapshot.
    */
   async initialize(): Promise<void> {
     await this.runInit(true);
@@ -275,7 +259,8 @@ export class AdService {
         testing: initializeForTesting,
         forceTestAds: this.forceTestAds(),
       });
-      await this.preloadInterstitial();
+      // Warm the (only) format so reward CTAs are ready early.
+      await this.preloadRewardedAd();
     } catch (err) {
       this.lastInitError = String(err);
       if (captureBoot && !this.bootSnapshotTaken) {
@@ -323,18 +308,14 @@ export class AdService {
       bootAttStatus: this.bootAttStatus,
       bootInitError: this.bootInitError,
       initialized: this.initialized,
-      adLoaded: this.adLoaded,
+      adLoaded: this.rewardedAdLoaded,
       attStatus: this.attStatus,
       consentStatus: this.consentStatus,
       bootConsentStatus: this.bootConsentStatus,
-      adUnitId: this.lastInterstitialAdId,
+      adUnitId: this.lastRewardedAdId,
       lastInitError: this.lastInitError,
       lastLoadError: this.lastLoadError,
-      bannerVisible: this.bannerVisible,
-      bannerAdId: this.lastBannerAdId,
-      lastBannerError: this.lastBannerError,
       isPro: this.pro.isPro(),
-      firstSession: this.isFirstSession,
     };
   }
 
@@ -356,7 +337,7 @@ export class AdService {
       this.forceTestAds.set(on);
       // Force a fresh init so initializeForTesting + the test ad unit take effect.
       this.initialized = false;
-      this.adLoaded = false;
+      this.rewardedAdLoaded = false;
       await this.runInit(false);
     } finally {
       this.reinitInFlight = false;
@@ -364,13 +345,14 @@ export class AdService {
   }
 
   /**
-   * Load and show a Google *test* interstitial immediately, bypassing every
-   * gameplay gate (pro / first-session / throttle / cap / preload). This is the
-   * deterministic pipeline check: if a test ad appears, the integration works
-   * and any "no ads" issue is real-fill/account-side; if it throws, the captured
-   * error (and the boot snapshot) say why. Returns the outcome for the panel.
+   * Load and show a Google *test* rewarded ad immediately, bypassing every
+   * gate (pro / preload). This is the deterministic pipeline check: if a test
+   * ad appears, the integration works and any "no ads" issue is
+   * real-fill/account-side; if it throws, the captured error (and the boot
+   * snapshot) say why. Returns the outcome for the panel. No reward is
+   * granted — the test units carry no SSV configuration.
    */
-  async showTestInterstitialNow(): Promise<{ ok: boolean; error: string | null }> {
+  async showTestRewardedNow(): Promise<{ ok: boolean; error: string | null }> {
     if (this.showingTestAd) return { ok: false, error: 'already in progress' };
     this.showingTestAd = true;
     try {
@@ -381,15 +363,15 @@ export class AdService {
       if (!this.initialized) await this.runInit(false);
 
       const { AdMob } = await this.loadAdMob();
-      const adId = Capacitor.getPlatform() === 'ios' ? TEST_INTERSTITIAL_IOS : TEST_INTERSTITIAL_ANDROID;
-      this.lastInterstitialAdId = adId;
-      const options: AdOptions = { adId };
-      await AdMob.prepareInterstitial(options);
-      await AdMob.showInterstitial();
+      const adId = Capacitor.getPlatform() === 'ios' ? TEST_REWARDED_IOS : TEST_REWARDED_ANDROID;
+      this.lastRewardedAdId = adId;
+      const options: RewardAdOptions = { adId };
+      await AdMob.prepareRewardVideoAd(options);
+      await AdMob.showRewardVideoAd();
       this.lastLoadError = null;
-      this.adLoaded = false;
-      // Restore a normally-gated preload so gameplay ads still work afterwards.
-      void this.preloadInterstitial();
+      this.rewardedAdLoaded = false;
+      // Restore a normal preload so reward CTAs still work afterwards.
+      void this.preloadRewardedAd();
       return { ok: true, error: null };
     } catch (err) {
       this.lastLoadError = String(err);
@@ -399,60 +381,10 @@ export class AdService {
     }
   }
 
-  /**
-   * Call after each answer submission.
-   * Returns true if an interstitial was shown.
-   */
-  async onAnswerSubmitted(): Promise<boolean> {
-    if (this.pro.isPro()) return false;
-    this.questionsSinceLastAd++;
-    const frequency = this.config().answerReveal.everyNthQuestion;
-    if (this.questionsSinceLastAd >= frequency) {
-      return this.tryShowInterstitial('answer_reveal');
-    }
-    return false;
-  }
+  // ------------------------------------------------------------------
+  // Rewarded video — the only ad format (always user-initiated)
+  // ------------------------------------------------------------------
 
-  /**
-   * Call when a game ends.
-   * Returns true if an interstitial was shown.
-   */
-  async onGameEnd(): Promise<boolean> {
-    if (!this.config().endGame.enabled) return false;
-    return this.tryShowInterstitial('game_end');
-  }
-
-  /** Mark first session as complete — future sessions will show ads. */
-  markFirstSessionComplete(): void {
-    localStorage.setItem(FIRST_SESSION_KEY, '1');
-  }
-
-  /** Reset question counter — call at the start of each new game. */
-  resetQuestionCounter(): void {
-    this.questionsSinceLastAd = 0;
-  }
-
-  /** Reset the per-session impression counter. Call when a new session begins. */
-  resetSession(): void {
-    this.adsShownThisSession = 0;
-  }
-
-  /**
-   * Call at the start of each new game. Resets counter and, if
-   * config().preloadOnGameStart, kicks off a preload.
-   */
-  onGameStart(): void {
-    this.resetQuestionCounter();
-    if (this.config().preloadOnGameStart && !this.adLoaded) {
-      void this.preloadInterstitial();
-    }
-  }
-
-  /**
-   * Show a rewarded video ad. Returns true if the user watched the full ad
-   * and earned the reward (50/50, 2x points, etc.).
-   * Returns false if the ad couldn't load, user dismissed early, or user is Pro.
-   */
   /**
    * True when a rewarded ad is preloaded and ready to show. Surfaces the
    * private `rewardedAdLoaded` so UI (e.g. the duel lobby) can decide between a
@@ -474,6 +406,12 @@ export class AdService {
     await this.preloadRewardedAd();
   }
 
+  /**
+   * Show a rewarded video ad. Returns true only when the user watched the full
+   * ad and earned the reward. The actual value (StepOvr Points) is granted by
+   * AdMob's verified SSV callback server-side — pass ssvUserId so the callback
+   * can attribute it.
+   */
   async showRewardedAd(
     trigger: string,
     opts?: { ssvUserId?: string },
@@ -484,8 +422,8 @@ export class AdService {
 
     try {
       // Prepare with the SSV user id (when supplied) so AdMob's server-side
-      // verification callback can attribute the reward — used by the +1-duel
-      // grant, which is applied ONLY via that verified callback.
+      // verification callback can attribute the reward — the Points grant is
+      // applied ONLY via that verified callback.
       await this.preloadRewardedAd(opts?.ssvUserId);
       const { AdMob } = await this.loadAdMob();
       const reward = await AdMob.showRewardVideoAd();
@@ -495,137 +433,6 @@ export class AdService {
       return true;
     } catch {
       return false;
-    }
-  }
-
-  // ------------------------------------------------------------------
-  // End-screen banner (results / game-over surfaces)
-  // ------------------------------------------------------------------
-
-  /**
-   * Show an adaptive banner pinned to the bottom of the screen, intended for
-   * end / results screens where the player is idle. Native banners are an
-   * overlay ON TOP of the WebView (not an inline DOM element), so every caller
-   * MUST pair this with hideBanner() on every exit path (play-again,
-   * navigation, ngOnDestroy) or the banner bleeds over gameplay and home.
-   *
-   * Gated like interstitials: no banner for Pro, during the first (ad-free)
-   * session, on web, before init, or when a production build has no real banner
-   * unit for this platform (so a Google test banner never reaches real users).
-   */
-  async showEndScreenBanner(): Promise<void> {
-    await this.showBannerAt('bottom', 'end_screen');
-  }
-
-  /**
-   * Show an adaptive banner pinned to the TOP of the screen, intended for the
-   * 2-player local lobby (the /game setup phase) where players linger entering
-   * names. Uses the SAME single native overlay as the end-screen banner —
-   * AdMob policy allows only one banner per screen, and these two surfaces are
-   * never on screen at the same time, so sharing one overlay both reuses the
-   * race-safe show/hide plumbing and structurally enforces the one-banner rule.
-   *
-   * Like the end-screen banner, every caller MUST pair this with hideBanner()
-   * on every exit path (kick-off into the board, navigation, ngOnDestroy) or
-   * the overlay bleeds over gameplay and home.
-   */
-  async showLobbyBanner(): Promise<void> {
-    await this.showBannerAt('top', 'lobby');
-  }
-
-  /**
-   * Shared banner show implementation. `position` picks the native overlay
-   * anchor (TOP for the lobby, BOTTOM for end screens). `placement` is the
-   * analytics label and also decides whether to toggle the bottom-space body
-   * class — only the bottom end-screen banner needs the finished layouts to
-   * reserve room; the top lobby banner drops into the lobby's empty top strip.
-   *
-   * Gated like interstitials: no banner for Pro, during the first (ad-free)
-   * session, on web, before init, or when a production build has no real banner
-   * unit for this platform (so a Google test banner never reaches real users).
-   */
-  private async showBannerAt(
-    position: 'top' | 'bottom',
-    placement: 'end_screen' | 'lobby',
-  ): Promise<void> {
-    if (this.pro.isPro()) return;
-    if (!Capacitor.isNativePlatform()) return;
-    if (!this.initialized) return;
-    if (this.config().firstSessionAdsDisabled && this.isFirstSession) return;
-    if (this.bannerWanted) return; // already shown or showing
-
-    const isIos = Capacitor.getPlatform() === 'ios';
-    const prodId = isIos ? environment.admobBannerIos : environment.admobBannerAndroid;
-    // Never serve a Google test banner to real users: in a production build
-    // with no configured banner unit for this platform, skip silently.
-    if (environment.production && !this.forceTestAds() && !prodId) return;
-
-    const adId = this.shouldUseTestAds(!!prodId)
-      ? (isIos ? TEST_BANNER_IOS : TEST_BANNER_ANDROID)
-      : prodId;
-
-    this.bannerWanted = true;
-    try {
-      const { AdMob, BannerAdSize, BannerAdPosition } = await this.loadAdMob();
-      this.lastBannerAdId = adId;
-      await AdMob.showBanner({
-        adId,
-        adSize: BannerAdSize.ADAPTIVE_BANNER,
-        position: position === 'top' ? BannerAdPosition.TOP_CENTER : BannerAdPosition.BOTTOM_CENTER,
-      });
-      this.lastBannerError = null;
-      // A hideBanner() may have raced in while showBanner() was awaiting —
-      // honor the latest intent so the overlay can't outlive its screen.
-      if (!this.bannerWanted) {
-        await AdMob.removeBanner();
-        this.bannerVisible = false;
-        this.setEndBannerBodyClass(false);
-      } else {
-        this.bannerVisible = true;
-        this.setEndBannerBodyClass(placement === 'end_screen');
-        this.analytics.track('ad_banner_shown', { placement });
-      }
-    } catch (err) {
-      this.bannerWanted = false;
-      this.bannerVisible = false;
-      this.setEndBannerBodyClass(false);
-      this.lastBannerError = String(err);
-      this.analytics.track('ad_load_failed', { kind: 'banner' });
-    }
-  }
-
-  /**
-   * Remove the end-screen banner overlay. Idempotent and safe to call on every
-   * exit path. Uses removeBanner (full teardown) rather than hideBanner so no
-   * native view lingers behind the WebView.
-   */
-  async hideBanner(): Promise<void> {
-    if (!Capacitor.isNativePlatform()) return;
-    if (!this.bannerWanted && !this.bannerVisible) return;
-    this.bannerWanted = false;
-    try {
-      const { AdMob } = await this.loadAdMob();
-      await AdMob.removeBanner();
-    } catch {
-      // best-effort teardown — swallow
-    } finally {
-      this.bannerVisible = false;
-      this.setEndBannerBodyClass(false);
-    }
-  }
-
-  /**
-   * Toggle a body-level class while the end-screen banner is on screen so
-   * finished-screen layouts can reserve bottom space (the native banner is an
-   * overlay, not inline DOM, so CSS can't otherwise know its height). Scoped
-   * via :host-context(.stepovr-has-end-banner) in each finished stylesheet.
-   * Guarded for non-DOM contexts (SSR / unit tests without a document).
-   */
-  private setEndBannerBodyClass(on: boolean): void {
-    try {
-      document.body.classList.toggle('stepovr-has-end-banner', on);
-    } catch {
-      /* no document available — ignore */
     }
   }
 
@@ -655,42 +462,9 @@ export class AdService {
     ]);
   }
 
-  private suppress(trigger: Exclude<AdTrigger, 'rewarded'>, reason: SuppressReason): false {
-    console.info('[ads] suppressed', { trigger, reason });
-    this.analytics.track('ad_suppressed', { trigger, reason });
-    return false;
-  }
-
   private suppressRewarded(trigger: string, reason: SuppressReason): false {
     this.analytics.track('ad_suppressed', { trigger, reason });
     return false;
-  }
-
-  private async tryShowInterstitial(trigger: Exclude<AdTrigger, 'rewarded'>): Promise<boolean> {
-    if (this.pro.isPro()) return this.suppress(trigger, 'pro');
-    if (this.config().firstSessionAdsDisabled && this.isFirstSession) return this.suppress(trigger, 'first_session');
-    if (!this.initialized) return this.suppress(trigger, 'not_initialized');
-    if (Date.now() - this.lastAdShownAt < this.config().minIntervalMs) return this.suppress(trigger, 'throttle');
-    if (this.adsShownThisSession >= this.config().maxAdsPerSession) return this.suppress(trigger, 'cap');
-    if (!this.adLoaded) {
-      void this.preloadInterstitial();
-      return this.suppress(trigger, 'not_loaded');
-    }
-
-    try {
-      const { AdMob } = await this.loadAdMob();
-      await AdMob.showInterstitial();
-      this.lastAdShownAt = Date.now();
-      this.questionsSinceLastAd = 0;
-      this.adLoaded = false;
-      this.adsShownThisSession++;
-      this.analytics.track('ad_interstitial_shown', { trigger });
-      // Fire-and-forget preload for next impression
-      void this.preloadInterstitial();
-      return true;
-    } catch {
-      return false;
-    }
   }
 
   private async preloadRewardedAd(ssvUserId?: string): Promise<void> {
@@ -705,6 +479,7 @@ export class AdService {
         ? (isIos ? TEST_REWARDED_IOS : TEST_REWARDED_ANDROID)
         : prodId;
 
+      this.lastRewardedAdId = adId;
       const options: RewardAdOptions = { adId };
       // SSV user id only when provided, so non-verified rewards are unchanged.
       if (ssvUserId) {
@@ -713,36 +488,11 @@ export class AdService {
       const { AdMob } = await this.loadAdMob();
       await AdMob.prepareRewardVideoAd(options);
       this.rewardedAdLoaded = true;
-    } catch {
-      this.rewardedAdLoaded = false;
-      this.analytics.track('ad_load_failed', { kind: 'rewarded' });
-    }
-  }
-
-  private async preloadInterstitial(): Promise<void> {
-    if (!this.initialized) return;
-    try {
-      const isIos = Capacitor.getPlatform() === 'ios';
-      const prodId = isIos
-        ? environment.admobInterstitialIos
-        : environment.admobInterstitialAndroid;
-
-      const adId = this.shouldUseTestAds(!!prodId)
-        ? (isIos ? TEST_INTERSTITIAL_IOS : TEST_INTERSTITIAL_ANDROID)
-        : prodId;
-
-      this.lastInterstitialAdId = adId;
-      const options: AdOptions = { adId };
-      const { AdMob } = await this.loadAdMob();
-      await AdMob.prepareInterstitial(options);
-      this.adLoaded = true;
       this.lastLoadError = null;
-      console.info('[ads] interstitial preloaded', { adId });
     } catch (err) {
-      this.adLoaded = false;
+      this.rewardedAdLoaded = false;
       this.lastLoadError = String(err);
-      console.warn('[ads] interstitial preload failed', err);
-      this.analytics.track('ad_load_failed', { kind: 'interstitial' });
+      this.analytics.track('ad_load_failed', { kind: 'rewarded' });
     }
   }
 }

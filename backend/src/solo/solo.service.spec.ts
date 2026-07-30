@@ -32,6 +32,7 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
+import { PowersService } from '../powers/powers.service';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -173,6 +174,7 @@ async function buildModule(
     notifications?: object;
     xp?: object;
     anomaly?: object;
+    powers?: object;
     questionPool?: object;
     config?: object;
   } = {},
@@ -221,6 +223,13 @@ async function buildModule(
         provide: AnomalyFlagService,
         useValue: overrides.anomaly ?? {
           checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined),
+        },
+      },
+      {
+        provide: PowersService,
+        useValue: overrides.powers ?? {
+          takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
         },
       },
     ],

@@ -101,7 +101,6 @@ export class BlitzComponent implements OnDestroy {
   }
 
   async startSession(): Promise<void> {
-    this.adService.resetQuestionCounter();
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -141,7 +140,6 @@ export class BlitzComponent implements OnDestroy {
 
       this.submitting.set(false);
       this.showFlash.set(true);
-      await this.adService.onAnswerSubmitted();
 
       if (result.time_up || !result.next_question) {
         this.timer.stop();
@@ -185,8 +183,6 @@ export class BlitzComponent implements OnDestroy {
     } catch { /* score already saved by backend on time_up */ }
     this.phase.set('finished');
     this.analytics.track('session_ended', { mode: 'blitz', score: this.score(), total_answered: this.totalAnswered(), accuracy: this.accuracy() });
-    await this.adService.onGameEnd();
-    this.adService.markFirstSessionComplete();
   }
 
   private clearFlash(): void {

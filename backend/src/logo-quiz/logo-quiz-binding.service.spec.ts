@@ -117,9 +117,14 @@ function buildService(opts: {
     awardStreakBonus: jest.fn(async () => undefined),
   };
 
+  const powers = {
+    takeAnswerPowers: jest.fn(async () => null),
+    grantSessionDrip: jest.fn(async () => ({ granted: false })),
+  };
+
   const service = new (LogoQuizService as unknown as new (
     ...args: unknown[]
-  ) => LogoQuizService)(supabase, elo, achievements, cache, redis, xp);
+  ) => LogoQuizService)(supabase, elo, achievements, cache, redis, xp, powers);
   return { service, redis, supabase };
 }
 

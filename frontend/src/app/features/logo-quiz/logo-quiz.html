@@ -248,6 +248,24 @@
           [value]="currentStreak()"
           [tone]="currentStreak() >= 3 ? 'warn' : 'fg'" />
 
+        <!-- Powers (Monetization v2 Phase 5) — flag-gated inside the bar;
+             hardcore renders the powers-free badge, showcase renders nothing -->
+        @if (!showcaseMode()) {
+          <so-power-bar
+            footerLeft
+            mode="logo_quiz"
+            [hardcoreBadge]="hardcoreMode()"
+            [questionId]="currentQuestion()?.id ?? null"
+            [disabled]="revealing() || loading()"
+            (revealed)="onPowerRevealed($event)"
+            (armed)="onPowerDoubleArmed()"
+          />
+        }
+
+        @if (powerHint(); as hint) {
+          <p class="lq-power-hint" aria-label="Letter hint">{{ hint }}</p>
+        }
+
         <app-game-question
           mode="solo"
           [hostsChrome]="true"

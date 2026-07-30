@@ -23,6 +23,8 @@ import { AchievementUnlockService } from '../../core/achievement-unlock.service'
 import { AnalyticsService } from '../../core/analytics.service';
 import { getEloTier, nextTierThreshold, type EloTier, type EloTierId } from '../../core/elo-tier';
 import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
+import { PowerBarComponent } from '../../shared/power-bar/power-bar';
+import { PowersStoreService } from '../../core/powers-store.service';
 import { deriveOutcome } from '../../shared/endscreen-scoreboard/endscreen-outcome';
 import type { EndscreenConfig } from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
 import { ToastService } from '../../core/toast.service';
@@ -54,6 +56,7 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
     CorrectCellComponent,
     StreakBadgeComponent,
     EndscreenScoreboardComponent,
+    PowerBarComponent,
   ],
   host: { class: 'solo-host' },
   templateUrl: './solo.html',
@@ -67,6 +70,7 @@ export class SoloComponent implements OnDestroy {
   private achievementUnlock = inject(AchievementUnlockService);
   private gameApi = inject(GameApiService);
   private analytics = inject(AnalyticsService);
+  private powersStore = inject(PowersStoreService);
   private profileStore = inject(ProfileStore);
   private adService = inject(AdService);
   private levelUpService = inject(LevelUpService);
@@ -135,6 +139,25 @@ export class SoloComponent implements OnDestroy {
   private destroyed = false;
 
   currentQuestion = signal<NextQuestionResponse | null>(null);
+
+  // ── Powers (Monetization v2 Phase 5) ────────────────────────────────────
+  /** Options removed by the server-side 50/50 for the CURRENT question. */
+  powerRemovedOptions = signal<string[]>([]);
+  /** 2x armed for this session (server-side flag drives the actual drip). */
+  powerDoubleArmed = signal(false);
+  /** Pool id of the current question (null for generator fallbacks). */
+  currentQuestionPoolId = computed<string | null>(() => {
+    const id = this.currentQuestion()?.question_id ?? null;
+    return id && !id.startsWith('solo-') ? id : null;
+  });
+
+  onPowerRemovedOptions(removed: string[]): void {
+    this.powerRemovedOptions.set(removed);
+  }
+
+  onPowerDoubleArmed(): void {
+    this.powerDoubleArmed.set(true);
+  }
   lastResult = signal<AnswerResponse | null>(null);
   revealing = signal(false);
   revealResultData = signal<RevealResult | null>(null);
@@ -233,9 +256,12 @@ export class SoloComponent implements OnDestroy {
   });
 
   async startSession(): Promise<void> {
+    // Powers: warm the inventory (no-op when the flag is off or signed out)
+    // and reset session-scoped effect state.
+    void this.powersStore.ensureLoaded();
+    this.powerRemovedOptions.set([]);
+    this.powerDoubleArmed.set(false);
     if (!this.auth.isLoggedIn()) return;
-    this.adService.onGameStart();
-    void this.adService.hideBanner(); // tear down any end-screen banner before a new game
     this.loading.set(true);
     this.error.set(null);
     try {
@@ -263,6 +289,7 @@ export class SoloComponent implements OnDestroy {
     try {
       const q = await firstValueFrom(this.api.getNextQuestion(sid));
       this.typedAnswer.set('');
+      this.powerRemovedOptions.set([]);
       this.currentQuestion.set(q);
       this.questionsAnswered.set(q.questions_answered);
       this.currentElo.set(q.current_elo);
@@ -413,7 +440,6 @@ export class SoloComponent implements OnDestroy {
       // GET /next that raced the deferred prefetch and desynced the served
       // question. Starting the prefetch first also keeps the next swap instant.
       this.prefetchNextQuestion();
-      await this.adService.onAnswerSubmitted();
     }
   }
 
@@ -503,12 +529,8 @@ export class SoloComponent implements OnDestroy {
     if (!this.pro.isPro() && !this.achievementUnlock.showModal()) {
       this.pro.showUpgradeModal.set(true);
     }
-    await this.adService.onGameEnd();
     // Show the end-screen banner once the (gated) interstitial has resolved.
-    // Called before markFirstSessionComplete() so the first session stays
     // fully ad-free — the banner's own first-session gate suppresses it too.
-    void this.adService.showEndScreenBanner();
-    this.adService.markFirstSessionComplete();
   }
 
   formatTime(s: number): string {
@@ -543,7 +565,6 @@ export class SoloComponent implements OnDestroy {
     this.justPromotedTo.set(null);
     this.justDemotedTo.set(null);
     this.phase.set('idle');
-    void this.adService.hideBanner();
   }
 
   goHome(): void {
@@ -580,7 +601,6 @@ export class SoloComponent implements OnDestroy {
     if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
     this.timer.destroy();
     this.reportCooldown.destroy();
-    void this.adService.hideBanner();
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
   }

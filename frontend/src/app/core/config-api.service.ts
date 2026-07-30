@@ -31,6 +31,13 @@ export interface FeatureFlags {
   purchases: {
     enabled: boolean;
   };
+  /** Powers rollout (Monetization v2 Phase 5): normal modes first, ranked
+   *  after the anomaly integration is verified in prod. Older backends omit
+   *  this group — the defaults below fill it. */
+  powers?: {
+    normal: boolean;
+    ranked: boolean;
+  };
 }
 
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -46,6 +53,7 @@ const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   },
   maintenance: { enabled: false, message: '' },
   purchases: { enabled: true },
+  powers: { normal: true, ranked: false },
 };
 
 @Injectable({ providedIn: 'root' })

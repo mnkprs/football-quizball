@@ -64,9 +64,14 @@ export class AnomalyFlagService {
       // `mode` column is populated by commit_*_answer RPCs (see migration
       // 20260611000001_rpcs_mode_param). Rows predating that migration have
       // NULL mode; we skip those defensively.
+      // power_used (Monetization v2 Phase 4): answers assisted by a purchased
+      // power (50/50, letter reveal) are EXCLUDED from the accuracy window —
+      // paying users must not be false-positived as cheaters, and unassisted
+      // accuracy is the only signal that means anything. Hardcore rows never
+      // carry powers (rejected server-side), so its window is unaffected.
       const { data: history, error } = await this.supabase.client
         .from('elo_history')
-        .select('correct, question_difficulty, created_at, mode')
+        .select('correct, question_difficulty, created_at, mode, power_used')
         .eq('user_id', userId)
         .eq('mode', mode)
         .in('question_difficulty', ['HARD', 'EXPERT'])
@@ -77,10 +82,14 @@ export class AnomalyFlagService {
         this.logger.warn(`[anomaly] history fetch failed: ${error.message}`);
         return;
       }
-      if (!history || history.length < thresholds.windowSize) return;
+      const unassisted = (history ?? []).filter(
+        (h) =>
+          !(h as { power_used?: string[] | null }).power_used?.length,
+      );
+      if (unassisted.length < thresholds.windowSize) return;
 
-      const correctCount = history.filter((h) => h.correct).length;
-      const accuracy = correctCount / history.length;
+      const correctCount = unassisted.filter((h) => h.correct).length;
+      const accuracy = correctCount / unassisted.length;
       if (accuracy < thresholds.accuracyThreshold) return;
 
       // Dedup: skip if a same-type flag exists within the dedup window.
@@ -103,12 +112,12 @@ export class AnomalyFlagService {
           flag_type: 'sustained_high_accuracy',
           mode,
           evidence: {
-            window_size: history.length,
+            window_size: unassisted.length,
             correct: correctCount,
             accuracy,
-            difficulty_breakdown: this.breakdown(history),
-            oldest_observation: history[history.length - 1]?.created_at,
-            newest_observation: history[0]?.created_at,
+            difficulty_breakdown: this.breakdown(unassisted),
+            oldest_observation: unassisted[unassisted.length - 1]?.created_at,
+            newest_observation: unassisted[0]?.created_at,
           },
         });
 
@@ -123,7 +132,7 @@ export class AnomalyFlagService {
         mode,
         flag_type: 'sustained_high_accuracy',
         accuracy,
-        window_size: history.length,
+        window_size: unassisted.length,
       }));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
