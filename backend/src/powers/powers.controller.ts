@@ -15,7 +15,12 @@ import { PowersService, PowerMode } from './powers.service';
 import { POWER_CATALOG, PowerKey } from './powers.constants';
 
 const POWER_KEYS = Object.keys(POWER_CATALOG) as PowerKey[];
-const MODES: PowerMode[] = ['solo', 'logo_quiz', 'logo_quiz_hardcore'];
+const MODES: PowerMode[] = [
+  'solo',
+  'solo_hardcore',
+  'logo_quiz',
+  'logo_quiz_hardcore',
+];
 
 /**
  * Powers endpoints (Monetization v2 Phase 4). All charge/Points movement is

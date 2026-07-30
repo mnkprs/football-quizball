@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ServiceUnavailableException,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -16,10 +17,19 @@ import {
   SoloSession,
   SoloQuestion,
   SoloAnswerResult,
+  SoloMode,
   TIME_LIMITS,
   MIN_THINK_MS,
   DIFFICULTY_ELO,
+  SCORE_GAINS,
+  SCORE_LOSS,
+  SCORE_STREAK_BONUS,
+  NORMAL_DIFFICULTIES,
 } from './solo.types';
+import {
+  HARDCORE_DRIP_POINTS,
+  QUIZ_DRIP_POINTS,
+} from '../powers/powers.constants';
 import { AnswerValidator } from '../questions/validators/answer.validator';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -218,19 +228,27 @@ export class SoloService {
 
   async startSession(
     userId: string,
-  ): Promise<{ session_id: string; user_elo: number }> {
+    mode: SoloMode = 'hardcore',
+  ): Promise<{ session_id: string; user_elo: number; mode: SoloMode }> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new NotFoundException('User profile not found');
 
     const sessionId = crypto.randomUUID();
     this.logger.debug(
-      JSON.stringify({ event: 'session_start', userId, userElo: profile.elo }),
+      JSON.stringify({
+        event: 'session_start',
+        userId,
+        userElo: profile.elo,
+        mode,
+      }),
     );
     const session: SoloSession = {
       id: sessionId,
       userId,
+      mode,
       userElo: profile.elo,
       currentElo: profile.elo,
+      sessionScore: 0,
       servedQuestions: {},
       questionsAnswered: 0,
       correctAnswers: 0,
@@ -239,6 +257,7 @@ export class SoloService {
       profileQuestionsAnswered: profile.questions_answered ?? 0,
       eloChanges: [],
       drawnQuestionIds: [],
+      answersAudit: mode === 'normal' ? [] : undefined,
       createdAt: new Date(),
     };
     await this.sessionStore.set(
@@ -246,7 +265,12 @@ export class SoloService {
       session,
       SESSION_TTL,
     );
-    return { session_id: sessionId, user_elo: profile.elo };
+    return { session_id: sessionId, user_elo: profile.elo, mode };
+  }
+
+  /** Pre-split sessions carry no mode — they ARE the ELO mode. */
+  private modeOf(session: SoloSession): SoloMode {
+    return session.mode ?? 'hardcore';
   }
 
   async getNextQuestion(
@@ -261,19 +285,37 @@ export class SoloService {
     time_limit: number;
     questions_answered: number;
     current_elo: number;
+    /** Normal mode only: the 4 shuffled options. */
+    options?: string[];
+    /** Normal mode only: running session Score. */
+    session_score?: number;
   }> {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
+    const mode = this.modeOf(session);
 
-    const difficulty = this.eloService.getDifficultyForElo(session.currentElo);
     const seenIds = await this.supabaseService
       .getSeenQuestionIds(userId)
       .catch(() => [] as string[]);
-    const question = await this.generator.generate(
-      difficulty,
-      session.currentElo,
-      seenIds,
-    );
+
+    let question: SoloQuestion;
+    if (mode === 'normal') {
+      question = await this.drawNormalQuestion(session, seenIds);
+    } else {
+      const difficulty = this.eloService.getDifficultyForElo(
+        session.currentElo,
+      );
+      question = await this.generator.generate(
+        difficulty,
+        session.currentElo,
+        seenIds,
+      );
+      // Serve-time sidecar BEFORE the question reaches the client: a question
+      // served into a hardcore run can never be 50/50'd or letter-revealed,
+      // even via a forged mode param (advisory §1 — the guard the logo quiz
+      // has and solo previously lacked).
+      await this.powersService.markServedHardcoreSolo(userId, question.id);
+    }
 
     this.recordServedQuestion(session, question);
     session.drawnQuestionIds.push(question.id);
@@ -301,7 +343,71 @@ export class SoloService {
       time_limit: TIME_LIMITS[question.difficulty],
       questions_answered: session.questionsAnswered,
       current_elo: session.currentElo,
+      ...(mode === 'normal'
+        ? {
+            options: question.options,
+            session_score: session.sessionScore ?? 0,
+          }
+        : {}),
     };
+  }
+
+  /**
+   * Normal mode's draw: difficulty picked uniformly at random (deliberately
+   * NOT ELO-adaptive), pool-only, and must be MCQ-shaped (correct_answer +
+   * ≥3 wrong_choices) to serve 4 options. Non-MCQ draws are skipped but kept
+   * in drawnQuestionIds so endSession returns them to the pool.
+   */
+  private async drawNormalQuestion(
+    session: SoloSession,
+    seenIds: string[],
+  ): Promise<SoloQuestion> {
+    const exclude = [...seenIds];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const difficulty =
+        NORMAL_DIFFICULTIES[
+          Math.floor(Math.random() * NORMAL_DIFFICULTIES.length)
+        ];
+      const drawn = await this.questionPoolService.drawOneForSoloMc(
+        difficulty,
+        exclude,
+      );
+      if (!drawn) continue;
+      const wrongChoices = drawn.wrong_choices ?? [];
+      if (wrongChoices.length < 3 || !drawn.correct_answer) {
+        // Not MCQ-shaped — return it to the pool at session end and redraw.
+        session.drawnQuestionIds.push(drawn.id);
+        exclude.push(drawn.id);
+        continue;
+      }
+      const options = this.shuffle([
+        drawn.correct_answer,
+        ...wrongChoices.slice(0, 3),
+      ]);
+      return {
+        id: drawn.id,
+        question_text: drawn.question_text,
+        correct_answer: drawn.correct_answer,
+        explanation: drawn.explanation ?? '',
+        difficulty,
+        difficulty_factor: 0.5,
+        category: drawn.category,
+        points: drawn.points,
+        question_elo: drawn.question_elo,
+        wrong_choices: wrongChoices.slice(0, 3),
+        options,
+      };
+    }
+    throw new ServiceUnavailableException('no_mcq_questions_available');
+  }
+
+  private shuffle<T>(arr: T[]): T[] {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
   }
 
   async submitAnswer(
@@ -363,6 +469,21 @@ export class SoloService {
       };
     }
 
+    // Normal mode: ±Score, no ELO, exact-match grading against the served
+    // options. Hardcore continues below on the pre-split ELO path.
+    if (this.modeOf(session) === 'normal') {
+      return this.scoreNormalAnswer(
+        session,
+        sessionId,
+        userId,
+        servedId,
+        question,
+        answer,
+        timedOut,
+        elapsed,
+      );
+    }
+
     let correct = false;
     if (!timedOut) {
       correct = await this.answerValidator.validateAsync(
@@ -408,13 +529,10 @@ export class SoloService {
       ? null
       : (question.id ?? null);
 
-    // Per-answer power audit (Monetization v2 Phase 4): pop the 50/50 marker
-    // (if the player used one on this question) so it lands on the history row
-    // and the anomaly flagger can discount assisted accuracy.
-    const powerUsed = await this.powersService.takeAnswerPowers(
-      userId,
-      questionPoolId,
-    );
+    // Hardcore is the powers-free ELO mode (advisory §1): the serve-time
+    // sidecar blocks every per-question power server-side, so no marker can
+    // exist — and the commit unconditionally records power_used = NULL.
+    // (Powers audit for normal mode lives in solo_normal_sessions.answers.)
 
     // Atomic DB write: updates elo + inserts history in a single transaction
     await Promise.all([
@@ -428,7 +546,7 @@ export class SoloService {
         correct,
         timed_out: timedOut,
         question_id: questionPoolId,
-        power_used: powerUsed,
+        power_used: null,
       }),
     ]);
 
@@ -517,6 +635,164 @@ export class SoloService {
     };
   }
 
+  /**
+   * Normal mode's ±Score answer path (advisory §1). Grading is exact-match
+   * against the served options (they're server-authored strings, so string
+   * equality IS correctness — no LLM validation). Gains are difficulty-scaled
+   * (+2/+4/+7/+10) plus one-time streak bonuses; losses are a flat −2 with the
+   * session floored at 0. A pending 2x arm fires on the first correct answer,
+   * doubling that answer's whole gain — losses are never doubled. Nothing here
+   * touches ELO, elo_history, or the anomaly flagger: the weekly ladder is a
+   * non-rating with cosmetic prizes, and its audit trail (incl. power_used)
+   * is persisted per-session by commit_solo_normal_session.
+   */
+  private async scoreNormalAnswer(
+    session: SoloSession,
+    sessionId: string,
+    userId: string,
+    servedId: string,
+    question: SoloQuestion,
+    answer: string,
+    timedOut: boolean,
+    elapsed: number,
+  ): Promise<SoloAnswerResult> {
+    const correct =
+      !timedOut && answer.trim() === question.correct_answer.trim();
+
+    session.questionsAnswered += 1;
+    let streakBonus = 0;
+    if (correct) {
+      session.correctAnswers += 1;
+      session.consecutiveCorrect += 1;
+      if (session.consecutiveCorrect > session.maxStreak) {
+        session.maxStreak = session.consecutiveCorrect;
+      }
+      streakBonus = SCORE_STREAK_BONUS[session.consecutiveCorrect] ?? 0;
+    } else {
+      session.consecutiveCorrect = 0;
+    }
+
+    let doubleFiredNow = false;
+    let delta: number;
+    if (correct) {
+      let gain = SCORE_GAINS[question.difficulty] + streakBonus;
+      doubleFiredNow = await this.powersService.fireDoubleIfArmed(userId);
+      if (doubleFiredNow) {
+        gain *= 2;
+        session.doubleFired = true;
+      }
+      delta = gain;
+    } else {
+      delta = -SCORE_LOSS;
+    }
+
+    const scoreBefore = session.sessionScore ?? 0;
+    const scoreAfter = Math.max(0, scoreBefore + delta);
+    const applied = scoreAfter - scoreBefore;
+    session.sessionScore = scoreAfter;
+    delete session.servedQuestions[servedId];
+
+    const questionPoolId = question.id?.startsWith('solo-')
+      ? null
+      : (question.id ?? null);
+
+    // Per-answer power audit — normal answers never write elo_history, so the
+    // 50/50 marker (and a fired 2x) land in the session audit instead.
+    const powerUsed = await this.powersService.takeAnswerPowers(
+      userId,
+      questionPoolId,
+    );
+    const auditPowers = [
+      ...(powerUsed ?? []),
+      ...(doubleFiredNow ? ['double_points'] : []),
+    ];
+    session.answersAudit = [
+      ...(session.answersAudit ?? []),
+      {
+        question_id: questionPoolId,
+        difficulty: question.difficulty,
+        correct,
+        timed_out: timedOut,
+        score_change: applied,
+        ...(auditPowers.length ? { power_used: auditPowers } : {}),
+      },
+    ];
+
+    await this.sessionStore.set(
+      this.sessionKey(sessionId),
+      session,
+      SESSION_TTL,
+    );
+
+    // Fire-and-forget per-question outcome counter bump (mode-agnostic stats).
+    void this.supabaseService
+      .recordAnswerOutcome(
+        questionPoolId,
+        correct,
+        timedOut,
+        Math.round(elapsed * 1000),
+      )
+      .catch(() => {});
+
+    // XP mirrors the hardcore path — engagement rewards are mode-agnostic.
+    const xpResult = await this.xpService.awardForAnswer(
+      userId,
+      correct,
+      'solo',
+    );
+    let streakBonusXp: number | undefined;
+    if (correct) {
+      const streakResult = await this.xpService.awardStreakBonus(
+        userId,
+        session.consecutiveCorrect,
+        'solo',
+      );
+      if (streakResult) {
+        streakBonusXp = streakResult.xp_gained;
+        xpResult.total_xp = streakResult.total_xp;
+        xpResult.level = streakResult.level;
+        xpResult.leveled_up = xpResult.leveled_up || streakResult.leveled_up;
+      }
+    }
+
+    this.logger.debug(
+      JSON.stringify({
+        event: 'answer_submitted',
+        userId,
+        mode: 'normal',
+        correct,
+        timedOut,
+        difficulty: question.difficulty,
+        score_change: applied,
+        session_score: scoreAfter,
+        double_fired: doubleFiredNow,
+      }),
+    );
+
+    return {
+      correct,
+      timed_out: timedOut,
+      correct_answer: question.correct_answer,
+      explanation: question.explanation,
+      elo_before: session.currentElo,
+      elo_after: session.currentElo,
+      elo_change: 0,
+      questions_answered: session.questionsAnswered,
+      correct_answers: session.correctAnswers,
+      score_change: applied,
+      session_score: scoreAfter,
+      ...(streakBonus ? { score_streak_bonus: streakBonus } : {}),
+      ...(doubleFiredNow ? { double_fired: true } : {}),
+      xp: {
+        xp_gained: xpResult.xp_gained + (streakBonusXp ?? 0),
+        total_xp: xpResult.total_xp,
+        level: xpResult.level,
+        leveled_up: xpResult.leveled_up,
+        ...(streakBonusXp ? { streak_bonus: streakBonusXp } : {}),
+      },
+    };
+  }
+
   async endSession(
     sessionId: string,
     userId: string,
@@ -533,9 +809,14 @@ export class SoloService {
       icon: string;
       category: string;
     }>;
+    /** Normal mode only. */
+    session_score?: number;
+    week_score?: number;
+    mode?: SoloMode;
   }> {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
+    const mode = this.modeOf(session);
 
     // Return drawn questions to pool so they can be reused in future sessions
     if (session.drawnQuestionIds.length > 0) {
@@ -564,13 +845,50 @@ export class SoloService {
       { mode: 'solo' },
     );
 
-    // Quiz-completion Points drip (Monetization v2 Phase 4): idempotent per
-    // session, capped/day in grant_quiz_drip, doubled+consumed if the
-    // double_points power is armed. ≥5 answered gates 1-question farm sessions.
-    if (session.questionsAnswered >= 5) {
+    // Quiz-completion Points drip (idempotent per session, shared daily cap in
+    // grant_quiz_drip). Normal: +5, gated on ≥5 ANSWERED, doubled only if a 2x
+    // FIRED this session (the arm itself carries across sessions). Hardcore:
+    // +8 no-powers compensation, gated on ≥5 CORRECT — free text accepts any
+    // string, so an answered-count gate would be farmable with garbage
+    // submissions (advisory §1).
+    if (mode === 'normal') {
+      if (session.questionsAnswered >= 5) {
+        void this.powersService
+          .grantSessionDrip(userId, sessionId, 'solo', {
+            amount: QUIZ_DRIP_POINTS,
+            doubled: session.doubleFired === true,
+          })
+          .catch(() => {});
+      }
+    } else if (session.correctAnswers >= 5) {
       void this.powersService
-        .grantSessionDrip(userId, sessionId, 'solo')
+        .grantSessionDrip(userId, sessionId, 'solo_hardcore', {
+          amount: HARDCORE_DRIP_POINTS,
+        })
         .catch(() => {});
+    }
+
+    // Normal mode: persist the session + accumulate the weekly ladder (the
+    // RPC is idempotent per session id). Awaited — the end screen shows the
+    // weekly total.
+    let weekScore: number | undefined;
+    if (mode === 'normal') {
+      try {
+        const committed = await this.supabaseService.commitSoloNormalSession({
+          user_id: userId,
+          session_id: sessionId,
+          score: session.sessionScore ?? 0,
+          questions_answered: session.questionsAnswered,
+          correct_answers: session.correctAnswers,
+          max_streak: session.maxStreak,
+          answers: session.answersAudit ?? [],
+        });
+        weekScore = committed.week_score;
+      } catch (err) {
+        this.logger.error(
+          `[endSession] commitSoloNormalSession failed: ${(err as Error)?.message}`,
+        );
+      }
     }
 
     await this.sessionStore.del(this.sessionKey(sessionId));
@@ -681,21 +999,24 @@ export class SoloService {
     );
 
     // Append to solo_session_summaries so the Daily Records matview can
-    // pick this run up. Fire-and-forget: never break session end on failure.
-    void this.supabaseService
-      .insertSoloSessionSummary({
-        user_id: userId,
-        mode: 'solo',
-        questions_answered: session.questionsAnswered,
-        correct_count: session.correctAnswers,
-        max_streak: session.maxStreak,
-        elo_delta: session.currentElo - session.userElo,
-      })
-      .catch((err) =>
-        this.logger.warn(
-          `[endSession] solo_session_summaries insert failed: ${err?.message}`,
-        ),
-      );
+    // pick this run up. Hardcore (ELO) sessions only — normal sessions are
+    // recorded in solo_normal_sessions by the weekly commit instead.
+    if (mode !== 'normal') {
+      void this.supabaseService
+        .insertSoloSessionSummary({
+          user_id: userId,
+          mode: 'solo',
+          questions_answered: session.questionsAnswered,
+          correct_count: session.correctAnswers,
+          max_streak: session.maxStreak,
+          elo_delta: session.currentElo - session.userElo,
+        })
+        .catch((err) =>
+          this.logger.warn(
+            `[endSession] solo_session_summaries insert failed: ${err?.message}`,
+          ),
+        );
+    }
 
     return {
       questions_answered: session.questionsAnswered,
@@ -704,6 +1025,13 @@ export class SoloService {
       elo_end: session.currentElo,
       elo_delta: session.currentElo - session.userElo,
       newly_unlocked: newlyUnlocked,
+      ...(mode === 'normal'
+        ? {
+            mode,
+            session_score: session.sessionScore ?? 0,
+            ...(weekScore !== undefined ? { week_score: weekScore } : {}),
+          }
+        : {}),
     };
   }
 }

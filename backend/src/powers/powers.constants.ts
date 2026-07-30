@@ -57,9 +57,26 @@ export const POWER_CATALOG: Record<PowerKey, PowerDef> = {
 
 /** Points granted per completed quiz session (doubled by double_points). */
 export const QUIZ_DRIP_POINTS = 5;
-/** Max drip-granting sessions per day (enforced in grant_quiz_drip). */
+/**
+ * Richer drip for solo-hardcore sessions — the no-powers compensation
+ * (advisory §1). Gated on ≥5 CORRECT answers at the callsite (not merely
+ * answered: free-text accepts any string, so an answered-count gate is
+ * farmable with garbage submissions). Never doubled — hardcore has no powers.
+ */
+export const HARDCORE_DRIP_POINTS = 8;
+/** Max drip-granting sessions per day (enforced in grant_quiz_drip; the cap
+ *  pool is shared across all modes). */
 export const QUIZ_DRIP_DAILY_CAP = 3;
 
 /** TTL for per-question power markers + the one-game 2x flag (matches the
  *  logo-quiz SERVED_KEY_TTL_SEC reasoning: survives reveal pauses). */
 export const POWER_MARK_TTL_SEC = 1800;
+
+/**
+ * TTL for the SOLO 2x arm. Founder ruling (advisory §1): a 2x charge is
+ * reserved at arm and consumed only when it fires on a correct answer — the
+ * arm therefore persists across sessions (an unfired 2x simply fires in the
+ * player's next normal session) instead of silently expiring with the game.
+ * 30 days is "effectively until fired" without leaking keys forever.
+ */
+export const DOUBLE_ARM_SOLO_TTL_SEC = 30 * 24 * 3600;

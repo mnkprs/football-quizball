@@ -1,7 +1,52 @@
 import { Difficulty } from '../questions/question.types';
-import { SoloSession, SoloQuestion, SoloAnswerResult } from '../common/interfaces/solo.interface';
+import {
+  SoloSession,
+  SoloQuestion,
+  SoloAnswerResult,
+  SoloMode,
+  SoloScoreAnswerAudit,
+} from '../common/interfaces/solo.interface';
 
-export type { SoloSession, SoloQuestion, SoloAnswerResult };
+export type {
+  SoloSession,
+  SoloQuestion,
+  SoloAnswerResult,
+  SoloMode,
+  SoloScoreAnswerAudit,
+};
+
+// ── Normal-mode ±Score engine (Monetization v3 Phase 1, advisory §1) ────────
+// The Score is a non-spendable accumulation ladder with stakes, NOT a rating:
+// difficulty-scaled gains, a small flat loss (scaled losses punish the RNG of
+// random picking; inverse-scaled ones bleed casuals), floored at 0, reset by
+// ISO week. Skill measurement stays hardcore ELO's job.
+
+/** Score gained per correct answer, by difficulty. */
+export const SCORE_GAINS: Record<Difficulty, number> = {
+  EASY: 2,
+  MEDIUM: 4,
+  HARD: 7,
+  EXPERT: 10,
+};
+
+/** Flat Score loss on a wrong answer or timeout (never difficulty-scaled). */
+export const SCORE_LOSS = 2;
+
+/** One-time streak bonuses at exactly N consecutive correct (resets on miss).
+ *  A fired 2x doubles the whole answer gain including a landing bonus. */
+export const SCORE_STREAK_BONUS: Record<number, number> = {
+  5: 3,
+  10: 5,
+};
+
+/** Normal mode picks its difficulty uniformly at random per question —
+ *  deliberately NOT ELO-adaptive; the ±delta EV math assumes this spread. */
+export const NORMAL_DIFFICULTIES: Difficulty[] = [
+  'EASY',
+  'MEDIUM',
+  'HARD',
+  'EXPERT',
+];
 
 export const DIFFICULTY_ELO: Record<Difficulty, number> = {
   EASY: 700,

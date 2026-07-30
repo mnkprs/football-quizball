@@ -42,7 +42,10 @@ import { IapService } from '../../core/iap.service';
 // ---------------------------------------------------------------------------
 
 function makeStartResponse(partial: Partial<StartSessionResponse> = {}): StartSessionResponse {
-  return { session_id: 'sess-1', user_elo: 1050, ...partial };
+  // Default fixture is HARDCORE — the pre-split ELO behavior that the legacy
+  // flow tests below exercise (elo_after updates, tier detection, etc.).
+  // Normal-mode (±Score) tests override with mode: 'normal'.
+  return { session_id: 'sess-1', user_elo: 1050, mode: 'hardcore', ...partial };
 }
 
 function makeQuestion(partial: Partial<NextQuestionResponse> = {}): NextQuestionResponse {
@@ -101,6 +104,11 @@ function makeApiMock(
     getNextQuestion: vi.fn().mockReturnValue(of(questionRes)),
     submitAnswer: vi.fn().mockReturnValue(of(answerRes)),
     endSession: vi.fn().mockReturnValue(of(endRes)),
+    getMyWeeklyScore: vi
+      .fn()
+      .mockReturnValue(
+        of({ week_score: 0, sessions: 0, best_session: 0, rank: null }),
+      ),
   };
 }
 
@@ -600,6 +608,79 @@ describe('SoloComponent — end flow', () => {
     const { component } = buildComponent();
 
     expect(component.endConfig().mode).toBe('solo');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Normal mode (±Score, Monetization v3 Phase 1)
+// ---------------------------------------------------------------------------
+
+describe('SoloComponent — normal mode (±Score)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('startSession() requests normal mode when the hardcore toggle is off', async () => {
+    const api = makeApiMock(makeStartResponse({ mode: 'normal' }));
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+
+    expect(api.startSession).toHaveBeenCalledWith('normal');
+    expect(component.sessionHardcore()).toBe(false);
+    expect(component.sessionScore()).toBe(0);
+  });
+
+  it('startSession() requests hardcore when the toggle is on', async () => {
+    const api = makeApiMock();
+    const { component } = buildComponent({ api });
+    component.hardcoreMode.set(true);
+
+    await component.startSession();
+
+    expect(api.startSession).toHaveBeenCalledWith('hardcore');
+    expect(component.sessionHardcore()).toBe(true);
+  });
+
+  it('normal-mode answers update sessionScore, not currentElo', async () => {
+    const api = makeApiMock(
+      makeStartResponse({ mode: 'normal' }),
+      makeQuestion(),
+      makeAnswerResponse({
+        elo_before: 1050,
+        elo_after: 1050,
+        elo_change: 0,
+        score_change: 4,
+        session_score: 4,
+      }),
+    );
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+    await component.submitAnswer('Geoff Hurst');
+
+    expect(component.sessionScore()).toBe(4);
+    expect(component.currentElo()).toBe(1050);
+    expect(component.revealResultData()?.score_change).toBe(4);
+    expect(component.revealResultData()?.elo_change).toBeUndefined();
+  });
+
+  it('endSession() captures week_score for the normal-mode endscreen', async () => {
+    const api = makeApiMock(
+      makeStartResponse({ mode: 'normal' }),
+      makeQuestion(),
+      makeAnswerResponse({ score_change: 4, session_score: 4 }),
+      makeEndResponse({ mode: 'normal', session_score: 4, week_score: 42 }),
+    );
+    const { component } = buildComponent({ api });
+
+    await component.startSession();
+    await component.endSession();
+
+    expect(component.weekScore()).toBe(42);
+    const cfg = component.endConfig();
+    expect(cfg.eloFrom).toBeUndefined();
+    expect(cfg.subline).toContain('42');
   });
 });
 

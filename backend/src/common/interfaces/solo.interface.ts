@@ -14,11 +14,41 @@ export interface ServedSoloQuestion {
   servedAt: string;
 }
 
+/**
+ * Solo's two modes (Monetization v3 Phase 1):
+ *   • normal   — MC-4 options, random picking, ±Score onto the weekly ladder,
+ *                powers allowed; never touches ELO or elo_history
+ *   • hardcore — the pre-split behavior: free text, ELO-adaptive, zero powers
+ * Sessions created before the split carry no mode and are treated as hardcore
+ * (they ARE the ELO mode).
+ */
+export type SoloMode = 'normal' | 'hardcore';
+
+/** One normal-mode answer in the session audit trail, persisted to
+ *  solo_normal_sessions.answers at commit (normal answers never write
+ *  elo_history, so power_used is audited here instead). */
+export interface SoloScoreAnswerAudit {
+  question_id: string | null;
+  difficulty: string;
+  correct: boolean;
+  timed_out: boolean;
+  score_change: number;
+  power_used?: string[];
+}
+
 export interface SoloSession {
   id: string;
   userId: string;
+  /** Absent on pre-split sessions → hardcore. */
+  mode?: SoloMode;
   userElo: number;
   currentElo: number;
+  /** Normal mode only: running session Score (floored at 0). */
+  sessionScore?: number;
+  /** Normal mode only: a fired 2x doubles this session's drip at end. */
+  doubleFired?: boolean;
+  /** Normal mode only: per-answer audit persisted at session commit. */
+  answersAudit?: SoloScoreAnswerAudit[];
   /**
    * Served-but-unanswered questions, keyed by question id. Replaces the old
    * single `currentQuestion`/`servedAt` slot so prefetching the next question
@@ -55,6 +85,11 @@ export interface SoloQuestion {
   points: number;
   question_elo?: number | null;
   analytics_tags?: AnalyticsTags;
+  /** Pool MCQ shape — required for normal mode's 4-option serving. */
+  wrong_choices?: string[];
+  /** Normal mode: the 4 options as served (correct + wrong, shuffled once at
+   *  serve time so re-fetches and grading agree on the same order). */
+  options?: string[];
 }
 
 export interface SoloAnswerResult {
@@ -67,6 +102,15 @@ export interface SoloAnswerResult {
   elo_change: number;
   questions_answered: number;
   correct_answers: number;
+  /** Normal mode: applied Score delta for this answer (post-floor, so a −2 on
+   *  a score of 1 reports −1). Doubled gains from a fired 2x are included. */
+  score_change?: number;
+  /** Normal mode: running session Score after this answer. */
+  session_score?: number;
+  /** Normal mode: streak bonus included in score_change (+3 at 5, +5 at 10). */
+  score_streak_bonus?: number;
+  /** Normal mode: true when a previously-armed 2x fired on this answer. */
+  double_fired?: boolean;
   xp?: {
     xp_gained: number;
     total_xp: number;

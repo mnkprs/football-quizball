@@ -72,7 +72,8 @@ export class PowerBarComponent {
     const catalog = this.store.catalog();
     if (!catalog) return [];
     const mode = this.mode();
-    if (mode === 'logo_quiz_hardcore') return [];
+    // Hardcore modes never render chips — the powers-free tier.
+    if (mode === 'logo_quiz_hardcore' || mode === 'solo_hardcore') return [];
     return (Object.keys(CHIP_DEFS) as PowerKey[])
       .filter((k) => catalog[k]?.available && catalog[k].modes.includes(mode))
       .map((k) => ({ key: k, ...CHIP_DEFS[k] }));

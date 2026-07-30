@@ -135,27 +135,21 @@ export class UpgradeModalComponent implements OnInit {
     return this.lifetimeProduct()?.price ?? '';
   }
 
-  /** Anchor multiplier: launch price is 50% off, so anchor = live × 2. */
-  private readonly LAUNCH_ANCHOR_MULTIPLIER = 2;
-
   /**
-   * Derived anchor price for the launch window crossed-out display.
-   * Computed from store priceMicros so non-USD storefronts get a localized string.
-   * Returns null when store metadata is unavailable.
+   * Founders-price framing (forward-looking, no reference price). The old
+   * crossed-out "was" price was computed as live × 2 — a price that was never
+   * actually charged, which is a fictitious-reference-price violation (EU
+   * Omnibus Art. 6a / FTC 16 CFR 233.1) and rejectable under App Review.
+   * Never reintroduce a synthetic strikethrough anchor; a genuine discount
+   * claim requires having actually listed at the higher price first.
    */
-  get anchorPrice(): string | null {
-    const p = this.lifetimeProduct();
-    if (!p?.priceMicros || !p?.currency) return null;
-    const amount = (p.priceMicros * this.LAUNCH_ANCHOR_MULTIPLIER) / 1_000_000;
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: p.currency }).format(amount);
-  }
   readonly launchOfferActive = true;
-  readonly launchBadgeLabel = '-50% LAUNCH';
+  readonly launchBadgeLabel = 'FOUNDERS PRICE';
 
   get selectedCtaLabel(): string {
     const price = this.lifetimeProduct()?.price ?? '';
     return this.launchOfferActive
-      ? `Claim Launch Offer — ${price}`
+      ? `Claim Founders Price — ${price}`
       : `Continue — ${price}`;
   }
 

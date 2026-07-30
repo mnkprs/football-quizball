@@ -10,6 +10,7 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
 import {
+  DOUBLE_ARM_SOLO_TTL_SEC,
   POWER_CATALOG,
   POWER_MARK_TTL_SEC,
   PowerKey,
@@ -17,7 +18,13 @@ import {
   QUIZ_DRIP_POINTS,
 } from './powers.constants';
 
-export type PowerMode = 'solo' | 'logo_quiz' | 'logo_quiz_hardcore';
+/** 'solo' means solo NORMAL (the ±Score mode). Both hardcore modes exist only
+ *  to be rejected — hardcore is the powers-free tier, server-enforced. */
+export type PowerMode =
+  | 'solo'
+  | 'solo_hardcore'
+  | 'logo_quiz'
+  | 'logo_quiz_hardcore';
 
 /** What POST /api/powers/use returns; effect payload depends on the power. */
 export interface UsePowerResult {
@@ -61,6 +68,41 @@ export class PowersService {
   }
   private doubleKey(userId: string, mode: string): string {
     return `power:2x:${userId}:${mode}`;
+  }
+  private soloHardcoreServedKey(userId: string, questionId: string): string {
+    return `solo:served:hardcore:${userId}:${questionId}`;
+  }
+
+  /**
+   * Serve-time sidecar for solo-hardcore questions — the solo analog of the
+   * logo `logo:served:hardcore:*` laundering guard. The usePower mode param is
+   * client-said, so a question served into a hardcore run must be blocked in
+   * the per-question powers themselves, even via a forged mode='solo' call.
+   * Called by SoloService when a hardcore session serves a question.
+   */
+  async markServedHardcoreSolo(
+    userId: string,
+    questionId: string,
+  ): Promise<void> {
+    await this.redis.set(
+      this.soloHardcoreServedKey(userId, questionId),
+      true,
+      POWER_MARK_TTL_SEC,
+    );
+  }
+
+  /**
+   * Solo normal's 2x fire: if an arm is pending, atomically clear it and
+   * report fired. The charge was already reserved at arm time (consume-on-arm
+   * is the reservation — founder ruling: the player never loses an unfired 2x,
+   * which the long arm TTL delivers by carrying the arm to the next session).
+   */
+  async fireDoubleIfArmed(userId: string): Promise<boolean> {
+    const key = this.doubleKey(userId, 'solo');
+    const armed = await this.redis.get<boolean>(key);
+    if (!armed) return false;
+    await this.redis.del(key);
+    return true;
   }
 
   /** Inventory + catalog. Seeds the one-time starter grant on first read. */
@@ -144,7 +186,7 @@ export class PowersService {
     if (!def.available) throw new BadRequestException('power_not_available');
 
     // Spec §2 invariant: hardcore is the powers-free tier, enforced here.
-    if (mode === 'logo_quiz_hardcore') {
+    if (mode === 'logo_quiz_hardcore' || mode === 'solo_hardcore') {
       throw new ForbiddenException('powers_disabled_in_hardcore');
     }
     if (!def.modes.includes(mode)) {
@@ -190,11 +232,17 @@ export class PowersService {
     const key = this.doubleKey(userId, mode);
     const active = await this.redis.get<boolean>(key);
     if (active) {
-      // Already armed for this game — don't burn a second charge.
+      // Already armed — don't burn a second charge.
       return { power: 'double_points', charges: -1, doubleActive: true };
     }
     const charges = await this.consume(userId, 'double_points');
-    await this.redis.set(key, true, POWER_MARK_TTL_SEC);
+    // Solo (normal): the consume above is a RESERVATION — the arm persists
+    // (long TTL) until it fires on the next correct answer, whichever session
+    // that lands in, so an unfired 2x is never lost to a session ending
+    // (founder ruling, advisory §1). Logo keeps the one-game flag semantics.
+    const ttl =
+      mode === 'solo' ? DOUBLE_ARM_SOLO_TTL_SEC : POWER_MARK_TTL_SEC;
+    await this.redis.set(key, true, ttl);
     return { power: 'double_points', charges, doubleActive: true };
   }
 
@@ -203,6 +251,17 @@ export class PowersService {
     questionId?: string,
   ): Promise<UsePowerResult> {
     if (!questionId) throw new BadRequestException('question_id_required');
+
+    // Hardcore laundering guard (solo flavor): 50/50 on a free-text hardcore
+    // question would collapse it to pick-one-of-two — the exact vector the
+    // logo sidecar closes. The mode param is client-said; the serve-time
+    // marker is not.
+    const servedHardcoreSolo = await this.redis.get<boolean>(
+      this.soloHardcoreServedKey(userId, questionId),
+    );
+    if (servedHardcoreSolo) {
+      throw new ForbiddenException('powers_disabled_in_hardcore');
+    }
 
     const markKey = this.markKey(userId, questionId);
     const existing = await this.redis.get<{
@@ -264,13 +323,14 @@ export class PowersService {
     if (!questionId) throw new BadRequestException('question_id_required');
 
     // Hardcore laundering guard: the mode param is client-said, so also check
-    // the serve-time sidecar written by LogoQuizService.markServed — a
-    // question served into a hardcore run can never be letter-revealed, even
-    // via a forged mode='logo_quiz' call (spec §2, server-side enforcement).
-    const servedHardcore = await this.redis.get<boolean>(
-      `logo:served:hardcore:${userId}:${questionId}`,
-    );
-    if (servedHardcore) {
+    // the serve-time sidecars — a question served into a hardcore run (logo OR
+    // solo) can never be letter-revealed, even via a forged mode='logo_quiz'
+    // call (spec §2, server-side enforcement).
+    const [servedHardcoreLogo, servedHardcoreSolo] = await Promise.all([
+      this.redis.get<boolean>(`logo:served:hardcore:${userId}:${questionId}`),
+      this.redis.get<boolean>(this.soloHardcoreServedKey(userId, questionId)),
+    ]);
+    if (servedHardcoreLogo || servedHardcoreSolo) {
       throw new ForbiddenException('powers_disabled_in_hardcore');
     }
 
@@ -335,19 +395,32 @@ export class PowersService {
   }
 
   /**
-   * Session-completion Points drip (+QUIZ_DRIP_POINTS, capped/day, idempotent
-   * per session) — doubled and the flag consumed when double_points is armed
-   * for the mode. Fire-and-forget from the mode services' endSession.
+   * Session-completion Points drip (capped/day in SQL — the cap pool is shared
+   * across all modes — idempotent per session). Fire-and-forget from the mode
+   * services' endSession.
+   *
+   * Doubling semantics differ by mode:
+   *   • logo_quiz — legacy one-game flag: armed → doubled + flag consumed here.
+   *   • solo (normal) — the caller passes `doubled` explicitly (true only when
+   *     the 2x actually FIRED on a correct answer this session); the arm key is
+   *     never consumed here since an unfired arm carries to the next session.
+   *   • solo_hardcore — richer base amount, never doubled (no powers exist).
    */
   async grantSessionDrip(
     userId: string,
     sessionRef: string,
-    mode: 'solo' | 'logo_quiz',
+    mode: 'solo' | 'logo_quiz' | 'solo_hardcore',
+    opts?: { amount?: number; doubled?: boolean },
   ): Promise<{ granted: boolean; amount?: number; doubled?: boolean }> {
-    const key = this.doubleKey(userId, mode);
-    const doubled = (await this.redis.get<boolean>(key)) === true;
-    if (doubled) await this.redis.del(key);
-    const amount = QUIZ_DRIP_POINTS * (doubled ? 2 : 1);
+    let doubled: boolean;
+    if (opts?.doubled !== undefined || mode === 'solo_hardcore') {
+      doubled = opts?.doubled === true && mode !== 'solo_hardcore';
+    } else {
+      const key = this.doubleKey(userId, mode);
+      doubled = (await this.redis.get<boolean>(key)) === true;
+      if (doubled) await this.redis.del(key);
+    }
+    const amount = (opts?.amount ?? QUIZ_DRIP_POINTS) * (doubled ? 2 : 1);
 
     const { data, error } = await this.supabase.client.rpc('grant_quiz_drip', {
       p_user_id: userId,

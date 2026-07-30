@@ -26,6 +26,12 @@ export class QuestionRevealComponent {
   correctAnswer = input.required<string>();
   explanation = input<string | undefined>(undefined);
   eloChange = input<number | undefined>(undefined);
+  /**
+   * Unit label for the delta ("ELO" for rating modes, "SCORE" for solo
+   * normal's ±Score). Never "Points"/"PTS" for Score — that word is reserved
+   * for the StepOvr Points wallet currency.
+   */
+  deltaLabel = input<string>('ELO');
 
   nextClicked = output<void>();
 

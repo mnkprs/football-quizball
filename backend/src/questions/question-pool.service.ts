@@ -43,6 +43,11 @@ export class QuestionPoolService {
     return this.drawService.drawOneForSolo(difficulty, excludeIds);
   }
 
+  /** MCQ-shaped draw for solo NORMAL mode (MC-friendly categories only). */
+  drawOneForSoloMc(difficulty: Difficulty, excludeIds?: string[]): Promise<GeneratedQuestion | null> {
+    return this.drawService.drawOneForSoloMc(difficulty, excludeIds);
+  }
+
   drawForDuel(n?: number, excludeIds?: string[]): Promise<GeneratedQuestion[]> {
     return this.drawService.drawForDuel(n, excludeIds);
   }

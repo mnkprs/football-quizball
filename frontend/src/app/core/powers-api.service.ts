@@ -12,7 +12,9 @@ export type PowerKey =
   | 'skip'
   | 'second_chance';
 
-export type PowerMode = 'solo' | 'logo_quiz' | 'logo_quiz_hardcore';
+/** 'solo' = solo NORMAL (the ±Score mode). Hardcore modes exist only to be
+ *  rejected server-side — hardcore is the powers-free tier. */
+export type PowerMode = 'solo' | 'solo_hardcore' | 'logo_quiz' | 'logo_quiz_hardcore';
 
 export interface PowerDef {
   bundles: Record<'1' | '5' | '15', number>;

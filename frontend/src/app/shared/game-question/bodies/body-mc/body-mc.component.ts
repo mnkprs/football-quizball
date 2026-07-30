@@ -84,6 +84,7 @@ type RevealMark = 'correct' | 'wrong' | 'correct-revealed' | null;
         [correctAnswer]="r.correct_answer"
         [explanation]="r.explanation"
         [eloChange]="r.score_change ?? r.elo_change"
+        [deltaLabel]="deltaLabel()"
         (nextClicked)="nextClicked.emit()"/>
     }
   `,
@@ -98,6 +99,8 @@ export class BodyMcComponent {
   readonly blitzMode = input<boolean>(false);
   /** Options removed by 50/50 — filtered out before render. */
   readonly hiddenOptions = input<string[]>([]);
+  /** Reveal delta unit — "ELO" (rating modes) or "SCORE" (solo normal). */
+  readonly deltaLabel = input<string>('ELO');
 
   readonly optionTapped = output<string>();
   readonly nextClicked = output<void>();

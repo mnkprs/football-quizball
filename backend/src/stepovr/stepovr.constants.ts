@@ -23,13 +23,26 @@ export const POINTS_VALUES = {
 } as const;
 
 /**
- * Consumable Points-pack IAP catalog (Monetization v2 §4): store product id →
- * Points credited. Server-authoritative — the client never sends an amount.
- * Ladder: $1.99/$4.99/$9.99/$19.99 with 15–40% bonus depth (1pt ≈ 1¢ anchor).
+ * Consumable Points-pack IAP catalog: store product id → Points credited.
+ * Server-authoritative — the client never sends an amount.
+ *
+ * Monetization v3 ladder (advisory §5 — replaced the v2 250/700/1500/3400
+ * SKUs before any store-console setup, so no store migration was needed):
+ * $0.99/$1.99/$4.99/$9.99/$19.99, ¢/pt strictly improving up the ladder
+ * (1.00 → 0.71), bonuses framed against the 1pt ≈ 1¢ base rate of the $0.99
+ * starter. $19.99 stays the pre-launch ceiling — add a bigger SKU only after
+ * soft-launch data shows repeat-purchase whales.
+ *
+ *   stepovr_points_100  $0.99  1.00¢/pt   base — starter/icebreaker
+ *   stepovr_points_210  $1.99  0.95¢/pt   +5%
+ *   stepovr_points_550  $4.99  0.91¢/pt   +10% — MOST POPULAR
+ *   stepovr_points_1200 $9.99  0.83¢/pt   +20% — BEST VALUE
+ *   stepovr_points_2800 $19.99 0.71¢/pt   +40% — full loadout
  */
 export const POINTS_PACKS: Record<string, number> = {
-  stepovr_points_250: 250,
-  stepovr_points_700: 700,
-  stepovr_points_1500: 1500,
-  stepovr_points_3400: 3400,
+  stepovr_points_100: 100,
+  stepovr_points_210: 210,
+  stepovr_points_550: 550,
+  stepovr_points_1200: 1200,
+  stepovr_points_2800: 2800,
 };

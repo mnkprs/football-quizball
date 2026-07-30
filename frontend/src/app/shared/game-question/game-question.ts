@@ -133,6 +133,12 @@ export class GameQuestionComponent {
 
   // ─── INPUTS (public API — unchanged from prior shell) ────────
   mode = input.required<GameMode>();
+  /**
+   * Reveal delta unit for MC bodies — "ELO" by default; solo NORMAL passes
+   * "SCORE" (its ±Score is not a rating and must never be labeled ELO — nor
+   * "Points", which is reserved for the StepOvr wallet currency).
+   */
+  deltaLabel = input<string>('ELO');
   question = input.required<QuestionData | null>();
   currentPlayer = input<PlayerInfo | null>(null);
   showPoints = input<boolean>(true);

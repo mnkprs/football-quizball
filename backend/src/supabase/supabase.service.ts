@@ -1804,6 +1804,124 @@ export class SupabaseService {
     }
   }
 
+  /** UTC ISO-week Monday (yyyy-mm-dd) — matches commit_solo_normal_session's
+   *  date_trunc('week', now() AT TIME ZONE 'utc'). */
+  private currentIsoWeekStartUtc(): string {
+    const now = new Date();
+    const monday = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    return monday.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Commits one finished solo-normal session and accumulates its Score onto
+   * the weekly ladder (idempotent per session id — Monetization v3 Phase 1).
+   * Score is a non-spendable gameplay number; this RPC never touches
+   * points_ledger.
+   */
+  async commitSoloNormalSession(params: {
+    user_id: string;
+    session_id: string;
+    score: number;
+    questions_answered: number;
+    correct_answers: number;
+    max_streak: number;
+    answers: unknown[];
+  }): Promise<{ week_score: number; duplicate?: boolean }> {
+    const { data, error } = await this.client.rpc(
+      'commit_solo_normal_session',
+      {
+        p_user_id: params.user_id,
+        p_session_id: params.session_id,
+        p_score: params.score,
+        p_questions: params.questions_answered,
+        p_correct: params.correct_answers,
+        p_max_streak: params.max_streak,
+        p_answers: params.answers,
+      },
+    );
+    if (error) {
+      throw new Error(`commitSoloNormalSession RPC failed: ${error.message}`);
+    }
+    const result = (data ?? {}) as {
+      success?: boolean;
+      week_score?: number;
+      duplicate?: boolean;
+    };
+    if (!result.success) {
+      throw new Error('commitSoloNormalSession RPC returned failure');
+    }
+    return {
+      week_score: result.week_score ?? params.score,
+      duplicate: result.duplicate === true,
+    };
+  }
+
+  /** Current-week solo-normal Score ladder (top N + profile display fields). */
+  async getSoloWeeklyLeaderboard(limit: number): Promise<
+    Array<{
+      id: string;
+      username: string | null;
+      country_code: string | null;
+      score: number;
+      sessions: number;
+      best_session: number;
+    }>
+  > {
+    const { data, error } = await this.client
+      .from('solo_weekly_scores')
+      .select(
+        'user_id, score, sessions, best_session, profiles!inner(username, country_code)',
+      )
+      .eq('week_start', this.currentIsoWeekStartUtc())
+      .order('score', { ascending: false })
+      .limit(limit);
+    if (error) {
+      this.logger.error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
+      return [];
+    }
+    return (data ?? []).map((row: any) => ({
+      id: row.user_id,
+      username: row.profiles?.username ?? null,
+      country_code: row.profiles?.country_code ?? null,
+      score: row.score ?? 0,
+      sessions: row.sessions ?? 0,
+      best_session: row.best_session ?? 0,
+    }));
+  }
+
+  /** Caller's current-week Score row + dense rank (null score row → rank null). */
+  async getSoloWeeklyScoreForUser(userId: string): Promise<{
+    week_score: number;
+    sessions: number;
+    best_session: number;
+    rank: number | null;
+  }> {
+    const week = this.currentIsoWeekStartUtc();
+    const { data, error } = await this.client
+      .from('solo_weekly_scores')
+      .select('score, sessions, best_session')
+      .eq('week_start', week)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data) {
+      return { week_score: 0, sessions: 0, best_session: 0, rank: null };
+    }
+    const { count } = await this.client
+      .from('solo_weekly_scores')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('week_start', week)
+      .gt('score', data.score ?? 0);
+    return {
+      week_score: data.score ?? 0,
+      sessions: data.sessions ?? 0,
+      best_session: data.best_session ?? 0,
+      rank: (count ?? 0) + 1,
+    };
+  }
+
   /** Atomically claims the current online turn via DB-level WHERE guard. Returns false if turn was stolen. */
   async claimOnlineTurn(params: {
     game_id: string;

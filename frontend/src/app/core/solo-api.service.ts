@@ -4,9 +4,14 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth.service';
 
+/** Solo's two modes (Monetization v3): normal = MC-4 ±Score ladder with
+ *  powers; hardcore = the ELO mode — free text, zero powers. */
+export type SoloMode = 'normal' | 'hardcore';
+
 export interface StartSessionResponse {
   session_id: string;
   user_elo: number;
+  mode: SoloMode;
 }
 
 export interface NextQuestionResponse {
@@ -20,6 +25,8 @@ export interface NextQuestionResponse {
   current_elo: number;
   // Optional category-specific fields
   options?: string[];
+  /** Normal mode: running session Score. */
+  session_score?: number;
   image_url?: string;
   career_path?: { club: string; from: string; to: string; is_loan?: boolean }[];
   match_meta?: { competition: string; date: string; home_team: string; away_team: string };
@@ -36,6 +43,14 @@ export interface AnswerResponse {
   elo_change: number;
   questions_answered: number;
   correct_answers: number;
+  /** Normal mode: applied ±Score delta for this answer (post-floor). */
+  score_change?: number;
+  /** Normal mode: running session Score after this answer. */
+  session_score?: number;
+  /** Normal mode: streak bonus included in score_change (+3 at 5, +5 at 10). */
+  score_streak_bonus?: number;
+  /** Normal mode: a previously-armed 2x fired on this answer (gain doubled). */
+  double_fired?: boolean;
   xp?: { xp_gained: number; total_xp: number; level: number; leveled_up: boolean; streak_bonus?: number };
   /**
    * True when the submission was a duplicate/stale answer for a question that
@@ -60,6 +75,17 @@ export interface EndSessionResponse {
   elo_end: number;
   elo_delta: number;
   newly_unlocked?: UnlockedAchievement[];
+  /** Normal mode only. */
+  mode?: SoloMode;
+  session_score?: number;
+  week_score?: number;
+}
+
+export interface WeeklyScoreMe {
+  week_score: number;
+  sessions: number;
+  best_session: number;
+  rank: number | null;
 }
 
 export interface LeaderboardEntry {
@@ -92,8 +118,12 @@ export class SoloApiService {
     return token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : new HttpHeaders();
   }
 
-  startSession(): Observable<StartSessionResponse> {
-    return this.http.post<StartSessionResponse>(`${this.base}/session`, {}, { headers: this.headers() });
+  startSession(mode: SoloMode = 'normal'): Observable<StartSessionResponse> {
+    return this.http.post<StartSessionResponse>(`${this.base}/session`, { mode }, { headers: this.headers() });
+  }
+
+  getMyWeeklyScore(): Observable<WeeklyScoreMe> {
+    return this.http.get<WeeklyScoreMe>(`${this.base}/score/me`, { headers: this.headers() });
   }
 
   getNextQuestion(sessionId: string): Observable<NextQuestionResponse> {

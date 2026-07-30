@@ -36,6 +36,18 @@ export const SOLO_DRAW_CATEGORY_ORDER: QuestionCategory[] = [
 ];
 
 /**
+ * Solo NORMAL (MC-4 ±Score mode) draws only from categories whose questions
+ * are text MCQs with wrong_choices AND whose frontend rendering falls through
+ * to the generic MC body. PLAYER_ID / LOGO_QUIZ / HIGHER_OR_LOWER /
+ * GUESS_SCORE have specialized non-MC bodies (career path, crest, stat,
+ * scoreline) and are excluded.
+ */
+export const SOLO_NORMAL_MC_CATEGORY_ORDER: QuestionCategory[] = [
+  'HISTORY',
+  'GEOGRAPHY',
+];
+
+/**
  * Number of questions per difficulty slot for each category.
    * Used to build the board layout and pool requirements.
  */

@@ -16,7 +16,7 @@
           <span class="qr__correct-answer-value">{{ correctAnswer() }}</span>
           @if (eloChange() !== undefined) {
             <span class="qr__elo-inline qr__elo-inline--negative">
-              {{ eloChange() }}<small>ELO</small>
+              {{ eloChange() }}<small>{{ deltaLabel() }}</small>
             </span>
           }
         </div>
@@ -31,7 +31,7 @@
       <span class="qr__correct-confirm-value">{{ correctAnswer() }}</span>
       @if (eloChange() !== undefined && eloChange()! >= 0) {
         <span class="qr__elo-inline qr__elo-inline--positive">
-          +{{ eloChange() }}<small>ELO</small>
+          +{{ eloChange() }}<small>{{ deltaLabel() }}</small>
         </span>
       }
     </div>
@@ -45,7 +45,7 @@
       <span class="qr__elo-chip-value">
         {{ eloChange()! >= 0 ? '+' : '' }}{{ eloChange() }}
       </span>
-      <span class="qr__elo-chip-label">{{ eloChange()! >= 0 ? 'ELO gained' : 'ELO lost' }}</span>
+      <span class="qr__elo-chip-label">{{ eloChange()! >= 0 ? deltaLabel() + ' gained' : deltaLabel() + ' lost' }}</span>
     </div>
   }
 

@@ -33,15 +33,13 @@ export class PowersStoreService {
 
   /** Flag gate per mode. Hardcore is NEVER enabled regardless of flags. */
   powersEnabledFor(mode: PowerMode): boolean {
-    if (mode === 'logo_quiz_hardcore') return false;
+    if (mode === 'logo_quiz_hardcore' || mode === 'solo_hardcore') return false;
     const powers = this.config.featureFlags().powers;
     if (!powers) return false;
-    // solo + logo_quiz are ranked (ELO) surfaces → ranked flag; the normal
-    // flag gates the unranked hosts (daily/news/themed) when they adopt the
-    // chrome. Both current hosts check ranked.
-    return mode === 'solo' || mode === 'logo_quiz'
-      ? powers.ranked
-      : powers.normal;
+    // Monetization v3 re-key: mode 'solo' is now solo NORMAL — the non-ELO
+    // ±Score mode where powers are the core loop → powers.normal. logo_quiz
+    // is still an ELO surface → powers.ranked until its own split is decided.
+    return mode === 'logo_quiz' ? powers.ranked : powers.normal;
   }
 
   chargesFor(power: PowerKey): number {

@@ -230,6 +230,8 @@ async function buildModule(
         useValue: overrides.powers ?? {
           takeAnswerPowers: jest.fn().mockResolvedValue(null),
           grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+          markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+          fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
         },
       },
     ],

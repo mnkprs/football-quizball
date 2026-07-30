@@ -10,15 +10,17 @@ import {
   QuestionChromeComponent,
   EloCellComponent,
   CorrectCellComponent,
+  StatCellComponent,
   StreakBadgeComponent,
   type Difficulty,
 } from '../../shared/question-chrome';
+import { SoToggleComponent } from '../../shared/ui';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { ProService } from '../../core/pro.service';
 import { GameApiService } from '../../core/game-api.service';
 import { LanguageService } from '../../core/language.service';
-import { SoloApiService, NextQuestionResponse, AnswerResponse } from '../../core/solo-api.service';
+import { SoloApiService, NextQuestionResponse, AnswerResponse, SoloMode, WeeklyScoreMe } from '../../core/solo-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { getEloTier, nextTierThreshold, type EloTier, type EloTierId } from '../../core/elo-tier';
@@ -54,7 +56,9 @@ type SoloPhase = 'idle' | 'loading-question' | 'question' | 'result' | 'finished
     QuestionChromeComponent,
     EloCellComponent,
     CorrectCellComponent,
+    StatCellComponent,
     StreakBadgeComponent,
+    SoToggleComponent,
     EndscreenScoreboardComponent,
     PowerBarComponent,
   ],
@@ -81,6 +85,23 @@ export class SoloComponent implements OnDestroy {
   lang = inject(LanguageService);
 
   phase = signal<SoloPhase>('idle');
+
+  // ── Mode split (Monetization v3 Phase 1) ────────────────────────────────
+  /** Idle-screen toggle: OFF = normal (MC ±Score, powers), ON = hardcore
+   *  (the ELO mode — free text, zero powers). */
+  hardcoreMode = signal(false);
+  /** The mode the CURRENT session was started with (toggle is idle-only). */
+  sessionMode = signal<SoloMode>('normal');
+  sessionHardcore = computed(() => this.sessionMode() === 'hardcore');
+  /** Normal mode: running session Score / last committed weekly total. */
+  sessionScore = signal(0);
+  weekScore = signal<number | null>(null);
+  /** Idle card data for normal mode (current-week Score + rank). */
+  weeklyMe = signal<WeeklyScoreMe | null>(null);
+
+  toggleHardcore(): void {
+    this.hardcoreMode.update(v => !v);
+  }
 
   /** Null = unranked (no games played or profile not loaded yet). */
   myRank = computed<number | null>(() => {
@@ -119,6 +140,10 @@ export class SoloComponent implements OnDestroy {
           this.startElo.set(elo);
         }
       });
+      // Weekly Score card for the normal-mode lobby (non-fatal on failure).
+      firstValueFrom(this.api.getMyWeeklyScore())
+        .then(me => this.weeklyMe.set(me))
+        .catch(() => {});
     }
   }
   loading = signal(false);
@@ -141,12 +166,11 @@ export class SoloComponent implements OnDestroy {
   currentQuestion = signal<NextQuestionResponse | null>(null);
 
   // ── Powers (Monetization v2 Phase 5) ────────────────────────────────────
-  /** Options removed by the server-side 50/50 for the CURRENT question. */
+  /** Options removed by the server-side 50/50 for the CURRENT question
+   *  (normal mode is MC — body-mc hides them via hiddenOptions). */
   powerRemovedOptions = signal<string[]>([]);
-  /** 50/50 for solo's TYPED answers: the two standing candidates (correct +
-   *  one wrong) rendered as game-question's pick-one UI. */
-  powerFiftyChoices = signal<string[] | null>(null);
-  /** 2x armed for this session (server-side flag drives the actual drip). */
+  /** 2x armed (server-side; the arm persists until it fires on a correct
+   *  answer — the charge is reserved, never lost to a session ending). */
   powerDoubleArmed = signal(false);
   /** Pool id of the current question (null for generator fallbacks). */
   currentQuestionPoolId = computed<string | null>(() => {
@@ -156,10 +180,6 @@ export class SoloComponent implements OnDestroy {
 
   onPowerRemovedOptions(removed: string[]): void {
     this.powerRemovedOptions.set(removed);
-  }
-
-  onPowerChoices(choices: string[]): void {
-    this.powerFiftyChoices.set(choices);
   }
 
   onPowerDoubleArmed(): void {
@@ -213,24 +233,43 @@ export class SoloComponent implements OnDestroy {
   justPromotedTo = signal<EloTierId | null>(null);
   justDemotedTo = signal<EloTierId | null>(null);
 
-  endConfig = computed<EndscreenConfig>(() => ({
-    mode: 'solo',
-    outcome: deriveOutcome({
-      eloDelta: this.eloChange(),
-      promotedTo: this.justPromotedTo(),
-      demotedTo: this.justDemotedTo(),
-    }),
-    eloFrom: this.startElo(),
-    eloTo: this.currentElo(),
-    tierFrom: getEloTier(this.startElo()),
-    tierTo: this.eloTier(),
-    nextTierAt: nextTierThreshold(this.currentElo()),
-    correct: this.correctAnswers(),
-    total: this.questionsAnswered(),
-    timeLabel: this.formatTime(this.finalElapsedSec()),
-    feature: { kind: 'none' },
-    contextLabel: 'Sunday League · Solo',
-  }));
+  endConfig = computed<EndscreenConfig>(() => {
+    if (!this.sessionHardcore()) {
+      // Normal mode — ±Score session onto the weekly ladder; no ELO/tiers.
+      const score = this.sessionScore();
+      const week = this.weekScore();
+      return {
+        mode: 'solo',
+        outcome: score > 0 ? 'win' : 'flat',
+        headline: `+${score} SCORE`,
+        subline:
+          week !== null ? `Weekly Score: ${week}` : 'Solo · Normal',
+        correct: this.correctAnswers(),
+        total: this.questionsAnswered(),
+        timeLabel: this.formatTime(this.finalElapsedSec()),
+        feature: { kind: 'none' },
+        contextLabel: 'Weekly Ladder · Solo',
+      };
+    }
+    return {
+      mode: 'solo',
+      outcome: deriveOutcome({
+        eloDelta: this.eloChange(),
+        promotedTo: this.justPromotedTo(),
+        demotedTo: this.justDemotedTo(),
+      }),
+      eloFrom: this.startElo(),
+      eloTo: this.currentElo(),
+      tierFrom: getEloTier(this.startElo()),
+      tierTo: this.eloTier(),
+      nextTierAt: nextTierThreshold(this.currentElo()),
+      correct: this.correctAnswers(),
+      total: this.questionsAnswered(),
+      timeLabel: this.formatTime(this.finalElapsedSec()),
+      feature: { kind: 'none' },
+      contextLabel: 'Sunday League · Solo Hardcore',
+    };
+  });
 
   /**
    * Difficulty mapped onto the new chrome's narrower union (EASY/MEDIUM/HARD).
@@ -267,21 +306,28 @@ export class SoloComponent implements OnDestroy {
     // and reset session-scoped effect state.
     void this.powersStore.ensureLoaded();
     this.powerRemovedOptions.set([]);
-    this.powerFiftyChoices.set(null);
     this.powerDoubleArmed.set(false);
     if (!this.auth.isLoggedIn()) return;
     this.loading.set(true);
     this.error.set(null);
+    const mode: SoloMode = this.hardcoreMode() ? 'hardcore' : 'normal';
     try {
-      const res = await firstValueFrom(this.api.startSession());
+      const res = await firstValueFrom(this.api.startSession(mode));
       this.sessionId.set(res.session_id);
+      this.sessionMode.set(res.mode ?? mode);
+      this.sessionScore.set(0);
+      this.weekScore.set(null);
       this.startElo.set(res.user_elo);
       this.currentElo.set(res.user_elo);
       // Endscreen — start session clock + clear prior tier-change flags
       this.sessionStartedAt.set(Date.now());
       this.justPromotedTo.set(null);
       this.justDemotedTo.set(null);
-      this.analytics.track('game_mode_started', { mode: 'solo', starting_elo: res.user_elo });
+      this.analytics.track('game_mode_started', {
+        mode: 'solo',
+        solo_mode: this.sessionMode(),
+        starting_elo: res.user_elo,
+      });
       await this.loadNextQuestion();
     } catch (err: any) {
       this.error.set(err?.error?.message ?? 'Failed to start session');
@@ -298,10 +344,10 @@ export class SoloComponent implements OnDestroy {
       const q = await firstValueFrom(this.api.getNextQuestion(sid));
       this.typedAnswer.set('');
       this.powerRemovedOptions.set([]);
-      this.powerFiftyChoices.set(null);
-      this.currentQuestion.set(q);
+        this.currentQuestion.set(q);
       this.questionsAnswered.set(q.questions_answered);
       this.currentElo.set(q.current_elo);
+      if (q.session_score !== undefined) this.sessionScore.set(q.session_score);
       this.totalTimeLimit.set(q.time_limit);
       this.phase.set('question');
       this.timer.start(q.time_limit, () => this.submitTimeout());
@@ -389,22 +435,27 @@ export class SoloComponent implements OnDestroy {
         this.currentStreak.set(0);
       }
 
-      // Tier-up detection — fires the app-shell TierPromotionOverlay AND records
-      // the tier change for the endscreen ribbon. We track demotions too even
-      // though TierPromotionService only animates upward.
-      const oldTier = getEloTier(result.elo_after - result.elo_change);
-      const newTier = getEloTier(result.elo_after);
-      if (newTier.tier !== oldTier.tier) {
-        if (result.elo_change > 0) {
-          this.tierPromotion.show(newTier, result.elo_change);
-          this.justPromotedTo.set(newTier.tier);
-        } else {
-          this.justDemotedTo.set(newTier.tier);
+      if (this.sessionHardcore()) {
+        // Tier-up detection — fires the app-shell TierPromotionOverlay AND
+        // records the tier change for the endscreen ribbon. We track demotions
+        // too even though TierPromotionService only animates upward.
+        const oldTier = getEloTier(result.elo_after - result.elo_change);
+        const newTier = getEloTier(result.elo_after);
+        if (newTier.tier !== oldTier.tier) {
+          if (result.elo_change > 0) {
+            this.tierPromotion.show(newTier, result.elo_change);
+            this.justPromotedTo.set(newTier.tier);
+          } else {
+            this.justDemotedTo.set(newTier.tier);
+          }
         }
-      }
 
-      this.currentElo.set(result.elo_after);
-      this.animateElo(result.elo_after - result.elo_change, result.elo_after);
+        this.currentElo.set(result.elo_after);
+        this.animateElo(result.elo_after - result.elo_change, result.elo_after);
+      } else if (result.session_score !== undefined) {
+        // Normal mode: ±Score instead of ELO — no tier machinery.
+        this.sessionScore.set(result.session_score);
+      }
 
       // XP feedback and level-up trigger
       if (result.xp) {
@@ -423,16 +474,24 @@ export class SoloComponent implements OnDestroy {
       this.analytics.track('question_answered', {
         correct: result.correct,
         elo_change: result.elo_change,
+        score_change: result.score_change,
+        solo_mode: this.sessionMode(),
         difficulty: this.currentQuestion()?.difficulty,
         timed_out: result.timed_out,
       });
-      // In-place reveal: stay on question phase, pass result to component
+      // In-place reveal: stay on question phase, pass result to component.
+      // Normal mode surfaces score_change (labeled SCORE); hardcore keeps the
+      // legacy elo_change fields.
       this.revealResultData.set({
         correct: result.correct,
         correct_answer: result.correct_answer,
         user_answer: answer === 'TIMEOUT' ? undefined : answer,
-        elo_change: result.elo_change,
-        elo_after: result.elo_after,
+        ...(this.sessionHardcore()
+          ? { elo_change: result.elo_change, elo_after: result.elo_after }
+          : {
+              score_change: result.score_change,
+              score_after: result.session_score,
+            }),
         explanation: result.explanation,
         timed_out: result.timed_out,
       });
@@ -475,9 +534,11 @@ export class SoloComponent implements OnDestroy {
     this.revealing.set(false);
     this.revealResultData.set(null);
     this.typedAnswer.set('');
+    this.powerRemovedOptions.set([]);
     this.currentQuestion.set(q);
     this.questionsAnswered.set(q.questions_answered);
     this.currentElo.set(q.current_elo);
+    if (q.session_score !== undefined) this.sessionScore.set(q.session_score);
     this.totalTimeLimit.set(q.time_limit);
     this.timer.start(q.time_limit, () => this.submitTimeout());
   }
@@ -518,11 +579,19 @@ export class SoloComponent implements OnDestroy {
       if (result.newly_unlocked?.length) {
         this.achievementUnlock.show(result.newly_unlocked);
       }
+      if (result.week_score !== undefined) {
+        this.weekScore.set(result.week_score);
+        this.weeklyMe.update(me =>
+          me ? { ...me, week_score: result.week_score! } : me,
+        );
+      }
     } catch { /* ignore */ }
     this.loading.set(false);
     this.analytics.track('session_ended', {
       total_questions: this.questionsAnswered(),
       final_elo: this.currentElo(),
+      session_score: this.sessionScore(),
+      solo_mode: this.sessionMode(),
       accuracy: this.accuracy(),
     });
     // Endscreen — freeze the session clock at the moment we flip to finished
@@ -547,7 +616,9 @@ export class SoloComponent implements OnDestroy {
   }
 
   async shareResult(): Promise<void> {
-    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo`;
+    const text = this.sessionHardcore()
+      ? `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo Hardcore`
+      : `+${this.sessionScore()} Score · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo`;
     try {
       if (navigator.share) {
         await navigator.share({ text });
@@ -573,6 +644,8 @@ export class SoloComponent implements OnDestroy {
     this.finalElapsedSec.set(0);
     this.justPromotedTo.set(null);
     this.justDemotedTo.set(null);
+    this.sessionScore.set(0);
+    this.weekScore.set(null);
     this.phase.set('idle');
   }
 
