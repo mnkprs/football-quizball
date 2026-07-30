@@ -47,9 +47,21 @@ export class AdsSsvService {
    */
   private readonly allowedAdUnits: Set<string>;
 
+  /**
+   * Allowlist for the generic Points rewarded unit (ADMOB_POINTS_AD_UNITS),
+   * same trust rationale and opt-in semantics as allowedAdUnits.
+   */
+  private readonly allowedPointsAdUnits: Set<string>;
+
   constructor(private readonly supabase: SupabaseService) {
     this.allowedAdUnits = new Set(
       (process.env.ADMOB_DUEL_AD_UNITS ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    this.allowedPointsAdUnits = new Set(
+      (process.env.ADMOB_POINTS_AD_UNITS ?? '')
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -66,6 +78,59 @@ export class AdsSsvService {
    */
   async handleDuelCallback(
     rawUrl: string,
+  ): Promise<{ status: number; body: string }> {
+    return this.handleRewardCallback(rawUrl, {
+      label: 'duel',
+      allowed: this.allowedAdUnits,
+      envName: 'ADMOB_DUEL_AD_UNITS',
+      apply: async (userId, transactionId) => {
+        const granted = await this.supabase.grantDuelBonusFromAd(
+          userId,
+          transactionId,
+        );
+        return granted ? 'granted' : 'duplicate';
+      },
+    });
+  }
+
+  /**
+   * GET /api/ads/ssv/points — the generic rewarded→Points faucet
+   * (Monetization v2 Phase 3). Identical verification pipeline; the applied
+   * grant is grant_points_from_ad: +AD_REWARD Points through the ledger,
+   * deduped on the AdMob transaction id, capped at AD_REWARD_DAILY_CAP/day.
+   * Duplicates and capped ads are both acked 200 so AdMob stops retrying.
+   */
+  async handlePointsCallback(
+    rawUrl: string,
+  ): Promise<{ status: number; body: string }> {
+    return this.handleRewardCallback(rawUrl, {
+      label: 'points',
+      allowed: this.allowedPointsAdUnits,
+      envName: 'ADMOB_POINTS_AD_UNITS',
+      apply: async (userId, transactionId) => {
+        const res = await this.supabase.grantPointsFromAd(
+          userId,
+          transactionId,
+        );
+        if (res.granted) return 'granted';
+        if (res.duplicate) return 'duplicate';
+        if (res.cap_reached) return 'cap_reached';
+        // user_not_found / invalid_amount — a bad grant is not retryable,
+        // but it IS anomalous enough to surface loudly.
+        throw new Error(`points grant rejected: ${res.error ?? 'unknown'}`);
+      },
+    });
+  }
+
+  /** Shared SSV pipeline: parse → ping-ack → verify → ad-unit bind → apply. */
+  private async handleRewardCallback(
+    rawUrl: string,
+    opts: {
+      label: string;
+      allowed: Set<string>;
+      envName: string;
+      apply: (userId: string, transactionId: string) => Promise<string>;
+    },
   ): Promise<{ status: number; body: string }> {
     const parsed = this.parse(rawUrl);
     // No signature/key_id ⇒ this is NOT a grantable reward callback. AdMob's
@@ -85,7 +150,7 @@ export class AdsSsvService {
     // here lets the URL verify without weakening the grant path below.
     if (!AdsSsvService.UUID_RE.test(userId) || !transactionId) {
       this.logger.log(
-        '[ssv:duel] ack non-grant ping (no UUID user_id / dummy tx) — likely AdMob Verify-URL check',
+        `[ssv:${opts.label}] ack non-grant ping (no UUID user_id / dummy tx) — likely AdMob Verify-URL check`,
       );
       return { status: 200, body: 'OK' };
     }
@@ -95,45 +160,42 @@ export class AdsSsvService {
       // Couldn't load Google's verifier keys (transient) — 500 so AdMob retries
       // instead of permanently dropping a legitimate reward on a 4xx.
       this.logger.error(
-        '[ssv:duel] verifier keys unavailable — requesting retry',
+        `[ssv:${opts.label}] verifier keys unavailable — requesting retry`,
       );
       return { status: 500, body: 'keys unavailable' };
     }
     if (verdict !== 'ok') {
       this.logger.warn(
-        `[ssv:duel] reject: signature verification failed (key_id=${keyId})`,
+        `[ssv:${opts.label}] reject: signature verification failed (key_id=${keyId})`,
       );
       return { status: 400, body: 'invalid signature' };
     }
 
-    // Bind the verified grant to our own duel ad unit (verifier keys are global
-    // across AdMob, so the signature alone doesn't prove origin — see
-    // allowedAdUnits). Opt-in until the live ad_unit value is confirmed.
-    if (this.allowedAdUnits.size === 0) {
+    // Bind the verified grant to our own ad unit (verifier keys are global
+    // across AdMob, so the signature alone doesn't prove origin). Opt-in until
+    // the live ad_unit value is confirmed from a real callback log.
+    if (opts.allowed.size === 0) {
       this.logger.warn(
-        '[ssv:duel] ADMOB_DUEL_AD_UNITS unset — granting without ad_unit binding (set it before scaling)',
+        `[ssv:${opts.label}] ${opts.envName} unset — granting without ad_unit binding (set it before scaling)`,
       );
-    } else if (!this.allowedAdUnits.has(adUnit)) {
+    } else if (!opts.allowed.has(adUnit)) {
       this.logger.warn(
-        `[ssv:duel] reject: ad_unit not allowlisted (ad_unit=${adUnit})`,
+        `[ssv:${opts.label}] reject: ad_unit not allowlisted (ad_unit=${adUnit})`,
       );
       return { status: 400, body: 'unexpected ad_unit' };
     }
 
     try {
-      const granted = await this.supabase.grantDuelBonusFromAd(
-        userId,
-        transactionId,
-      );
+      const outcome = await opts.apply(userId, transactionId);
       this.logger.log(
-        `[ssv:duel] ${granted ? 'granted' : 'duplicate'} tx=${transactionId.slice(0, 12)} user=${userId}`,
+        `[ssv:${opts.label}] ${outcome} tx=${transactionId.slice(0, 12)} user=${userId}`,
       );
-      // First grant and verified duplicate are both success → 200 so AdMob
-      // stops retrying. The dedup happens in grant_duel_bonus_from_ad.
+      // First grant, verified duplicate, and capped ack are all success → 200
+      // so AdMob stops retrying. The dedup lives in the grant RPCs.
       return { status: 200, body: 'OK' };
     } catch (err) {
       this.logger.error(
-        `[ssv:duel] grant failed: ${err instanceof Error ? err.message : String(err)}`,
+        `[ssv:${opts.label}] grant failed: ${err instanceof Error ? err.message : String(err)}`,
       );
       return { status: 500, body: 'grant failed' };
     }

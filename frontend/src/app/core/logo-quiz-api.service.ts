@@ -41,13 +41,15 @@ export interface TeamLogoEntry {
 }
 
 /**
- * Response of POST /api/logo-quiz/grant-bonus-logos. `unlocked_logos` is the
- * band of logos this rewarded-ad grant newly exposed — the client plays them as
- * a one-shot unranked showcase. Empty once everything is unlocked / at the cap.
+ * Response of POST /api/logo-quiz/unlock-bonus-logos. `unlocked_logos` is the
+ * band of logos this Points purchase newly exposed — the client plays them as
+ * a one-shot unranked showcase. Empty on an idempotent replay or once
+ * everything is unlocked / at the cap.
  */
 export interface LogoBonusGrantResponse {
   bonus_logos: number;
   pool_size: number;
+  remaining_points: number;
   unlocked_logos: LogoAnonPoolEntry[];
 }
 
@@ -130,14 +132,16 @@ export class LogoQuizApiService {
   }
 
   /**
-   * Credit +N free logos after a fully-watched rewarded ad and return the
-   * newly-unlocked logos for the one-shot unranked showcase. Only call this once
-   * AdService.showRewardedAd() resolves true (ad watched to reward).
+   * Spend StepOvr Points to unlock +N free logos and return the newly-unlocked
+   * band for the one-shot unranked showcase (Monetization v2 Phase 3 — Points
+   * replace the old rewarded-ad grant; earn Points via the rewarded faucet).
+   * `requestId` is generated per tap so a network retry replays the purchase
+   * idempotently instead of double-charging. 409 = insufficient_points.
    */
-  grantBonusLogos(): Observable<LogoBonusGrantResponse> {
+  unlockBonusLogos(requestId: string): Observable<LogoBonusGrantResponse> {
     return this.http.post<LogoBonusGrantResponse>(
-      `${this.base}/grant-bonus-logos`,
-      {},
+      `${this.base}/unlock-bonus-logos`,
+      { requestId },
       { headers: this.headers() },
     );
   }

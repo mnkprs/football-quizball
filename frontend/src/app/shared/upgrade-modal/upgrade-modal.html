@@ -114,24 +114,40 @@
             }
           </button>
 
-          <!-- Rewarded-ad alternative (native, free users; context-specific) -->
+          <!-- Points alternative (free users; context-specific spend + rewarded earn) -->
           @if (rewardedOffer(); as offer) {
             <div class="rewarded-cta">
               <div class="rewarded-cta__divider"><span>or</span></div>
-              @if (rewardedState() === 'granted') {
-                <p class="rewarded-cta__granted" role="status">{{ offer.grantedLabel }}</p>
+              @if (rewardedState() === 'granted' || rewardedState() === 'earned') {
+                <p class="rewarded-cta__granted" role="status">{{ rewardedResultLabel() }}</p>
               } @else {
+                <p class="rewarded-cta__balance">
+                  Your Points: <strong>{{ pointsBalance() }}</strong>
+                </p>
                 <button
                   class="rewarded-cta__btn"
-                  [disabled]="rewardedState() === 'watching' || state() === 'purchasing'"
-                  (click)="watchRewarded()"
+                  [disabled]="rewardedState() === 'spending' || rewardedState() === 'watching' || state() === 'purchasing' || !canAffordOffer()"
+                  (click)="spendForOffer()"
                 >
-                  @if (rewardedState() === 'watching') {
-                    <span class="spinner"></span> Loading ad…
+                  @if (rewardedState() === 'spending') {
+                    <span class="spinner"></span> Unlocking…
                   } @else {
-                    🎬 {{ offer.label }}
+                    ⚡ {{ offer.label }} — {{ offer.cost }} pts
                   }
                 </button>
+                @if (canWatchForPoints()) {
+                  <button
+                    class="rewarded-cta__btn rewarded-cta__btn--earn"
+                    [disabled]="rewardedState() === 'watching' || rewardedState() === 'spending' || state() === 'purchasing'"
+                    (click)="watchRewarded()"
+                  >
+                    @if (rewardedState() === 'watching') {
+                      <span class="spinner"></span> Loading ad…
+                    } @else {
+                      🎬 Watch an ad — earn +{{ POINTS_PER_AD }} pts
+                    }
+                  </button>
+                }
               }
               @if (rewardedError()) {
                 <p class="error-message" role="alert">{{ rewardedError() }}</p>

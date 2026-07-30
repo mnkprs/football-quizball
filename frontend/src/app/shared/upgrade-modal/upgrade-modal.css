@@ -531,3 +531,68 @@
 }
 
 .btn-dismiss:hover { color: var(--color-foreground); }
+
+/* ── Points alternative (spend + rewarded earn) ─────────────────────────── */
+.rewarded-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.rewarded-cta__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-body-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.rewarded-cta__divider::before,
+.rewarded-cta__divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-muted-foreground) 30%, transparent);
+}
+
+.rewarded-cta__balance {
+  margin: 0;
+  text-align: center;
+  color: var(--color-muted-foreground);
+  font-size: var(--text-body-sm);
+}
+
+.rewarded-cta__btn {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-foreground) 18%, transparent);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  color: var(--color-foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rewarded-cta__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Earning is the secondary action — quieter than the spend CTA. */
+.rewarded-cta__btn--earn {
+  background: transparent;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+
+.rewarded-cta__granted {
+  margin: 0;
+  text-align: center;
+  color: var(--color-win);
+  font-weight: 600;
+}

@@ -130,4 +130,76 @@ describe('AdsSsvService — duel SSV verification', () => {
     expect(res.status).toBe(200);
     expect(supabase.grantDuelBonusFromAd).not.toHaveBeenCalled();
   });
+
+  /**
+   * Points faucet callback (Monetization v2 Phase 3) — same verification
+   * pipeline via handleRewardCallback; these tests pin the points-specific
+   * grant mapping (granted / duplicate / cap_reached all ack 200; a rejected
+   * grant surfaces as 500 so AdMob retries a transient, and never silently).
+   */
+  describe('handlePointsCallback (rewarded→Points faucet)', () => {
+    let grantPointsFromAd: jest.Mock;
+
+    beforeEach(() => {
+      grantPointsFromAd = jest
+        .fn()
+        .mockResolvedValue({ granted: true, amount: 20, remaining_points: 40 });
+      (supabase as unknown as Record<string, unknown>).grantPointsFromAd =
+        grantPointsFromAd;
+    });
+
+    const pointsUrl = (content: string, signature: string): string =>
+      `/api/ads/ssv/points?${content}&signature=${signature}&key_id=${KEY_ID}`;
+
+    it('accepts a genuine signature and credits Points (200)', async () => {
+      const content = `ad_network=admob&reward_amount=20&reward_item=points&transaction_id=${TX}&user_id=${USER_ID}`;
+      const res = await service.handlePointsCallback(
+        pointsUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(200);
+      expect(grantPointsFromAd).toHaveBeenCalledWith(USER_ID, TX);
+    });
+
+    it('acks a verified duplicate and a capped ad as 200 (idempotent, no retry storm)', async () => {
+      const content = `ad_network=admob&reward_amount=20&reward_item=points&transaction_id=${TX}&user_id=${USER_ID}`;
+      grantPointsFromAd.mockResolvedValueOnce({
+        granted: false,
+        duplicate: true,
+      });
+      expect(
+        (await service.handlePointsCallback(pointsUrl(content, sign(content))))
+          .status,
+      ).toBe(200);
+      grantPointsFromAd.mockResolvedValueOnce({
+        granted: false,
+        cap_reached: true,
+      });
+      expect(
+        (await service.handlePointsCallback(pointsUrl(content, sign(content))))
+          .status,
+      ).toBe(200);
+    });
+
+    it('rejects tampered content (400) without granting', async () => {
+      const content = `ad_network=admob&reward_amount=20&reward_item=points&transaction_id=${TX}&user_id=${USER_ID}`;
+      const tampered = content.replace('reward_amount=20', 'reward_amount=999');
+      const res = await service.handlePointsCallback(
+        pointsUrl(tampered, sign(content)),
+      );
+      expect(res.status).toBe(400);
+      expect(grantPointsFromAd).not.toHaveBeenCalled();
+    });
+
+    it('returns 500 when the grant is rejected (user_not_found) so it is never silent', async () => {
+      const content = `ad_network=admob&reward_amount=20&reward_item=points&transaction_id=${TX}&user_id=${USER_ID}`;
+      grantPointsFromAd.mockResolvedValueOnce({
+        granted: false,
+        error: 'user_not_found',
+      });
+      const res = await service.handlePointsCallback(
+        pointsUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(500);
+    });
+  });
 });

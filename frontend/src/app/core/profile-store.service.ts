@@ -113,6 +113,27 @@ export class ProfileStore {
     await this.runFetch();
   }
 
+  /**
+   * Wait for the async SSV Points credit to land (Monetization v2 Phase 3).
+   * The rewarded ad's grant is applied server-side by AdMob's verified
+   * callback, so after a fully-watched ad we poll the profile until
+   * stepovr_points rises above the pre-watch baseline, or give up after a
+   * bounded window (mirrors the old duel-bonus claim/poll contract).
+   * Returns true when the credit was observed.
+   */
+  async awaitPointsIncrease(
+    baseline: number,
+    tries = 6,
+    delayMs = 1500,
+  ): Promise<boolean> {
+    for (let i = 0; i < tries; i++) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      await this.refresh();
+      if (this.stepOvrPoints() > baseline) return true;
+    }
+    return false;
+  }
+
   /** Coalesce concurrent fetches onto one in-flight round-trip so every caller
    *  resolves only after profile + unlockedQuizKeys are populated. */
   private runFetch(): Promise<void> {

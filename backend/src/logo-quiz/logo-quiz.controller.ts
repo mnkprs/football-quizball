@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -9,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthGuard } from '../auth/auth.guard';
+import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import { LogoQuizService } from './logo-quiz.service';
 import type { Difficulty } from '../common/interfaces/question.interface';
 
@@ -70,17 +72,26 @@ export class LogoQuizController {
   }
 
   /**
-   * POST /api/logo-quiz/grant-bonus-logos
-   * Credits +N free logos after a fully-watched rewarded ad. Client-trust path
-   * (logos are content, not a competitive/limited resource), so no AdMob SSV —
-   * just auth + rate limiting to blunt trivial replay. The client only calls
-   * this when AdService.showRewardedAd() resolves true (ad watched to reward).
+   * POST /api/logo-quiz/unlock-bonus-logos
+   * Spend StepOvr Points to unlock +N free logos (Monetization v2 Phase 3 —
+   * replaces the client-trust rewarded grant; Points are earned via the
+   * SSV-verified /api/ads/ssv/points faucet). Body carries a client-generated
+   * requestId so a retried tap replays idempotently instead of double-charging.
+   * 409 = insufficient_points (normal buy-flow state).
    */
-  @Post('grant-bonus-logos')
-  @UseGuards(AuthGuard)
+  @Post('unlock-bonus-logos')
+  // Money path (Points spend) — see UserIdMatchGuard doc for the contract.
+  @UseGuards(AuthGuard, UserIdMatchGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async grantBonusLogos(@Req() req: AuthenticatedRequest) {
-    return this.logoQuizService.grantBonusLogos(req.user.id);
+  async unlockBonusLogos(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: { requestId?: string },
+  ) {
+    const requestId = (body?.requestId ?? '').trim();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) {
+      throw new BadRequestException('requestId must be 8-64 url-safe chars');
+    }
+    return this.logoQuizService.purchaseBonusLogos(req.user.id, requestId);
   }
 
   /**

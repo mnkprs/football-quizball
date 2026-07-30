@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ForbiddenException,
   Logger,
@@ -7,6 +8,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import { EloService } from '../solo/elo.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { CacheService } from '../cache/cache.service';
@@ -33,7 +35,7 @@ import type {
 export class LogoQuizService {
   private readonly logger = new Logger(LogoQuizService.name);
   private static readonly FREE_LOGO_POOL_SIZE = 100;
-  /** Free logos granted per fully-watched rewarded ad (see grantBonusLogos). */
+  /** Free logos unlocked per Points purchase (see purchaseBonusLogos). */
   private static readonly BONUS_LOGOS_PER_AD = 10;
   private static readonly CUTOFF_CACHE_KEY = 'logo:free_pool_cutoff';
   private static readonly CUTOFF_CACHE_TTL = 3600; // 1 hour
@@ -128,45 +130,62 @@ export class LogoQuizService {
   }
 
   /**
-   * Credit a rewarded-ad logo bonus (+N free logos) and return the new
-   * cumulative bonus + resulting free-pool size.
-   *
-   * Client-trust path (see migration 20260624000000_logo_ad_bonus): logos are
-   * content, not a competitive or rate-limited resource, so the abuse ceiling
-   * is merely "a free user sees more free logos" — acceptable without AdMob
-   * server-side verification. The controller rate-limits the endpoint to blunt
-   * trivial replay, and the client only calls it after a fully-watched rewarded
-   * ad (AdService.showRewardedAd() === true). The duel reward, which grants a
-   * limited resource, is SSV-verified instead.
+   * Spend Points to unlock +N free logos (Monetization v2 Phase 3 — this
+   * replaced the client-trust rewarded-ad grant; Points themselves are earned
+   * via the SSV-verified /api/ads/ssv/points faucet, so ad trust now lives
+   * there). The purchase_bonus_logos RPC is atomic (spend + band grant in one
+   * tx) and idempotent on the client-supplied requestId: a network retry of
+   * the same tap never double-charges (the replay returns bonus state with an
+   * empty showcase band).
    */
-  async grantBonusLogos(userId: string): Promise<{
+  async purchaseBonusLogos(
+    userId: string,
+    requestId: string,
+  ): Promise<{
     bonus_logos: number;
     pool_size: number;
+    remaining_points: number;
     unlocked_logos: LogoShowcaseEntry[];
   }> {
     const { data, error } = await this.supabaseService.client.rpc(
-      'grant_bonus_logos',
+      'purchase_bonus_logos',
       {
         p_user_id: userId,
+        p_request_id: requestId,
+        p_points_cost: POINTS_VALUES.LOGO_UNLOCK_COST,
         p_amount: LogoQuizService.BONUS_LOGOS_PER_AD,
         p_base_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
       },
     );
     if (error) {
-      this.logger.error(`grantBonusLogos RPC failed: ${error.message}`);
-      throw new ServiceUnavailableException('Could not grant bonus logos');
+      this.logger.error(`purchaseBonusLogos RPC failed: ${error.message}`);
+      throw new ServiceUnavailableException('Could not unlock bonus logos');
     }
-    // The RPC returns jsonb: { bonus_logos, unlocked[] }. `unlocked` is the band
-    // of logos this grant newly exposed (empty near the cap / once everything is
-    // unlocked) — the client plays them as a one-shot unranked showcase.
     const result = (data ?? {}) as {
+      success?: boolean;
+      error?: string;
+      available?: number;
+      required?: number;
       bonus_logos?: number;
+      remaining_points?: number;
       unlocked?: LogoShowcaseEntry[];
     };
+    if (!result.success) {
+      // insufficient_points is a normal buy-flow state, not a server error.
+      throw new ConflictException({
+        error: result.error ?? 'purchase_failed',
+        available: result.available ?? 0,
+        required: result.required ?? POINTS_VALUES.LOGO_UNLOCK_COST,
+      });
+    }
+    // `unlocked` is the band of logos this purchase newly exposed (empty on an
+    // idempotent replay, near the cap, or once everything is unlocked) — the
+    // client plays them as a one-shot unranked showcase.
     const bonus = result.bonus_logos ?? 0;
     return {
       bonus_logos: bonus,
       pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
+      remaining_points: result.remaining_points ?? 0,
       unlocked_logos: Array.isArray(result.unlocked) ? result.unlocked : [],
     };
   }

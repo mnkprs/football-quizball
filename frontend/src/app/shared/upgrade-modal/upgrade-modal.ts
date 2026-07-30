@@ -11,11 +11,19 @@ import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
 import { LogoShowcaseService } from '../../core/logo-showcase.service';
+import { ProfileStore } from '../../core/profile-store.service';
+import { DuelApiService } from '../../features/duel/duel-api.service';
 
-/** A rewarded-ad alternative to purchasing, contextual to why the modal opened. */
-interface RewardedOffer {
+/**
+ * A Points-priced alternative to purchasing, contextual to why the modal
+ * opened (Monetization v2 Phase 3). The user SPENDS StepOvr Points on the
+ * context reward; if short on Points, they EARN them by watching a rewarded
+ * ad (+POINTS_PER_AD via the server-verified SSV callback).
+ */
+interface PointsOffer {
   kind: 'duel' | 'logo';
   label: string;
+  cost: number;
   grantedLabel: string;
 }
 
@@ -37,39 +45,64 @@ export class UpgradeModalComponent implements OnInit {
   private ad = inject(AdService);
   private logoApi = inject(LogoQuizApiService);
   private showcase = inject(LogoShowcaseService);
+  private profileStore = inject(ProfileStore);
+  private duelApi = inject(DuelApiService);
 
   state = signal<'idle' | 'loading' | 'purchasing' | 'success' | 'error'>('loading');
   errorMessage = signal('');
 
-  /** Rewarded-ad CTA state, tracked separately from the purchase `state`. */
-  rewardedState = signal<'idle' | 'watching' | 'granted'>('idle');
+  /** Points earned per fully-watched rewarded ad (mirrors backend AD_REWARD). */
+  readonly POINTS_PER_AD = 20;
+
+  /** Points offer CTA state, tracked separately from the purchase `state`. */
+  rewardedState = signal<'idle' | 'watching' | 'spending' | 'granted' | 'earned'>('idle');
   rewardedError = signal('');
+  /** Label shown in the granted/earned confirmation state. */
+  rewardedResultLabel = signal('');
+
+  /** Live Points balance (server-authoritative, from the profile). */
+  readonly pointsBalance = this.profileStore.stepOvrPoints;
 
   /**
-   * The rewarded-ad alternative for the current context, or null when none
-   * applies. Rewarded ads are native-only and pointless for Pro users.
-   *   • duel context → "+1 duel today" (granted via AdMob SSV, server-side)
-   *   • logo context → "+10 logos" (client-trust grant endpoint)
+   * The Points-priced alternative for the current context, or null when none
+   * applies (Pro users need neither; the spend endpoints are native+web, but
+   * EARNING via rewarded ads is native-only — the template gates the watch CTA
+   * on canWatchForPoints).
+   *   • duel context → "+1 duel today" (purchase_duel_bonus, once/day)
+   *   • logo context → "+10 logos" (purchase_bonus_logos + showcase)
    */
-  readonly rewardedOffer = computed<RewardedOffer | null>(() => {
-    if (this.pro.isPro() || !Capacitor.isNativePlatform()) return null;
+  readonly rewardedOffer = computed<PointsOffer | null>(() => {
+    if (this.pro.isPro()) return null;
     switch (this.pro.triggerContext()) {
       case 'duel':
         return {
           kind: 'duel',
-          label: 'Watch an ad for +1 duel today',
+          label: '+1 duel today',
+          cost: 20,
           grantedLabel: '+1 duel added — go play!',
         };
       case 'logo':
         return {
           kind: 'logo',
-          label: 'Watch an ad to unlock 10 more logos',
+          label: 'Unlock 10 more logos',
+          cost: 20,
           grantedLabel: '10 more logos unlocked!',
         };
       default:
         return null;
     }
   });
+
+  /** Whether the current balance covers the offer. */
+  readonly canAffordOffer = computed(() => {
+    const offer = this.rewardedOffer();
+    return !!offer && this.pointsBalance() >= offer.cost;
+  });
+
+  /** Rewarded earning is native-only (AdMob SSV). */
+  readonly canWatchForPoints = computed(
+    () => !this.pro.isPro() && Capacitor.isNativePlatform(),
+  );
 
   /** Localized product info from the native store. */
   lifetimeProduct = signal<IAPProduct | null>(null);
@@ -174,15 +207,67 @@ export class UpgradeModalComponent implements OnInit {
   }
 
   /**
-   * Watch a rewarded ad to claim the context's reward instead of purchasing.
-   * Reward is granted ONLY on a fully-watched ad (showRewardedAd === true):
-   *   • duel → the +1 is applied server-side by AdMob's verified SSV callback,
-   *     which is async, so we poll /subscription/status briefly to reflect it.
-   *   • logo → the client calls the (rate-limited, client-trust) grant endpoint.
+   * Spend Points on the context's reward (Monetization v2 Phase 3):
+   *   • duel → purchase_duel_bonus (server-atomic, once/day)
+   *   • logo → purchase_bonus_logos → auto-launch the one-shot showcase
+   * 409s (insufficient_points / bonus_already_active) surface as normal
+   * buy-flow messages, not errors.
+   */
+  async spendForOffer(): Promise<void> {
+    const offer = this.rewardedOffer();
+    const busy = this.rewardedState();
+    if (!offer || busy === 'watching' || busy === 'spending') return;
+    if (!this.auth.isLoggedIn()) {
+      this.close();
+      this.authModal.open();
+      return;
+    }
+
+    this.rewardedState.set('spending');
+    this.rewardedError.set('');
+    try {
+      if (offer.kind === 'duel') {
+        await firstValueFrom(this.duelApi.purchaseBonus());
+        this.analytics.track('points_spent', { sink: 'duel_bonus', amount: offer.cost });
+        // Reflect the new quota + balance immediately (spend is synchronous).
+        await Promise.all([this.pro.refreshStatus(), this.profileStore.refresh()]);
+        this.rewardedResultLabel.set(offer.grantedLabel);
+        this.rewardedState.set('granted');
+      } else {
+        const requestId = this.newRequestId();
+        const grant = await firstValueFrom(this.logoApi.unlockBonusLogos(requestId));
+        this.analytics.track('points_spent', {
+          sink: 'logo_unlock',
+          amount: offer.cost,
+          unlocked: grant.unlocked_logos.length,
+        });
+        void this.profileStore.refresh();
+        if (grant.unlocked_logos.length > 0) {
+          // Auto-launch a one-shot unranked showcase of the just-unlocked logos.
+          // LogoQuizComponent watches this signal; close() tears down the modal
+          // so the showcase takes over the screen.
+          this.showcase.pendingShowcasePool.set(grant.unlocked_logos);
+          this.close();
+          return;
+        }
+        // Nothing new to reveal (every logo already unlocked / at the cap).
+        this.rewardedResultLabel.set(offer.grantedLabel);
+        this.rewardedState.set('granted');
+      }
+    } catch (err) {
+      this.rewardedState.set('idle');
+      this.rewardedError.set(this.spendErrorMessage(err, offer));
+    }
+  }
+
+  /**
+   * Earn Points by watching a rewarded ad. The +POINTS_PER_AD credit is
+   * applied server-side by AdMob's verified SSV callback (async), so after a
+   * fully-watched ad we poll the profile until the balance rises.
    */
   async watchRewarded(): Promise<void> {
-    const offer = this.rewardedOffer();
-    if (!offer || this.rewardedState() === 'watching') return;
+    const busy = this.rewardedState();
+    if (busy === 'watching' || busy === 'spending') return;
     if (!this.auth.isLoggedIn()) {
       this.close();
       this.authModal.open();
@@ -192,42 +277,48 @@ export class UpgradeModalComponent implements OnInit {
     this.rewardedState.set('watching');
     this.rewardedError.set('');
     try {
-      if (offer.kind === 'duel') {
-        const watched = await this.ad.showRewardedAd('duel_extra_game', {
-          ssvUserId: this.auth.user()?.id,
-        });
-        if (!watched) {
-          this.rewardedState.set('idle');
-          return;
-        }
-        this.analytics.track('rewarded_grant_requested', { reward: 'duel_extra_game' });
-        await this.pro.claimDuelBonusViaAd();
-      } else {
-        const watched = await this.ad.showRewardedAd('logo_unlock_more');
-        if (!watched) {
-          this.rewardedState.set('idle');
-          return;
-        }
-        const grant = await firstValueFrom(this.logoApi.grantBonusLogos());
-        this.analytics.track('rewarded_grant_requested', {
-          reward: 'logo_unlock_more',
-          unlocked: grant.unlocked_logos.length,
-        });
-        if (grant.unlocked_logos.length > 0) {
-          // Auto-launch a one-shot unranked showcase of the just-unlocked logos.
-          // LogoQuizComponent watches this signal; close() tears down the modal
-          // so the showcase takes over the screen.
-          this.showcase.pendingShowcasePool.set(grant.unlocked_logos);
-          this.close();
-          return;
-        }
-        // Nothing new to reveal (every logo already unlocked / at the cap) —
-        // fall through to the 'granted' confirmation state.
+      const baseline = this.pointsBalance();
+      const watched = await this.ad.showRewardedAd('points_topup', {
+        ssvUserId: this.auth.user()?.id,
+      });
+      if (!watched) {
+        this.rewardedState.set('idle');
+        return;
       }
-      this.rewardedState.set('granted');
+      this.analytics.track('rewarded_grant_requested', { reward: 'points_topup' });
+      const landed = await this.profileStore.awaitPointsIncrease(baseline);
+      if (landed) {
+        this.rewardedResultLabel.set(`+${this.POINTS_PER_AD} Points added!`);
+        this.rewardedState.set('earned');
+      } else {
+        // Credit may still land (SSV can lag) — tell the user, don't error.
+        this.rewardedResultLabel.set('Points on the way — check back in a moment.');
+        this.rewardedState.set('earned');
+      }
     } catch {
       this.rewardedState.set('idle');
       this.rewardedError.set("Couldn't apply the reward. Please try again.");
+    }
+  }
+
+  /** Map spend 409s onto human buy-flow copy. */
+  private spendErrorMessage(err: unknown, offer: PointsOffer): string {
+    const code = (err as { error?: { error?: string } })?.error?.error;
+    if (code === 'insufficient_points') {
+      return `Not enough Points — watch an ad to earn ${this.POINTS_PER_AD}.`;
+    }
+    if (code === 'bonus_already_active') {
+      return "Today's bonus duel is already active — go play it!";
+    }
+    return `Couldn't complete the unlock (${offer.label}). Please try again.`;
+  }
+
+  /** URL-safe per-tap id so a retried purchase replays idempotently. */
+  private newRequestId(): string {
+    try {
+      return crypto.randomUUID();
+    } catch {
+      return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     }
   }
 

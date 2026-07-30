@@ -884,6 +884,44 @@ export class SupabaseService {
   }
 
   /**
+   * Credit the rewarded-ad Points faucet (+AD_REWARD via the ledger), deduped
+   * on the AdMob transaction_id and capped at AD_REWARD_DAILY_CAP/day inside
+   * grant_points_from_ad. Throws on RPC error (→ SSV 500 → AdMob retries);
+   * duplicates and cap hits come back as non-granted verdicts, not errors.
+   * Invoked ONLY from the signature-verified SSV callback.
+   */
+  async grantPointsFromAd(
+    userId: string,
+    transactionId: string,
+  ): Promise<{
+    granted: boolean;
+    duplicate?: boolean;
+    cap_reached?: boolean;
+    amount?: number;
+    remaining_points?: number;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('grant_points_from_ad', {
+      p_user_id: userId,
+      p_transaction_id: transactionId,
+      p_amount: POINTS_VALUES.AD_REWARD,
+      p_daily_cap: POINTS_VALUES.AD_REWARD_DAILY_CAP,
+    });
+    if (error) {
+      this.logger.error(`grantPointsFromAd RPC failed: ${error.message}`);
+      throw new Error(`grant_points_from_ad failed: ${error.message}`);
+    }
+    return (data ?? { granted: false, error: 'unknown' }) as {
+      granted: boolean;
+      duplicate?: boolean;
+      cap_reached?: boolean;
+      amount?: number;
+      remaining_points?: number;
+      error?: string;
+    };
+  }
+
+  /**
    * Record a reservation no-show. Returns the blocked-until timestamp when
    * the third strike trips the 24h cooldown, NULL otherwise.
    */

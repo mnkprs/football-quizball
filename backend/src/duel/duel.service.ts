@@ -6,8 +6,10 @@ import {
   ForbiddenException,
   ConflictException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
@@ -836,6 +838,46 @@ export class DuelService {
       guestUsername,
       freePoolCutoff,
     );
+  }
+
+  /**
+   * Spend Points for +1 duel today (Monetization v2 Phase 3). All semantics —
+   * once/day idempotency, refuse-if-bonus-active, capped +1, atomic spend —
+   * live in the purchase_duel_bonus RPC; this maps its verdict onto HTTP.
+   */
+  async purchaseDuelBonus(userId: string): Promise<{
+    success: true;
+    remaining_points: number;
+  }> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'purchase_duel_bonus',
+      {
+        p_user_id: userId,
+        p_points_cost: POINTS_VALUES.DUEL_BONUS_COST,
+      },
+    );
+    if (error) {
+      throw new ServiceUnavailableException('Could not purchase duel bonus');
+    }
+    const result = (data ?? {}) as {
+      success?: boolean;
+      error?: string;
+      available?: number;
+      required?: number;
+      remaining_points?: number;
+    };
+    if (!result.success) {
+      // insufficient_points / bonus_already_active are normal buy-flow states.
+      throw new ConflictException({
+        error: result.error ?? 'purchase_failed',
+        available: result.available ?? 0,
+        required: result.required ?? POINTS_VALUES.DUEL_BONUS_COST,
+      });
+    }
+    return {
+      success: true,
+      remaining_points: result.remaining_points ?? 0,
+    };
   }
 
   async listMyGames(
