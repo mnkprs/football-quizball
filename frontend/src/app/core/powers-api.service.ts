@@ -30,6 +30,9 @@ export interface UsePowerResult {
   /** −1 = idempotent replay (no charge consumed). */
   charges: number;
   removed?: string[];
+  /** fifty_fifty for typed-answer hosts: the two standing candidates
+   *  (correct + one wrong, shuffled) — rendered as a pick-one UI. */
+  choices?: string[];
   revealed?: Array<{ index: number; char: string }>;
   doubleActive?: boolean;
 }
