@@ -42,6 +42,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { EventQuizModule } from './event-quiz/event-quiz.module';
 import { StreakModule } from './streak/streak.module';
+import { PointsModule } from './points/points.module';
 import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
 import { AdsModule } from './ads/ads.module';
@@ -138,6 +139,7 @@ import { AdsModule } from './ads/ads.module';
     OnboardingModule,
     EventQuizModule,
     StreakModule,
+    PointsModule,
     PushModule,
     RecordsModule,
     AdsModule,

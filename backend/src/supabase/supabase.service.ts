@@ -10,6 +10,10 @@ import type {
 import { XP_VALUES } from '../xp/xp.constants';
 import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import type {
+  PointsMutationResult,
+  PointsLedgerEntry,
+} from '../common/interfaces/points.interface';
+import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
   LogoQuizLeaderboardEntry,
@@ -184,6 +188,76 @@ export class SupabaseService {
       points_awarded?: number;
       remaining_points?: number;
     };
+  }
+
+  /**
+   * Atomically credit StepOvr Points through the points ledger (grant_points
+   * RPC). Idempotent on `idempotencyKey`: a replayed key reports the original
+   * grant and moves nothing. Value-minting → RPC is service_role-only.
+   */
+  async grantPoints(
+    userId: string,
+    amount: number,
+    reason: string,
+    idempotencyKey: string,
+    refId?: string,
+  ): Promise<PointsMutationResult> {
+    const { data, error } = await this.client.rpc('grant_points', {
+      p_user_id: userId,
+      p_amount: amount,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+      p_ref_id: refId ?? null,
+    });
+    if (error) {
+      this.logger.warn(`[grantPoints] RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as PointsMutationResult;
+  }
+
+  /**
+   * Atomically debit StepOvr Points through the points ledger (spend_points
+   * RPC). Fails loud on insufficient balance (never clamps); idempotent on
+   * `idempotencyKey` like grantPoints.
+   */
+  async spendPoints(
+    userId: string,
+    amount: number,
+    reason: string,
+    idempotencyKey: string,
+    refId?: string,
+  ): Promise<PointsMutationResult> {
+    const { data, error } = await this.client.rpc('spend_points', {
+      p_user_id: userId,
+      p_amount: amount,
+      p_reason: reason,
+      p_idempotency_key: idempotencyKey,
+      p_ref_id: refId ?? null,
+    });
+    if (error) {
+      this.logger.warn(`[spendPoints] RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as PointsMutationResult;
+  }
+
+  /** A user's Points ledger, newest first (own history read for /api/points/ledger). */
+  async getPointsLedger(
+    userId: string,
+    limit = 50,
+  ): Promise<PointsLedgerEntry[]> {
+    const { data, error } = await this.client
+      .from('points_ledger')
+      .select('id, delta, balance_after, reason, ref_id, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Math.max(limit, 1), 200));
+    if (error) {
+      this.logger.warn(`[getPointsLedger] query failed: ${error.message}`);
+      return [];
+    }
+    return (data ?? []) as PointsLedgerEntry[];
   }
 
   /** Returns max ELO ever reached (current elo or peak from history).
