@@ -76,7 +76,7 @@ duel, rather than silently vanishing.
 - UX: skip toast, 2x badge, endscreen power recap. No IAP surface inside a live duel;
   Points-recharge only; ad-recharge hidden with "available after the duel" copy.
 
-## Phase 3 — Ad-for-charge SSV (advisory §4)
+## Phase 3 — Ad-for-charge SSV (advisory §4) ✅ (backend+frontend; ops: create the AdMob power unit → SSV URL /api/ads/ssv/power, set ADMOB_POWER_AD_UNITS)
 
 - New reward type `GET /api/ads/ssv/power` + `grant_power_charge_from_ad` (tx-deduped,
   service_role-only). **Intent token**: client requests a short-lived server-side ad-intent
@@ -90,7 +90,7 @@ duel, rather than silently vanishing.
 - De-pressurized cash step: packs behind one deliberate "Go to Shop" tap, not inline.
 - Health metric: ad-rescue share of charge acquisition; >30–40% → drop cap to 1/day.
 
-## Phase 4 — Shop (advisory §5)
+## Phase 4 — Shop (advisory §5) ✅ (center navbar → /shop; deferred: shared Get-Points sheet on every failed sink, age-gated cash suppression, live x/5 ads counter)
 
 - Center navbar slot becomes a `/shop` route (Pro button's modal-trigger retires; five
   touch targets stay five). Sections: Pro hero (Founders price framing) · Points packs ·
@@ -102,7 +102,7 @@ duel, rather than silently vanishing.
   that sheet (never a dead-end toast).
 - Age-gate → suppress inline cash offers for known minors; neutral copy at fail moments.
 
-## Phase 5 — Hardcore monetization ring (advisory §2)
+## Phase 5 — Hardcore monetization ring (advisory §2) — backend ✅ (cosmetics + Streak Freeze + refund-and-keep guard; deferred: Shop/profile cosmetics surfaces, weekly-ladder cosmetic prizes, Pro competitive perks, repeat-refund account flagging)
 
 - Codified invariant: *no Points interaction inside a hardcore run — no powers, retries,
   entry fees, or mid-run purchases; session-end faucets apply equally.*
