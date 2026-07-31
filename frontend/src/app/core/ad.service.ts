@@ -408,13 +408,15 @@ export class AdService {
 
   /**
    * Show a rewarded video ad. Returns true only when the user watched the full
-   * ad and earned the reward. The actual value (StepOvr Points) is granted by
-   * AdMob's verified SSV callback server-side — pass ssvUserId so the callback
-   * can attribute it.
+   * ad and earned the reward. The actual value (StepOvr Points / power charge)
+   * is granted by AdMob's verified SSV callback server-side — pass ssvUserId so
+   * the callback can attribute it, and ssvCustomData to ride the callback's
+   * custom_data param (the power-charge flow passes ONLY the opaque ad-intent
+   * id there; the server treats anything else as absent).
    */
   async showRewardedAd(
     trigger: string,
-    opts?: { ssvUserId?: string },
+    opts?: { ssvUserId?: string; ssvCustomData?: string },
   ): Promise<boolean> {
     if (this.pro.isPro()) return this.suppressRewarded(trigger, 'pro');
     if (!Capacitor.isNativePlatform()) return this.suppressRewarded(trigger, 'not_supported');
@@ -424,7 +426,7 @@ export class AdService {
       // Prepare with the SSV user id (when supplied) so AdMob's server-side
       // verification callback can attribute the reward — the Points grant is
       // applied ONLY via that verified callback.
-      await this.preloadRewardedAd(opts?.ssvUserId);
+      await this.preloadRewardedAd(opts?.ssvUserId, opts?.ssvCustomData);
       const { AdMob } = await this.loadAdMob();
       const reward = await AdMob.showRewardVideoAd();
       this.analytics.track('ad_rewarded_shown', { trigger, reward_type: reward.type, reward_amount: reward.amount });
@@ -467,7 +469,10 @@ export class AdService {
     return false;
   }
 
-  private async preloadRewardedAd(ssvUserId?: string): Promise<void> {
+  private async preloadRewardedAd(
+    ssvUserId?: string,
+    ssvCustomData?: string,
+  ): Promise<void> {
     if (!this.initialized) return;
     try {
       const isIos = Capacitor.getPlatform() === 'ios';
@@ -481,9 +486,16 @@ export class AdService {
 
       this.lastRewardedAdId = adId;
       const options: RewardAdOptions = { adId };
-      // SSV user id only when provided, so non-verified rewards are unchanged.
-      if (ssvUserId) {
+      // SSV options only when provided, so non-verified rewards are unchanged.
+      // customData (the plugin supports it alongside userId) carries only the
+      // opaque power ad-intent id; the backend falls back to the user's most
+      // recent live intent when it's absent, so older prepares still work.
+      if (ssvUserId && ssvCustomData) {
+        options.ssv = { userId: ssvUserId, customData: ssvCustomData };
+      } else if (ssvUserId) {
         options.ssv = { userId: ssvUserId };
+      } else if (ssvCustomData) {
+        options.ssv = { customData: ssvCustomData };
       }
       const { AdMob } = await this.loadAdMob();
       await AdMob.prepareRewardVideoAd(options);

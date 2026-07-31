@@ -1,5 +1,6 @@
 import * as crypto from 'crypto';
 import { AdsSsvService } from './ads-ssv.service';
+import { AdsPowerService } from './ads-power.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 /**
@@ -11,6 +12,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 describe('AdsSsvService — duel SSV verification', () => {
   let service: AdsSsvService;
   let supabase: { grantDuelBonusFromAd: jest.Mock };
+  let adsPower: { grantChargeFromAd: jest.Mock };
   let keyPair: crypto.KeyPairKeyObjectResult;
   let publicPem: string;
 
@@ -38,7 +40,15 @@ describe('AdsSsvService — duel SSV verification', () => {
 
   beforeEach(() => {
     supabase = { grantDuelBonusFromAd: jest.fn().mockResolvedValue(true) };
-    service = new AdsSsvService(supabase as unknown as SupabaseService);
+    adsPower = {
+      grantChargeFromAd: jest
+        .fn()
+        .mockResolvedValue({ granted: true, power: 'fifty_fifty', charges: 1 }),
+    };
+    service = new AdsSsvService(
+      supabase as unknown as SupabaseService,
+      adsPower as unknown as AdsPowerService,
+    );
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -198,6 +208,88 @@ describe('AdsSsvService — duel SSV verification', () => {
       });
       const res = await service.handlePointsCallback(
         pointsUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(500);
+    });
+  });
+
+  /**
+   * Power-charge callback (Monetization v3 Phase 3) — same verification
+   * pipeline; these tests pin the intent-token contract: custom_data is
+   * untrusted, so ONLY a UUID from it is forwarded as the intent id (anything
+   * else — including a power name a modded client smuggled in — degrades to
+   * the server-side most-recent-intent fallback).
+   */
+  describe('handlePowerCallback (rewarded→power charge)', () => {
+    const INTENT_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+    const powerUrl = (content: string, signature: string): string =>
+      `/api/ads/ssv/power?${content}&signature=${signature}&key_id=${KEY_ID}`;
+
+    it('accepts a genuine signature and forwards the UUID intent id (200)', async () => {
+      const content = `ad_network=admob&custom_data=${INTENT_ID}&reward_amount=1&reward_item=charge&transaction_id=${TX}&user_id=${USER_ID}`;
+      const res = await service.handlePowerCallback(
+        powerUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(200);
+      expect(adsPower.grantChargeFromAd).toHaveBeenCalledWith(
+        USER_ID,
+        TX,
+        INTENT_ID,
+      );
+    });
+
+    it('passes a null intent id when custom_data is absent (server-side fallback)', async () => {
+      const content = `ad_network=admob&reward_amount=1&reward_item=charge&transaction_id=${TX}&user_id=${USER_ID}`;
+      const res = await service.handlePowerCallback(
+        powerUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(200);
+      expect(adsPower.grantChargeFromAd).toHaveBeenCalledWith(USER_ID, TX, null);
+    });
+
+    it('never forwards non-UUID custom_data (a smuggled power name degrades to null)', async () => {
+      const content = `ad_network=admob&custom_data=second_chance&reward_amount=1&reward_item=charge&transaction_id=${TX}&user_id=${USER_ID}`;
+      const res = await service.handlePowerCallback(
+        powerUrl(content, sign(content)),
+      );
+      expect(res.status).toBe(200);
+      expect(adsPower.grantChargeFromAd).toHaveBeenCalledWith(USER_ID, TX, null);
+    });
+
+    it('acks duplicate / cap_reached / no_intent as 200 (no retry storm, no grant retry)', async () => {
+      const content = `transaction_id=${TX}&user_id=${USER_ID}`;
+      for (const verdict of [
+        { granted: false, duplicate: true },
+        { granted: false, cap_reached: true },
+        { granted: false, error: 'no_intent' },
+      ]) {
+        adsPower.grantChargeFromAd.mockResolvedValueOnce(verdict);
+        const res = await service.handlePowerCallback(
+          powerUrl(content, sign(content)),
+        );
+        expect(res.status).toBe(200);
+      }
+    });
+
+    it('rejects tampered content (400) without granting', async () => {
+      const content = `custom_data=${INTENT_ID}&transaction_id=${TX}&user_id=${USER_ID}`;
+      const tampered = content.replace(INTENT_ID, 'ffffffff-0000-0000-0000-000000000000');
+      const res = await service.handlePowerCallback(
+        powerUrl(tampered, sign(content)),
+      );
+      expect(res.status).toBe(400);
+      expect(adsPower.grantChargeFromAd).not.toHaveBeenCalled();
+    });
+
+    it('returns 500 when the grant is rejected (power_not_ad_fundable) so it is never silent', async () => {
+      const content = `transaction_id=${TX}&user_id=${USER_ID}`;
+      adsPower.grantChargeFromAd.mockResolvedValueOnce({
+        granted: false,
+        error: 'power_not_ad_fundable',
+      });
+      const res = await service.handlePowerCallback(
+        powerUrl(content, sign(content)),
       );
       expect(res.status).toBe(500);
     });

@@ -53,11 +53,17 @@ export interface UsePowerResult {
  * this client only reports inventory and relays the applied effect (removed
  * options / revealed letters / 2x armed) back to the host component.
  */
+export interface PowerAdIntent {
+  intent_id: string;
+  remaining_today: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PowersApiService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private base = `${environment.apiUrl}/api/powers`;
+  private adsBase = `${environment.apiUrl}/api/ads`;
 
   private headers(): HttpHeaders {
     const token = this.auth.accessToken();
@@ -92,6 +98,28 @@ export class PowersApiService {
     return this.http.post<UsePowerResult>(
       `${this.base}/use`,
       { power, mode, questionId },
+      { headers: this.headers() },
+    );
+  }
+
+  /**
+   * Register a watch-ad-for-a-charge INTENT before the ad is shown
+   * (Monetization v3 Phase 3). Grants nothing — the +1 charge arrives only
+   * via AdMob's server-verified SSV callback. 409 {error:'cap_reached'} when
+   * today's allowance is exhausted.
+   */
+  requestPowerAdIntent(power: PowerKey): Observable<PowerAdIntent> {
+    return this.http.post<PowerAdIntent>(
+      `${this.adsBase}/power-intent`,
+      { power },
+      { headers: this.headers() },
+    );
+  }
+
+  /** Read-only "(N left today)" count for the 0-charge sheet's ad row. */
+  getPowerAdRemaining(): Observable<{ remaining_today: number }> {
+    return this.http.get<{ remaining_today: number }>(
+      `${this.adsBase}/power-intent/remaining`,
       { headers: this.headers() },
     );
   }

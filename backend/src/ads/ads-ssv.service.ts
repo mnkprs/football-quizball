@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
+import { AdsPowerService } from './ads-power.service';
 
 /**
  * AdMob rewarded Server-Side Verification (SSV) for the "+1 duel" reward.
@@ -53,7 +54,16 @@ export class AdsSsvService {
    */
   private readonly allowedPointsAdUnits: Set<string>;
 
-  constructor(private readonly supabase: SupabaseService) {
+  /**
+   * Allowlist for the power-charge rewarded unit (ADMOB_POWER_AD_UNITS),
+   * same trust rationale and opt-in semantics as allowedAdUnits.
+   */
+  private readonly allowedPowerAdUnits: Set<string>;
+
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly adsPower: AdsPowerService,
+  ) {
     this.allowedAdUnits = new Set(
       (process.env.ADMOB_DUEL_AD_UNITS ?? '')
         .split(',')
@@ -62,6 +72,12 @@ export class AdsSsvService {
     );
     this.allowedPointsAdUnits = new Set(
       (process.env.ADMOB_POINTS_AD_UNITS ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+    this.allowedPowerAdUnits = new Set(
+      (process.env.ADMOB_POWER_AD_UNITS ?? '')
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean),
@@ -122,6 +138,45 @@ export class AdsSsvService {
     });
   }
 
+  /**
+   * GET /api/ads/ssv/power — the watch-ad-for-a-power-charge rescue
+   * (Monetization v3 Phase 3, advisory §4). Identical verification pipeline;
+   * the applied grant is grant_power_charge_from_ad: +1 charge of the power
+   * recorded in the user's server-side ad-intent. custom_data, when present,
+   * carries ONLY the opaque intent id — a power name (or any non-UUID) in
+   * custom_data is ignored and the RPC falls back to the user's most recent
+   * live intent, so a modded client can never name the power at grant time.
+   * Duplicates and capped ads ack 200 so AdMob stops retrying; a missing
+   * intent also acks 200 (no retry can ever make an intent appear).
+   */
+  async handlePowerCallback(
+    rawUrl: string,
+  ): Promise<{ status: number; body: string }> {
+    return this.handleRewardCallback(rawUrl, {
+      label: 'power',
+      allowed: this.allowedPowerAdUnits,
+      envName: 'ADMOB_POWER_AD_UNITS',
+      apply: async (userId, transactionId, customData) => {
+        const intentId =
+          customData && AdsSsvService.UUID_RE.test(customData)
+            ? customData
+            : null;
+        const res = await this.adsPower.grantChargeFromAd(
+          userId,
+          transactionId,
+          intentId,
+        );
+        if (res.granted) return 'granted';
+        if (res.duplicate) return 'duplicate';
+        if (res.cap_reached) return 'cap_reached';
+        if (res.error === 'no_intent') return 'no_intent';
+        // user_not_found / power_not_ad_fundable — not retryable, but
+        // anomalous enough to surface loudly (500 → AdMob retries → alarms).
+        throw new Error(`power grant rejected: ${res.error ?? 'unknown'}`);
+      },
+    });
+  }
+
   /** Shared SSV pipeline: parse → ping-ack → verify → ad-unit bind → apply. */
   private async handleRewardCallback(
     rawUrl: string,
@@ -129,7 +184,11 @@ export class AdsSsvService {
       label: string;
       allowed: Set<string>;
       envName: string;
-      apply: (userId: string, transactionId: string) => Promise<string>;
+      apply: (
+        userId: string,
+        transactionId: string,
+        customData: string | null,
+      ) => Promise<string>;
     },
   ): Promise<{ status: number; body: string }> {
     const parsed = this.parse(rawUrl);
@@ -140,7 +199,8 @@ export class AdsSsvService {
     // callback (signature + key_id present) verifies.
     if (!parsed) return { status: 200, body: 'OK' };
 
-    const { content, signature, keyId, userId, transactionId, adUnit } = parsed;
+    const { content, signature, keyId, userId, transactionId, adUnit, customData } =
+      parsed;
 
     // AdMob's console "Verify URL" check sends a signed-but-identity-less ping:
     // it has signature + key_id but NO user_id and a dummy transaction_id
@@ -186,7 +246,7 @@ export class AdsSsvService {
     }
 
     try {
-      const outcome = await opts.apply(userId, transactionId);
+      const outcome = await opts.apply(userId, transactionId, customData);
       this.logger.log(
         `[ssv:${opts.label}] ${outcome} tx=${transactionId.slice(0, 12)} user=${userId}`,
       );
@@ -214,6 +274,7 @@ export class AdsSsvService {
     userId: string;
     transactionId: string;
     adUnit: string;
+    customData: string | null;
   } | null {
     const qIndex = rawUrl.indexOf('?');
     if (qIndex < 0) return null;
@@ -231,8 +292,12 @@ export class AdsSsvService {
     // ad_unit is part of the signed content (before &signature=), so it can't
     // be spoofed once the signature verifies.
     const adUnit = params.get('ad_unit') ?? '';
+    // custom_data is also inside the signed content — but its VALUE is
+    // client-supplied at prepare time, so callers must treat it as untrusted
+    // (the power flow only accepts an opaque intent id from it).
+    const customData = params.get('custom_data');
     if (!signature || !keyId) return null;
-    return { content, signature, keyId, userId, transactionId, adUnit };
+    return { content, signature, keyId, userId, transactionId, adUnit, customData };
   }
 
   private async verify(

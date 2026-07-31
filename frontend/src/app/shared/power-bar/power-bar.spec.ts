@@ -15,6 +15,11 @@ describe('PowerBarComponent', () => {
     charges?: Record<string, number>;
     points?: number;
     useResult?: unknown;
+    adReady?: boolean;
+    adRemaining?: number | null;
+    adIntent?: unknown;
+    adWatched?: boolean;
+    chargeLanded?: boolean;
   } = {}) {
     const storeStub = {
       powersEnabledFor: vi.fn().mockReturnValue(opts.enabled ?? true),
@@ -36,6 +41,21 @@ describe('PowerBarComponent', () => {
       use: vi.fn().mockResolvedValue(opts.useResult ?? null),
       recharge: vi.fn().mockResolvedValue(3),
       ensureLoaded: vi.fn().mockResolvedValue(undefined),
+      // Watch-ad-for-a-charge (v3 Phase 3) — all AdMob/HTTP traffic lives in
+      // the store so the component (and every host spec) stays stubbable.
+      adRechargeReady: vi.fn().mockReturnValue(opts.adReady ?? true),
+      fetchPowerAdRemaining: vi
+        .fn()
+        .mockResolvedValue(opts.adRemaining === undefined ? 2 : opts.adRemaining),
+      requestPowerAdIntent: vi
+        .fn()
+        .mockResolvedValue(
+          opts.adIntent === undefined
+            ? { intentId: 'intent-1', remainingToday: 2 }
+            : opts.adIntent,
+        ),
+      showPowerRechargeAd: vi.fn().mockResolvedValue(opts.adWatched ?? true),
+      awaitChargeIncrease: vi.fn().mockResolvedValue(opts.chargeLanded ?? true),
     };
 
     TestBed.configureTestingModule({
@@ -128,5 +148,104 @@ describe('PowerBarComponent', () => {
 
     expect(storeStub.recharge).toHaveBeenCalledWith('fifty_fifty', 5);
     expect(component.rechargeFor()).toBeNull();
+  });
+
+  /**
+   * Watch-ad-for-a-charge row (Monetization v3 Phase 3, advisory §4): the
+   * intent-token flow, the pending/timeout SSV states, the cap state, and the
+   * hidden states (duel / no-fill). The remaining count is fetched lazily on
+   * sheet open; the intent POST fires only on tap.
+   */
+  describe('watch-ad-for-a-charge', () => {
+    async function openSheet(built: ReturnType<typeof build>) {
+      built.fixture.componentRef.setInput('mode', 'solo');
+      built.fixture.detectChanges();
+      await built.component.onChip('fifty_fifty'); // 0 charges → opens sheet
+      await built.fixture.whenStable();
+    }
+
+    it('shows the ad row with the lazily-fetched remaining count on sheet open', async () => {
+      const built = build({ charges: {}, adRemaining: 2 });
+      await openSheet(built);
+      expect(built.component.adAvailable()).toBe(true);
+      expect(built.component.adRemaining()).toBe(2);
+      expect(built.storeStub.fetchPowerAdRemaining).toHaveBeenCalled();
+      // Opening the sheet must NOT register an intent — only a tap does.
+      expect(built.storeStub.requestPowerAdIntent).not.toHaveBeenCalled();
+    });
+
+    it('hides the ad row inside a duel', async () => {
+      const built = build({ charges: {} });
+      built.fixture.componentRef.setInput('inDuel', true);
+      await openSheet(built);
+      expect(built.component.adAvailable()).toBe(false);
+      expect(built.storeStub.fetchPowerAdRemaining).not.toHaveBeenCalled();
+    });
+
+    it('hides the ad row when no rewarded ad is preloaded (no dead buttons)', async () => {
+      const built = build({ charges: {}, adReady: false });
+      await openSheet(built);
+      expect(built.component.adAvailable()).toBe(false);
+    });
+
+    it('hides the ad row when the remaining count cannot be fetched', async () => {
+      const built = build({ charges: {}, adRemaining: null });
+      await openSheet(built);
+      expect(built.component.adAvailable()).toBe(false);
+    });
+
+    it('full happy path: intent → ad → verification poll → sheet closes', async () => {
+      const built = build({ charges: {} });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.storeStub.requestPowerAdIntent).toHaveBeenCalledWith('fifty_fifty');
+      expect(built.storeStub.showPowerRechargeAd).toHaveBeenCalledWith('intent-1');
+      expect(built.storeStub.awaitChargeIncrease).toHaveBeenCalledWith('fifty_fifty');
+      expect(built.component.rechargeFor()).toBeNull(); // sheet closed
+      expect(built.component.adPhase()).toBe('idle');
+    });
+
+    it('cap_reached from the intent POST flips the row to the disabled cap state', async () => {
+      const built = build({ charges: {}, adIntent: 'cap_reached' });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.component.adRemaining()).toBe(0);
+      expect(built.storeStub.showPowerRechargeAd).not.toHaveBeenCalled();
+    });
+
+    it('refuses to tap at 0 remaining without registering an intent', async () => {
+      const built = build({ charges: {}, adRemaining: 0 });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.storeStub.requestPowerAdIntent).not.toHaveBeenCalled();
+    });
+
+    it('an unwatched ad (no fill / dismissed) errors without a verification poll', async () => {
+      const built = build({ charges: {}, adWatched: false });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.component.rechargeError()).toContain('No ad available');
+      expect(built.storeStub.awaitChargeIncrease).not.toHaveBeenCalled();
+      expect(built.component.adPhase()).toBe('idle');
+    });
+
+    it('poll timeout shows the honest "will appear automatically" state, sheet stays', async () => {
+      const built = build({ charges: {}, chargeLanded: false });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.component.adPhase()).toBe('timeout');
+      expect(built.component.rechargeFor()).toBe('fifty_fifty'); // dismissible, not auto-closed
+      expect(built.component.adRemaining()).toBe(1); // 2 → 1 after the watched ad
+    });
   });
 });

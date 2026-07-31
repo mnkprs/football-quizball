@@ -7,10 +7,17 @@ import {
   PowerMode,
   UsePowerResult,
 } from './powers-api.service';
+import { AdService } from './ad.service';
 import { AuthService } from './auth.service';
 import { ConfigApiService } from './config-api.service';
 import { ProfileStore } from './profile-store.service';
 import { AnalyticsService } from './analytics.service';
+
+/** Outcome of the watch-ad-for-a-charge intent request. */
+export type PowerAdIntentOutcome =
+  | { intentId: string; remainingToday: number }
+  | 'cap_reached'
+  | null;
 
 /**
  * Powers state (Monetization v2 Phase 5): charge inventory + catalog, flag
@@ -21,6 +28,7 @@ import { AnalyticsService } from './analytics.service';
 @Injectable({ providedIn: 'root' })
 export class PowersStoreService {
   private api = inject(PowersApiService);
+  private ad = inject(AdService);
   private auth = inject(AuthService);
   private config = inject(ConfigApiService);
   private profileStore = inject(ProfileStore);
@@ -110,6 +118,84 @@ export class PowersStoreService {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // ── Watch-ad-for-a-charge (Monetization v3 Phase 3, advisory §4) ─────────
+  // The +1 charge is granted EXCLUSIVELY by AdMob's server-verified SSV
+  // callback; this store only registers the intent, shows the ad, and polls
+  // the inventory until the (async) grant lands. AdService lives here — not
+  // in <so-power-bar> — so component specs that stub PowersStoreService never
+  // construct the real AdMob wrapper.
+
+  /** True when the sheet may offer the ad row: a rewarded ad is preloaded. */
+  adRechargeReady(): boolean {
+    return this.ad.isRewardedReady();
+  }
+
+  /** "(N left today)" for the sheet's ad row — read-only, creates no intent. */
+  async fetchPowerAdRemaining(): Promise<number | null> {
+    try {
+      const res = await firstValueFrom(this.api.getPowerAdRemaining());
+      return res.remaining_today ?? 0;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Register the server-side ad-intent for `power` (the token the SSV grant
+   * resolves — the client never names a power at grant time). Called only on
+   * tap, never when the sheet merely opens.
+   */
+  async requestPowerAdIntent(power: PowerKey): Promise<PowerAdIntentOutcome> {
+    try {
+      const res = await firstValueFrom(this.api.requestPowerAdIntent(power));
+      return { intentId: res.intent_id, remainingToday: res.remaining_today };
+    } catch (err) {
+      const code = (err as { status?: number; error?: { error?: string } });
+      if (code?.status === 409 || code?.error?.error === 'cap_reached') {
+        return 'cap_reached';
+      }
+      return null;
+    }
+  }
+
+  /**
+   * Show the rewarded ad for an already-registered intent. The intent id rides
+   * SSV customData when the plugin can carry it; the backend falls back to the
+   * user's most recent live intent regardless. Returns true when the user
+   * watched to the end (the grant itself still arrives async via SSV).
+   */
+  async showPowerRechargeAd(intentId: string): Promise<boolean> {
+    return this.ad.showRewardedAd('power_charge', {
+      ssvUserId: this.auth.user()?.id,
+      ssvCustomData: intentId,
+    });
+  }
+
+  /**
+   * Poll the inventory until `power`'s charge count rises above its current
+   * baseline (the SSV grant is async — mirror of ProfileStore.awaitPointsIncrease).
+   * Resolves false on timeout; the grant may still land later.
+   */
+  async awaitChargeIncrease(
+    power: PowerKey,
+    timeoutMs = 15000,
+    pollMs = 2000,
+  ): Promise<boolean> {
+    const baseline = this.chargesFor(power);
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+      try {
+        const inv = await firstValueFrom(this.api.getInventory());
+        this.charges.set(inv.charges ?? {});
+        if ((inv.charges?.[power] ?? 0) > baseline) return true;
+      } catch {
+        // transient — keep polling until the deadline
+      }
+    }
+    return false;
   }
 
   private newRequestId(): string {

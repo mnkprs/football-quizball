@@ -14,8 +14,20 @@ export const POINTS_VALUES = {
   // Monetization v2 (docs/MONETIZATION_PLAN.md §1–§3). Anchor: 1 Point ≈ 1¢.
   /** Points per fully-watched rewarded ad (SSV-verified, /api/ads/ssv/points). */
   AD_REWARD: 20,
-  /** Max rewarded-ad credits per user per day (enforced in grant_points_from_ad). */
+  /**
+   * Max rewarded ads per user per day — the SHARED pool across points-ads AND
+   * power-charge grants (Monetization v3 advisory §4: charge ads cannibalize
+   * the points-ad budget, never stack on top). Enforced in grant_points_from_ad
+   * and grant_power_charge_from_ad.
+   */
   AD_REWARD_DAILY_CAP: 5,
+  /**
+   * Of the AD_REWARD_DAILY_CAP shared pool, at most this many may be +1-charge
+   * grants (/api/ads/ssv/power). Enforced in grant_power_charge_from_ad.
+   * Health metric to watch: if ad-rescue exceeds 30–40% of charge acquisition,
+   * drop this to 1 (advisory §4).
+   */
+  POWER_AD_DAILY_CAP: 2,
   /** Points cost of the "+10 free logos" unlock (was: one rewarded ad). */
   LOGO_UNLOCK_COST: 20,
   /** Points cost of "+1 duel today" (was: one SSV-verified rewarded ad). */
@@ -46,3 +58,17 @@ export const POINTS_PACKS: Record<string, number> = {
   stepovr_points_1200: 1200,
   stepovr_points_2800: 2800,
 };
+
+/**
+ * Powers a rewarded ad may fund with a +1 charge (Monetization v3 Phase 3,
+ * advisory §4): the cheap (≤50pt) powers only. skip/second_chance are
+ * per-duel-scarce and must NEVER be ad-fundable. The same allowlist is
+ * enforced in SQL inside grant_power_charge_from_ad — this constant gates the
+ * intent endpoint so an invalid intent is rejected before any ad is shown.
+ */
+export const AD_FUNDABLE_POWERS = [
+  'fifty_fifty',
+  'double_points',
+  'letter_reveal',
+] as const;
+export type AdFundablePower = (typeof AD_FUNDABLE_POWERS)[number];

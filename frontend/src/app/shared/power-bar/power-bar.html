@@ -41,6 +41,37 @@
         @if (rechargeError()) {
           <p class="pb-sheet__error" role="alert">{{ rechargeError() }}</p>
         }
+        @if (adAvailable()) {
+          <!-- Watch-ad rescue: +1 charge, granted only by the server-verified
+               SSV callback — so the copy promises "your next question", never
+               "instantly". Hidden in duels/hardcore and when no ad is loaded. -->
+          <hr class="pb-sheet__divider" />
+          @if (adPhase() === 'pending') {
+            <p class="pb-sheet__ad-pending" role="status">
+              <span class="pb-sheet__spinner" aria-hidden="true"></span>
+              Verifying your reward…
+            </p>
+          } @else if (adPhase() === 'timeout') {
+            <p class="pb-sheet__note" role="status">
+              Your charge will appear automatically — it arrives for your next question.
+            </p>
+          } @else if (adRemaining() === 0) {
+            <button type="button" class="pb-sheet__ad" disabled>
+              ▶ Watch ad · +1 charge
+              <span class="pb-sheet__ad-hint">Daily ad limit reached</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="pb-sheet__ad"
+              [disabled]="store.busy()"
+              (click)="onWatchAd()"
+            >
+              ▶ Watch ad · +1 charge{{ adRemaining() !== null ? ' (' + adRemaining() + ' left today)' : '' }}
+              <span class="pb-sheet__ad-hint">The charge arrives for your next question.</span>
+            </button>
+          }
+        }
         @if (packProducts().length) {
           <p class="pb-sheet__title pb-sheet__title--packs">Need more Points?</p>
           <div class="pb-sheet__bundles">

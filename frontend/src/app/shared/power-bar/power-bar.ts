@@ -78,6 +78,16 @@ export class PowerBarComponent {
   readonly rechargeFor = signal<PowerKey | null>(null);
   readonly rechargeError = signal('');
 
+  // ── Watch-ad-for-a-charge row (Monetization v3 Phase 3, advisory §4) ──────
+  /** True when the sheet may show the ad row: never in duels or hardcore, and
+   *  only when a rewarded ad is actually preloaded (no dead buttons on
+   *  no-fill/offline). Evaluated at sheet-open time. */
+  readonly adAvailable = signal(false);
+  /** "(N left today)" — null until lazily fetched when the sheet opens. */
+  readonly adRemaining = signal<number | null>(null);
+  /** idle → pending (SSV verification poll) → timeout (grant still en route). */
+  readonly adPhase = signal<'idle' | 'pending' | 'timeout'>('idle');
+
   readonly visible = computed(
     () => this.hardcoreBadge() || this.store.powersEnabledFor(this.mode()),
   );
@@ -118,6 +128,13 @@ export class PowerBarComponent {
     if (this.store.chargesFor(power) <= 0) {
       this.rechargeError.set('');
       this.rechargeFor.set(power);
+      // Ad row: hidden in duels and hardcore, and when no ad is preloaded.
+      // The remaining-count fetch is lazy (sheet open), the intent POST is
+      // lazier still (only on tap).
+      const adOk =
+        !this.inDuel() && !this.hardcoreBadge() && this.store.adRechargeReady();
+      this.adAvailable.set(adOk);
+      if (adOk) void this.loadAdRemaining();
       return;
     }
     if (this.inDuel()) {
@@ -156,6 +173,58 @@ export class PowerBarComponent {
   closeRecharge(): void {
     this.rechargeFor.set(null);
     this.rechargeError.set('');
+    this.adPhase.set('idle');
+    this.adRemaining.set(null); // refetch next open — the day may roll over
+  }
+
+  private async loadAdRemaining(): Promise<void> {
+    const remaining = await this.store.fetchPowerAdRemaining();
+    if (remaining === null) {
+      // Count unavailable → hide the row rather than show a dead button.
+      this.adAvailable.set(false);
+      return;
+    }
+    this.adRemaining.set(remaining);
+  }
+
+  /**
+   * Watch-ad flow: register the server-side intent (the token the SSV grant
+   * resolves), show the ad, then poll charges — the reward is granted ONLY by
+   * AdMob's verified server callback, so it arrives for the next question,
+   * never "instantly".
+   */
+  async onWatchAd(): Promise<void> {
+    const power = this.rechargeFor();
+    if (!power || this.adPhase() !== 'idle') return;
+    if ((this.adRemaining() ?? 0) <= 0) return;
+    this.rechargeError.set('');
+
+    const intent = await this.store.requestPowerAdIntent(power);
+    if (intent === 'cap_reached') {
+      this.adRemaining.set(0);
+      return;
+    }
+    if (!intent) {
+      this.rechargeError.set("Couldn't start the ad. Please try again.");
+      return;
+    }
+
+    const watched = await this.store.showPowerRechargeAd(intent.intentId);
+    if (!watched) {
+      this.rechargeError.set('No ad available right now. Please try again.');
+      return;
+    }
+
+    this.adPhase.set('pending');
+    const landed = await this.store.awaitChargeIncrease(power);
+    if (landed) {
+      // The chip count has already ticked up from the poll; close the sheet.
+      this.closeRecharge();
+      return;
+    }
+    // SSV is async — the grant may still land. Honest, dismissible state.
+    this.adPhase.set('timeout');
+    this.adRemaining.set(Math.max(intent.remainingToday - 1, 0));
   }
 
   /**
