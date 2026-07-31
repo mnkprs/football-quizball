@@ -47,6 +47,7 @@ import { PowersModule } from './powers/powers.module';
 import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
 import { AdsModule } from './ads/ads.module';
+import { CosmeticsModule } from './cosmetics/cosmetics.module';
 
 @Module({
   imports: [
@@ -145,6 +146,7 @@ import { AdsModule } from './ads/ads.module';
     PushModule,
     RecordsModule,
     AdsModule,
+    CosmeticsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

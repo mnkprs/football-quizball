@@ -121,14 +121,36 @@ export class SupabaseService {
    * Points (e.g. ['ucl2026']). Folded into the solo-profile payload so the
    * frontend knows which quiz cards are owned. Best-effort: a read error yields
    * an empty list (treat as "nothing unlocked") rather than failing the profile.
+   *
+   * Refund-and-keep guard (migration 20260711000000, advisory §7): an unlock
+   * marked `suspended` by refund_iap_consumption counts as owned only while
+   * the Points balance is non-negative — the suspension lifts by itself the
+   * moment the balance is restored, with no un-suspend write anywhere.
    */
   async getUnlockedQuizKeys(userId: string): Promise<string[]> {
     const { data, error } = await this.client
       .from('user_quiz_unlocks')
-      .select('quiz_key')
+      .select('quiz_key, suspended')
       .eq('user_id', userId);
     if (error || !data) return [];
-    return (data as Array<{ quiz_key: string }>).map((r) => r.quiz_key);
+    const rows = data as Array<{
+      quiz_key: string;
+      suspended: boolean | null;
+    }>;
+    if (!rows.some((r) => r.suspended === true)) {
+      return rows.map((r) => r.quiz_key);
+    }
+    const { data: profile } = await this.client
+      .from('profiles')
+      .select('stepovr_points')
+      .eq('id', userId)
+      .maybeSingle();
+    const negative =
+      ((profile as { stepovr_points?: number } | null)?.stepovr_points ?? 0) <
+      0;
+    return rows
+      .filter((r) => !(r.suspended === true && negative))
+      .map((r) => r.quiz_key);
   }
 
   /**
@@ -1424,9 +1446,23 @@ export class SupabaseService {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = yesterday.toISOString().slice(0, 10);
+    const twoDaysAgo = new Date();
+    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
+    const twoDaysAgoStr = twoDaysAgo.toISOString().slice(0, 10);
 
     if (lastActive === yesterdayStr) {
       newStreak = profile.current_daily_streak + 1;
+    } else if (lastActive === twoDaysAgoStr) {
+      // EXACTLY one missed day (yesterday) — this is the spot the streak used
+      // to reset. A banked Streak Freeze (Monetization v3 Phase 5) covers it:
+      // consume_streak_freeze atomically decrements the bank, idempotent per
+      // missed date, so two racing game-end paths burn ONE freeze and both
+      // preserve the streak. A 2+ day gap never reaches this branch — it
+      // always resets. Fail-closed: an RPC error consumes nothing and resets.
+      const consumed = await this.consumeStreakFreeze(userId, yesterdayStr);
+      if (consumed) {
+        newStreak = profile.current_daily_streak + 1;
+      }
     }
 
     // Advance the streak / mark today active. The read-based early-return above
@@ -1501,6 +1537,37 @@ export class SupabaseService {
     }
 
     return { current_daily_streak: newStreak, awarded_today: true };
+  }
+
+  /**
+   * Burn one banked Streak Freeze to cover a single missed day. The whole
+   * decision (bank > 0, not already used for this missed date, decrement) is
+   * one atomic UPDATE inside the consume_streak_freeze RPC; the idempotent
+   * replay ALSO reports consumed:true so a racing double-fire preserves the
+   * streak on both paths while decrementing the bank exactly once.
+   */
+  private async consumeStreakFreeze(
+    userId: string,
+    missedDate: string,
+  ): Promise<boolean> {
+    try {
+      const { data, error } = await this.client.rpc('consume_streak_freeze', {
+        p_user_id: userId,
+        p_missed_date: missedDate,
+      });
+      if (error) {
+        this.logger.warn(
+          `[updateDailyStreak] consume_streak_freeze failed: ${error.message}`,
+        );
+        return false;
+      }
+      return (data as { consumed?: boolean } | null)?.consumed === true;
+    } catch (err) {
+      this.logger.warn(
+        `[updateDailyStreak] consume_streak_freeze threw: ${(err as Error)?.message}`,
+      );
+      return false;
+    }
   }
 
   async updateMaxCorrectStreak(

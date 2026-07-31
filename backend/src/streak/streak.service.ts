@@ -1,6 +1,12 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { POINTS_VALUES } from '../stepovr/stepovr.constants';
+import { STREAK_FREEZE_COST } from '../cosmetics/cosmetics.constants';
 
 export interface ClaimResult {
   claimed: true;
@@ -8,8 +14,15 @@ export interface ClaimResult {
   remaining_points: number;
 }
 
+export interface FreezePurchaseResult {
+  banked: number;
+  remaining_points: number;
+}
+
 @Injectable()
 export class StreakService {
+  private readonly logger = new Logger(StreakService.name);
+
   constructor(private readonly supabaseService: SupabaseService) {}
 
   /**
@@ -39,6 +52,52 @@ export class StreakService {
       claimed: true,
       points_awarded: res.points_awarded ?? 0,
       remaining_points: res.remaining_points ?? 0,
+    };
+  }
+
+  /**
+   * Buy one Streak Freeze (Monetization v3 Phase 5 — advisory §2 #3): 150 pts
+   * through the ledger inside purchase_streak_freeze, banked up to 2. A banked
+   * freeze is consumed automatically (consume_streak_freeze, called from
+   * SupabaseService.updateDailyStreak) when EXACTLY one day was missed — the
+   * streak is preserved instead of resetting. bank_full / insufficient_points
+   * are 409 buy-flow states, not server errors.
+   */
+  async purchaseFreeze(
+    userId: string,
+    requestId: string,
+  ): Promise<FreezePurchaseResult> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'purchase_streak_freeze',
+      {
+        p_user_id: userId,
+        p_cost: STREAK_FREEZE_COST,
+        p_request_id: requestId,
+      },
+    );
+    if (error) {
+      this.logger.error(`purchase_streak_freeze failed: ${error.message}`);
+      throw new ServiceUnavailableException('Could not purchase streak freeze');
+    }
+    const result = (data ?? {}) as {
+      success?: boolean;
+      error?: string;
+      banked?: number;
+      available?: number;
+      required?: number;
+      remaining_points?: number;
+    };
+    if (!result.success) {
+      throw new ConflictException({
+        error: result.error ?? 'purchase_failed',
+        banked: result.banked,
+        available: result.available,
+        required: result.required,
+      });
+    }
+    return {
+      banked: result.banked ?? 0,
+      remaining_points: result.remaining_points ?? 0,
     };
   }
 }
