@@ -37,7 +37,7 @@
 **Ship notes**: apply the migration before/with the backend. Flip `powers.normal` ON at
 launch for the score mode; `powers.ranked` stays OFF.
 
-## Phase 2 — Duel powers (advisory §3) — backend ✅, frontend pending
+## Phase 2 — Duel powers (advisory §3) ✅
 
 **Shipped (backend)**: migration `20260709000000_duel_powers.sql`
 (`duel_games.power_state`, `duel_power_events`, `refund_power_charge`, widened
@@ -51,10 +51,14 @@ BOTH clients' `/timeout` calls finalized the duel — duplicating match_history,
 duel_wins, DUEL_WIN XP and notifications. Unrelated to powers; it just lives in
 the path skip shares.
 
-**Still to do (frontend)**: power bar inside `duel-play`, "opponent skipped"
-toast, opponent-visible 2x badge, endscreen power recap, and the constraint that
-no real-money IAP surface is reachable inside a live duel (ad-recharge hidden,
-Points-recharge only).
+**Shipped (frontend)**: `<so-power-bar>` inside the duel chrome with a new
+`inDuel` mode (the duel owns the spend, so the bar emits `(used)` instead of
+calling PowersStore) and `usedCounts` so a capped chip is struck through rather
+than offering a doomed tap; "⏭ Opponent skipped" toast; opponent-visible 2x
+banner; endscreen power recap; `powers.duel` added to the client flag gate
+(defaults false). **No real-money surface inside a live duel** — packs are
+suppressed from the recharge sheet with copy saying they're available after the
+duel, rather than silently vanishing.
 
 ### Original spec
 

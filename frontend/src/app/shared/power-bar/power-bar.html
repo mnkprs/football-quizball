@@ -10,12 +10,13 @@
           type="button"
           class="pb__chip"
           [class.pb__chip--empty]="store.chargesFor(chip.key) === 0"
-          [disabled]="disabled() || store.busy()"
-          [title]="chip.title"
+          [class.pb__chip--capped]="capReached(chip.key)"
+          [disabled]="disabled() || store.busy() || capReached(chip.key)"
+          [title]="capReached(chip.key) ? 'Already used in this duel' : chip.title"
           (click)="onChip(chip.key)"
         >
           <span class="pb__label">{{ chip.label }}</span>
-          <span class="pb__count">{{ store.chargesFor(chip.key) }}</span>
+          <span class="pb__count">{{ capReached(chip.key) ? '—' : store.chargesFor(chip.key) }}</span>
         </button>
       }
     </div>
@@ -55,6 +56,12 @@
               </button>
             }
           </div>
+        }
+        @if (inDuel()) {
+          <!-- Cash is deliberately absent mid-duel: soliciting a real-money
+               purchase under a running question clock is the pressure pattern
+               to avoid. Say so, rather than silently removing the option. -->
+          <p class="pb-sheet__note">Points packs are available after the duel.</p>
         }
         <button type="button" class="pb-sheet__close" (click)="closeRecharge()">
           Close

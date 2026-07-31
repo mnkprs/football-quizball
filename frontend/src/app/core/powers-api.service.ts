@@ -13,13 +13,22 @@ export type PowerKey =
   | 'second_chance';
 
 /** 'solo' = solo NORMAL (the ±Score mode). Hardcore modes exist only to be
- *  rejected server-side — hardcore is the powers-free tier. */
-export type PowerMode = 'solo' | 'solo_hardcore' | 'logo_quiz' | 'logo_quiz_hardcore';
+ *  rejected server-side — hardcore is the powers-free tier. Duel modes are
+ *  spent through the duel endpoint, never the generic /api/powers/use. */
+export type PowerMode =
+  | 'solo'
+  | 'solo_hardcore'
+  | 'logo_quiz'
+  | 'logo_quiz_hardcore'
+  | 'duel'
+  | 'duel_logo';
 
 export interface PowerDef {
   bundles: Record<'1' | '5' | '15', number>;
   available: boolean;
-  modes: ReadonlyArray<'solo' | 'logo_quiz'>;
+  modes: ReadonlyArray<'solo' | 'logo_quiz' | 'duel' | 'duel_logo'>;
+  /** Max uses per duel, per player. Absent = not usable in duels. */
+  duelCap?: number;
 }
 
 export interface PowersInventory {

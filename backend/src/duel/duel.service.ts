@@ -2211,6 +2211,23 @@ export class DuelService {
       myEloBefore: myEloBefore ?? null,
       myEloAfter: myEloAfter ?? null,
       opponentEloAfter: oppEloAfter ?? null,
+      // Powers (v3 Phase 2), from THIS viewer's perspective. The opponent's
+      // armed 2x is deliberately visible: hidden-information losses read as
+      // cheating, and visible arming invites counter-arming.
+      powers: (() => {
+        const st = normalizePowerState(row.power_state);
+        const mine = myRole === 'host' ? st.host : st.guest;
+        const theirs = myRole === 'host' ? st.guest : st.host;
+        return {
+          myArmed2x: mine.armed2x === true,
+          opponentArmed2x: theirs.armed2x === true,
+          myUsed: {
+            skip: mine.skips ?? 0,
+            double_points: mine.doubles ?? 0,
+            letter_reveal: mine.reveals ?? 0,
+          },
+        };
+      })(),
       ...(reservation ? { reservation } : {}),
     };
   }

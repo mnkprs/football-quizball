@@ -37,6 +37,9 @@ export interface DuelQuestionResult {
    *  null if that side never submitted (timeout or lost the race). */
   host_answer_ms?: number | null;
   guest_answer_ms?: number | null;
+  /** Set when the question was ended by a skip power rather than answered.
+   *  Drives the "opponent skipped" toast and the endscreen power recap. */
+  skipped_by?: 'host' | 'guest';
 }
 
 export interface DuelReservationInfo {
@@ -45,6 +48,22 @@ export interface DuelReservationInfo {
   secondsRemaining: number;
   hostAccepted: boolean;
   guestAccepted: boolean;
+}
+
+/** Powers usable inside a duel. 50/50 (typed answers) and time_plus (shared
+ *  deadline) are deliberately absent. */
+export type DuelPowerKey = 'skip' | 'double_points' | 'letter_reveal';
+
+export interface DuelPowerResult {
+  power: string;
+  /** False when the effect didn't land — e.g. a skip that lost the race to
+   *  the opponent's correct answer. The charge is refunded server-side. */
+  applied: boolean;
+  charges: number;
+  lostRace?: boolean;
+  skippedIndex?: number;
+  armed?: boolean;
+  revealed?: Array<{ index: number; char: string }>;
 }
 
 export interface DuelPublicView {
@@ -82,6 +101,13 @@ export interface DuelPublicView {
   myEloBefore?: number | null;
   myEloAfter?: number | null;
   opponentEloAfter?: number | null;
+  /** Powers state from this viewer's perspective. The opponent's armed 2x is
+   *  intentionally visible — a hidden double reads as cheating when it lands. */
+  powers?: {
+    myArmed2x: boolean;
+    opponentArmed2x: boolean;
+    myUsed: Record<string, number>;
+  };
 }
 
 export interface DuelAnswerResult {
@@ -175,6 +201,21 @@ export class DuelApiService {
     return this.http.post<DuelAnswerResult>(
       `${this.base}/${gameId}/answer`,
       { answer, questionIndex },
+      { headers: this.headers() },
+    );
+  }
+
+  /** Spend a charge on a power inside a live duel (Monetization v3 Phase 2).
+   *  The per-duel caps, the skip race arbitration and every refund are
+   *  server-side; the client only renders the outcome. */
+  usePower(
+    gameId: string,
+    power: DuelPowerKey,
+    questionIndex: number,
+  ): Observable<DuelPowerResult> {
+    return this.http.post<DuelPowerResult>(
+      `${this.base}/${gameId}/power`,
+      { power, questionIndex },
       { headers: this.headers() },
     );
   }

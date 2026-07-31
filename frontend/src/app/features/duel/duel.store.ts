@@ -3,7 +3,7 @@ import { inject, computed } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../../core/auth.service';
-import { DuelApiService, DuelPublicView, DuelAnswerResult, DuelQuestionResult, DuelGameType } from './duel-api.service';
+import { DuelApiService, DuelPublicView, DuelAnswerResult, DuelQuestionResult, DuelGameType, DuelPowerKey, DuelPowerResult } from './duel-api.service';
 
 /** Safety-net polling cadence — Realtime handles fast updates, this fills any gap. */
 const REALTIME_FALLBACK_POLL_MS = 15_000;
@@ -264,6 +264,30 @@ export const DuelStore = signalStore(
           return result;
         } catch {
           patchState(store, { submitting: false, error: 'Failed to submit answer' });
+          return null;
+        }
+      },
+
+      /**
+       * Spend a charge on a duel power (Monetization v3 Phase 2). Refreshes
+       * the view afterwards so the new power_state (my counters, the armed
+       * badge) and any question advance land immediately rather than waiting
+       * on the realtime round-trip.
+       */
+      async usePower(
+        power: DuelPowerKey,
+        questionIndex: number,
+      ): Promise<DuelPowerResult | null> {
+        const gameId = store.gameId();
+        if (!gameId) return null;
+        try {
+          const result = await firstValueFrom(
+            api.usePower(gameId, power, questionIndex),
+          );
+          await this.refreshGame();
+          return result;
+        } catch {
+          patchState(store, { error: 'Failed to use power' });
           return null;
         }
       },

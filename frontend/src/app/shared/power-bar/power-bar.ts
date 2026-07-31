@@ -23,6 +23,7 @@ const CHIP_DEFS: Record<string, Omit<PowerChip, 'key'>> = {
   fifty_fifty: { label: '50:50', title: 'Remove two wrong answers' },
   double_points: { label: '2×', title: 'Double the Points you earn this game' },
   letter_reveal: { label: 'A_', title: 'Reveal two letters of the answer' },
+  skip: { label: '⏭', title: 'Skip this question — for BOTH players' },
 };
 
 /**
@@ -53,8 +54,21 @@ export class PowerBarComponent {
   readonly hardcoreBadge = input<boolean>(false);
   /** Disable chips (e.g. during reveal or submit). */
   readonly disabled = input<boolean>(false);
+  /**
+   * Duel host: the DUEL owns the spend (per-duel caps, race arbitration and
+   * refunds are all duel-side), so the bar emits (used) instead of calling
+   * PowersStore.use. It also suppresses every real-money surface — soliciting
+   * a purchase under a running question clock is the dark pattern regulators
+   * cite, so cash stays on the post-duel screen.
+   */
+  readonly inDuel = input<boolean>(false);
+  /** Per-duel uses already spent, keyed by power — caps out a chip rather
+   *  than offering a tap the server will reject. */
+  readonly usedCounts = input<Record<string, number>>({});
 
   readonly removed = output<string[]>();
+  /** Duel host: the caller performs the spend itself. */
+  readonly used = output<PowerKey>();
   /** fifty_fifty on typed-answer hosts: the two standing candidates. */
   readonly choices = output<string[]>();
   readonly revealed = output<Array<{ index: number; char: string }>>();
@@ -85,11 +99,30 @@ export class PowerBarComponent {
     return this.store.catalog()?.[power]?.bundles?.[String(bundle) as '1' | '5' | '15'] ?? 0;
   }
 
+  /** Per-duel cap for a power, or null outside duels. */
+  duelCapFor(power: PowerKey): number | null {
+    return this.store.catalog()?.[power]?.duelCap ?? null;
+  }
+
+  /** True when this duel's allowance for the power is spent. */
+  capReached(power: PowerKey): boolean {
+    if (!this.inDuel()) return false;
+    const cap = this.duelCapFor(power);
+    if (cap == null) return true;
+    return (this.usedCounts()[power] ?? 0) >= cap;
+  }
+
   async onChip(power: PowerKey): Promise<void> {
     if (this.disabled() || this.store.busy()) return;
+    if (this.capReached(power)) return;
     if (this.store.chargesFor(power) <= 0) {
       this.rechargeError.set('');
       this.rechargeFor.set(power);
+      return;
+    }
+    if (this.inDuel()) {
+      // The duel performs the spend — it alone knows the caps and the race.
+      this.used.emit(power);
       return;
     }
     const res = await this.store.use(
@@ -125,9 +158,15 @@ export class PowerBarComponent {
     this.rechargeError.set('');
   }
 
-  /** Consumable Points packs (native store metadata; empty on web). */
+  /**
+   * Consumable Points packs (native store metadata; empty on web). Never
+   * offered inside a live duel — a real-money decision under a running
+   * question clock is exactly the purchase-pressure pattern to avoid.
+   */
   readonly packProducts = computed<IAPProduct[]>(() =>
-    this.iap.products().filter((p) => p.type === 'consumable' && p.price),
+    this.inDuel()
+      ? []
+      : this.iap.products().filter((p) => p.type === 'consumable' && p.price),
   );
 
   readonly buyingPack = signal(false);

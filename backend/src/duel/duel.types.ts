@@ -132,6 +132,16 @@ export interface DuelPublicView {
   myEloBefore?: number | null;
   myEloAfter?: number | null;
   opponentEloAfter?: number | null;
+  /** Powers state from THIS viewer's perspective (Monetization v3 Phase 2).
+   *  The opponent's armed 2x is intentionally exposed — hidden-information
+   *  losses read as cheating, and visible arming invites counter-arming. */
+  powers?: {
+    myArmed2x: boolean;
+    opponentArmed2x: boolean;
+    /** Per-duel uses already spent, keyed by power — drives the client's cap
+     *  display so a doomed tap is never offered. */
+    myUsed: Record<string, number>;
+  };
 }
 
 export interface DuelAnswerResult {

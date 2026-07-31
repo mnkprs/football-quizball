@@ -96,3 +96,19 @@
   padding: 0.4rem 1rem;
   cursor: pointer;
 }
+
+/* Duel: a power whose per-duel allowance is spent. Distinct from --empty
+   (no charges left to spend) — recharging would not re-enable this one. */
+.pb__chip--capped {
+  opacity: 0.4;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* Explains the deliberately-absent cash option inside a live duel. */
+.pb-sheet__note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}

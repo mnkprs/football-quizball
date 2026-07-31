@@ -37,6 +37,9 @@ export interface FeatureFlags {
   powers?: {
     normal: boolean;
     ranked: boolean;
+    /** Duel powers. Defaults FALSE so an older backend that omits the key
+     *  never lights up the surface. */
+    duel: boolean;
   };
 }
 
@@ -53,7 +56,7 @@ const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   },
   maintenance: { enabled: false, message: '' },
   purchases: { enabled: true },
-  powers: { normal: true, ranked: false },
+  powers: { normal: true, ranked: false, duel: false },
 };
 
 @Injectable({ providedIn: 'root' })

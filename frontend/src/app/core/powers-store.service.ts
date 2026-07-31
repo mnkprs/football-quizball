@@ -39,6 +39,9 @@ export class PowersStoreService {
     // Monetization v3 re-key: mode 'solo' is now solo NORMAL — the non-ELO
     // ±Score mode where powers are the core loop → powers.normal. logo_quiz
     // is still an ELO surface → powers.ranked until its own split is decided.
+    // Duels ship dark on their own flag (and the server enforces it too — a
+    // client-only gate is decoration).
+    if (mode === 'duel' || mode === 'duel_logo') return powers.duel === true;
     return mode === 'logo_quiz' ? powers.ranked : powers.normal;
   }
 

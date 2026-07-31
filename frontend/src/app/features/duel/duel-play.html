@@ -157,6 +157,45 @@
         }
       </ng-container>
 
+      <!-- Powers (Monetization v3 Phase 2) — flag-gated inside the bar.
+           Server owns every rule; this only spends and renders. -->
+      <so-power-bar
+        footerLeft
+        [mode]="powerMode()"
+        [questionId]="null"
+        [disabled]="powerBusy() || store.submitting() || store.phase() !== 'active'"
+        [inDuel]="true"
+        [usedCounts]="powersUsed()"
+        (used)="onDuelPower($event)"
+      />
+
+      <!-- 2x armed banners. The OPPONENT's is shown deliberately: a hidden
+           double reads as cheating when it lands, and seeing it armed invites
+           counter-arming — which is the point. -->
+      @if (myArmed2x() || opponentArmed2x()) {
+        <div class="flex flex-col gap-1 px-4" role="status" aria-live="polite">
+          @if (myArmed2x()) {
+            <span class="text-center text-xs font-bold rounded-lg py-1.5 bg-green-500/15 text-green-300 border border-green-500/30">
+              2× ARMED — your next correct answer counts double
+            </span>
+          }
+          @if (opponentArmed2x()) {
+            <span class="text-center text-xs font-bold rounded-lg py-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              ⚠ Opponent has 2× armed
+            </span>
+          }
+        </div>
+      }
+
+      @if (powerRevealed().length) {
+        <p class="text-center text-xs text-muted-foreground" role="status">
+          Revealed:
+          @for (r of powerRevealed(); track r.index) {
+            <span class="inline-block mx-0.5 px-1.5 py-0.5 rounded bg-accent/20 text-accent font-black">{{ r.char }}</span>
+          }
+        </p>
+      }
+
       <!-- Flash: opponent got it (shared <app-answer-flash> — a11y + motion) -->
       @if (opponentFlash()) {
         <app-answer-flash
@@ -219,6 +258,24 @@
       (shareClick)="shareDuel()"
       (homeClick)="goHome()"
     ></app-endscreen-scoreboard>
+
+    <!-- Power recap — powers change outcomes, so who used what has to be
+         visible after the fact. A skip that ended a question the opponent was
+         about to win is otherwise indistinguishable from a bug. -->
+    @if (powerRecap().length) {
+      <div class="mx-5 mb-3 p-3 rounded-xl bg-card/60 border border-border" aria-label="Powers used this duel">
+        <p class="text-xs font-bold text-muted-foreground mb-1.5">POWERS THIS DUEL</p>
+        <ul class="flex flex-col gap-1">
+          @for (row of powerRecap(); track row.label) {
+            <li
+              class="text-xs"
+              [class.text-accent]="row.mine"
+              [class.text-muted-foreground]="!row.mine"
+            >{{ row.label }}</li>
+          }
+        </ul>
+      </div>
+    }
 
     @if (showProLogoBanner()) {
       <div class="mx-5 mb-3 p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between gap-3">
