@@ -5,11 +5,11 @@ import { filter } from 'rxjs';
 /**
  * Ordered list of bottom-nav tabs, used by both the swipe gesture and any
  * other code that needs to reason about tab adjacency. Mirrors the visual
- * order of `leftTabs` + `rightTabs` in ShellComponent (the upgrade-to-Pro
- * pill that sits in the middle of the bottom nav is not a route, so it
- * never participates in swipe navigation).
+ * order of the shell's bottom nav: `leftTabs` + the center /shop slot +
+ * `rightTabs` (Monetization v3 Phase 4 — the center slot is a real route
+ * now, so it participates in swipe navigation).
  */
-const TAB_ORDER = ['/', '/today', '/leaderboard', '/profile'] as const;
+const TAB_ORDER = ['/', '/today', '/shop', '/leaderboard', '/profile'] as const;
 
 export type TabPath = (typeof TAB_ORDER)[number];
 

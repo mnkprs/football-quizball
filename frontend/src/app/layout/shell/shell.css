@@ -233,32 +233,19 @@
   letter-spacing: 0.04em;
 }
 
-/* Pro upgrade variant — same dimensions and shape as a regular tab so the
-   pill silhouette stays unbroken. Gold semantic tint per DESIGN.md
-   "--color-pro is a separate semantic role, never a second accent." No halo,
-   no elevation, no scale-on-hover. Quiet status, not a beacon. */
-.bottom-nav__tab--pro {
+/* Shop (center-slot) variant — same dimensions and shape as a regular tab so
+   the pill silhouette stays unbroken. Inherits the gold treatment the old
+   Pro button owned: --color-pro is the commerce semantic role, never a second
+   accent (DESIGN.md). No halo, no elevation, no scale-on-hover. The active
+   state keeps the gold (instead of the accent) so the center slot reads as
+   one continuous surface with the Shop screen's Pro hero. */
+.bottom-nav__tab--shop,
+.bottom-nav__tab--shop.bottom-nav__tab--active,
+.bottom-nav__tab--shop.bottom-nav__tab--active:hover {
   color: var(--color-pro);
 }
 
-.bottom-nav__tab--pro:hover {
+.bottom-nav__tab--shop:hover {
   color: var(--color-pro);
   background: var(--color-pro-bg);
-}
-
-.bottom-nav__tab--pro:disabled {
-  cursor: progress;
-}
-
-.bottom-nav__pro-spinner {
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid rgba(230, 168, 0, 0.25);
-  border-top-color: var(--color-pro);
-  border-radius: 50%;
-  animation: bottom-nav-pro-spin 700ms linear infinite;
-}
-
-@keyframes bottom-nav-pro-spin {
-  to { transform: rotate(360deg); }
 }

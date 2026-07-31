@@ -1,0 +1,378 @@
+/* ============================================
+   Shop — Monetization v3 Phase 4.
+   One scrollable screen: Pro hero · Points packs ·
+   power bundles · content · earn row.
+   ============================================ */
+
+.shop-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin: 0 auto;
+  /* Page opts into showTopNavBar(true): reserve the fixed top-nav height. */
+  padding: calc(var(--top-nav-reserve) + 1rem) 1rem 1.5rem;
+}
+
+/* --- Pinned balance chip ----------------------------------------------- */
+
+.shop-balance {
+  position: sticky;
+  top: calc(var(--top-nav-reserve) + 0.5rem);
+  z-index: 5;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background: var(--glass-bg-strong, rgba(20, 20, 24, 0.85));
+  border: 1px solid var(--glass-border-strong, rgba(255, 255, 255, 0.14));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.shop-balance__icon {
+  font-size: 1rem;
+  color: var(--color-pro, #e6a800);
+}
+.shop-balance__amount {
+  font-family: var(--font-headline);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: var(--color-fg, #fff);
+}
+.shop-balance__unit {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.shop-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: -2rem; /* pull up beside the floating balance chip */
+}
+.shop-header__title {
+  margin: 0;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-fg, #fff);
+}
+.shop-header__subtitle {
+  margin: 0;
+  font-family: 'Lexend', 'Inter', sans-serif;
+  font-size: 0.875rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+}
+
+/* --- Sections ----------------------------------------------------------- */
+
+.shop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.shop-section__title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+}
+.shop-section__note {
+  margin: -0.375rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.5));
+}
+
+.shop-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+}
+
+.shop-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-error-text, #ff6b6b);
+}
+
+/* --- ① Pro hero --------------------------------------------------------- */
+
+.shop-pro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-fg, #fff);
+  background:
+    linear-gradient(135deg, rgba(230, 168, 0, 0.16), rgba(230, 168, 0, 0.04));
+  border: 1px solid rgba(230, 168, 0, 0.35);
+}
+.shop-pro--owned {
+  cursor: default;
+}
+.shop-pro__badge {
+  font-family: var(--font-headline);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  color: var(--color-pro, #e6a800);
+  background: var(--color-pro-bg, rgba(230, 168, 0, 0.12));
+  border: 1px solid rgba(230, 168, 0, 0.4);
+}
+.shop-pro__title {
+  margin: 0;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.shop-pro__copy {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.7));
+}
+.shop-pro__cta {
+  margin-top: 0.25rem;
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-pro, #e6a800);
+}
+
+/* --- ② Points packs ----------------------------------------------------- */
+
+.shop-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+}
+.shop-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem 0.75rem 1rem;
+  border-radius: 1rem;
+  cursor: pointer;
+  color: var(--color-fg, #fff);
+  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+.shop-pack--featured {
+  border-color: var(--color-accent, #22c55e);
+}
+.shop-pack:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.shop-pack__badge {
+  position: absolute;
+  top: -0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-headline);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  color: var(--color-bg, #0b0b0e);
+  background: var(--color-accent, #22c55e);
+}
+.shop-pack__points {
+  font-family: var(--font-headline);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.shop-pack__bonus {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--color-accent, #22c55e);
+}
+.shop-pack__price {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.75));
+}
+
+/* --- ③ Power bundles ---------------------------------------------------- */
+
+.shop-powers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.shop-power {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+.shop-power__head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.shop-power__name {
+  font-family: var(--font-headline);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--color-fg, #fff);
+}
+.shop-power__desc {
+  flex: 1 1 auto;
+  font-size: 0.75rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+}
+.shop-power__owned {
+  font-size: 0.6875rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+}
+.shop-power__bundles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.shop-bundle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.625rem 0.25rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  color: var(--color-fg, #fff);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+.shop-bundle:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.shop-bundle__size {
+  font-family: var(--font-headline);
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+.shop-bundle__cost {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.75));
+}
+.shop-bundle__usd {
+  font-size: 0.625rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+}
+
+/* --- ④ Content ---------------------------------------------------------- */
+
+.shop-quiz {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-fg, #fff);
+  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+.shop-quiz__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.shop-quiz__title {
+  font-family: var(--font-headline);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.shop-quiz__subtitle {
+  font-size: 0.75rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-quiz__owned {
+  flex-shrink: 0;
+  font-family: var(--font-headline);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-accent, #22c55e);
+}
+.shop-quiz__cost {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+}
+.shop-quiz__pts {
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.shop-quiz__usd {
+  font-size: 0.625rem;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+}
+
+/* --- Footnote + ⑤ earn row ---------------------------------------------- */
+
+.shop-footnote {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+}
+
+.shop-earn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+.shop-earn__row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.shop-earn__icon {
+  font-size: 1.125rem;
+  color: var(--color-accent, #22c55e);
+}
+.shop-earn__text {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-fg-muted, rgba(255, 255, 255, 0.7));
+}
