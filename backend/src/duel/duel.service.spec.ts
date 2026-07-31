@@ -90,6 +90,8 @@ describe('DuelService.finalizeDuelGame', () => {
             consumeForDuel: jest.fn().mockResolvedValue(2),
             refundCharge: jest.fn().mockResolvedValue(3),
             takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          markAnswerPower: jest.fn().mockResolvedValue(undefined),
+            markAnswerPower: jest.fn().mockResolvedValue(undefined),
           },
         },
         {
@@ -244,6 +246,8 @@ describe('DuelService.toPublicQuestion', () => {
             consumeForDuel: jest.fn().mockResolvedValue(2),
             refundCharge: jest.fn().mockResolvedValue(3),
             takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          markAnswerPower: jest.fn().mockResolvedValue(undefined),
+            markAnswerPower: jest.fn().mockResolvedValue(undefined),
           },
         },
         {

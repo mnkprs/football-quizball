@@ -128,6 +128,8 @@ async function buildService(
           consumeForDuel: jest.fn().mockResolvedValue(2),
           refundCharge: jest.fn().mockResolvedValue(3),
           takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          markAnswerPower: jest.fn().mockResolvedValue(undefined),
+            markAnswerPower: jest.fn().mockResolvedValue(undefined),
         },
       },
       {

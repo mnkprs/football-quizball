@@ -79,15 +79,27 @@ async function buildService(opts: {
   row?: DuelGameRow;
   flagOn?: boolean;
   updateResult?: { data: unknown; error: unknown };
+  claim?: { claimed: boolean; error?: string; power_state?: unknown };
 } = {}) {
   const chain = makeChainable(
     opts.updateResult ?? { data: { id: 'g1' }, error: null },
   );
+  // claim_duel_power_attempt does the cap check + increment atomically in SQL.
+  const rpc = jest.fn().mockImplementation((fn: string) =>
+    fn === 'claim_duel_power_attempt'
+      ? Promise.resolve({
+          data: opts.claim ?? { claimed: true, power_state: {} },
+          error: null,
+        })
+      : Promise.resolve({ data: null, error: null }),
+  );
+  (chain as any).rpc = rpc;
   const supabase = { client: chain };
   const powers = {
     consumeForDuel: jest.fn().mockResolvedValue(2),
     refundCharge: jest.fn().mockResolvedValue(3),
     takeAnswerPowers: jest.fn().mockResolvedValue(null),
+            markAnswerPower: jest.fn().mockResolvedValue(undefined),
   };
   const featureFlags = {
     powersEnabled: jest.fn().mockResolvedValue(opts.flagOn ?? true),
@@ -117,13 +129,14 @@ async function buildService(opts: {
   (service as any).fetchGame = jest
     .fn()
     .mockResolvedValue(opts.row ?? makeRow());
-  return { service, powers, featureFlags, chain };
+  return { service, powers, featureFlags, chain, rpc };
 }
 
 
 /** Full-service build for the submitAnswer path (2x scoring lives there). */
 async function buildForSubmit(row: DuelGameRow) {
   const chain = makeChainable({ data: { id: 'g1' }, error: null });
+  (chain as any).rpc = jest.fn().mockResolvedValue({ data: null, error: null });
   const supabase = {
     client: chain,
     recordAnswerOutcome: jest.fn().mockResolvedValue(undefined),
@@ -158,6 +171,8 @@ async function buildForSubmit(row: DuelGameRow) {
           consumeForDuel: jest.fn(),
           refundCharge: jest.fn(),
           takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          markAnswerPower: jest.fn().mockResolvedValue(undefined),
+            markAnswerPower: jest.fn().mockResolvedValue(undefined),
         },
       },
       {
@@ -219,14 +234,22 @@ describe('DuelService.usePower — gating', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('enforces the per-duel cap', async () => {
-    const { service, powers } = await buildService({
-      row: makeRow({ power_state: { host: { skips: 1 }, guest: {} } }),
+  it('enforces the per-duel cap in SQL, and a capped attempt costs no charge', async () => {
+    // The cap check lives inside claim_duel_power_attempt's WHERE so it is
+    // evaluated under the same row lock as the increment — a TS-side check
+    // would let two concurrent requests both pass.
+    const { service, powers, rpc } = await buildService({
+      claim: { claimed: false, error: 'power_cap_reached' },
     });
 
     await expect(
       service.usePower('host-1', 'g1', 'skip', 0),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(rpc).toHaveBeenCalledWith(
+      'claim_duel_power_attempt',
+      expect.objectContaining({ p_field: 'skips', p_cap: 1 }),
+    );
+    // The attempt is claimed BEFORE the spend, so a cap rejection is free.
     expect(powers.consumeForDuel).not.toHaveBeenCalled();
   });
 });
@@ -251,15 +274,35 @@ describe('DuelService.usePower — skip', () => {
     expect(chain.eq).toHaveBeenCalledWith('current_question_index', 0);
   });
 
-  it('does not consume a deck slot — a replacement is spliced in', async () => {
+  it('advances the index (so the skipped question never comes back) and extends the budget instead of costing a question', async () => {
     const { service, chain } = await buildService();
 
     await service.usePower('host-1', 'g1', 'skip', 0);
 
     const payload = chain.update.mock.calls[0][0];
-    expect(payload.questions).toHaveLength(30);
-    // The question the player skipped is gone from the played position.
-    expect(payload.questions[0].id).not.toBe('q0');
+    // Advancing is what makes the CAS meaningful AND what stops the skipped
+    // question being re-served — an earlier design spliced the deck instead
+    // and left the index alone, so the question returned one slot later.
+    expect(payload.current_question_index).toBe(1);
+    expect(payload.questions).toBeUndefined(); // the deck is not rewritten
+    expect(payload.status).toBeUndefined(); // nowhere near the question cap
+  });
+
+  it('a skip never shortens the duel — the question budget grows with it', async () => {
+    // One skip already recorded + this one: at index 10 the duel would have
+    // ended on the raw MAX_QUESTIONS cap; the extension keeps it alive.
+    const { service, chain } = await buildService({
+      row: makeRow({
+        current_question_index: 10,
+        power_state: { host: { skips: 1 }, guest: {} },
+      }),
+    });
+
+    await service.usePower('host-1', 'g1', 'skip', 10);
+
+    const payload = chain.update.mock.calls[0][0];
+    expect(payload.status).toBeUndefined();
+    expect(payload.current_question_index).toBe(11);
   });
 
   it('losing the CAS race refunds the charge, keeps the opponent point, and still burns the attempt', async () => {
@@ -276,12 +319,15 @@ describe('DuelService.usePower — skip', () => {
       'skip',
       'duel:g1:0:skip:host-1',
     );
-    // The attempt is still persisted — otherwise skip requests could be spammed
-    // until one lands at the perfect denial moment.
-    const attemptWrite = chain.update.mock.calls
+    // The attempt was already burnt atomically before the CAS, so losing the
+    // race cannot hand it back — otherwise skip requests could be spammed
+    // until one lands at the perfect denial moment. Crucially there is NO
+    // follow-up power_state write: a blind whole-blob write here used to
+    // resurrect a 2x arm the winning claim had just consumed.
+    const followUpStateWrite = chain.update.mock.calls
       .map((c: any[]) => c[0])
-      .find((p: any) => p.power_state && !p.question_results);
-    expect(attemptWrite.power_state.host.skips).toBe(1);
+      .find((p: any) => p.power_state);
+    expect(followUpStateWrite).toBeUndefined();
   });
 
   it('refunds the charge idempotently per (duel, question, power, user)', async () => {
@@ -298,16 +344,21 @@ describe('DuelService.usePower — skip', () => {
 });
 
 describe('DuelService.usePower — 2x', () => {
-  it('arms opponent-visibly on the duel row', async () => {
-    const { service, chain } = await buildService();
+  it('arms opponent-visibly in the same atomic statement that counts the attempt', async () => {
+    const { service, rpc, chain } = await buildService();
 
     const res = await service.usePower('guest-1', 'g1', 'double_points', 0);
 
     expect(res).toMatchObject({ applied: true, armed: true });
-    const payload = chain.update.mock.calls[0][0];
-    expect(payload.power_state.guest.armed2x).toBe(true);
-    // Attempts are counted so the ×1 cap holds.
-    expect(payload.power_state.guest.doubles).toBe(1);
+    expect(rpc).toHaveBeenCalledWith('claim_duel_power_attempt', {
+      p_game_id: 'g1',
+      p_role: 'guest',
+      p_field: 'doubles',
+      p_cap: 1,
+      p_arm: true,
+    });
+    // No read-modify-write of the whole power_state blob anywhere.
+    expect(chain.update).not.toHaveBeenCalled();
   });
 
   it('an armed 2x makes the next claim worth 2, and clears in the same write', async () => {
@@ -344,5 +395,88 @@ describe('DuelService.usePower — 2x', () => {
     const payload = chain.update.mock.calls[0][0];
     expect(payload.scores.host).toBe(1);
     expect(payload.power_state).toBeUndefined();
+  });
+});
+
+// ─── Regressions for the defects the Phase 2 review caught ───────────────────
+
+describe('DuelService — duel power regressions', () => {
+  it('marks a revealed answer as ASSISTED so the anomaly flagger discounts it', async () => {
+    // Without this the player could reveal every hard answer and still show a
+    // spotless unassisted-accuracy window.
+    const { service, powers } = await buildService({
+      row: makeRow({ game_type: 'logo' }),
+    });
+
+    await service.usePower('host-1', 'g1', 'letter_reveal', 0);
+
+    expect(powers.markAnswerPower).toHaveBeenCalledWith(
+      'host-1',
+      'q0',
+      'letter_reveal',
+    );
+  });
+
+  it('refunds one charge PER recorded reveal when a skip destroys the question', async () => {
+    // letter_reveal has duelCap 2, so the opponent may have burned two on the
+    // question the skip deleted — refunding a single charge would eat one.
+    const { service, powers, chain } = await buildService();
+    const events = [
+      { id: 'ev1', power_used: ['letter_reveal'] },
+      { id: 'ev2', power_used: ['letter_reveal'] },
+      // A 2x arm survives a skip by design — it carries to the next question,
+      // so it must NOT be refunded here.
+      { id: 'ev3', power_used: ['double_points'] },
+    ];
+    (chain as any).eq = jest.fn().mockReturnValue(
+      Object.assign(Promise.resolve({ data: events, error: null }), {
+        eq: jest.fn().mockReturnValue(
+          Object.assign(Promise.resolve({ data: events, error: null }), {
+            eq: jest.fn().mockResolvedValue({ data: events, error: null }),
+          }),
+        ),
+      }),
+    );
+
+    await (service as any).refundOpponentQuestionCharges(makeRow(), 'host', 0);
+
+    const reveals = powers.refundCharge.mock.calls.filter(
+      (c: any[]) => c[1] === 'letter_reveal',
+    );
+    expect(reveals).toHaveLength(2);
+    // Per-EVENT refs, so two refunds for the same power on the same question
+    // are distinct and neither is swallowed by idempotency.
+    expect(new Set(reveals.map((c: any[]) => c[2])).size).toBe(2);
+    expect(
+      powers.refundCharge.mock.calls.some((c: any[]) => c[1] === 'double_points'),
+    ).toBe(false);
+  });
+
+  it('releases and refunds an armed 2x the duel ended without firing', async () => {
+    const { service, powers, chain } = await buildService();
+    (chain as any).rpc = jest
+      .fn()
+      .mockImplementation((fn: string) =>
+        Promise.resolve({
+          data: fn === 'release_duel_double' ? true : { claimed: true },
+          error: null,
+        }),
+      );
+
+    (service as any).finalizeDuelGame(
+      makeRow(),
+      { host: 1, guest: 0 },
+      'host-1',
+      'timeout',
+    );
+    await new Promise((r) => setTimeout(r, 0));
+
+    // Only a genuinely un-fired arm is released, so no refund can be conjured
+    // from a power that already doubled a claim.
+    expect(powers.refundCharge).toHaveBeenCalledWith(
+      'host-1',
+      'double_points',
+      'duel:g1:unfired2x:host-1',
+    );
   });
 });

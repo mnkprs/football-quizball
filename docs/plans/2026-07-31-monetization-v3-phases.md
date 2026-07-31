@@ -37,7 +37,26 @@
 **Ship notes**: apply the migration before/with the backend. Flip `powers.normal` ON at
 launch for the score mode; `powers.ranked` stays OFF.
 
-## Phase 2 — Duel powers (advisory §3)
+## Phase 2 — Duel powers (advisory §3) — backend ✅, frontend pending
+
+**Shipped (backend)**: migration `20260709000000_duel_powers.sql`
+(`duel_games.power_state`, `duel_power_events`, `refund_power_charge`, widened
+`cheating_flags.mode`, plus a repair for the `question_started_at` schema drift);
+`POST /api/duel/:id/power`; skip + 2x + logo letter-reveal; `FeatureFlagsService`
+so `powers.duel` is enforced server-side; anomaly flagger reads duel modes.
+
+⚠️ **Also fixed a pre-existing production bug**: `advanceTimedOutQuestion` issued
+its CAS without `.select()`, so a lost race looked identical to a won one and
+BOTH clients' `/timeout` calls finalized the duel — duplicating match_history,
+duel_wins, DUEL_WIN XP and notifications. Unrelated to powers; it just lives in
+the path skip shares.
+
+**Still to do (frontend)**: power bar inside `duel-play`, "opponent skipped"
+toast, opponent-visible 2x badge, endscreen power recap, and the constraint that
+no real-money IAP surface is reachable inside a live duel (ad-recharge hidden,
+Points-recharge only).
+
+### Original spec
 
 - Hard invariant: duels never write ELO (forfeit −5 exempt). New flag `powers.duel` (default OFF).
 - `POST /api/duel/:id/power` (idempotent requestId; caps: skip ×1, 2x ×1, letter_reveal ×2

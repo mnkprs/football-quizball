@@ -447,6 +447,25 @@ export class PowersService {
   }
 
   /**
+   * Mark an answer as ASSISTED from outside the generic dispatch (the duel
+   * path applies its own effects but must still land in the audit trail).
+   * Writes the same marker takeAnswerPowers pops, so an assisted correct
+   * answer is excluded from the anomaly flagger's unassisted-accuracy window
+   * exactly as it is in solo/logo.
+   */
+  async markAnswerPower(
+    userId: string,
+    questionId: string,
+    power: PowerKey,
+  ): Promise<void> {
+    const key = this.markKey(userId, questionId);
+    const existing = await this.redis.get<{ powers?: string[] }>(key);
+    const powers = [...(existing?.powers ?? [])];
+    if (!powers.includes(power)) powers.push(power);
+    await this.redis.set(key, { ...(existing ?? {}), powers }, POWER_MARK_TTL_SEC);
+  }
+
+  /**
    * Pop the per-question power marker for the per-answer audit trail — called
    * by the mode services at answer commit (elo_history.power_used). Read+del
    * so a marker is recorded on at most one answer.

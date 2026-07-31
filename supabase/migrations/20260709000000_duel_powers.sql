@@ -147,7 +147,113 @@ BEGIN
 END;
 $$;
 
+-- ── Atomic per-duel power bookkeeping ───────────────────────────────────────
+-- power_state holds BOTH roles in one JSONB blob, so a read-modify-write in
+-- application code is a lost update waiting to happen: two concurrent writers
+-- each persist a stale whole-blob snapshot, and the later one silently undoes
+-- the earlier (resurrecting a spent 2x arm, or wiping the opponent's counters).
+-- This does the cap check and the increment inside ONE statement, so the row
+-- lock serializes concurrent callers and only the addressed key is touched.
+--
+-- Returns JSONB:
+--   { claimed:true,  power_state }
+--   { claimed:false, error:'power_cap_reached' | 'game_not_active' }
+CREATE OR REPLACE FUNCTION claim_duel_power_attempt(
+  p_game_id UUID,
+  p_role    TEXT,
+  p_field   TEXT,
+  p_cap     INTEGER,
+  p_arm     BOOLEAN DEFAULT false
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_state  JSONB;
+  v_active BOOLEAN;
+BEGIN
+  IF p_role NOT IN ('host', 'guest') THEN
+    RETURN jsonb_build_object('claimed', false, 'error', 'invalid_role');
+  END IF;
+
+  UPDATE duel_games
+  SET power_state = CASE
+        WHEN p_arm THEN jsonb_set(
+          jsonb_set(
+            COALESCE(power_state, '{}'::jsonb),
+            ARRAY[p_role, p_field],
+            to_jsonb(COALESCE((power_state -> p_role ->> p_field)::int, 0) + 1),
+            true),
+          ARRAY[p_role, 'armed2x'], 'true'::jsonb, true)
+        ELSE jsonb_set(
+          COALESCE(power_state, '{}'::jsonb),
+          ARRAY[p_role, p_field],
+          to_jsonb(COALESCE((power_state -> p_role ->> p_field)::int, 0) + 1),
+          true)
+      END,
+      updated_at = now()
+  WHERE id = p_game_id
+    AND status = 'active'
+    -- The cap check lives in the WHERE so it is evaluated under the same row
+    -- lock as the increment; a JS-side check would let two callers both pass.
+    AND COALESCE((power_state -> p_role ->> p_field)::int, 0) < p_cap
+  RETURNING power_state INTO v_state;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object('claimed', true, 'power_state', v_state);
+  END IF;
+
+  SELECT (status = 'active') INTO v_active FROM duel_games WHERE id = p_game_id;
+  RETURN jsonb_build_object(
+    'claimed', false,
+    'error', CASE WHEN COALESCE(v_active, false)
+                  THEN 'power_cap_reached' ELSE 'game_not_active' END
+  );
+END;
+$$;
+
+-- Clears a role's armed 2x (used to release an arm the duel ended without
+-- firing). Returns true when an arm was actually cleared, so the caller only
+-- refunds a charge that really went unused.
+CREATE OR REPLACE FUNCTION release_duel_double(
+  p_game_id UUID,
+  p_role    TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_rows INTEGER;
+BEGIN
+  IF p_role NOT IN ('host', 'guest') THEN RETURN false; END IF;
+
+  UPDATE duel_games
+  SET power_state = jsonb_set(
+        COALESCE(power_state, '{}'::jsonb),
+        ARRAY[p_role, 'armed2x'], 'false'::jsonb, true),
+      updated_at = now()
+  WHERE id = p_game_id
+    AND COALESCE((power_state -> p_role ->> 'armed2x')::boolean, false) = true;
+
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  RETURN v_rows > 0;
+END;
+$$;
+
 -- ── Lock the value-moving path to the service role ──────────────────────────
 REVOKE EXECUTE ON FUNCTION refund_power_charge(uuid, text, text)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION refund_power_charge(uuid, text, text) TO service_role;
+
+REVOKE EXECUTE ON FUNCTION claim_duel_power_attempt(uuid, text, text, integer, boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION claim_duel_power_attempt(uuid, text, text, integer, boolean)
+  TO service_role;
+
+REVOKE EXECUTE ON FUNCTION release_duel_double(uuid, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION release_duel_double(uuid, text) TO service_role;
