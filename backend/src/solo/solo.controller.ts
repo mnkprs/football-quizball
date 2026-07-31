@@ -12,6 +12,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { SoloService } from './solo.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SubmitAnswerDto } from '../common/dto/submit-answer.dto';
+import { StartSoloSessionDto } from '../common/dto/start-solo-session.dto';
 import type { AuthenticatedRequest } from '../common/interfaces/request.interface';
 
 @Controller('api/solo')
@@ -23,8 +24,11 @@ export class SoloController {
 
   @Post('session')
   @UseGuards(AuthGuard)
-  async startSession(@Req() req: AuthenticatedRequest) {
-    return this.soloService.startSession(req.user.id);
+  async startSession(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: StartSoloSessionDto,
+  ) {
+    return this.soloService.startSession(req.user.id, body?.mode ?? 'hardcore');
   }
 
   @Get('session/:id/next')
@@ -65,6 +69,19 @@ export class SoloController {
   @Get('leaderboard')
   getLeaderboard() {
     return this.supabaseService.getLeaderboard(5);
+  }
+
+  /** Current-week normal-mode Score ladder (Monetization v3 Phase 1). */
+  @Get('score/leaderboard')
+  getWeeklyScoreLeaderboard() {
+    return this.supabaseService.getSoloWeeklyLeaderboard(10);
+  }
+
+  /** Caller's current-week Score + rank. */
+  @Get('score/me')
+  @UseGuards(AuthGuard)
+  getMyWeeklyScore(@Req() req: AuthenticatedRequest) {
+    return this.supabaseService.getSoloWeeklyScoreForUser(req.user.id);
   }
 
   @Get('profile/:userId')

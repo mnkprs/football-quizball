@@ -30,6 +30,9 @@ import { ShareService } from '../../core/share.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AuthService } from '../../core/auth.service';
+import { PowersStoreService } from '../../core/powers-store.service';
+import { ProfileStore } from '../../core/profile-store.service';
+import { IapService } from '../../core/iap.service';
 import { ToastService } from '../../core/toast.service';
 import type { DuelPublicView } from './duel-api.service';
 
@@ -114,6 +117,12 @@ function makeStoreMock(viewOverride: DuelPublicView | null = makeView()) {
     timeoutQuestion: vi.fn().mockResolvedValue(undefined),
     reset: vi.fn(),
     clearAnsweredPhase: vi.fn(),
+    usePower: vi.fn().mockResolvedValue({
+      power: 'skip',
+      applied: true,
+      charges: 2,
+      skippedIndex: 0,
+    }),
   };
 }
 
@@ -224,6 +233,27 @@ function buildComponent(opts: BuildOptions = {}) {
       { provide: LogoQuizApiService, useValue: makeLogoApiMock() },
       { provide: LeaderboardApiService, useValue: leaderboardMock },
       { provide: AuthService, useValue: authMock },
+      // <so-power-bar> renders inside the duel chrome — the real
+      // PowersStore/ProfileStore/Iap need auth observables + HttpClient at
+      // construction (see CLAUDE.md gotcha).
+      { provide: PowersStoreService, useValue: {
+          powersEnabledFor: () => false,
+          charges: signal({}),
+          catalog: signal(null),
+          loaded: signal(true),
+          busy: signal(false),
+          chargesFor: () => 0,
+          pointsBalance: signal(0),
+          ensureLoaded: () => Promise.resolve(),
+          use: () => Promise.resolve(null),
+          recharge: () => Promise.resolve(null),
+        } },
+      { provide: ProfileStore, useValue: {
+          profile: signal(null),
+          stepOvrPoints: signal(0),
+          refresh: () => Promise.resolve(),
+        } },
+      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
       { provide: ToastService, useValue: makeToastMock() },
     ],
   });
@@ -1009,5 +1039,85 @@ describe('DuelPlayComponent — misc computed signals', () => {
     // Deterministic: same name → same result
     const [me1Again] = component.mePalette();
     expect(me1Again).toBe(me1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Duel powers (Monetization v3 Phase 2)
+// ---------------------------------------------------------------------------
+
+describe('DuelPlayComponent — duel powers', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('picks the logo power mode only for logo duels (letter reveal needs a canonical answer)', () => {
+    const std = buildComponent({ storeMock: makeStoreMock(makeView({ gameType: 'standard' })) });
+    expect(std.component.powerMode()).toBe('duel');
+
+    TestBed.resetTestingModule();
+    const logo = buildComponent({ storeMock: makeStoreMock(makeView({ gameType: 'logo' })) });
+    expect(logo.component.powerMode()).toBe('duel_logo');
+  });
+
+  it('exposes the OPPONENT armed 2x — a hidden double reads as cheating when it lands', () => {
+    const { component } = buildComponent({
+      storeMock: makeStoreMock(
+        makeView({
+          powers: { myArmed2x: false, opponentArmed2x: true, myUsed: {} },
+        }),
+      ),
+    });
+
+    expect(component.opponentArmed2x()).toBe(true);
+    expect(component.myArmed2x()).toBe(false);
+  });
+
+  it('spends a power through the store and reports a skip', async () => {
+    const store = makeStoreMock();
+    const { component } = buildComponent({ storeMock: store });
+
+    await component.onDuelPower('skip' as never);
+
+    expect(store.usePower).toHaveBeenCalledWith('skip', 2);
+  });
+
+  it('treats a lost skip race as a normal outcome, not an error', async () => {
+    const store = makeStoreMock();
+    store.usePower.mockResolvedValue({
+      power: 'skip',
+      applied: false,
+      charges: 2,
+      lostRace: true,
+    });
+    const { component } = buildComponent({ storeMock: store });
+
+    await component.onDuelPower('skip' as never);
+
+    // The opponent simply claimed it first; their point stands and the charge
+    // was refunded server-side.
+    expect(component.powerBusy()).toBe(false);
+  });
+
+  it('recaps skips by side and my own power use on the endscreen', () => {
+    const { component } = buildComponent({
+      storeMock: makeStoreMock(
+        makeView({
+          myRole: 'host',
+          questionResults: [
+            { index: 0, winner: null, question_text: 'q', correct_answer: 'a', skipped_by: 'guest' },
+            { index: 1, winner: null, question_text: 'q', correct_answer: 'a', skipped_by: 'host' },
+          ] as never,
+          powers: { myArmed2x: false, opponentArmed2x: false, myUsed: { double_points: 1 } },
+        }),
+      ),
+    });
+
+    const recap = component.powerRecap();
+    expect(recap.map(r => r.label)).toEqual([
+      'Opponent skipped question 1',
+      'You skipped question 2',
+      'You armed 2× this duel',
+    ]);
+    expect(recap[0].mine).toBe(false);
+    expect(recap[1].mine).toBe(true);
   });
 });

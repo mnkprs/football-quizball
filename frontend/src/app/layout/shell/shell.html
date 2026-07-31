@@ -57,22 +57,20 @@
           <span class="bottom-nav__label">{{ labelFor(tab) }}</span>
         </a>
       }
-      @if (auth.isLoggedIn() && !pro.isPro()) {
-        <button
-          class="bottom-nav__tab bottom-nav__tab--pro pressable"
-          [attr.aria-label]="lang.t().navProUpgradeAria"
-          [attr.data-loading]="upgrading() ? '' : null"
-          [disabled]="upgrading()"
-          (click)="upgrade()"
-        >
-          @if (upgrading()) {
-            <span class="bottom-nav__pro-spinner" aria-hidden="true"></span>
-          } @else {
-            <span class="material-icons">workspace_premium</span>
-          }
-          <span class="bottom-nav__label">{{ lang.t().navPro }}</span>
-        </button>
-      }
+<!-- Center slot — the /shop route (Monetization v3 Phase 4). Replaced the
+     Pro-modal button; the upgrade modal stays reachable from the Shop's Pro
+     hero card. Keeps the gold center-slot treatment and the five-target
+     layout. Always rendered (unlike the old free-users-only Pro button) so
+     tab adjacency for swipe navigation is deterministic. -->
+      <a
+        routerLink="/shop"
+        routerLinkActive="bottom-nav__tab--active"
+        class="bottom-nav__tab bottom-nav__tab--shop pressable"
+        aria-label="Open the Shop"
+      >
+        <span class="material-icons">storefront</span>
+        <span class="bottom-nav__label">Shop</span>
+      </a>
       @for (tab of rightTabs; track tab.href) {
         <a
           [routerLink]="tab.href"

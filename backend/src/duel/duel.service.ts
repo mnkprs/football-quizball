@@ -27,13 +27,52 @@ import {
   DuelGameRow,
   DuelQuestionResult,
   DuelGameType,
+  DuelPowerResult,
 } from './duel.types';
+import { PowersService } from '../powers/powers.service';
+import { POWER_CATALOG, PowerKey } from '../powers/powers.constants';
+import { FeatureFlagsService } from '../config/feature-flags.service';
+import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { LogoQuizService } from '../logo-quiz/logo-quiz.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { XP_VALUES } from '../xp/xp.constants';
 import { RedisService } from '../redis/redis.service';
+
+/**
+ * Per-duel, per-role power bookkeeping stored on duel_games.power_state
+ * (Monetization v3 Phase 2). It lives on the row rather than in Redis for two
+ * reasons: the opponent's "2x armed" badge rides the existing realtime
+ * publication for free, and a duel arm can never collide with the solo 2x
+ * Redis key (one charge must not be armable in two contexts).
+ *
+ * The counters count ATTEMPTS, not successes — a skip that loses the CAS race
+ * refunds the charge but still burns the attempt, so the per-duel cap can't be
+ * farmed by spamming requests until one lands at the perfect denial moment.
+ */
+export interface DuelRolePowerState {
+  armed2x?: boolean;
+  skips?: number;
+  doubles?: number;
+  reveals?: number;
+}
+export type DuelPowerState = Record<'host' | 'guest', DuelRolePowerState>;
+
+export function normalizePowerState(raw: unknown): DuelPowerState {
+  const obj = (raw ?? {}) as Partial<DuelPowerState>;
+  return {
+    host: obj.host ?? {},
+    guest: obj.guest ?? {},
+  };
+}
+
+/** Attempt-counter field backing each power's per-duel cap. */
+const POWER_ATTEMPT_FIELD: Record<string, keyof DuelRolePowerState> = {
+  skip: 'skips',
+  double_points: 'doubles',
+  letter_reveal: 'reveals',
+};
 
 /** First to WIN_TARGET correct answers wins the duel */
 export const WIN_TARGET = 5;
@@ -78,6 +117,9 @@ export class DuelService {
     private readonly notificationsService: NotificationsService,
     private readonly xpService: XpService,
     private readonly redisService: RedisService,
+    private readonly powersService: PowersService,
+    private readonly featureFlags: FeatureFlagsService,
+    private readonly anomalyFlagService: AnomalyFlagService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -1011,6 +1053,390 @@ export class DuelService {
     );
   }
 
+  // ── Powers (Monetization v3 Phase 2) ──────────────────────────────────────
+
+  /**
+   * Use a power inside a live duel. Symmetric access: both players may spend
+   * their own charges in every duel, which is only defensible because DUELS
+   * NEVER WRITE ELO (the reservation no-show forfeit is the sole exemption).
+   * Any future competitive duel ladder must be a separate, explicitly
+   * power-tolerant rating.
+   *
+   * Two structural rules make the rest safe:
+   *  • Every power_state mutation goes through claim_duel_power_attempt, which
+   *    does the cap check and the increment in ONE statement. power_state holds
+   *    both roles in a single JSONB blob, so a read-modify-write in TS is a
+   *    lost update: two concurrent writers each persist a stale snapshot and
+   *    the later silently undoes the earlier (resurrecting a spent 2x arm, or
+   *    wiping the opponent's counters).
+   *  • A skip ADVANCES current_question_index exactly like every other advance
+   *    path, so its CAS actually serializes against claims and timeouts. It
+   *    stays free of cost by extending the question budget (see
+   *    effectiveMaxQuestions) rather than by leaving the index alone.
+   */
+  async usePower(
+    userId: string,
+    gameId: string,
+    power: PowerKey,
+    questionIndex: number,
+  ): Promise<DuelPowerResult> {
+    if (!(await this.featureFlags.powersEnabled('duel'))) {
+      throw new ForbiddenException('duel_powers_disabled');
+    }
+
+    const row = await this.fetchGame(gameId, userId);
+    if (row.status !== 'active') {
+      throw new BadRequestException('Game is not active.');
+    }
+    const role: 'host' | 'guest' = row.host_id === userId ? 'host' : 'guest';
+    const mode: 'duel' | 'duel_logo' =
+      row.game_type === 'logo' ? 'duel_logo' : 'duel';
+
+    const def = POWER_CATALOG[power];
+    const cap = def?.duelCap ?? 0;
+    if (!def?.available || !def.modes.includes(mode) || cap <= 0) {
+      throw new BadRequestException('power_not_allowed_in_mode');
+    }
+    if (questionIndex !== row.current_question_index) {
+      throw new BadRequestException(
+        'Stale power use — question index mismatch.',
+      );
+    }
+
+    // Claim the per-duel attempt FIRST and atomically. Doing this before the
+    // charge spend means a cap rejection never costs a charge, and the SQL cap
+    // check can't be raced by a second in-flight request.
+    const claimed = await this.claimPowerAttempt(
+      gameId,
+      role,
+      POWER_ATTEMPT_FIELD[power],
+      cap,
+      power === 'double_points',
+    );
+    if (!claimed.claimed) {
+      throw new ConflictException({
+        error: claimed.error ?? 'power_cap_reached',
+        cap,
+      });
+    }
+
+    // Charge spend. If this throws (no charges), the attempt is already burnt —
+    // deliberately: it bounds how often a client can drive this endpoint, and
+    // the client knows its own charge count before tapping.
+    const chargesLeft = await this.powersService.consumeForDuel(
+      userId,
+      power,
+      mode,
+    );
+
+    if (power === 'double_points') {
+      // Already armed by the atomic claim above.
+      return {
+        power: 'double_points',
+        applied: true,
+        charges: chargesLeft,
+        armed: true,
+      };
+    }
+    if (power === 'skip') {
+      return this.skipDuelQuestion(row, role, userId, chargesLeft);
+    }
+    return this.revealDuelLetters(
+      row,
+      role,
+      userId,
+      questionIndex,
+      chargesLeft,
+    );
+  }
+
+  /** Atomic cap-check + increment (+ optional 2x arm) on duel_games.power_state. */
+  private async claimPowerAttempt(
+    gameId: string,
+    role: 'host' | 'guest',
+    field: keyof DuelRolePowerState,
+    cap: number,
+    arm: boolean,
+  ): Promise<{ claimed: boolean; error?: string }> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'claim_duel_power_attempt',
+      {
+        p_game_id: gameId,
+        p_role: role,
+        p_field: field,
+        p_cap: cap,
+        p_arm: arm,
+      },
+    );
+    if (error) {
+      this.logger.error(`claim_duel_power_attempt failed: ${error.message}`);
+      throw new ServiceUnavailableException('Could not use the power.');
+    }
+    return (data ?? { claimed: false }) as { claimed: boolean; error?: string };
+  }
+
+  /**
+   * Skip: end the current question for BOTH players without scoring it.
+   *
+   * It advances current_question_index like every other advance path — that is
+   * what makes the CAS meaningful (an earlier attempt to "advance" by splicing
+   * the deck left the guard column unchanged, so two skips and a concurrent
+   * timeout all won the same race, and the skipped question came back as the
+   * very next question). Staying free of cost is handled by
+   * effectiveMaxQuestions, which extends the budget by the number of skips.
+   */
+  private async skipDuelQuestion(
+    row: DuelGameRow,
+    role: 'host' | 'guest',
+    userId: string,
+    charges: number,
+  ): Promise<DuelPowerResult> {
+    const index = row.current_question_index;
+    const question = row.questions[index];
+    const skippedResult: DuelQuestionResult = {
+      index,
+      winner: null,
+      question_text: question?.question_text ?? '',
+      correct_answer: question?.correct_answer ?? '',
+      host_answer: null,
+      guest_answer: null,
+      host_answer_ms: null,
+      guest_answer_ms: null,
+      tags: question?.analytics_tags,
+      skipped_by: role,
+    };
+
+    const nextIndex = index + 1;
+    // A skip must never shorten the duel: the budget grows with it. The claim
+    // above already incremented this role's skip counter, so the row we read
+    // is one behind — count it explicitly.
+    const maxQuestions = this.effectiveMaxQuestions(row) + 1;
+    const gameFinished = nextIndex >= maxQuestions;
+
+    const { data: advanced, error } = await this.supabaseService.client
+      .from('duel_games')
+      .update({
+        current_question_index: nextIndex,
+        current_question_answered_by: null,
+        question_results: [...row.question_results, skippedResult],
+        question_started_at: gameFinished ? null : new Date().toISOString(),
+        ...(gameFinished ? { status: 'finished' } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', row.id)
+      .eq('status', 'active')
+      // The claim guard: if the opponent's correct answer (or a timeout) won
+      // this race it already advanced the index, so this matches nothing.
+      .eq('current_question_index', index)
+      .select('id')
+      .single();
+
+    if (error || !advanced) {
+      // Lost the race — their point stands. Refund the charge, but the
+      // per-duel ATTEMPT stays spent so skip requests can't be spammed until
+      // one lands at the perfect denial moment.
+      await this.powersService.refundCharge(
+        userId,
+        'skip',
+        `duel:${row.id}:${index}:skip:${userId}`,
+      );
+      return { power: 'skip', applied: false, charges, lostRace: true };
+    }
+
+    // The skip landed: give the opponent back every question-scoped charge
+    // they burned on the question we just took away from them.
+    void this.refundOpponentQuestionCharges(row, role, index).catch((err) =>
+      this.logger.warn(
+        `[usePower] opponent refund failed for game ${row.id}: ${err?.message}`,
+      ),
+    );
+
+    if (gameFinished && row.guest_id) {
+      const winnerId =
+        row.scores.host > row.scores.guest
+          ? row.host_id
+          : row.scores.guest > row.scores.host
+            ? row.guest_id
+            : null;
+      this.finalizeDuelGame(row, row.scores, winnerId, 'timeout');
+    }
+
+    return { power: 'skip', applied: true, charges, skippedIndex: index };
+  }
+
+  /**
+   * Questions a duel may play. MAX_QUESTIONS is the AFK safety valve; each
+   * skip extends it by one so skipping costs the skipper a charge, not the
+   * duel a question. The deck is drawn at PREFETCH_COUNT (30) against a
+   * MAX_QUESTIONS of 10, so there is ample stock for the (capped) skips.
+   */
+  private effectiveMaxQuestions(row: DuelGameRow): number {
+    const state = normalizePowerState(row.power_state);
+    const skips = (state.host.skips ?? 0) + (state.guest.skips ?? 0);
+    return Math.min(MAX_QUESTIONS + skips, row.questions.length);
+  }
+
+  /** letter_reveal (logo duels only): reveals letters of the canonical name. */
+  private async revealDuelLetters(
+    row: DuelGameRow,
+    role: 'host' | 'guest',
+    userId: string,
+    questionIndex: number,
+    charges: number,
+  ): Promise<DuelPowerResult> {
+    const question = row.questions[questionIndex];
+    const answer = question?.correct_answer ?? '';
+    if (answer.length < 2) {
+      // Nothing to reveal — hand the charge straight back rather than eat it.
+      await this.powersService.refundCharge(
+        userId,
+        'letter_reveal',
+        `duel:${row.id}:${questionIndex}:letter_reveal:${userId}`,
+      );
+      throw new BadRequestException('power_not_applicable');
+    }
+    const revealed: Array<{ index: number; char: string }> = [
+      { index: 0, char: answer[0] },
+    ];
+    const innerIdxs = [...answer.matchAll(/\S/g)]
+      .map((m) => m.index ?? 0)
+      .filter((i) => i > 0);
+    if (innerIdxs.length > 0) {
+      const pick = innerIdxs[Math.floor(Math.random() * innerIdxs.length)];
+      revealed.push({ index: pick, char: answer[pick] });
+    }
+
+    // Mark the answer as ASSISTED. submitAnswer pops this marker into the
+    // audit row's power_used, which is what keeps an assisted correct answer
+    // out of the anomaly flagger's unassisted-accuracy window. Without it a
+    // player could reveal every hard answer and still look clean.
+    if (question?.id) {
+      await this.powersService.markAnswerPower(
+        userId,
+        question.id,
+        'letter_reveal',
+      );
+    }
+    // Recorded so a landed skip on this index can refund it.
+    await this.recordPowerEvent({
+      duelId: row.id,
+      userId,
+      questionIndex,
+      mode: row.game_type === 'logo' ? 'duel_logo' : 'duel',
+      difficulty: question?.difficulty,
+      powerUsed: ['letter_reveal'],
+    });
+    void role;
+    return { power: 'letter_reveal', applied: true, charges, revealed };
+  }
+
+  /**
+   * A landed skip deletes the question the opponent may have just spent
+   * question-scoped charges on (letter_reveal). Give them back — otherwise
+   * "wait for their reveal, then skip" is a rational play that destroys their
+   * Points and their tempo. Refunds ONE CHARGE PER RECORDED USE (the cap is 2),
+   * with a per-event ref so a retry can't mint charges.
+   */
+  private async refundOpponentQuestionCharges(
+    row: DuelGameRow,
+    skipperRole: 'host' | 'guest',
+    questionIndex: number,
+  ): Promise<void> {
+    const opponentId = skipperRole === 'host' ? row.guest_id : row.host_id;
+    if (!opponentId) return;
+    const { data } = await this.supabaseService.client
+      .from('duel_power_events')
+      .select('id, power_used')
+      .eq('duel_id', row.id)
+      .eq('question_index', questionIndex)
+      .eq('user_id', opponentId);
+
+    for (const ev of (data ?? []) as Array<{
+      id: string;
+      power_used?: string[] | null;
+    }>) {
+      for (const p of ev.power_used ?? []) {
+        // Only question-scoped powers are destroyed by a skip. A 2x arm
+        // survives the skip by design (it carries to the next question).
+        if (p !== 'letter_reveal') continue;
+        await this.powersService.refundCharge(
+          opponentId,
+          p as PowerKey,
+          `duel:skiprefund:${ev.id}:${p}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Release any 2x that the duel ended without ever firing, refunding the
+   * charge. Founder ruling: a player must never lose a 2x that never doubled
+   * anything. release_duel_double only reports true when an arm was actually
+   * cleared, so a refund can't be conjured from an already-fired power.
+   */
+  private async releaseUnfiredDoubles(row: DuelGameRow): Promise<void> {
+    const roles: Array<['host' | 'guest', string | null]> = [
+      ['host', row.host_id],
+      ['guest', row.guest_id],
+    ];
+    for (const [role, playerId] of roles) {
+      if (!playerId) continue;
+      const { data, error } = await this.supabaseService.client.rpc(
+        'release_duel_double',
+        { p_game_id: row.id, p_role: role },
+      );
+      if (error) {
+        this.logger.warn(
+          `[duel] release_duel_double failed for ${row.id}/${role}: ${error.message}`,
+        );
+        continue;
+      }
+      if (data === true) {
+        await this.powersService.refundCharge(
+          playerId,
+          'double_points',
+          `duel:${row.id}:unfired2x:${playerId}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Per-answer duel audit. Records EVERY answer, not just assisted ones: the
+   * anomaly flagger's window is "unassisted answers", so a power-uses-only
+   * table could never flag anyone. Difficulty is upper-cased because the
+   * flagger filters on ['HARD','EXPERT'].
+   */
+  private async recordPowerEvent(params: {
+    duelId: string;
+    userId: string;
+    questionIndex: number;
+    mode: 'duel' | 'duel_logo';
+    difficulty?: string | null;
+    correct?: boolean;
+    timedOut?: boolean;
+    powerUsed?: string[] | null;
+  }): Promise<void> {
+    const { error } = await this.supabaseService.client
+      .from('duel_power_events')
+      .insert({
+        duel_id: params.duelId,
+        user_id: params.userId,
+        question_index: params.questionIndex,
+        mode: params.mode,
+        question_difficulty: params.difficulty
+          ? String(params.difficulty).toUpperCase()
+          : null,
+        correct: params.correct === true,
+        timed_out: params.timedOut === true,
+        power_used: params.powerUsed?.length ? params.powerUsed : null,
+      });
+    if (error) {
+      this.logger.warn(
+        `[duel] power event insert failed for ${params.duelId}: ${error.message}`,
+      );
+    }
+  }
   // ── Answer submission ─────────────────────────────────────────────────────
 
   async submitAnswer(
@@ -1051,6 +1477,30 @@ export class DuelService {
       .recordAnswerOutcome(question.id, correct, false, null)
       .catch(() => {});
 
+    // Per-answer duel audit (Monetization v3 Phase 2). EVERY answer is
+    // recorded, assisted or not — the anomaly flagger's window is "unassisted
+    // answers", so a power-uses-only trail could never flag anyone. Powers
+    // already recorded on this question (letter_reveal) are folded in.
+    const duelMode: 'duel' | 'duel_logo' =
+      row.game_type === 'logo' ? 'duel_logo' : 'duel';
+    void this.recordPowerEvent({
+      duelId: row.id,
+      userId,
+      questionIndex: row.current_question_index,
+      mode: duelMode,
+      difficulty: question.difficulty,
+      correct,
+      powerUsed: await this.powersService.takeAnswerPowers(userId, question.id),
+    }).catch(() => {});
+
+    // Duels are a race, so a cheat here steals questions from a real opponent.
+    // Only HARD/EXPERT answers matter to the flagger; it short-circuits below.
+    if (question.difficulty === 'HARD' || question.difficulty === 'EXPERT') {
+      void this.anomalyFlagService
+        .checkSustainedAccuracy(userId, duelMode)
+        .catch(() => {});
+    }
+
     if (!correct) {
       // Increment profile-level questions_answered (wrong answer still counts as answered)
       void this.supabaseService
@@ -1076,15 +1526,28 @@ export class DuelService {
       };
     }
 
-    // Attempt atomic CAS: claim the question for this player
+    // A 2x armed earlier in this duel fires on THIS claim (the first question
+    // the player takes after arming — it carries past wrong answers, opponent
+    // claims and skips, per the founder's semantics). Worth 2 instead of 1;
+    // the win check below is >= so a 4→6 jump still ends the duel.
+    const powerState = normalizePowerState(row.power_state);
+    const doubleFired = powerState[role].armed2x === true;
+    const claimValue = doubleFired ? 2 : 1;
     const newScores = {
-      host: row.scores.host + (role === 'host' ? 1 : 0),
-      guest: row.scores.guest + (role === 'guest' ? 1 : 0),
+      host: row.scores.host + (role === 'host' ? claimValue : 0),
+      guest: row.scores.guest + (role === 'guest' ? claimValue : 0),
     };
+    const nextPowerState = doubleFired
+      ? {
+          ...powerState,
+          [role]: { ...powerState[role], armed2x: false },
+        }
+      : powerState;
 
     const nextIndex = row.current_question_index + 1;
     const gameFinished =
-      newScores[role] >= WIN_TARGET || nextIndex >= MAX_QUESTIONS;
+      newScores[role] >= WIN_TARGET ||
+      nextIndex >= this.effectiveMaxQuestions(row);
 
     // Per-round answer timing for the endscreen pace graph. Compute from the
     // server-stamped question_started_at — never from client clocks. null for
@@ -1116,6 +1579,9 @@ export class DuelService {
           current_question_answered_by: null,
           current_question_index: nextIndex,
           scores: newScores,
+          // Consume the 2x arm in the SAME atomic write as the claim it
+          // doubled — a separate write could double two questions on a retry.
+          ...(doubleFired ? { power_state: nextPowerState } : {}),
           question_results: [...row.question_results, questionResult],
           question_started_at: gameFinished ? null : new Date().toISOString(),
           ...(gameFinished ? { status: 'finished' } : {}),
@@ -1337,7 +1803,8 @@ export class DuelService {
   /** Atomically advance a question that has timed out. CAS-safe — called by both the timeout endpoint and the cron. */
   async advanceTimedOutQuestion(row: DuelGameRow): Promise<void> {
     const nextIndex = row.current_question_index + 1;
-    const gameFinished = nextIndex >= MAX_QUESTIONS;
+    // Skips extend the budget so a skip never shortens the duel.
+    const gameFinished = nextIndex >= this.effectiveMaxQuestions(row);
     const question = row.questions[row.current_question_index];
 
     const timedOutResult: DuelQuestionResult = {
@@ -1352,7 +1819,13 @@ export class DuelService {
       tags: question?.analytics_tags,
     };
 
-    const { error } = await this.supabaseService.client
+    // .select().single() is REQUIRED, not decoration: without it supabase-js
+    // returns {data:null, error:null} for a 0-row match, so a LOST CAS is
+    // indistinguishable from a won one. Both clients fire /timeout when the
+    // question expires, so both would fall through to finalizeDuelGame below
+    // and duplicate match_history, duel_wins, DUEL_WIN XP and notifications.
+    // (submitAnswer's CAS already uses this shape — this one didn't.)
+    const { data: advanced, error } = await this.supabaseService.client
       .from('duel_games')
       .update({
         current_question_index: nextIndex,
@@ -1364,12 +1837,19 @@ export class DuelService {
       })
       .eq('id', row.id)
       .eq('status', 'active') // CAS: abort if a concurrent abandon flipped to 'abandoned'
-      .eq('current_question_index', row.current_question_index); // CAS: no-op if already advanced
+      .eq('current_question_index', row.current_question_index) // CAS: no-op if already advanced
+      .select('id')
+      .single();
 
-    if (error) {
-      this.logger.warn(
-        `Failed to advance timed-out question for game ${row.id}: ${error.message}`,
-      );
+    if (error || !advanced) {
+      // A concurrent timeout (or a skip) already advanced this question — the
+      // winner of that race owns the finalize. Silent on the CAS-loss path;
+      // only a real error is worth a warning.
+      if (error && error.code !== 'PGRST116') {
+        this.logger.warn(
+          `Failed to advance timed-out question for game ${row.id}: ${error.message}`,
+        );
+      }
       return;
     }
 
@@ -1411,6 +1891,16 @@ export class DuelService {
     winnerId: string | null,
     source: 'submit' | 'timeout' | 'abandon',
   ): void {
+    // Release any 2x that never fired, refunding the charge — a player must
+    // never lose a power that didn't double anything (founder ruling). Runs
+    // before the guest guard: a host can hold an armed 2x in a duel that ends
+    // without a guest.
+    void this.releaseUnfiredDoubles(row).catch((err) =>
+      this.logger.warn(
+        `[finalize] releaseUnfiredDoubles failed for ${row.id}: ${err?.message}`,
+      ),
+    );
+
     if (!row.guest_id) return;
     const guestId = row.guest_id;
 
@@ -1721,6 +2211,23 @@ export class DuelService {
       myEloBefore: myEloBefore ?? null,
       myEloAfter: myEloAfter ?? null,
       opponentEloAfter: oppEloAfter ?? null,
+      // Powers (v3 Phase 2), from THIS viewer's perspective. The opponent's
+      // armed 2x is deliberately visible: hidden-information losses read as
+      // cheating, and visible arming invites counter-arming.
+      powers: (() => {
+        const st = normalizePowerState(row.power_state);
+        const mine = myRole === 'host' ? st.host : st.guest;
+        const theirs = myRole === 'host' ? st.guest : st.host;
+        return {
+          myArmed2x: mine.armed2x === true,
+          opponentArmed2x: theirs.armed2x === true,
+          myUsed: {
+            skip: mine.skips ?? 0,
+            double_points: mine.doubles ?? 0,
+            letter_reveal: mine.reveals ?? 0,
+          },
+        };
+      })(),
       ...(reservation ? { reservation } : {}),
     };
   }

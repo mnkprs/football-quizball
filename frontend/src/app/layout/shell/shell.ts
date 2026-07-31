@@ -51,7 +51,6 @@ export class ShellComponent implements OnInit, OnDestroy {
   private queueState = inject(QueueStateService);
   private pushNotifications = inject(PushNotificationsService);
   dailyIndicator = inject(DailyIndicatorService);
-  upgrading = signal(false);
   isHome = signal(true);
   scrollContainer = viewChild<ElementRef<HTMLElement>>('scrollContainer');
   private routeSub?: Subscription;
@@ -102,10 +101,6 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
-  }
-
-  upgrade(): void {
-    this.pro.showUpgradeModal.set(true);
   }
 
   readonly leftTabs: NavTab[] = [

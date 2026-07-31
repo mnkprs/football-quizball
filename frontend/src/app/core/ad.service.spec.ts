@@ -243,6 +243,7 @@ describe('AdService — showRewardedAd()', () => {
     expect(shown).toBe(true);
     expect(analytics.track).toHaveBeenCalledWith('ad_rewarded_shown', {
       trigger: 'points_topup',
+      purpose: 'points',
       reward_type: 'coin',
       reward_amount: 1,
     });

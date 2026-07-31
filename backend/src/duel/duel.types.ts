@@ -65,6 +65,9 @@ export interface DuelQuestionResult {
   host_answer_ms?: number | null;
   guest_answer_ms?: number | null;
   tags?: AnalyticsTags;
+  /** Set when this question was ended by a skip power rather than answered.
+   *  Drives the "opponent skipped" toast + the endscreen power recap. */
+  skipped_by?: 'host' | 'guest';
 }
 
 // ── Public view (correct_answer stripped) ────────────────────────────────────
@@ -129,6 +132,16 @@ export interface DuelPublicView {
   myEloBefore?: number | null;
   myEloAfter?: number | null;
   opponentEloAfter?: number | null;
+  /** Powers state from THIS viewer's perspective (Monetization v3 Phase 2).
+   *  The opponent's armed 2x is intentionally exposed — hidden-information
+   *  losses read as cheating, and visible arming invites counter-arming. */
+  powers?: {
+    myArmed2x: boolean;
+    opponentArmed2x: boolean;
+    /** Per-duel uses already spent, keyed by power — drives the client's cap
+     *  display so a doomed tap is never offered. */
+    myUsed: Record<string, number>;
+  };
 }
 
 export interface DuelAnswerResult {
@@ -165,6 +178,35 @@ export class DuelTimeoutDto {
   questionIndex: number;
 }
 
+/** POST /api/duel/:id/power (Monetization v3 Phase 2). */
+export class DuelPowerDto {
+  @IsString()
+  power: string;
+
+  /** Guards against a stale tap landing on the next question. */
+  @IsInt()
+  @Min(0)
+  questionIndex: number;
+}
+
+/** What POST /api/duel/:id/power returns. */
+export interface DuelPowerResult {
+  power: string;
+  /** False when the effect did not land (e.g. a skip that lost the CAS race). */
+  applied: boolean;
+  /** Charges left for this power after the spend. */
+  charges: number;
+  /** skip: the opponent claimed the question first — charge refunded, their
+   *  point stands, but the per-duel attempt is still spent. */
+  lostRace?: boolean;
+  /** skip: the question index that was skipped for BOTH players. */
+  skippedIndex?: number;
+  /** double_points: armed until this player's next claimed question. */
+  armed?: boolean;
+  /** letter_reveal: revealed (index, char) pairs of the correct answer. */
+  revealed?: Array<{ index: number; char: string }>;
+}
+
 /** Raw DB row shape */
 export interface DuelGameRow {
   id: string;
@@ -182,6 +224,9 @@ export interface DuelGameRow {
   pool_question_ids: string[];
   question_started_at: string | null;
   game_type: DuelGameType;
+  /** Monetization v3 Phase 2: per-role armed-2x + per-duel attempt counters.
+   *  Opponent-visible by design (rides the realtime publication). */
+  power_state?: unknown;
   /** Set when matchmaker transitions waiting → reserved. NULL otherwise. */
   reserved_at: string | null;
   /** Acceptance timestamps for the 10s tap-to-enter window. NULL = not yet accepted. */

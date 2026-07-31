@@ -54,10 +54,11 @@ const GOOGLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 // Consumable Points packs (Monetization v2 Phase 7) — same ids on both stores.
 // The Points amounts live server-side in POINTS_PACKS (stepovr.constants.ts).
 const CONSUMABLE_PRODUCTS = [
-  'stepovr_points_250',
-  'stepovr_points_700',
-  'stepovr_points_1500',
-  'stepovr_points_3400',
+  'stepovr_points_100',
+  'stepovr_points_210',
+  'stepovr_points_550',
+  'stepovr_points_1200',
+  'stepovr_points_2800',
 ];
 
 @Injectable()

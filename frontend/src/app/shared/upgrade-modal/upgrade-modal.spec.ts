@@ -7,8 +7,8 @@
  *   - selectedPrice: returns the price from lifetimeProduct().price when set
  *   - selectedCtaLabel: contains the localized price from the store
  *   - selectedCtaLabel: returns an empty price slot when metadata absent
- *   - anchorPrice: returns null when store metadata is absent
- *   - anchorPrice: returns a computed 2× value from priceMicros when metadata present
+ *   - founders price framing: no synthetic anchor/strikethrough price API,
+ *     badge is "FOUNDERS PRICE" (never a % discount off a fabricated price)
  *   - buy button disabled while state=loading
  *   - buy button disabled while state=purchasing
  *   - buy button enabled while state=idle
@@ -212,13 +212,13 @@ describe('UpgradeModalComponent — selectedCtaLabel', () => {
     TestBed.resetTestingModule();
   });
 
-  it('contains launch offer prefix with price when launchOfferActive and price is set', () => {
+  it('contains founders price prefix with price when launchOfferActive and price is set', () => {
     // Arrange
     const { component } = buildComponent({ products: [buildProduct('$4.99')] });
     component.lifetimeProduct.set(buildProduct('$4.99'));
 
     // Assert
-    expect(component.selectedCtaLabel).toContain('Claim Launch Offer');
+    expect(component.selectedCtaLabel).toContain('Claim Founders Price');
     expect(component.selectedCtaLabel).toContain('$4.99');
     expect(component.selectedCtaLabel).not.toContain('$9.99');
   });
@@ -235,44 +235,27 @@ describe('UpgradeModalComponent — selectedCtaLabel', () => {
 });
 
 // ---------------------------------------------------------------------------
-// anchorPrice getter
+// Founders-price framing — no fabricated reference price
 // ---------------------------------------------------------------------------
 
-describe('UpgradeModalComponent — anchorPrice', () => {
+describe('UpgradeModalComponent — founders price framing', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  it('returns null when lifetimeProduct is null', () => {
-    // Arrange
+  it('exposes no synthetic anchor/strikethrough price API', () => {
+    // The old anchorPrice getter fabricated a "was" price (live × 2) that was
+    // never actually charged — a fictitious-reference-price violation. It must
+    // stay deleted.
     const { component } = buildComponent();
-    component.lifetimeProduct.set(null);
-
-    // Assert
-    expect(component.anchorPrice).toBeNull();
+    expect((component as any).anchorPrice).toBeUndefined();
+    expect((component as any).LAUNCH_ANCHOR_MULTIPLIER).toBeUndefined();
   });
 
-  it('returns null when priceMicros is null', () => {
-    // Arrange — product exists but no micros
+  it('labels the launch window as a founders price, not a % discount', () => {
     const { component } = buildComponent();
-    component.lifetimeProduct.set(buildProduct(null, null));
-
-    // Assert
-    expect(component.anchorPrice).toBeNull();
-  });
-
-  it('returns a formatted 2× price when priceMicros is set', () => {
-    // Arrange — $4.99 → priceMicros=4990000 → anchor should be ~$9.98
-    const { component } = buildComponent();
-    component.lifetimeProduct.set(buildProduct('$4.99', 4990000));
-
-    // Act
-    const anchor = component.anchorPrice;
-
-    // Assert — should be non-null and contain the expected 2× amount
-    expect(anchor).not.toBeNull();
-    // 4990000 micros × 2 / 1_000_000 = $9.98 formatted as currency
-    expect(anchor).toContain('9.98');
+    expect(component.launchBadgeLabel).toBe('FOUNDERS PRICE');
+    expect(component.launchBadgeLabel).not.toContain('%');
   });
 });
 

@@ -29,8 +29,14 @@ export const environment = {
   admobInterstitialAndroid: 'ca-app-pub-7781323448253047/4423313001',
   /** AdMob rewarded video ad unit ID for iOS. Get from AdMob console → Ad units. */
   admobRewardedIos: 'ca-app-pub-7781323448253047/8084587342',
+  // Dedicated power-charge rewarded unit (SSV → /api/ads/ssv/power). EMPTY
+  // until ops creates it in AdMob — the ad-for-charge row stays hidden until
+  // then, because one unit has one SSV URL and sharing the Points unit would
+  // mint +20 Points instead of the charge.
+  admobPowerRewardedIos: '',
   /** AdMob rewarded video ad unit ID for Android. Get from AdMob console → Ad units. */
   admobRewardedAndroid: 'ca-app-pub-7781323448253047/7729899558',
+  admobPowerRewardedAndroid: '',
   /** AdMob App ID for iOS. Format: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX. */
   admobAppIdIos: 'ca-app-pub-7781323448253047~5298641906',
   /** AdMob App ID for Android. Format: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX. */

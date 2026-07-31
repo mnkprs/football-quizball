@@ -52,16 +52,16 @@
             }
           </ul>
 
-          <!-- Lifetime — single one-time purchase. Apple non-consumables
-               don't support Intro Offers, so the launch discount is
-               presented in the UI only; the actual ASC + Play tier IS $4.99
-               for the launch window, with $9.99 hardcoded as the anchor.
-               When the window ends, flip `launchOfferActive` to false in
-               upgrade-modal.ts and raise the store tier to $9.99. -->
+          <!-- Lifetime — single one-time purchase. Founders-price framing is
+               forward-looking only ("price rises after launch") — NEVER show
+               a crossed-out reference price that was not actually charged
+               (fictitious former price — EU Omnibus / FTC / App Review).
+               When the launch window ends, flip `launchOfferActive` to false
+               in upgrade-modal.ts and raise the store tier. -->
           <div class="plans" aria-label="Lifetime plan">
             <div class="plan plan--selected plan--solo"
-                 [attr.aria-label]="(launchOfferActive && anchorPrice)
-                   ? ('Lifetime launch offer, ' + selectedPrice + ', 50 percent off ' + anchorPrice)
+                 [attr.aria-label]="launchOfferActive
+                   ? ('Lifetime founders price, ' + selectedPrice + ', price rises after launch')
                    : 'Lifetime, one-time purchase, keep forever'">
               <span class="plan__main">
                 <span class="plan__title-row">
@@ -74,7 +74,7 @@
                 </span>
                 <span class="plan__sub">
                   @if (launchOfferActive) {
-                    Launch offer · one-time · keep forever
+                    Price rises after launch · one-time · keep forever
                   } @else {
                     One-time · keep forever
                   }
@@ -84,9 +84,6 @@
                 <span class="plan__price-skeleton"></span>
               } @else {
                 <span class="plan__price-block">
-                  @if (launchOfferActive && anchorPrice) {
-                    <span class="plan__price-was" aria-hidden="true">{{ anchorPrice }}</span>
-                  }
                   <span class="plan__price">{{ selectedPrice }}</span>
                 </span>
               }

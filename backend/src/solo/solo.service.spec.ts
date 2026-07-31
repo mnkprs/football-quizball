@@ -91,6 +91,7 @@ function makeSessionStore(session: object | null = makeSession()) {
 function makeSupabaseService(profile: object | null = makeProfile()) {
   return {
     getProfile: jest.fn().mockResolvedValue(profile),
+    commitSoloNormalSession: jest.fn().mockResolvedValue({ week_score: 42 }),
     getSeenQuestionIds: jest.fn().mockResolvedValue([]),
     recordSeenQuestion: jest.fn().mockResolvedValue(undefined),
     commitSoloAnswer: jest.fn().mockResolvedValue(undefined),
@@ -230,6 +231,9 @@ async function buildModule(
         useValue: overrides.powers ?? {
           takeAnswerPowers: jest.fn().mockResolvedValue(null),
           grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+          markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+          fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
         },
       },
     ],
@@ -776,5 +780,435 @@ describe('SoloService — double-submit (same answer submitted twice)', () => {
 
     // DB commit happened exactly once — answer was not double-scored
     expect(supabase.commitSoloAnswer).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── Solo split: normal mode ±Score engine (Monetization v3 Phase 1) ──────────
+
+describe('SoloService — normal mode (±Score)', () => {
+  const NOW_MINUS_5S = () => new Date(Date.now() - 5000).toISOString();
+
+  function makeMcQuestion(overrides: object = {}) {
+    return {
+      id: 'pool-q-uuid-1',
+      question_text: 'Who won the 2022 World Cup?',
+      correct_answer: 'Argentina',
+      explanation: 'Argentina beat France.',
+      category: 'HISTORY' as const,
+      difficulty: 'MEDIUM' as const,
+      points: 10,
+      wrong_choices: ['France', 'Brazil', 'Germany'],
+      options: ['Argentina', 'France', 'Brazil', 'Germany'],
+      ...overrides,
+    };
+  }
+
+  function makeNormalSession(overrides: object = {}) {
+    const q = makeMcQuestion();
+    return makeSession({
+      mode: 'normal',
+      sessionScore: 0,
+      answersAudit: [],
+      servedQuestions: {
+        [q.id]: { question: q, servedAt: NOW_MINUS_5S() },
+      },
+      ...overrides,
+    });
+  }
+
+  it('startSession stores and returns the requested mode (default: hardcore for pre-split clients)', async () => {
+    const store = makeSessionStore();
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const normal = await service.startSession('user-1', 'normal');
+    expect(normal.mode).toBe('normal');
+    expect(store.set).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ mode: 'normal', sessionScore: 0 }),
+      expect.any(Number),
+    );
+
+    const legacy = await service.startSession('user-1');
+    expect(legacy.mode).toBe('hardcore');
+  });
+
+  it('normal getNextQuestion serves 4 shuffled options from the MC draw and skips the hardcore sidecar', async () => {
+    const store = makeSessionStore(makeNormalSession({ servedQuestions: {} }));
+    const supabase = makeSupabaseService();
+    const generator = makeGenerator();
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const questionPool = {
+      returnUnansweredToPool: jest.fn().mockResolvedValue(0),
+      drawOneForSoloMc: jest.fn().mockResolvedValue(makeMcQuestion()),
+      drawOneForSolo: jest.fn(),
+    };
+    const module = await buildModule(store, supabase, {
+      generator,
+      powers,
+      questionPool,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(questionPool.drawOneForSoloMc).toHaveBeenCalled();
+    expect(generator.generate).not.toHaveBeenCalled();
+    expect(res.options).toHaveLength(4);
+    expect(res.options).toEqual(
+      expect.arrayContaining(['Argentina', 'France', 'Brazil', 'Germany']),
+    );
+    expect(res.session_score).toBe(0);
+    expect(powers.markServedHardcoreSolo).not.toHaveBeenCalled();
+  });
+
+  it('hardcore getNextQuestion writes the serve-time sidecar before returning', async () => {
+    const store = makeSessionStore(makeSession({ mode: 'hardcore' }));
+    const supabase = makeSupabaseService();
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const module = await buildModule(store, supabase, { powers });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(powers.markServedHardcoreSolo).toHaveBeenCalledWith(
+      'user-1',
+      res.question_id,
+    );
+    expect(res.options).toBeUndefined();
+  });
+
+  it('correct MEDIUM answer scores +5, never touches ELO or commit_solo_answer', async () => {
+    const store = makeSessionStore(makeNormalSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+      'pool-q-uuid-1',
+    );
+
+    expect(res.correct).toBe(true);
+    expect(res.score_change).toBe(5);
+    expect(res.session_score).toBe(5);
+    expect(res.elo_change).toBe(0);
+    expect(supabase.commitSoloAnswer).not.toHaveBeenCalled();
+    const savedSession = (store.set as jest.Mock).mock.calls.at(-1)![1];
+    expect(savedSession.sessionScore).toBe(5);
+    expect(savedSession.answersAudit).toHaveLength(1);
+    expect(savedSession.answersAudit[0]).toMatchObject({
+      question_id: 'pool-q-uuid-1',
+      correct: true,
+      score_change: 5,
+    });
+  });
+
+  it('wrong answer costs a flat −2 and the session floors at 0', async () => {
+    const store = makeSessionStore(makeNormalSession({ sessionScore: 1 }));
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, {
+      answerValidator: makeAnswerValidator(false),
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'France',
+      'pool-q-uuid-1',
+    );
+
+    expect(res.correct).toBe(false);
+    expect(res.score_change).toBe(-1); // −2 clamped by the 0 floor
+    expect(res.session_score).toBe(0);
+  });
+
+  it('hitting 5 consecutive correct pays the +3 streak bonus', async () => {
+    const store = makeSessionStore(
+      makeNormalSession({ consecutiveCorrect: 4, correctAnswers: 4, questionsAnswered: 4 }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+      'pool-q-uuid-1',
+    );
+
+    expect(res.score_streak_bonus).toBe(3);
+    expect(res.score_change).toBe(8); // 5 base + 3 bonus
+  });
+
+  it('an armed 2x fires on the correct answer: gain doubled, doubleFired persisted, losses never doubled', async () => {
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(true),
+      isDoubleArmed: jest.fn().mockResolvedValue(true),
+    };
+    const store = makeSessionStore(makeNormalSession());
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { powers });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'Argentina',
+      'pool-q-uuid-1',
+    );
+
+    expect(res.score_change).toBe(10); // (5 base) × 2
+    expect(res.double_fired).toBe(true);
+    const savedSession = (store.set as jest.Mock).mock.calls.at(-1)![1];
+    expect(savedSession.doubleFired).toBe(true);
+    expect(savedSession.answersAudit[0].power_used).toContain('double_points');
+  });
+
+  it('wrong answers never consult the 2x arm (losses are not doubled, arm not burned)', async () => {
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(true),
+      isDoubleArmed: jest.fn().mockResolvedValue(true),
+    };
+    const store = makeSessionStore(makeNormalSession({ sessionScore: 10 }));
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, {
+      powers,
+      answerValidator: makeAnswerValidator(false),
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer(
+      'sess-1',
+      'user-1',
+      'France',
+      'pool-q-uuid-1',
+    );
+
+    expect(res.score_change).toBe(-2);
+    expect(powers.fireDoubleIfArmed).not.toHaveBeenCalled();
+  });
+
+  it('normal endSession commits the weekly score and pays the +5 drip (≥5 answered)', async () => {
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: true, amount: 5 }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const store = makeSessionStore(
+      makeNormalSession({
+        sessionScore: 23,
+        questionsAnswered: 6,
+        correctAnswers: 4,
+        doubleFired: true,
+        servedQuestions: {},
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase, { powers });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.endSession('sess-1', 'user-1');
+
+    expect(supabase.commitSoloNormalSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'user-1',
+        session_id: 'sess-1',
+        score: 23,
+        questions_answered: 6,
+        correct_answers: 4,
+      }),
+    );
+    expect(powers.grantSessionDrip).toHaveBeenCalledWith('user-1', 'sess-1', 'solo', {
+      amount: 5,
+      doubled: true,
+    });
+    expect(res.session_score).toBe(23);
+    expect(res.week_score).toBe(42);
+    expect(res.mode).toBe('normal');
+    // Normal sessions live in solo_normal_sessions, not the summaries table.
+    expect(supabase.insertSoloSessionSummary).not.toHaveBeenCalled();
+  });
+
+  it('hardcore endSession pays the +8 drip only at ≥5 CORRECT answers', async () => {
+    const powersFew = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: true }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const storeFew = makeSessionStore(
+      makeSession({ mode: 'hardcore', questionsAnswered: 8, correctAnswers: 4 }),
+    );
+    let module = await buildModule(storeFew, makeSupabaseService(), {
+      powers: powersFew,
+    });
+    await module.get<SoloService>(SoloService).endSession('sess-1', 'user-1');
+    expect(powersFew.grantSessionDrip).not.toHaveBeenCalled();
+
+    const powersEnough = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: true }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const storeEnough = makeSessionStore(
+      makeSession({ mode: 'hardcore', questionsAnswered: 8, correctAnswers: 5 }),
+    );
+    module = await buildModule(storeEnough, makeSupabaseService(), {
+      powers: powersEnough,
+    });
+    await module.get<SoloService>(SoloService).endSession('sess-1', 'user-1');
+    expect(powersEnough.grantSessionDrip).toHaveBeenCalledWith(
+      'user-1',
+      'sess-1',
+      'solo_hardcore',
+      { amount: 8 },
+    );
+  });
+
+  it('hardcore commit always records power_used = null', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        mode: 'hardcore',
+        servedQuestions: {
+          'pool-q-uuid-1': {
+            question: makeMcQuestion(),
+            servedAt: NOW_MINUS_5S(),
+          },
+        },
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const module = await buildModule(store, supabase);
+    const service = module.get<SoloService>(SoloService);
+
+    await service.submitAnswer('sess-1', 'user-1', 'Argentina', 'pool-q-uuid-1');
+
+    expect(supabase.commitSoloAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ power_used: null }),
+    );
+  });
+});
+
+// ─── Normal-mode draw resilience + pool hygiene (post-review hardening) ───────
+
+describe('SoloService — normal draw resilience', () => {
+  function makeMc(difficulty: string, id = 'q-mc-1') {
+    return {
+      id,
+      question_text: 'Q?',
+      correct_answer: 'A',
+      explanation: '',
+      category: 'HISTORY' as const,
+      difficulty,
+      points: 10,
+      wrong_choices: ['B', 'C', 'D'],
+    };
+  }
+
+  function powersMock() {
+    return {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+  }
+
+  it('walks DOWN the difficulty ladder instead of dead-ending when a tier is dry', async () => {
+    // EXPERT has no seeding slot for the MC categories, so it is routinely
+    // dry; a strict roll would fail ~25% of draws with no LLM fallback.
+    const questionPool = {
+      returnUnansweredToPool: jest.fn().mockResolvedValue(0),
+      drawOneForSoloMc: jest.fn(async (difficulty: string) =>
+        difficulty === 'EASY' ? makeMc('EASY') : null,
+      ),
+    };
+    const store = makeSessionStore(
+      makeSession({ mode: 'normal', sessionScore: 0, servedQuestions: {} }),
+    );
+    const module = await buildModule(store, makeSupabaseService(), {
+      questionPool,
+      powers: powersMock(),
+    });
+
+    const res = await module
+      .get<SoloService>(SoloService)
+      .getNextQuestion('sess-1', 'user-1');
+
+    // Served the tier that actually had stock, and scores at THAT tier.
+    expect(res.difficulty).toBe('EASY');
+    expect(res.options).toHaveLength(4);
+  });
+
+  it('returns non-MCQ rows to the pool before giving up (no permanent leak)', async () => {
+    const nonMcq = { ...makeMc('MEDIUM', 'q-bad-1'), wrong_choices: [] };
+    const questionPool = {
+      returnUnansweredToPool: jest.fn().mockResolvedValue(1),
+      // Always yields a non-MCQ row → all 5 attempts skip → throw path.
+      drawOneForSoloMc: jest.fn().mockResolvedValue(nonMcq),
+    };
+    const store = makeSessionStore(
+      makeSession({ mode: 'normal', sessionScore: 0, servedQuestions: {} }),
+    );
+    const module = await buildModule(store, makeSupabaseService(), {
+      questionPool,
+      powers: powersMock(),
+    });
+
+    await expect(
+      module.get<SoloService>(SoloService).getNextQuestion('sess-1', 'user-1'),
+    ).rejects.toThrow('no_mcq_questions_available');
+
+    // The session mutation dies with the request, so the drawn-but-rejected
+    // rows must be handed back here or they stay used=true forever.
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith(
+      expect.arrayContaining(['q-bad-1']),
+    );
+  });
+
+  it('startSession reports a carried-over 2x arm so the client banner is truthful', async () => {
+    const powers = powersMock();
+    powers.isDoubleArmed.mockResolvedValue(true);
+    const module = await buildModule(makeSessionStore(), makeSupabaseService(), {
+      powers,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const normal = await service.startSession('user-1', 'normal');
+    expect(normal.double_armed).toBe(true);
+
+    // Hardcore has no powers at all — never advertise an arm there.
+    const hardcore = await service.startSession('user-1', 'hardcore');
+    expect(hardcore.double_armed).toBeUndefined();
   });
 });

@@ -23,6 +23,7 @@ const CHIP_DEFS: Record<string, Omit<PowerChip, 'key'>> = {
   fifty_fifty: { label: '50:50', title: 'Remove two wrong answers' },
   double_points: { label: '2×', title: 'Double the Points you earn this game' },
   letter_reveal: { label: 'A_', title: 'Reveal two letters of the answer' },
+  skip: { label: '⏭', title: 'Skip this question — for BOTH players' },
 };
 
 /**
@@ -53,8 +54,21 @@ export class PowerBarComponent {
   readonly hardcoreBadge = input<boolean>(false);
   /** Disable chips (e.g. during reveal or submit). */
   readonly disabled = input<boolean>(false);
+  /**
+   * Duel host: the DUEL owns the spend (per-duel caps, race arbitration and
+   * refunds are all duel-side), so the bar emits (used) instead of calling
+   * PowersStore.use. It also suppresses every real-money surface — soliciting
+   * a purchase under a running question clock is the dark pattern regulators
+   * cite, so cash stays on the post-duel screen.
+   */
+  readonly inDuel = input<boolean>(false);
+  /** Per-duel uses already spent, keyed by power — caps out a chip rather
+   *  than offering a tap the server will reject. */
+  readonly usedCounts = input<Record<string, number>>({});
 
   readonly removed = output<string[]>();
+  /** Duel host: the caller performs the spend itself. */
+  readonly used = output<PowerKey>();
   /** fifty_fifty on typed-answer hosts: the two standing candidates. */
   readonly choices = output<string[]>();
   readonly revealed = output<Array<{ index: number; char: string }>>();
@@ -64,6 +78,16 @@ export class PowerBarComponent {
   readonly rechargeFor = signal<PowerKey | null>(null);
   readonly rechargeError = signal('');
 
+  // ── Watch-ad-for-a-charge row (Monetization v3 Phase 3, advisory §4) ──────
+  /** True when the sheet may show the ad row: never in duels or hardcore, and
+   *  only when a rewarded ad is actually preloaded (no dead buttons on
+   *  no-fill/offline). Evaluated at sheet-open time. */
+  readonly adAvailable = signal(false);
+  /** "(N left today)" — null until lazily fetched when the sheet opens. */
+  readonly adRemaining = signal<number | null>(null);
+  /** idle → pending (SSV verification poll) → timeout (grant still en route). */
+  readonly adPhase = signal<'idle' | 'pending' | 'timeout'>('idle');
+
   readonly visible = computed(
     () => this.hardcoreBadge() || this.store.powersEnabledFor(this.mode()),
   );
@@ -72,7 +96,8 @@ export class PowerBarComponent {
     const catalog = this.store.catalog();
     if (!catalog) return [];
     const mode = this.mode();
-    if (mode === 'logo_quiz_hardcore') return [];
+    // Hardcore modes never render chips — the powers-free tier.
+    if (mode === 'logo_quiz_hardcore' || mode === 'solo_hardcore') return [];
     return (Object.keys(CHIP_DEFS) as PowerKey[])
       .filter((k) => catalog[k]?.available && catalog[k].modes.includes(mode))
       .map((k) => ({ key: k, ...CHIP_DEFS[k] }));
@@ -84,11 +109,37 @@ export class PowerBarComponent {
     return this.store.catalog()?.[power]?.bundles?.[String(bundle) as '1' | '5' | '15'] ?? 0;
   }
 
+  /** Per-duel cap for a power, or null outside duels. */
+  duelCapFor(power: PowerKey): number | null {
+    return this.store.catalog()?.[power]?.duelCap ?? null;
+  }
+
+  /** True when this duel's allowance for the power is spent. */
+  capReached(power: PowerKey): boolean {
+    if (!this.inDuel()) return false;
+    const cap = this.duelCapFor(power);
+    if (cap == null) return true;
+    return (this.usedCounts()[power] ?? 0) >= cap;
+  }
+
   async onChip(power: PowerKey): Promise<void> {
     if (this.disabled() || this.store.busy()) return;
+    if (this.capReached(power)) return;
     if (this.store.chargesFor(power) <= 0) {
       this.rechargeError.set('');
       this.rechargeFor.set(power);
+      // Ad row: hidden in duels and hardcore, and when no ad is preloaded.
+      // The remaining-count fetch is lazy (sheet open), the intent POST is
+      // lazier still (only on tap).
+      const adOk =
+        !this.inDuel() && !this.hardcoreBadge() && this.store.adRechargeReady();
+      this.adAvailable.set(adOk);
+      if (adOk) void this.loadAdRemaining();
+      return;
+    }
+    if (this.inDuel()) {
+      // The duel performs the spend — it alone knows the caps and the race.
+      this.used.emit(power);
       return;
     }
     const res = await this.store.use(
@@ -122,11 +173,69 @@ export class PowerBarComponent {
   closeRecharge(): void {
     this.rechargeFor.set(null);
     this.rechargeError.set('');
+    this.adPhase.set('idle');
+    this.adRemaining.set(null); // refetch next open — the day may roll over
   }
 
-  /** Consumable Points packs (native store metadata; empty on web). */
+  private async loadAdRemaining(): Promise<void> {
+    const remaining = await this.store.fetchPowerAdRemaining();
+    if (remaining === null) {
+      // Count unavailable → hide the row rather than show a dead button.
+      this.adAvailable.set(false);
+      return;
+    }
+    this.adRemaining.set(remaining);
+  }
+
+  /**
+   * Watch-ad flow: register the server-side intent (the token the SSV grant
+   * resolves), show the ad, then poll charges — the reward is granted ONLY by
+   * AdMob's verified server callback, so it arrives for the next question,
+   * never "instantly".
+   */
+  async onWatchAd(): Promise<void> {
+    const power = this.rechargeFor();
+    if (!power || this.adPhase() !== 'idle') return;
+    if ((this.adRemaining() ?? 0) <= 0) return;
+    this.rechargeError.set('');
+
+    const intent = await this.store.requestPowerAdIntent(power);
+    if (intent === 'cap_reached') {
+      this.adRemaining.set(0);
+      return;
+    }
+    if (!intent) {
+      this.rechargeError.set("Couldn't start the ad. Please try again.");
+      return;
+    }
+
+    const watched = await this.store.showPowerRechargeAd(intent.intentId);
+    if (!watched) {
+      this.rechargeError.set('No ad available right now. Please try again.');
+      return;
+    }
+
+    this.adPhase.set('pending');
+    const landed = await this.store.awaitChargeIncrease(power);
+    if (landed) {
+      // The chip count has already ticked up from the poll; close the sheet.
+      this.closeRecharge();
+      return;
+    }
+    // SSV is async — the grant may still land. Honest, dismissible state.
+    this.adPhase.set('timeout');
+    this.adRemaining.set(Math.max(intent.remainingToday - 1, 0));
+  }
+
+  /**
+   * Consumable Points packs (native store metadata; empty on web). Never
+   * offered inside a live duel — a real-money decision under a running
+   * question clock is exactly the purchase-pressure pattern to avoid.
+   */
   readonly packProducts = computed<IAPProduct[]>(() =>
-    this.iap.products().filter((p) => p.type === 'consumable' && p.price),
+    this.inDuel()
+      ? []
+      : this.iap.products().filter((p) => p.type === 'consumable' && p.price),
   );
 
   readonly buyingPack = signal(false);

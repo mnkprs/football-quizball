@@ -11,6 +11,7 @@ const fullRoutes: Routes = [
       { path: '', loadComponent: () => import('./features/home/home').then(m => m.HomeComponent) },
       { path: 'today', loadComponent: () => import('./features/today/today').then(m => m.TodayComponent) },
       { path: 'quizzes', loadComponent: () => import('./features/quizzes/quizzes').then(m => m.QuizzesComponent) },
+      { path: 'shop', loadComponent: () => import('./features/shop/shop').then(m => m.ShopComponent) },
       { path: 'invite', loadComponent: () => import('./features/invite/invite').then(m => m.InviteComponent) },
       { path: 'news', loadComponent: () => import('./features/news-mode/news-mode').then(m => m.NewsModeComponent) },
       { path: 'mayhem', loadComponent: () => import('./_legacy/mayhem-mode/mayhem-mode').then(m => m.MayhemModeComponent) },

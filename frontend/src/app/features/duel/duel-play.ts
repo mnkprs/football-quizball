@@ -42,6 +42,9 @@ import type {
 } from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
 import { getEloTier, nextTierThreshold, type EloTier } from '../../core/elo-tier';
 import { ToastService } from '../../core/toast.service';
+import { PowerBarComponent } from '../../shared/power-bar/power-bar';
+import type { DuelPowerKey } from './duel-api.service';
+import type { PowerKey } from '../../core/powers-api.service';
 
 /** Seconds to wait before a bot is guaranteed to be matched. */
 const BOT_MATCH_THRESHOLD = 30;
@@ -87,6 +90,7 @@ function paletteFromName(name: string): readonly [string, string] {
     EloCellComponent,
     AvatarScoreCellComponent,
     EndscreenScoreboardComponent,
+    PowerBarComponent,
   ],
   providers: [DuelStore],
   templateUrl: './duel-play.html',
@@ -257,6 +261,8 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
 
   // ── Endscreen scoreboard inputs ─────────────────────────────────────────
   private toast = inject(ToastService);
+  /** Guards the opponent-skip toast against re-firing on every view refresh. */
+  private lastSkipToastIndex: number | null = null;
 
   /** Resolves the four endscreen outcomes for duel:
    *  - 'walkover' for any abandoned row (with or without a known abandoner —
@@ -313,6 +319,36 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       feature: { kind: 'none' },
       contextLabel: view?.gameType === 'logo' ? 'Logo Quiz · Duel' : 'Duel · Ranked',
     };
+  });
+
+  /**
+   * Endscreen power recap. Powers change duel outcomes, so who used what has
+   * to be visible after the fact — a skip that ended a question the opponent
+   * was about to win is otherwise indistinguishable from a bug.
+   */
+  powerRecap = computed<Array<{ label: string; mine: boolean }>>(() => {
+    const view = this.store.gameView();
+    if (!view) return [];
+    const rows: Array<{ label: string; mine: boolean }> = [];
+    for (const r of view.questionResults ?? []) {
+      if (!r.skipped_by) continue;
+      const mine = r.skipped_by === view.myRole;
+      rows.push({
+        label: `${mine ? 'You' : 'Opponent'} skipped question ${r.index + 1}`,
+        mine,
+      });
+    }
+    const used = view.powers?.myUsed ?? {};
+    if ((used['double_points'] ?? 0) > 0) {
+      rows.push({ label: 'You armed 2× this duel', mine: true });
+    }
+    if ((used['letter_reveal'] ?? 0) > 0) {
+      rows.push({
+        label: `You revealed letters ×${used['letter_reveal']}`,
+        mine: true,
+      });
+    }
+    return rows;
   });
 
   findNewDuel(): void {
@@ -396,6 +432,20 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     effect(() => {
       const phase = this.store.phase();
       if (phase !== 'waiting') this.stopQueueTimer();
+    });
+
+    // Announce a skip the OPPONENT used. The question visibly vanishes either
+    // way, so without this it reads as a bug rather than as a power.
+    effect(() => {
+      const view = this.store.gameView();
+      if (!view) return;
+      const results = view.questionResults ?? [];
+      const latest = results[results.length - 1];
+      if (!latest?.skipped_by || latest.index === this.lastSkipToastIndex) return;
+      this.lastSkipToastIndex = latest.index;
+      if (latest.skipped_by !== view.myRole) {
+        this.toast.show('⏭ Opponent skipped that question', 'info');
+      }
     });
 
     // Recompute server clock offset whenever a fresh view arrives (handles
@@ -699,4 +749,63 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       this.store.clearAnsweredPhase();
     }, ANSWER_FLASH_MS);
   }
+
+  // ── Powers (Monetization v3 Phase 2) ────────────────────────────────────
+  /** Letters the server revealed for the current question (logo duels). */
+  powerRevealed = signal<Array<{ index: number; char: string }>>([]);
+  /** True while a power request is in flight — blocks double-taps. */
+  powerBusy = signal(false);
+
+  /** Which power-bar mode this duel is: logo duels alone allow letter reveal. */
+  powerMode = computed<'duel' | 'duel_logo'>(() =>
+    this.store.gameView()?.gameType === 'logo' ? 'duel_logo' : 'duel',
+  );
+
+  /** My 2x is armed and will double my next correct answer. */
+  myArmed2x = computed(() => this.store.gameView()?.powers?.myArmed2x === true);
+  /** The OPPONENT's 2x is armed. Deliberately visible: a hidden double reads
+   *  as cheating when it lands, and seeing it invites counter-arming. */
+  opponentArmed2x = computed(
+    () => this.store.gameView()?.powers?.opponentArmed2x === true,
+  );
+
+  /** Powers already spent this duel, so a capped chip can be disabled rather
+   *  than offering a tap the server will reject. */
+  powersUsed = computed<Record<string, number>>(
+    () => this.store.gameView()?.powers?.myUsed ?? {},
+  );
+
+  /**
+   * Spend a charge on a duel power. Every rule (caps, the skip race, refunds)
+   * is server-side; this only reflects the outcome. A skip that lost the race
+   * is NOT an error — the opponent simply claimed the question first and their
+   * point stands.
+   */
+  async onDuelPower(power: PowerKey): Promise<void> {
+    const view = this.store.gameView();
+    if (!view || this.powerBusy() || this.store.phase() !== 'active') return;
+    const key = power as DuelPowerKey;
+    this.powerBusy.set(true);
+    try {
+      const res = await this.store.usePower(key, view.currentQuestionIndex);
+      if (!res) return;
+      if (res.lostRace) {
+        this.toast.show('Too late — opponent claimed that one', 'info');
+        return;
+      }
+      if (key === 'skip') {
+        this.toast.show('⏭ Question skipped', 'success');
+      } else if (key === 'double_points') {
+        this.toast.show('2× armed — your next correct answer counts double', 'success');
+      } else if (res.revealed?.length) {
+        this.powerRevealed.set(res.revealed);
+      }
+      this.analytics.track('power_used', { power: key, mode: this.powerMode() });
+    } catch {
+      this.toast.show('Could not use that power', 'error');
+    } finally {
+      this.powerBusy.set(false);
+    }
+  }
+
 }

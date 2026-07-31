@@ -8,28 +8,53 @@
       </div>
       <app-lobby-header (back)="goHome()" />
       <div class="solo-start__content lobby-content">
-        <h1 class="solo-title lobby-title">SOLO RANKED</h1>
+        <h1 class="solo-title lobby-title">{{ hardcoreMode() ? 'SOLO HARDCORE' : 'SOLO' }}</h1>
         <p class="solo-subtitle lobby-subtitle">
           {{ lang.t().soloSubtitle }}
         </p>
         <div class="solo-stats-row lobby-stats-row">
-          <div class="solo-elo-card lobby-stat-card lobby-stat-card--elo" [style.border-color]="eloTier().color" [style.box-shadow]="'0 0 16px ' + eloTier().glow + '40'">
-            <span class="solo-elo-card__label lobby-stat-card__label">ELO RATING</span>
-            <span class="solo-elo-card__value lobby-stat-card__value" [class.lobby-stat-card__value--bumping]="eloBumping()">{{ displayElo() | number }}</span>
-            <span class="solo-elo-card__tier lobby-stat-card__tier" [style.color]="eloTier().color">
-              {{ eloTier().label | uppercase }}
-            </span>
-          </div>
-          <div class="solo-rank-card lobby-stat-card">
-            <span class="solo-rank-card__label lobby-stat-card__label">RANK</span>
-            @if (myRank() !== null) {
-              <span class="solo-rank-card__value lobby-stat-card__value">#{{ myRank() }}</span>
-            } @else {
-              <span class="solo-rank-card__value lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
-            }
-            <span class="solo-rank-card__tier lobby-stat-card__tier">{{ myRank() !== null ? 'LADDER' : 'UNRANKED' }}</span>
-          </div>
+          @if (hardcoreMode()) {
+            <div class="solo-elo-card lobby-stat-card lobby-stat-card--elo" [style.border-color]="eloTier().color" [style.box-shadow]="'0 0 16px ' + eloTier().glow + '40'">
+              <span class="solo-elo-card__label lobby-stat-card__label">ELO RATING</span>
+              <span class="solo-elo-card__value lobby-stat-card__value" [class.lobby-stat-card__value--bumping]="eloBumping()">{{ displayElo() | number }}</span>
+              <span class="solo-elo-card__tier lobby-stat-card__tier" [style.color]="eloTier().color">
+                {{ eloTier().label | uppercase }}
+              </span>
+            </div>
+            <div class="solo-rank-card lobby-stat-card">
+              <span class="solo-rank-card__label lobby-stat-card__label">RANK</span>
+              @if (myRank() !== null) {
+                <span class="solo-rank-card__value lobby-stat-card__value">#{{ myRank() }}</span>
+              } @else {
+                <span class="solo-rank-card__value lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
+              }
+              <span class="solo-rank-card__tier lobby-stat-card__tier">{{ myRank() !== null ? 'LADDER' : 'UNRANKED' }}</span>
+            </div>
+          } @else {
+            <div class="solo-elo-card lobby-stat-card lobby-stat-card--elo">
+              <span class="solo-elo-card__label lobby-stat-card__label">WEEKLY SCORE</span>
+              <span class="solo-elo-card__value lobby-stat-card__value">{{ weeklyMe()?.week_score ?? 0 | number }}</span>
+              <span class="solo-elo-card__tier lobby-stat-card__tier">THIS WEEK</span>
+            </div>
+            <div class="solo-rank-card lobby-stat-card">
+              <span class="solo-rank-card__label lobby-stat-card__label">RANK</span>
+              @if (weeklyMe()?.rank; as wr) {
+                <span class="solo-rank-card__value lobby-stat-card__value">#{{ wr }}</span>
+              } @else {
+                <span class="solo-rank-card__value lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
+              }
+              <span class="solo-rank-card__tier lobby-stat-card__tier">{{ weeklyMe()?.rank ? 'WEEKLY LADDER' : 'UNPLACED' }}</span>
+            </div>
+          }
         </div>
+
+        <so-toggle
+          variant="hardcore"
+          label="💀 HARDCORE"
+          description="Free-text answers, no powers, ELO on the line. Separate leaderboard."
+          [checked]="hardcoreMode()"
+          (checkedChange)="toggleHardcore()" />
+
         <app-primary-btn
           variant="accent"
           size="lg"
@@ -51,7 +76,7 @@
 <!-- QUESTION phase — full-bleed chrome owns the surface (no <app-screen> wrapper) -->
 @if (phase() === 'question' && currentQuestion()) {
   <so-question-chrome
-    modeLabel="SOLO RANKED"
+    [modeLabel]="sessionHardcore() ? 'SOLO HARDCORE' : 'SOLO'"
     [difficulty]="chromeDifficulty()"
     [timer]="timeLeft()"
     [totalTime]="totalTimeLimit()"
@@ -59,21 +84,26 @@
     (closed)="endSession()"
     (reported)="reportQuestion()"
   >
-    <so-elo-cell left [elo]="displayElo()" [delta]="eloChange()" />
+    @if (sessionHardcore()) {
+      <so-elo-cell left [elo]="displayElo()" [delta]="eloChange()" />
+    } @else {
+      <so-stat-cell left label="SCORE" [value]="sessionScore()" tone="accent" />
+    }
     <so-correct-cell right [correct]="correctAnswers()" />
 
     @if (currentStreak() >= 2) {
       <so-streak-badge footerRight [count]="currentStreak()" />
     }
 
-    <!-- Powers (Monetization v2 Phase 5) — flag-gated inside the bar -->
+    <!-- Powers — flag-gated inside the bar. Hardcore renders the powers-free
+         badge instead of chips (and the server rejects any use anyway). -->
     <so-power-bar
       footerLeft
-      mode="solo"
+      [mode]="sessionHardcore() ? 'solo_hardcore' : 'solo'"
+      [hardcoreBadge]="sessionHardcore()"
       [questionId]="currentQuestionPoolId()"
       [disabled]="revealing() || submitting()"
       (removed)="onPowerRemovedOptions($event)"
-      (choices)="onPowerChoices($event)"
       (armed)="onPowerDoubleArmed()"
     />
 
@@ -91,6 +121,7 @@
       mode="solo"
       [hostsChrome]="true"
       [question]="questionData()"
+      [deltaLabel]="sessionHardcore() ? 'ELO' : 'SCORE'"
       [timeLeft]="revealing() ? -1 : timeLeft()"
       [totalTime]="totalTimeLimit()"
       [showPoints]="false"
@@ -100,7 +131,6 @@
       [revealResult]="revealResultData()"
       [streak]="currentStreak()"
       [removedOptions]="powerRemovedOptions()"
-      [fiftyFiftyOptions]="revealing() ? null : powerFiftyChoices()"
       [doubleArmed]="powerDoubleArmed()"
       (answerSubmitted)="submitAnswer($event)"
       (optionSelected)="submitAnswer($event)"
@@ -137,8 +167,13 @@
     (back)="goHome()"
   >
     <div screen-title>
-      <div class="text-accent font-black text-2xl">{{ currentElo() }}</div>
-      <div class="text-muted-foreground text-xs">{{ lang.t().profileElo }}</div>
+      @if (sessionHardcore()) {
+        <div class="text-accent font-black text-2xl">{{ currentElo() }}</div>
+        <div class="text-muted-foreground text-xs">{{ lang.t().profileElo }}</div>
+      } @else {
+        <div class="text-accent font-black text-2xl">{{ sessionScore() }}</div>
+        <div class="text-muted-foreground text-xs">Score</div>
+      }
     </div>
     <div screen-action>
       <div class="text-foreground font-semibold">{{ correctAnswers() }}/{{ questionsAnswered() }}</div>

@@ -11,7 +11,26 @@ import { SupabaseService } from '../../supabase/supabase.service';
  * elo_history.mode, widen elo_history.mode CHECK, widen cheating_flags.mode
  * CHECK, then add it here. The order matters — widen the reader last.
  */
-export type AntiCheatMode = 'solo' | 'logo_quiz' | 'logo_quiz_hardcore';
+export type AntiCheatMode =
+  | 'solo'
+  | 'logo_quiz'
+  | 'logo_quiz_hardcore'
+  | 'duel'
+  | 'duel_logo';
+
+/**
+ * Where each mode's per-answer history lives. Duels write no elo_history rows
+ * at all (the "duels never write ELO" invariant), so their audit trail is
+ * duel_power_events — deliberately shaped with the same column names so the
+ * window query below is identical for both.
+ */
+const HISTORY_TABLE: Record<AntiCheatMode, string> = {
+  solo: 'elo_history',
+  logo_quiz: 'elo_history',
+  logo_quiz_hardcore: 'elo_history',
+  duel: 'duel_power_events',
+  duel_logo: 'duel_power_events',
+};
 export type FlagType = 'sustained_high_accuracy' | 'answer_too_fast_burst' | 'impossible_speed';
 
 /**
@@ -70,22 +89,25 @@ export class AnomalyFlagService {
       // accuracy is the only signal that means anything. Hardcore rows never
       // carry powers (rejected server-side), so its window is unaffected.
       const { data: history, error } = await this.supabase.client
-        .from('elo_history')
+        .from(HISTORY_TABLE[mode])
         .select('correct, question_difficulty, created_at, mode, power_used')
         .eq('user_id', userId)
         .eq('mode', mode)
         .in('question_difficulty', ['HARD', 'EXPERT'])
         .order('created_at', { ascending: false })
-        .limit(thresholds.windowSize);
+        // Over-fetch: assisted rows are filtered out below, and fetching
+        // exactly windowSize meant a single power use inside the window left
+        // the set short of the threshold, silently disabling the check for
+        // that user rather than looking further back.
+        .limit(thresholds.windowSize * 3);
 
       if (error) {
         this.logger.warn(`[anomaly] history fetch failed: ${error.message}`);
         return;
       }
-      const unassisted = (history ?? []).filter(
-        (h) =>
-          !(h as { power_used?: string[] | null }).power_used?.length,
-      );
+      const unassisted = (history ?? [])
+        .filter((h) => !(h as { power_used?: string[] | null }).power_used?.length)
+        .slice(0, thresholds.windowSize);
       if (unassisted.length < thresholds.windowSize) return;
 
       const correctCount = unassisted.filter((h) => h.correct).length;

@@ -10,12 +10,13 @@
           type="button"
           class="pb__chip"
           [class.pb__chip--empty]="store.chargesFor(chip.key) === 0"
-          [disabled]="disabled() || store.busy()"
-          [title]="chip.title"
+          [class.pb__chip--capped]="capReached(chip.key)"
+          [disabled]="disabled() || store.busy() || capReached(chip.key)"
+          [title]="capReached(chip.key) ? 'Already used in this duel' : chip.title"
           (click)="onChip(chip.key)"
         >
           <span class="pb__label">{{ chip.label }}</span>
-          <span class="pb__count">{{ store.chargesFor(chip.key) }}</span>
+          <span class="pb__count">{{ capReached(chip.key) ? '—' : store.chargesFor(chip.key) }}</span>
         </button>
       }
     </div>
@@ -40,6 +41,37 @@
         @if (rechargeError()) {
           <p class="pb-sheet__error" role="alert">{{ rechargeError() }}</p>
         }
+        @if (adAvailable()) {
+          <!-- Watch-ad rescue: +1 charge, granted only by the server-verified
+               SSV callback — so the copy promises "your next question", never
+               "instantly". Hidden in duels/hardcore and when no ad is loaded. -->
+          <hr class="pb-sheet__divider" />
+          @if (adPhase() === 'pending') {
+            <p class="pb-sheet__ad-pending" role="status">
+              <span class="pb-sheet__spinner" aria-hidden="true"></span>
+              Verifying your reward…
+            </p>
+          } @else if (adPhase() === 'timeout') {
+            <p class="pb-sheet__note" role="status">
+              Your charge will appear automatically — it arrives for your next question.
+            </p>
+          } @else if (adRemaining() === 0) {
+            <button type="button" class="pb-sheet__ad" disabled>
+              ▶ Watch ad · +1 charge
+              <span class="pb-sheet__ad-hint">Daily ad limit reached</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="pb-sheet__ad"
+              [disabled]="store.busy()"
+              (click)="onWatchAd()"
+            >
+              ▶ Watch ad · +1 charge{{ adRemaining() !== null ? ' (' + adRemaining() + ' left today)' : '' }}
+              <span class="pb-sheet__ad-hint">The charge arrives for your next question.</span>
+            </button>
+          }
+        }
         @if (packProducts().length) {
           <p class="pb-sheet__title pb-sheet__title--packs">Need more Points?</p>
           <div class="pb-sheet__bundles">
@@ -55,6 +87,12 @@
               </button>
             }
           </div>
+        }
+        @if (inDuel()) {
+          <!-- Cash is deliberately absent mid-duel: soliciting a real-money
+               purchase under a running question clock is the pressure pattern
+               to avoid. Say so, rather than silently removing the option. -->
+          <p class="pb-sheet__note">Points packs are available after the duel.</p>
         }
         <button type="button" class="pb-sheet__close" (click)="closeRecharge()">
           Close

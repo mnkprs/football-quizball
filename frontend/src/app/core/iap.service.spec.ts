@@ -283,7 +283,7 @@ describe('IapService — getProducts() mapping', () => {
           type: cdv.ProductType.PAID_SUBSCRIPTION,
         }),
         expect.objectContaining({
-          id: 'stepovr_points_700',
+          id: 'stepovr_points_550',
           type: cdv.ProductType.CONSUMABLE,
         }),
       ]),

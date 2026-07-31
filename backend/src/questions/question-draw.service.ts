@@ -22,6 +22,7 @@ import {
 import {
   LIVE_CATEGORIES,
   SOLO_DRAW_CATEGORY_ORDER,
+  SOLO_NORMAL_MC_CATEGORY_ORDER,
   DUEL_CATEGORIES,
 } from './config/category.config';
 import type {
@@ -111,6 +112,27 @@ export class QuestionDrawService {
     excludeIds: string[] = [],
   ): Promise<GeneratedQuestion | null> {
     for (const category of SOLO_DRAW_CATEGORY_ORDER) {
+      const drawn = await this.drawSlot(
+        category,
+        difficulty,
+        1,
+        excludeIds.length > 0 ? excludeIds : undefined,
+      );
+      if (drawn.length > 0) return drawn[0];
+    }
+    return null;
+  }
+
+  /**
+   * Draws one MCQ-shaped question for solo NORMAL mode (Monetization v3
+   * Phase 1): MC-friendly categories only, and the row must actually carry
+   * ≥3 wrong_choices to serve a 4-option question.
+   */
+  async drawOneForSoloMc(
+    difficulty: Difficulty,
+    excludeIds: string[] = [],
+  ): Promise<GeneratedQuestion | null> {
+    for (const category of SOLO_NORMAL_MC_CATEGORY_ORDER) {
       const drawn = await this.drawSlot(
         category,
         difficulty,

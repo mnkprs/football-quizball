@@ -16,7 +16,7 @@
           <span class="qr__correct-answer-value">{{ correctAnswer() }}</span>
           @if (eloChange() !== undefined) {
             <span class="qr__elo-inline qr__elo-inline--negative">
-              {{ eloChange() }}<small>ELO</small>
+              {{ eloChange() }}<small>{{ deltaLabel() }}</small>
             </span>
           }
         </div>
@@ -31,21 +31,25 @@
       <span class="qr__correct-confirm-value">{{ correctAnswer() }}</span>
       @if (eloChange() !== undefined && eloChange()! >= 0) {
         <span class="qr__elo-inline qr__elo-inline--positive">
-          +{{ eloChange() }}<small>ELO</small>
+          +{{ eloChange() }}<small>{{ deltaLabel() }}</small>
         </span>
       }
     </div>
   }
 
-  <!-- Options mode: just a compact ELO chip (options already show correct/wrong in the grid) -->
+  <!-- Options mode: just a compact delta chip (options already show correct/wrong in the grid).
+       Sign comes from deltaIsGain(), not the raw number: a floored-at-0 Score
+       loss is a wrong answer, never a green "+0 gained". -->
   @if (renderMode() === 'options' && eloChange() !== undefined) {
     <div class="qr__elo-chip"
-         [class.qr__elo-chip--positive]="eloChange()! >= 0"
-         [class.qr__elo-chip--negative]="eloChange()! < 0">
+         [class.qr__elo-chip--positive]="deltaIsGain()"
+         [class.qr__elo-chip--negative]="!deltaIsGain()">
       <span class="qr__elo-chip-value">
-        {{ eloChange()! >= 0 ? '+' : '' }}{{ eloChange() }}
+        {{ eloChange()! > 0 ? '+' : '' }}{{ eloChange() }}
       </span>
-      <span class="qr__elo-chip-label">{{ eloChange()! >= 0 ? 'ELO gained' : 'ELO lost' }}</span>
+      <span class="qr__elo-chip-label">
+        {{ deltaIsGain() ? deltaLabel() + ' gained' : (eloChange() === 0 ? deltaLabel() + ' unchanged' : deltaLabel() + ' lost') }}
+      </span>
     </div>
   }
 

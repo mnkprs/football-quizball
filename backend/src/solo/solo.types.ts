@@ -1,7 +1,66 @@
 import { Difficulty } from '../questions/question.types';
-import { SoloSession, SoloQuestion, SoloAnswerResult } from '../common/interfaces/solo.interface';
+import {
+  SoloSession,
+  SoloQuestion,
+  SoloAnswerResult,
+  SoloMode,
+  SoloScoreAnswerAudit,
+} from '../common/interfaces/solo.interface';
 
-export type { SoloSession, SoloQuestion, SoloAnswerResult };
+export type {
+  SoloSession,
+  SoloQuestion,
+  SoloAnswerResult,
+  SoloMode,
+  SoloScoreAnswerAudit,
+};
+
+// ── Normal-mode ±Score engine (Monetization v3 Phase 1, advisory §1) ────────
+// The Score is a non-spendable accumulation ladder with stakes, NOT a rating:
+// difficulty-scaled gains, a small flat loss (scaled losses punish the RNG of
+// random picking; inverse-scaled ones bleed casuals), floored at 0, reset by
+// ISO week. Skill measurement stays hardcore ELO's job.
+
+/**
+ * Score gained per correct answer, by difficulty. HARD is the top tier: the
+ * question pool has no EXPERT rows at all (CATEGORY_DIFFICULTY_SLOTS stops at
+ * HARD and nothing ever seeds above it), so the ladder tops out where the
+ * content does. The EXPERT entry exists only to satisfy the Difficulty union —
+ * normal mode never rolls it and no EXPERT row can be served.
+ */
+export const SCORE_GAINS: Record<Difficulty, number> = {
+  EASY: 2,
+  MEDIUM: 5,
+  HARD: 10,
+  EXPERT: 10,
+};
+
+/** Flat Score loss on a wrong answer or timeout (never difficulty-scaled). */
+export const SCORE_LOSS = 2;
+
+/** One-time streak bonuses at exactly N consecutive correct (resets on miss).
+ *  A fired 2x doubles the whole answer gain including a landing bonus. */
+export const SCORE_STREAK_BONUS: Record<number, number> = {
+  5: 3,
+  10: 5,
+};
+
+/** Normal mode picks its difficulty uniformly at random per question —
+ *  deliberately NOT ELO-adaptive; the ±delta EV math assumes this spread.
+ *  EXPERT is absent because the pool contains no EXPERT questions. */
+export const NORMAL_DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
+
+/**
+ * Hardest→easiest walk-down used when a rolled tier has no drawable MCQ left.
+ * Serving a slightly easier question (and scoring it at that tier) is always
+ * better than failing the fetch: normal mode is pool-only, with no LLM
+ * fallback to rescue an empty tier the way the hardcore generator has.
+ */
+export const DIFFICULTY_FALLBACK_ORDER: Difficulty[] = [
+  'HARD',
+  'MEDIUM',
+  'EASY',
+];
 
 export const DIFFICULTY_ELO: Record<Difficulty, number> = {
   EASY: 700,

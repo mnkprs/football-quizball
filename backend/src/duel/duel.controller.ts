@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -14,7 +15,8 @@ import { DuelProGuard } from '../auth/duel-pro.guard';
 import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DuelService } from './duel.service';
-import { CreateDuelDto, JoinDuelByCodeDto, JoinQueueDto, DuelAnswerDto, DuelTimeoutDto } from './duel.types';
+import { CreateDuelDto, JoinDuelByCodeDto, JoinQueueDto, DuelAnswerDto, DuelTimeoutDto, DuelPowerDto } from './duel.types';
+import { POWER_CATALOG, PowerKey } from '../powers/powers.constants';
 import type { DuelGameType } from './duel.types';
 
 type DuelRequest = { user: { id: string }; proStatus?: { is_pro: boolean; dailyDuelCount: number } };
@@ -143,6 +145,27 @@ export class DuelController {
     @Body() dto: DuelTimeoutDto,
   ) {
     return this.service.timeoutQuestion(req.user.id, id, dto.questionIndex);
+  }
+
+  /**
+   * POST /api/duel/:id/power — spend a charge on a power inside a live duel
+   * (Monetization v3 Phase 2). Flag-gated SERVER-side on powers.duel; the
+   * per-duel caps, the skip CAS arbitration and every refund live in the
+   * service. UserIdMatchGuard because this moves charge value.
+   */
+  @UseGuards(AuthGuard, UserIdMatchGuard)
+  @Post(':id/power')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  usePower(
+    @Request() req: { user: { id: string } },
+    @Param('id') id: string,
+    @Body() dto: DuelPowerDto,
+  ) {
+    const power = dto.power as PowerKey;
+    if (!(power in POWER_CATALOG)) {
+      throw new BadRequestException('unknown_power');
+    }
+    return this.service.usePower(req.user.id, id, power, dto.questionIndex);
   }
 
   /** POST /api/duel/:id/abandon — Forfeit the duel */
