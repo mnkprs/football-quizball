@@ -35,7 +35,12 @@
   <!-- ② POINTS PACKS -->
   <section class="shop-section shop-section--packs" aria-label="Points packs">
     <h2 class="shop-section__title">Points Packs</h2>
-    @if (packCards().length) {
+    @if (!auth.isLoggedIn()) {
+      <!-- A purchase without a session charges real money whose credit can
+           never land (validate-receipt is auth-gated) — never render enabled
+           buy buttons to a signed-out user. -->
+      <p class="shop-hint">Sign in to buy Points packs.</p>
+    } @else if (packCards().length) {
       <div class="shop-packs">
         @for (card of packCards(); track card.product.id) {
           <button
@@ -108,7 +113,7 @@
   <section class="shop-section shop-section--content" aria-label="Quizzes and content">
     <h2 class="shop-section__title">Quizzes &amp; Content</h2>
     @for (quiz of quizzes; track quiz.quizKey) {
-      <button type="button" class="shop-quiz pressable" (click)="goQuiz(quiz)">
+      <button type="button" class="shop-quiz pressable" [attr.data-quiz]="quiz.quizKey" (click)="goQuiz(quiz)">
         <span class="shop-quiz__info">
           <span class="shop-quiz__title">{{ quiz.config.title }}</span>
           <span class="shop-quiz__subtitle">{{ quiz.config.subtitle }}</span>

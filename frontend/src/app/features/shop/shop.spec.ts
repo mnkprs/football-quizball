@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { vi } from 'vitest';
 import { ShopComponent } from './shop';
 import { ProfileStore } from '../../core/profile-store.service';
+import { AuthService } from '../../core/auth.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 import { PowersStoreService } from '../../core/powers-store.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
 import { ProService } from '../../core/pro.service';
@@ -95,6 +97,10 @@ describe('ShopComponent', () => {
     TestBed.configureTestingModule({
       imports: [ShopComponent],
       providers: [
+        // Cash surfaces are auth-gated: a store purchase without a session
+        // charges money whose credit can never land. Default: signed in.
+        { provide: AuthService, useValue: { isLoggedIn: signal(true) } },
+        { provide: AuthModalService, useValue: { open: vi.fn() } },
         { provide: ProfileStore, useValue: profileStub },
         { provide: PowersStoreService, useValue: powersStub },
         { provide: IapService, useValue: iapStub },
@@ -228,8 +234,10 @@ describe('ShopComponent', () => {
   // ── ④ Content ────────────────────────────────────────────────────────────
 
   it('locked quiz opens the existing unlock flow; owned quiz navigates to the quiz route', () => {
+    // Target the ucl2026 card by key — the catalog is user-extended (event
+    // quizzes come and go), so first-card assumptions are order-fragile.
     const locked = build();
-    const card = locked.el.querySelector<HTMLButtonElement>('.shop-quiz');
+    const card = locked.el.querySelector<HTMLButtonElement>('[data-quiz="ucl2026"]');
     expect(card).toBeTruthy();
     card!.click();
     expect(locked.quizUnlockStub.open).toHaveBeenCalledTimes(1);
@@ -237,7 +245,7 @@ describe('ShopComponent', () => {
     TestBed.resetTestingModule();
     const owned = build({ unlockedKeys: ['ucl2026'] });
     expect(owned.el.querySelector('.shop-quiz__owned')?.textContent).toContain('OWNED');
-    owned.el.querySelector<HTMLButtonElement>('.shop-quiz')!.click();
+    owned.el.querySelector<HTMLButtonElement>('[data-quiz="ucl2026"]')!.click();
     expect(owned.routerStub.navigate).toHaveBeenCalledWith(['/ucl2026']);
     expect(owned.quizUnlockStub.open).not.toHaveBeenCalled();
   });

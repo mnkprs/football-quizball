@@ -15,6 +15,8 @@ import type { PowerKey } from '../../core/powers-api.service';
 import { ProService } from '../../core/pro.service';
 import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import { AnalyticsService } from '../../core/analytics.service';
+import { AuthService } from '../../core/auth.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { THEMED_QUIZZES, type ThemedQuiz } from '../quizzes/themed-quizzes';
 
@@ -118,6 +120,8 @@ export class ShopComponent implements OnInit, OnDestroy {
   readonly powersStore = inject(PowersStoreService);
   readonly iap = inject(IapService);
   readonly pro = inject(ProService);
+  readonly auth = inject(AuthService);
+  private authModal = inject(AuthModalService);
 
   /** Live StepOvr Points balance for the pinned chip. */
   readonly balance = this.profileStore.stepOvrPoints;
@@ -199,6 +203,10 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   /** ① Pro hero → the existing upgrade modal (purchase logic lives there). */
   openPro(): void {
+    if (!this.auth.isLoggedIn()) {
+      this.authModal.open();
+      return;
+    }
     if (this.pro.isPro()) return;
     this.analytics.track('shop_section_tapped', { section: 'pro' });
     this.pro.triggerContext.set('general');
@@ -208,6 +216,14 @@ export class ShopComponent implements OnInit, OnDestroy {
   /** ② Consumable Points pack — credited server-side via validate-receipt;
    *  the store transaction is finished only after the credit lands. */
   async buyPack(productId: string): Promise<void> {
+    // A store purchase without a session can charge real money whose credit
+    // can never land: validate-receipt is auth-gated, so the transaction is
+    // never finished and the credit arrives late into WHICHEVER account signs
+    // in next. Gate the START of the purchase, like every other cash surface.
+    if (!this.auth.isLoggedIn()) {
+      this.authModal.open();
+      return;
+    }
     if (this.buyingPack()) return;
     this.analytics.track('shop_section_tapped', { section: 'packs', item: productId });
     this.buyingPack.set(true);
@@ -245,6 +261,10 @@ export class ShopComponent implements OnInit, OnDestroy {
    *  existing unlock modal (rendered globally by the shell). */
   goQuiz(quiz: ThemedQuiz): void {
     this.analytics.track('shop_section_tapped', { section: 'content', item: quiz.quizKey });
+    if (!this.auth.isLoggedIn()) {
+      this.authModal.open();
+      return;
+    }
     if (this.profileStore.isQuizUnlocked(quiz.quizKey)) {
       void this.router.navigate([quiz.route]);
     } else {

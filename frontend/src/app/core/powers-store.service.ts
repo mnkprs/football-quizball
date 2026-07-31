@@ -127,9 +127,15 @@ export class PowersStoreService {
   // in <so-power-bar> — so component specs that stub PowersStoreService never
   // construct the real AdMob wrapper.
 
-  /** True when the sheet may offer the ad row: a rewarded ad is preloaded. */
+  /**
+   * True when the sheet may offer the ad row. Gates on the DEDICATED power
+   * rewarded unit (one AdMob unit has one SSV URL — the Points unit's callback
+   * would mint +20 Points, never the charge) and on not-Pro: showRewardedAd
+   * suppresses ads for Pro, so offering the row would be a permanently dead
+   * button that also orphans server-side intents on every tap.
+   */
   adRechargeReady(): boolean {
-    return this.ad.isRewardedReady();
+    return this.ad.isPowerRewardedAvailable();
   }
 
   /** "(N left today)" for the sheet's ad row — read-only, creates no intent. */
@@ -170,6 +176,9 @@ export class PowersStoreService {
     return this.ad.showRewardedAd('power_charge', {
       ssvUserId: this.auth.user()?.id,
       ssvCustomData: intentId,
+      // The dedicated unit whose SSV URL is /api/ads/ssv/power — NEVER the
+      // Points unit, whose callback would grant the wrong reward.
+      purpose: 'power',
     });
   }
 

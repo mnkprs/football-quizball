@@ -30,8 +30,12 @@ export const environment = {
   admobInterstitialAndroid: '',
   /** AdMob rewarded video ad unit ID for iOS. Leave empty in dev. */
   admobRewardedIos: '',
+  // Dedicated power-charge rewarded unit (SSV → /api/ads/ssv/power). An AdMob
+  // unit has exactly ONE SSV URL, so this can NEVER share the Points unit.
+  admobPowerRewardedIos: '',
   /** AdMob rewarded video ad unit ID for Android. Leave empty in dev. */
   admobRewardedAndroid: '',
+  admobPowerRewardedAndroid: '',
   /** AdMob App ID for iOS. Empty in dev (uses test device IDs). */
   admobAppIdIos: '',
   /** AdMob App ID for Android. Empty in dev. */

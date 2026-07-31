@@ -100,15 +100,22 @@ BEGIN
   -- Resolve the intent: by id when the callback carried custom_data, else the
   -- user's most recent live intent (clients whose AdMob plugin cannot pass
   -- customData still work — the intent POST already recorded the power).
+  -- Grace window: the intent may expire while AdMob retries a delivery that
+  -- first hit a transient 500 (keys outage, DB hiccup) — the ad WAS watched.
+  -- consumed_at remains the one-shot guard and the 'ad:{tx}' ledger key the
+  -- replay guard; the TTL only bounds how stale an intent the fallback path
+  -- may resolve, so honor recently-expired intents on the verified path.
   IF p_intent_id IS NOT NULL THEN
     SELECT * INTO v_intent FROM ad_power_intents
     WHERE id = p_intent_id AND user_id = p_user_id
-      AND consumed_at IS NULL AND expires_at > now()
+      AND consumed_at IS NULL
+      AND expires_at > now() - interval '1 hour'
     FOR UPDATE;
   ELSE
     SELECT * INTO v_intent FROM ad_power_intents
     WHERE user_id = p_user_id
-      AND consumed_at IS NULL AND expires_at > now()
+      AND consumed_at IS NULL
+      AND expires_at > now() - interval '1 hour'
     ORDER BY created_at DESC
     LIMIT 1
     FOR UPDATE;
@@ -214,6 +221,16 @@ DECLARE
   v_today  INTEGER;
   v_grant  JSONB;
 BEGIN
+  -- Serialize ALL ad grants for this user on the profile row lock BEFORE any
+  -- cap decision (grant_power_charge_from_ad does the same, and grant_points
+  -- re-locking the row later in this transaction is a no-op). Counting first
+  -- would let a concurrent charge grant's uncommitted row slip past the
+  -- shared-pool count under READ COMMITTED and pay a 6th reward.
+  PERFORM 1 FROM profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('granted', false, 'error', 'user_not_found');
+  END IF;
+
   -- Duplicate AdMob delivery of the same transaction → ack, move nothing.
   -- (Also catches a transaction already redeemed as a charge grant — the two
   -- reward types share the 'ad:' key namespace.)

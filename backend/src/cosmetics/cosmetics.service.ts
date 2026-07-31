@@ -65,7 +65,11 @@ export class CosmeticsService {
       stepovr_points?: number;
       elo?: number;
     } | null;
-    const balance = profile?.stepovr_points ?? 0;
+    // FAIL CLOSED: if the balance read errored we cannot prove the refund
+    // guard doesn't apply — treat suspended rows as not-owned rather than
+    // letting a transient error unlock refund-frozen entitlements.
+    const balanceKnown = !profileRes.error && profile !== null;
+    const balance = balanceKnown ? (profile?.stepovr_points ?? 0) : -1;
     const rows = (rowsRes.data ?? []) as Array<{
       cosmetic_id: string;
       kind: CosmeticKind;

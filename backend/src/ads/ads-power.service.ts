@@ -86,6 +86,19 @@ export class AdsPowerService {
     const remaining = await this.remainingToday(userId);
     if (remaining <= 0) return null;
 
+    // Prune this user's dead intents (consumed, or expired beyond the grant
+    // path's 1-hour grace) before inserting: intents are minted per tap with
+    // no grant-side bound, so without this a looping client grows the table
+    // ~14k rows/day forever and degrades the most-recent-live fallback scan.
+    await this.supabase.client
+      .from('ad_power_intents')
+      .delete()
+      .eq('user_id', userId)
+      .or(
+        'consumed_at.not.is.null,expires_at.lt.' +
+          new Date(Date.now() - 3600_000).toISOString(),
+      );
+
     const { data, error } = await this.supabase.client
       .from('ad_power_intents')
       .insert({ user_id: userId, power })

@@ -140,14 +140,17 @@ export class SupabaseService {
     if (!rows.some((r) => r.suspended === true)) {
       return rows.map((r) => r.quiz_key);
     }
-    const { data: profile } = await this.client
+    const { data: profile, error: profileError } = await this.client
       .from('profiles')
       .select('stepovr_points')
       .eq('id', userId)
       .maybeSingle();
+    // FAIL CLOSED: an unreadable balance must not unlock refund-frozen rows —
+    // treat it as negative until the read succeeds.
     const negative =
-      ((profile as { stepovr_points?: number } | null)?.stepovr_points ?? 0) <
-      0;
+      profileError || !profile
+        ? true
+        : ((profile as { stepovr_points?: number }).stepovr_points ?? 0) < 0;
     return rows
       .filter((r) => !(r.suspended === true && negative))
       .map((r) => r.quiz_key);

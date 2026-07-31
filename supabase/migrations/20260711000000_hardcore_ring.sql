@@ -11,7 +11,7 @@
 -- This migration also ships the REFUND-AND-KEEP guard (advisory §7), which
 -- must exist BEFORE any permanent Points-priced entitlement: a consumable
 -- refund that leaves the balance negative suspends entitlements bought in the
--- last 14 days. Suspension is lifted at READ TIME the moment the balance is
+-- refunded pack's credit. Suspension lifts at READ TIME the moment the balance is
 -- restored — `suspended AND balance < 0` is the only "not owned" state, so no
 -- un-suspend write path exists (or is needed).
 --
@@ -32,7 +32,7 @@
 --   • refund_iap_consumption    — REPLACED in place (same signature + return
 --                                 shape as 20260706000000): after the Points
 --                                 clawback, a negative balance suspends the
---                                 last 14 days of cosmetics + quiz unlocks.
+--                                 entitlements bought since the refunded pack's credit.
 --
 -- All new SECURITY DEFINER functions pin `SET search_path = public, pg_temp`
 -- and are service_role-only EXECUTE (no client-callable value paths).
@@ -358,7 +358,7 @@ COMMENT ON COLUMN user_quiz_unlocks.suspended IS
 -- Existing behaviour (20260706000000) preserved exactly — same signature, same
 -- return shape, same clawback via revoke_points (balances may go below zero by
 -- design). NEW: when the clawback leaves the balance negative, entitlements
--- purchased in the last 14 days (cosmetics + quiz unlocks) are marked
+-- purchased since the refunded pack's credit (cosmetics + quiz unlocks) are marked
 -- suspended. The read paths treat a row as owned only when
 -- NOT (suspended AND balance < 0), so the moment the user's balance is
 -- restored — new pack, faucets — everything comes back without any
@@ -397,16 +397,31 @@ BEGIN
 
   -- Refund-and-keep guard: only a NEGATIVE post-clawback balance suspends
   -- (a user who refunds but still covers their spending keeps everything).
+  --
+  -- The window is anchored to the refunded pack's own CREDIT time, not the
+  -- refund's arrival: store refunds can land 60-90 days after purchase, and a
+  -- fixed look-back from "now" would leave the buy-pack → buy-catalog →
+  -- refund-on-day-15 → keep-everything loop wide open. Everything acquired at
+  -- or after the credit is plausibly funded by the refunded Points.
+  --
+  -- Each episode also RESETS the flags first, so the suspension set is exactly
+  -- what this refund funded — an earlier episode's stale flags (which persist
+  -- after read-time auto-lift) can't re-bite purchases from another era.
   IF COALESCE((v_revoke->>'remaining_points')::integer, 0) < 0 THEN
+    UPDATE user_cosmetics SET suspended = false
+    WHERE user_id = v_row.user_id AND suspended;
+    UPDATE user_quiz_unlocks SET suspended = false
+    WHERE user_id = v_row.user_id AND suspended;
+
     UPDATE user_cosmetics
     SET suspended = true
     WHERE user_id = v_row.user_id
-      AND purchased_at >= now() - interval '14 days';
+      AND purchased_at >= v_row.created_at;
 
     UPDATE user_quiz_unlocks
     SET suspended = true
     WHERE user_id = v_row.user_id
-      AND unlocked_at >= now() - interval '14 days';
+      AND unlocked_at >= v_row.created_at;
   END IF;
 
   RETURN jsonb_build_object(

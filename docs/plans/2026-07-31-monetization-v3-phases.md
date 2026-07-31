@@ -102,7 +102,7 @@ duel, rather than silently vanishing.
   that sheet (never a dead-end toast).
 - Age-gate → suppress inline cash offers for known minors; neutral copy at fail moments.
 
-## Phase 5 — Hardcore monetization ring (advisory §2) — backend ✅ (cosmetics + Streak Freeze + refund-and-keep guard; deferred: Shop/profile cosmetics surfaces, weekly-ladder cosmetic prizes, Pro competitive perks, repeat-refund account flagging)
+## Phase 5 — Hardcore monetization ring (advisory §2) — backend ✅ (cosmetics + Streak Freeze + refund-and-keep guard; deferred: Shop/profile cosmetics surfaces, weekly-ladder cosmetic prizes, Pro competitive perks, repeat-refund account flagging, server-side unlock gate on GET /api/event-quiz/:key — the client gates via the suspension-filtered profile payload, but the serve endpoint itself is a pre-existing open read)
 
 - Codified invariant: *no Points interaction inside a hardcore run — no powers, retries,
   entry fees, or mid-run purchases; session-end faucets apply equally.*

@@ -39,6 +39,12 @@ describe('AdsPowerService', () => {
         insert: jest.fn().mockReturnValue({
           select: jest.fn().mockReturnValue({ single: insertSingle }),
         }),
+        // createIntent prunes the user's dead intents before inserting.
+        delete: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            or: jest.fn().mockResolvedValue({ error: null }),
+          }),
+        }),
       }),
     };
     service = new AdsPowerService({ client } as unknown as SupabaseService);
