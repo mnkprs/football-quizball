@@ -55,10 +55,14 @@ describe('themed-quizzes registry', () => {
   });
 
   // Cross-package parity: the client cost is DISPLAY ONLY; the backend registry
-  // (EVENT_QUIZZES.ucl2026.pointsCost) is authoritative. The frontend can't import
-  // backend src, so we pin the shared value — change both sides together.
-  it('ucl2026 unlock cost mirrors the backend registry (50)', () => {
-    const ucl = THEMED_QUIZZES.find((q) => q.quizKey === 'ucl2026');
-    expect(ucl?.unlockCost).toBe(50);
+  // (EVENT_QUIZZES[key].pointsCost) is authoritative. The frontend can't import
+  // backend src, so we pin the shared values — change both sides together.
+  it.each([
+    ['ucl2026', 50],
+    ['mundial2026', 50],
+  ])('%s unlock cost mirrors the backend registry (%i)', (quizKey, cost) => {
+    const quiz = THEMED_QUIZZES.find((q) => q.quizKey === quizKey);
+    expect(quiz).toBeDefined();
+    expect(quiz?.unlockCost).toBe(cost);
   });
 });

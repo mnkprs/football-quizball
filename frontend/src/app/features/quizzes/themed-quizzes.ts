@@ -1,4 +1,5 @@
 import type { EventQuizConfig } from '../event-quiz/event-quiz.config';
+import { MUNDIAL_2026 } from '../mundial-2026/mundial-2026.config';
 import { UCL_2026 } from '../ucl-2026/ucl-2026.config';
 
 /**
@@ -49,6 +50,7 @@ export const QUIZ_CATEGORY_LABELS: Record<QuizCategory, string> = {
  * time-sensitive entries (events) first.
  */
 export const THEMED_QUIZZES: readonly ThemedQuiz[] = [
+  { config: MUNDIAL_2026, route: '/mundial2026', category: 'event', quizKey: 'mundial2026', unlockCost: 50 },
   { config: UCL_2026, route: '/ucl2026', category: 'event', quizKey: 'ucl2026', unlockCost: 50 },
 ];
 
