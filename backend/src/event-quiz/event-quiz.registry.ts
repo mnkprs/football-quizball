@@ -56,12 +56,17 @@ export const EVENT_QUIZZES: Record<string, EventQuizDbConfig> = {
     generationVersion: 'ucl2026-v1',
     pointsCost: 50,
   },
-  // Future events, e.g.:
-  // mundial2026: {
-  //   key: 'mundial2026', label: 'FIFA World Cup 2026', category: 'HISTORY',
-  //   competitionType: 'international_national', competitionId: 'fifa-world-cup',
-  //   competitionName: 'FIFA World Cup', eventYear: 2026, generationVersion: 'mundial2026-v1',
-  // },
+  mundial2026: {
+    key: 'mundial2026',
+    label: 'FIFA World Cup 2026',
+    category: 'HISTORY',
+    competitionType: 'international_national',
+    competitionId: 'fifa-world-cup',
+    competitionName: 'FIFA World Cup',
+    eventYear: 2026,
+    generationVersion: 'mundial2026-v1',
+    pointsCost: 50,
+  },
 };
 
 export function getEventQuiz(key: string): EventQuizDbConfig | undefined {

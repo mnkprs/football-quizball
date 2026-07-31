@@ -1,0 +1,1897 @@
+[
+  {
+    "id": "mundial26-001",
+    "question_text": "Which nation won the 2026 FIFA World Cup, held in the USA, Canada and Mexico?",
+    "options": [
+      "Spain",
+      "Argentina",
+      "France",
+      "Brazil"
+    ],
+    "correct_answer": "Spain",
+    "explanation": "Spain won the 2026 FIFA World Cup, beating Argentina 1-0 after extra time in the final on 19 July 2026. It was Spain's second world title after 2010.",
+    "difficulty": "EASY",
+    "popularity_score": 96,
+    "subject_type": "team",
+    "subject_id": "spain",
+    "subject_name": "Spain",
+    "concept_id": "world-cup-final-results",
+    "answer_type": "country",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "argentina"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A European side that had also lifted the trophy in 2010."
+  },
+  {
+    "id": "mundial26-002",
+    "question_text": "Which two teams contested the 2026 FIFA World Cup final on 19 July 2026?",
+    "options": [
+      "Spain and Argentina",
+      "France and Brazil",
+      "England and Portugal",
+      "Argentina and France"
+    ],
+    "correct_answer": "Spain and Argentina",
+    "explanation": "The 2026 World Cup final was played between Spain and Argentina at MetLife Stadium in East Rutherford, New Jersey, on 19 July 2026.",
+    "difficulty": "EASY",
+    "popularity_score": 93,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-final-results",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "argentina"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "One European champion against the defending champions from South America."
+  },
+  {
+    "id": "mundial26-003",
+    "question_text": "What was the final score of the 2026 FIFA World Cup final between Spain and Argentina?",
+    "options": [
+      "Spain 1-0 Argentina (a.e.t.)",
+      "Spain 2-1 Argentina (a.e.t.)",
+      "Argentina 2-1 Spain (a.e.t.)",
+      "Spain 1-1 Argentina, Spain won 4-2 on penalties"
+    ],
+    "correct_answer": "Spain 1-0 Argentina (a.e.t.)",
+    "explanation": "The 2026 World Cup final finished 1-0 to Spain after extra time, with the only goal arriving in the 106th minute. It was goalless after 90 minutes.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 90,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-final-results",
+    "answer_type": "score",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "argentina"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A single goal settled it, and it did not go to penalties."
+  },
+  {
+    "id": "mundial26-004",
+    "question_text": "Who scored the only goal of the 2026 FIFA World Cup final for Spain against Argentina?",
+    "options": [
+      "Ferran Torres",
+      "Lamine Yamal",
+      "Mikel Oyarzabal",
+      "Dani Olmo"
+    ],
+    "correct_answer": "Ferran Torres",
+    "explanation": "Substitute Ferran Torres scored Spain's winner in extra time of the 2026 World Cup final, finishing left-footed past Emiliano Martinez.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 83,
+    "subject_type": "player",
+    "subject_id": "ferran-torres",
+    "subject_name": "Ferran Torres",
+    "concept_id": "world-cup-final-goalscorers",
+    "answer_type": "player_name",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "ferran-torres"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A Barcelona forward who started the final on the bench."
+  },
+  {
+    "id": "mundial26-005",
+    "question_text": "At which stadium was the 2026 FIFA World Cup final played?",
+    "options": [
+      "MetLife Stadium, East Rutherford, New Jersey",
+      "AT&T Stadium, Arlington, Texas",
+      "SoFi Stadium, Inglewood, California",
+      "Estadio Azteca, Mexico City"
+    ],
+    "correct_answer": "MetLife Stadium, East Rutherford, New Jersey",
+    "explanation": "The 2026 World Cup final was staged at MetLife Stadium in East Rutherford, New Jersey, which FIFA branded \"New York New Jersey Stadium\" for the tournament.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 78,
+    "subject_type": "stadium",
+    "subject_id": "metlife-stadium",
+    "subject_name": "MetLife Stadium",
+    "concept_id": "world-cup-venues",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "metlife-stadium",
+      "united-states"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "An NFL ground just outside New York City that FIFA renamed for the tournament."
+  },
+  {
+    "id": "mundial26-006",
+    "question_text": "Which Spain player captained the side in the 2026 World Cup final and lifted the trophy?",
+    "options": [
+      "Rodri",
+      "Aymeric Laporte",
+      "Unai Simon",
+      "Marc Cucurella"
+    ],
+    "correct_answer": "Rodri",
+    "explanation": "Rodri wore the armband for Spain in the 2026 World Cup final and lifted the trophy after the 1-0 extra-time win over Argentina.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 80,
+    "subject_type": "player",
+    "subject_id": "rodri",
+    "subject_name": "Rodri",
+    "concept_id": "world-cup-final-captains",
+    "answer_type": "player_name",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "rodri"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A defensive midfielder who also won the 2024 Ballon d'Or."
+  },
+  {
+    "id": "mundial26-007",
+    "question_text": "Which pair of head coaches led the teams in the 2026 FIFA World Cup final?",
+    "options": [
+      "Luis de la Fuente (Spain) and Lionel Scaloni (Argentina)",
+      "Luis Enrique (Spain) and Lionel Scaloni (Argentina)",
+      "Luis de la Fuente (Spain) and Diego Simeone (Argentina)",
+      "Xabi Alonso (Spain) and Mauricio Pochettino (Argentina)"
+    ],
+    "correct_answer": "Luis de la Fuente (Spain) and Lionel Scaloni (Argentina)",
+    "explanation": "Luis de la Fuente was Spain's head coach and Lionel Scaloni was Argentina's in the 2026 World Cup final. At 65, de la Fuente became the oldest coach to win the World Cup.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 70,
+    "subject_type": "manager",
+    "subject_id": "luis-de-la-fuente",
+    "subject_name": "Luis de la Fuente",
+    "concept_id": "world-cup-final-managers",
+    "answer_type": "string",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "argentina"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "The winning coach had been promoted from Spain's youth setup; the losing one had been in charge since 2018."
+  },
+  {
+    "id": "mundial26-008",
+    "question_text": "In which minute was the winning goal scored in the 2026 FIFA World Cup final?",
+    "options": [
+      "106th minute",
+      "98th minute",
+      "113th minute",
+      "120th minute"
+    ],
+    "correct_answer": "106th minute",
+    "explanation": "Ferran Torres struck in the 106th minute, early in the second period of extra time, to win the 2026 World Cup final for Spain.",
+    "difficulty": "HARD",
+    "popularity_score": 66,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-final-goalscorers",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "ferran-torres"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "It came just after the change of ends in extra time."
+  },
+  {
+    "id": "mundial26-009",
+    "question_text": "Who refereed the 2026 FIFA World Cup final between Spain and Argentina?",
+    "options": [
+      "Slavko Vincic (Slovenia)",
+      "Szymon Marciniak (Poland)",
+      "Danny Makkelie (Netherlands)",
+      "Ismail Elfath (United States)"
+    ],
+    "correct_answer": "Slavko Vincic (Slovenia)",
+    "explanation": "Slovenian official Slavko Vincic took charge of the 2026 World Cup final, sending off Argentina's Enzo Fernandez for a second bookable offence late in normal time.",
+    "difficulty": "HARD",
+    "popularity_score": 44,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "concept_id": "world-cup-final-officials",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "referees",
+      "spain",
+      "argentina"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A Slovenian who is one of UEFA's most experienced elite officials."
+  },
+  {
+    "id": "mundial26-010",
+    "question_text": "What was the official attendance for the 2026 FIFA World Cup final at MetLife Stadium?",
+    "options": [
+      "80,663",
+      "68,479",
+      "76,241",
+      "88,502"
+    ],
+    "correct_answer": "80,663",
+    "explanation": "A crowd of 80,663 watched Spain beat Argentina 1-0 after extra time in the 2026 World Cup final at MetLife Stadium.",
+    "difficulty": "HARD",
+    "popularity_score": 41,
+    "subject_type": "stadium",
+    "subject_id": "metlife-stadium",
+    "subject_name": "MetLife Stadium",
+    "concept_id": "world-cup-final-results",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "metlife-stadium",
+      "attendance"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "Just over 80,000, close to the stadium's capacity."
+  },
+  {
+    "id": "mundial26-011",
+    "question_text": "Argentina goalkeeper Emiliano Martinez set a record for the most saves in a men's World Cup final during the 2026 showpiece. How many did he make?",
+    "options": [
+      "11",
+      "8",
+      "9",
+      "14"
+    ],
+    "correct_answer": "11",
+    "explanation": "Emiliano Martinez made 11 saves in the 2026 World Cup final, the most recorded in a men's World Cup final since 1966, beating the previous mark of eight set in the 1994 final.",
+    "difficulty": "HARD",
+    "popularity_score": 57,
+    "subject_type": "player",
+    "subject_id": "emiliano-martinez",
+    "subject_name": "Emiliano Martínez",
+    "concept_id": "world-cup-records",
+    "answer_type": "number",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "emiliano-martinez"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A double-figure total, three more than the old record."
+  },
+  {
+    "id": "mundial26-012",
+    "question_text": "Which Argentina player was sent off in the 2026 World Cup final for a second yellow card in the 90+3rd minute, leaving his team a man down for all of extra time?",
+    "options": [
+      "Enzo Fernandez",
+      "Rodrigo De Paul",
+      "Cristian Romero",
+      "Nicolas Otamendi"
+    ],
+    "correct_answer": "Enzo Fernandez",
+    "explanation": "Enzo Fernandez picked up his second booking of the final in the third minute of second-half stoppage time for a reckless challenge on Pau Cubarsi, so Argentina played the whole of extra time with ten men.",
+    "difficulty": "HARD",
+    "popularity_score": 63,
+    "subject_type": "player",
+    "subject_id": "enzo-fernandez",
+    "subject_name": "Enzo Fernández",
+    "concept_id": "world-cup-final-results",
+    "answer_type": "player_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "enzo-fernandez"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final",
+    "fifty_fifty_hint": "A Chelsea midfielder who had also started the 2022 final."
+  },
+  {
+    "id": "mundial26-013",
+    "question_text": "Which player won the Golden Boot as top scorer at the 2026 FIFA World Cup?",
+    "options": [
+      "Kylian Mbappe",
+      "Lionel Messi",
+      "Erling Haaland",
+      "Harry Kane"
+    ],
+    "correct_answer": "Kylian Mbappe",
+    "explanation": "France captain Kylian Mbappe won the adidas Golden Boot at the 2026 World Cup with 10 goals, two clear of Lionel Messi. It was his second straight Golden Boot after Qatar 2022, making him the first player to win the award twice.",
+    "difficulty": "EASY",
+    "popularity_score": 92,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "concept_id": "world-cup-top-scorers",
+    "answer_type": "player_name",
+    "nationality": "France",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "france",
+      "kylian-mbappe"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "A French forward who also topped the scoring charts in 2022."
+  },
+  {
+    "id": "mundial26-014",
+    "question_text": "Who was named winner of the Golden Ball as the best player of the 2026 FIFA World Cup?",
+    "options": [
+      "Rodri",
+      "Lionel Messi",
+      "Kylian Mbappe",
+      "Lamine Yamal"
+    ],
+    "correct_answer": "Rodri",
+    "explanation": "Spain captain Rodri took the adidas Golden Ball as the tournament's outstanding player after leading his side to the title. Lionel Messi took the Silver Ball and Kylian Mbappe the Bronze Ball.",
+    "difficulty": "EASY",
+    "popularity_score": 84,
+    "subject_type": "player",
+    "subject_id": "rodri",
+    "subject_name": "Rodri",
+    "concept_id": "world-cup-awards",
+    "answer_type": "player_name",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "rodri"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "A holding midfielder who captained the champions."
+  },
+  {
+    "id": "mundial26-015",
+    "question_text": "How many goals did Kylian Mbappe score to win the Golden Boot at the 2026 World Cup?",
+    "options": [
+      "10",
+      "8",
+      "9",
+      "12"
+    ],
+    "correct_answer": "10",
+    "explanation": "Mbappe finished the 2026 World Cup with 10 goals and 4 assists, equalling Gerd Muller's 1970 haul as the biggest single-tournament tally since then. The total also took him past Lionel Messi to become the World Cup's all-time leading scorer.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 82,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "concept_id": "world-cup-top-scorers",
+    "answer_type": "number",
+    "nationality": "France",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "france",
+      "kylian-mbappe"
+    ],
+    "source_url": "https://www.tntsports.co.uk/football/world-cup/2026/golden-boot-standings-lionel-messi-erling-haaland-kylian-mbappe-harry-kane-vinicius-junior-denis-undav_sto23312346/story.shtml",
+    "fifty_fifty_hint": "A round, double-figure number."
+  },
+  {
+    "id": "mundial26-016",
+    "question_text": "Which goalkeeper won the Golden Glove at the 2026 FIFA World Cup?",
+    "options": [
+      "Unai Simon",
+      "Emiliano Martinez",
+      "Jordan Pickford",
+      "Yassine Bounou"
+    ],
+    "correct_answer": "Unai Simon",
+    "explanation": "Spain's Unai Simon won the adidas Golden Glove after keeping seven clean sheets in eight matches on the way to the title. His seven shutouts set a new record for a single World Cup.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 70,
+    "subject_type": "player",
+    "subject_id": "unai-simon",
+    "subject_name": "Unai Simón",
+    "concept_id": "world-cup-awards",
+    "answer_type": "player_name",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "unai-simon"
+    ],
+    "source_url": "https://www.foxsports.com/stories/soccer/spain-goalkeeper-unai-simon-wins-golden-glove-after-historic-world-cup",
+    "fifty_fifty_hint": "He kept goal for the eventual champions."
+  },
+  {
+    "id": "mundial26-017",
+    "question_text": "Who won the FIFA Young Player Award at the 2026 World Cup?",
+    "options": [
+      "Pau Cubarsi",
+      "Lamine Yamal",
+      "Desire Doue",
+      "Nico O'Reilly"
+    ],
+    "correct_answer": "Pau Cubarsi",
+    "explanation": "Spain's 19-year-old Barcelona centre-back Pau Cubarsi was named the tournament's best young player, having started all eight of Spain's matches in a defence that conceded only one goal.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 66,
+    "subject_type": "player",
+    "subject_id": "pau-cubarsi",
+    "subject_name": "Pau Cubarsí",
+    "concept_id": "world-cup-awards",
+    "answer_type": "player_name",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "pau-cubarsi"
+    ],
+    "source_url": "https://theanalyst.com/articles/pau-cubarsi-world-cup-2026-young-player-of-the-tournament",
+    "fifty_fifty_hint": "Unusually for this award, he is a defender."
+  },
+  {
+    "id": "mundial26-018",
+    "question_text": "Which player finished as the 2026 World Cup's second-highest scorer, taking the Silver Boot with eight goals?",
+    "options": [
+      "Lionel Messi",
+      "Jude Bellingham",
+      "Erling Haaland",
+      "Ousmane Dembele"
+    ],
+    "correct_answer": "Lionel Messi",
+    "explanation": "Lionel Messi scored eight goals and added four assists at the 2026 World Cup, finishing second to Kylian Mbappe in the scoring charts and claiming the Silver Boot.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 80,
+    "subject_type": "player",
+    "subject_id": "lionel-messi",
+    "subject_name": "Lionel Messi",
+    "concept_id": "world-cup-top-scorers",
+    "answer_type": "player_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "lionel-messi"
+    ],
+    "source_url": "https://www.tntsports.co.uk/football/world-cup/2026/golden-boot-standings-lionel-messi-erling-haaland-kylian-mbappe-harry-kane-vinicius-junior-denis-undav_sto23312346/story.shtml",
+    "fifty_fifty_hint": "He also collected the Silver Ball as the tournament's second-best player."
+  },
+  {
+    "id": "mundial26-019",
+    "question_text": "Jude Bellingham and Erling Haaland both finished the 2026 World Cup on seven goals. What handed Bellingham the Bronze Boot?",
+    "options": [
+      "He had one more assist",
+      "He played fewer minutes",
+      "He scored in the final",
+      "He scored more headed goals"
+    ],
+    "correct_answer": "He had one more assist",
+    "explanation": "Assists are the first tiebreaker for the adidas Boot awards, and Bellingham's single assist edged out Haaland, who registered none alongside his seven goals.",
+    "difficulty": "HARD",
+    "popularity_score": 58,
+    "subject_type": "player",
+    "subject_id": "jude-bellingham",
+    "subject_name": "Jude Bellingham",
+    "concept_id": "world-cup-top-scorers",
+    "answer_type": "string",
+    "nationality": "England",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "england",
+      "jude-bellingham",
+      "norway"
+    ],
+    "source_url": "https://www.tntsports.co.uk/football/world-cup/2026/golden-boot-standings-lionel-messi-erling-haaland-kylian-mbappe-harry-kane-vinicius-junior-denis-undav_sto23312346/story.shtml",
+    "fifty_fifty_hint": "It came down to a creative statistic, not minutes on the pitch."
+  },
+  {
+    "id": "mundial26-020",
+    "question_text": "How many goals did Golden Glove winner Unai Simon concede across Spain's eight matches at the 2026 World Cup?",
+    "options": [
+      "1",
+      "0",
+      "2",
+      "3"
+    ],
+    "correct_answer": "1",
+    "explanation": "Unai Simon conceded just one goal in the entire tournament, in Spain's 2-1 quarter-final win over Belgium, keeping seven clean sheets in eight games. It was the fewest goals ever conceded by a World Cup-winning side.",
+    "difficulty": "HARD",
+    "popularity_score": 55,
+    "subject_type": "player",
+    "subject_id": "unai-simon",
+    "subject_name": "Unai Simón",
+    "concept_id": "world-cup-records",
+    "answer_type": "number",
+    "nationality": "Spain",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "unai-simon"
+    ],
+    "source_url": "https://www.foxsports.com/stories/soccer/spain-goalkeeper-unai-simon-wins-golden-glove-after-historic-world-cup",
+    "fifty_fifty_hint": "He was beaten only once, in the quarter-finals."
+  },
+  {
+    "id": "mundial26-021",
+    "question_text": "Which player set a new record for the most assists at a single World Cup, laying on seven goals at the 2026 tournament?",
+    "options": [
+      "Michael Olise",
+      "Lionel Messi",
+      "Kylian Mbappe",
+      "Lamine Yamal"
+    ],
+    "correct_answer": "Michael Olise",
+    "explanation": "France's Michael Olise finished the 2026 World Cup with seven assists, breaking Pele's record of six set at the 1970 tournament. Messi and Mbappe were among several players on four.",
+    "difficulty": "HARD",
+    "popularity_score": 52,
+    "subject_type": "player",
+    "subject_id": "michael-olise",
+    "subject_name": "Michael Olise",
+    "concept_id": "world-cup-records",
+    "answer_type": "player_name",
+    "nationality": "France",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "france",
+      "michael-olise"
+    ],
+    "source_url": "https://sports.yahoo.com/articles/most-assists-world-cup-ever-093000003.html",
+    "fifty_fifty_hint": "A France winger, and not the one who won the Golden Boot."
+  },
+  {
+    "id": "mundial26-022",
+    "question_text": "Which team won the FIFA Fair Play award at the 2026 World Cup?",
+    "options": [
+      "Netherlands",
+      "Japan",
+      "Morocco",
+      "Portugal"
+    ],
+    "correct_answer": "Netherlands",
+    "explanation": "The Netherlands took the FIFA Fair Play Trophy after picking up only three yellow cards and no red cards at the 2026 World Cup, all three bookings coming in their opening match. It was the first time the Dutch had won the award.",
+    "difficulty": "HARD",
+    "popularity_score": 48,
+    "subject_type": "team",
+    "subject_id": "netherlands",
+    "subject_name": "Netherlands",
+    "concept_id": "world-cup-awards",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "netherlands",
+      "fair-play"
+    ],
+    "source_url": "https://onefootball.com/en/news/world-cup-2026-netherlands-win-fifa-fair-play-award-after-just-three-bookings-43164775",
+    "fifty_fifty_hint": "A European side in orange that went out in a penalty shootout."
+  },
+  {
+    "id": "mundial26-023",
+    "question_text": "Which team did Spain beat in the semi-finals of the 2026 World Cup?",
+    "options": [
+      "France",
+      "England",
+      "Norway",
+      "Belgium"
+    ],
+    "correct_answer": "France",
+    "explanation": "Spain beat France 2-0 in the 2026 World Cup semi-final at AT&T Stadium in Arlington on 14 July 2026, with a Mikel Oyarzabal penalty and a Pedro Porro strike.",
+    "difficulty": "EASY",
+    "popularity_score": 88,
+    "subject_type": "team",
+    "subject_id": "spain",
+    "subject_name": "Spain",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "france"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "Les Bleus, beaten 2-0 in Arlington."
+  },
+  {
+    "id": "mundial26-024",
+    "question_text": "Which team did Argentina beat in the semi-finals of the 2026 World Cup to reach the final?",
+    "options": [
+      "England",
+      "France",
+      "Norway",
+      "Switzerland"
+    ],
+    "correct_answer": "England",
+    "explanation": "Argentina came from behind to beat England 2-1 in Atlanta on 15 July 2026, after Anthony Gordon had put England ahead in the 55th minute.",
+    "difficulty": "EASY",
+    "popularity_score": 86,
+    "subject_type": "team",
+    "subject_id": "argentina",
+    "subject_name": "Argentina",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "england"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "An old Argentine rival, beaten late in Atlanta."
+  },
+  {
+    "id": "mundial26-025",
+    "question_text": "What was the final score of the 2026 World Cup third-place play-off between France and England?",
+    "options": [
+      "France 4-6 England",
+      "France 3-4 England",
+      "France 2-3 England",
+      "France 1-2 England"
+    ],
+    "correct_answer": "France 4-6 England",
+    "explanation": "England won 6-4 at Hard Rock Stadium in Miami Gardens on 18 July 2026 after leading 4-0 at half-time. The ten goals made it the highest-scoring match of the tournament and the highest-scoring World Cup third-place play-off ever.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 72,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "score",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "france",
+      "england"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "Ten goals were scored in the match."
+  },
+  {
+    "id": "mundial26-026",
+    "question_text": "Who scored a hat-trick for England in the 2026 World Cup third-place play-off against France?",
+    "options": [
+      "Bukayo Saka",
+      "Jude Bellingham",
+      "Harry Kane",
+      "Declan Rice"
+    ],
+    "correct_answer": "Bukayo Saka",
+    "explanation": "Bukayo Saka scored on 37 minutes, in first-half stoppage time and from the penalty spot on 87 minutes in England's 6-4 win, becoming only the second England player to score a hat-trick in a World Cup knockout match after Geoff Hurst in 1966.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 78,
+    "subject_type": "player",
+    "subject_id": "bukayo-saka",
+    "subject_name": "Bukayo Saka",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "player_name",
+    "nationality": "England",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "england",
+      "france"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "An Arsenal winger who completed the treble from the penalty spot."
+  },
+  {
+    "id": "mundial26-027",
+    "question_text": "Which team knocked Brazil out of the 2026 World Cup, winning 2-1 in the round of 16?",
+    "options": [
+      "Norway",
+      "Belgium",
+      "Morocco",
+      "Switzerland"
+    ],
+    "correct_answer": "Norway",
+    "explanation": "Erling Haaland scored in the 79th and 90th minutes as Norway beat Brazil 2-1 at MetLife Stadium on 5 July 2026, sending Brazil out at the earliest stage since 1990.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 80,
+    "subject_type": "team",
+    "subject_id": "norway",
+    "subject_name": "Norway",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "norway",
+      "brazil"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "A Scandinavian side dragged through by their No 9."
+  },
+  {
+    "id": "mundial26-028",
+    "question_text": "Which team eliminated four-time champions Germany from the 2026 World Cup, winning a penalty shootout in the round of 32?",
+    "options": [
+      "Paraguay",
+      "Ecuador",
+      "Croatia",
+      "Senegal"
+    ],
+    "correct_answer": "Paraguay",
+    "explanation": "Germany drew 1-1 with Paraguay in Foxborough on 29 June 2026 and lost the shootout, the first time Germany had ever been beaten in a World Cup penalty shootout.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 74,
+    "subject_type": "team",
+    "subject_id": "paraguay",
+    "subject_name": "Paraguay",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "paraguay",
+      "germany"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_round_of_32",
+    "fifty_fifty_hint": "A South American side whose president declared a national holiday the next day."
+  },
+  {
+    "id": "mundial26-029",
+    "question_text": "All three co-hosts of the 2026 World Cup - the United States, Canada and Mexico - went out in the same knockout round. Which round was it?",
+    "options": [
+      "Round of 16",
+      "Round of 32",
+      "Quarter-finals",
+      "Semi-finals"
+    ],
+    "correct_answer": "Round of 16",
+    "explanation": "Canada lost 3-0 to Morocco, Mexico lost 3-2 to England at the Estadio Azteca and the United States lost 4-1 to Belgium, so all three host nations were eliminated in the round of 16.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 70,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "united-states",
+      "mexico",
+      "canada"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "The last 16, one round after the tournament's new opening knockout round."
+  },
+  {
+    "id": "mundial26-030",
+    "question_text": "Who scored Argentina's stoppage-time winner in their 2-1 semi-final victory over England at the 2026 World Cup?",
+    "options": [
+      "Lautaro Martinez",
+      "Enzo Fernandez",
+      "Lionel Messi",
+      "Julian Alvarez"
+    ],
+    "correct_answer": "Lautaro Martinez",
+    "explanation": "Lautaro Martinez headed in a Lionel Messi cross in the 90+2nd minute in Atlanta, after Enzo Fernandez had equalised on 85 minutes.",
+    "difficulty": "HARD",
+    "popularity_score": 74,
+    "subject_type": "player",
+    "subject_id": "lautaro-martinez",
+    "subject_name": "Lautaro Martínez",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "player_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "england"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "An Inter Milan striker who headed home from three yards."
+  },
+  {
+    "id": "mundial26-031",
+    "question_text": "Germany and Paraguay drew 1-1 after extra time in the 2026 World Cup round of 32. What was the penalty shootout score that sent Paraguay through?",
+    "options": [
+      "4-3",
+      "5-4",
+      "3-2",
+      "5-3"
+    ],
+    "correct_answer": "4-3",
+    "explanation": "Paraguay won the shootout 4-3 in sudden death in Foxborough, Jonathan Tah blazing over before Jose Canale converted the decisive kick.",
+    "difficulty": "HARD",
+    "popularity_score": 58,
+    "subject_type": "team",
+    "subject_id": "paraguay",
+    "subject_name": "Paraguay",
+    "concept_id": "world-cup-penalty-shootouts",
+    "answer_type": "score",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "paraguay",
+      "germany"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_round_of_32",
+    "fifty_fifty_hint": "It went to sudden death after five kicks each."
+  },
+  {
+    "id": "mundial26-032",
+    "question_text": "Spain conceded only one goal in the entire 2026 World Cup. In which match did they concede it?",
+    "options": [
+      "The quarter-final against Belgium",
+      "The semi-final against France",
+      "The round of 16 against Portugal",
+      "The final against Argentina"
+    ],
+    "correct_answer": "The quarter-final against Belgium",
+    "explanation": "Charles De Ketelaere's 41st-minute equaliser in Spain's 2-1 quarter-final win over Belgium at SoFi Stadium on 10 July 2026 was the only goal Spain conceded all tournament.",
+    "difficulty": "HARD",
+    "popularity_score": 62,
+    "subject_type": "team",
+    "subject_id": "spain",
+    "subject_name": "Spain",
+    "concept_id": "world-cup-records",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "spain",
+      "belgium"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "It happened in Los Angeles, in the last eight."
+  },
+  {
+    "id": "mundial26-033",
+    "question_text": "Switzerland reached their first World Cup quarter-final since 1954 by winning a round-of-16 penalty shootout at the 2026 tournament. Which team did they beat?",
+    "options": [
+      "Colombia",
+      "Egypt",
+      "Paraguay",
+      "Mexico"
+    ],
+    "correct_answer": "Colombia",
+    "explanation": "Switzerland and Colombia drew 0-0 after extra time at BC Place in Vancouver on 7 July 2026, and Switzerland won the shootout 4-3 with Ruben Vargas scoring the decisive kick.",
+    "difficulty": "HARD",
+    "popularity_score": 60,
+    "subject_type": "team",
+    "subject_id": "switzerland",
+    "subject_name": "Switzerland",
+    "concept_id": "world-cup-penalty-shootouts",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "switzerland",
+      "colombia"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "A South American side beaten in Vancouver."
+  },
+  {
+    "id": "mundial26-034",
+    "question_text": "In the 2026 World Cup round of 16, Argentina recovered from 2-0 down to beat Egypt 3-2. Which Argentina player had a penalty saved earlier in that match?",
+    "options": [
+      "Lionel Messi",
+      "Julian Alvarez",
+      "Lautaro Martinez",
+      "Alexis Mac Allister"
+    ],
+    "correct_answer": "Lionel Messi",
+    "explanation": "Egypt goalkeeper Mostafa Shobeir saved Lionel Messi's 21st-minute penalty in Atlanta, but Argentina still won 3-2 through Cristian Romero, Messi himself and a stoppage-time Enzo Fernandez header.",
+    "difficulty": "HARD",
+    "popularity_score": 76,
+    "subject_type": "player",
+    "subject_id": "lionel-messi",
+    "subject_name": "Lionel Messi",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "player_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "argentina",
+      "egypt"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_knockout_stage",
+    "fifty_fifty_hint": "Argentina's captain, who made up for it with a goal on 83 minutes."
+  },
+  {
+    "id": "mundial26-035",
+    "question_text": "Which team did hosts Mexico beat 2-0 in the opening match of the 2026 World Cup at the Estadio Azteca?",
+    "options": [
+      "South Africa",
+      "South Korea",
+      "Czech Republic",
+      "Morocco"
+    ],
+    "correct_answer": "South Africa",
+    "explanation": "Mexico opened the 2026 World Cup with a 2-0 win over South Africa at the Estadio Azteca on 11 June 2026, Julian Quinones scoring after nine minutes and Raul Jimenez adding the second in the second half.",
+    "difficulty": "EASY",
+    "popularity_score": 90,
+    "subject_type": "team",
+    "subject_id": "mexico",
+    "subject_name": "Mexico",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "mexico",
+      "south-africa"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_A",
+    "fifty_fifty_hint": "An African side who went on to finish second in the same group."
+  },
+  {
+    "id": "mundial26-036",
+    "question_text": "The 2026 World Cup opening match between Mexico and South Africa set a record for red cards shown in a tournament opener. How many were there?",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "4"
+    ],
+    "correct_answer": "3",
+    "explanation": "Three players were sent off at the Estadio Azteca on 11 June 2026 - Sphephelo Sithole and Themba Zwane for South Africa and Cesar Montes for Mexico - the most ever in a World Cup opening match.",
+    "difficulty": "HARD",
+    "popularity_score": 64,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-records",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "mexico",
+      "south-africa"
+    ],
+    "source_url": "https://www.espn.com/soccer/story/_/id/49033183/mexico-south-africa-2026-world-cup-azetca-opening-game",
+    "fifty_fifty_hint": "More than two, and two of them went to the same team."
+  },
+  {
+    "id": "mundial26-037",
+    "question_text": "How many of the three 2026 World Cup host nations - the United States, Canada and Mexico - got out of the group stage?",
+    "options": [
+      "All three",
+      "Two",
+      "One",
+      "None"
+    ],
+    "correct_answer": "All three",
+    "explanation": "Mexico won Group A with a perfect nine points, the United States won Group D and Canada finished second in Group B, so every co-host reached the round of 32.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 80,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "united-states",
+      "canada",
+      "mexico"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_round_of_32",
+    "fifty_fifty_hint": "No co-host went home before the knockout rounds."
+  },
+  {
+    "id": "mundial26-038",
+    "question_text": "Which Canada forward scored a hat-trick in their 6-0 group-stage win over Qatar at the 2026 World Cup?",
+    "options": [
+      "Jonathan David",
+      "Cyle Larin",
+      "Alphonso Davies",
+      "Tajon Buchanan"
+    ],
+    "correct_answer": "Jonathan David",
+    "explanation": "Jonathan David scored three times as Canada thrashed nine-man Qatar 6-0 at BC Place in Vancouver on 18 June 2026, the country's first ever men's World Cup victory.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 74,
+    "subject_type": "player",
+    "subject_id": "jonathan-david",
+    "subject_name": "Jonathan David",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "player_name",
+    "nationality": "Canada",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "canada",
+      "qatar"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_B",
+    "fifty_fifty_hint": "He became the first player to score a World Cup hat-trick on home soil since 1966."
+  },
+  {
+    "id": "mundial26-039",
+    "question_text": "The United States topped Group D at the 2026 World Cup despite losing their final group match 3-2. Which team beat them?",
+    "options": [
+      "Turkey",
+      "Paraguay",
+      "Australia",
+      "Ecuador"
+    ],
+    "correct_answer": "Turkey",
+    "explanation": "Turkey won 3-2 at SoFi Stadium on 25 June 2026, Kaan Ayhan grabbing the winner deep into stoppage time, although the United States had already sewn up first place in Group D.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 70,
+    "subject_type": "team",
+    "subject_id": "united-states",
+    "subject_name": "United States",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "united-states",
+      "turkey"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_D",
+    "fifty_fifty_hint": "A European side who had already been eliminated before kick-off."
+  },
+  {
+    "id": "mundial26-040",
+    "question_text": "Which of these teams failed to get out of the group stage at the 2026 World Cup?",
+    "options": [
+      "Uruguay",
+      "Morocco",
+      "Ivory Coast",
+      "Norway"
+    ],
+    "correct_answer": "Uruguay",
+    "explanation": "Uruguay took just two points from Group H and finished third behind Spain and debutants Cape Verde, while Morocco, Ivory Coast and Norway all advanced to the round of 32.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 72,
+    "subject_type": "team",
+    "subject_id": "uruguay",
+    "subject_name": "Uruguay",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "uruguay",
+      "spain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_H",
+    "fifty_fifty_hint": "A South American side who drew twice and then lost to Spain."
+  },
+  {
+    "id": "mundial26-041",
+    "question_text": "Which team stunned Germany 2-1 in the final round of Group E matches at the 2026 World Cup?",
+    "options": [
+      "Ecuador",
+      "Ivory Coast",
+      "Curacao",
+      "Colombia"
+    ],
+    "correct_answer": "Ecuador",
+    "explanation": "Ecuador came from a goal down to beat Germany 2-1 at MetLife Stadium on 25 June 2026 through Nilson Angulo and Gonzalo Plata, securing a knockout place; Germany still topped Group E.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 68,
+    "subject_type": "team",
+    "subject_id": "ecuador",
+    "subject_name": "Ecuador",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "ecuador",
+      "germany"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_E",
+    "fifty_fifty_hint": "A South American side who went through as one of the best third-placed teams."
+  },
+  {
+    "id": "mundial26-042",
+    "question_text": "Which group-stage match produced the most goals at the 2026 World Cup?",
+    "options": [
+      "Germany 7-1 Curacao",
+      "Canada 6-0 Qatar",
+      "Belgium 5-1 New Zealand",
+      "Netherlands 5-1 Sweden"
+    ],
+    "correct_answer": "Germany 7-1 Curacao",
+    "explanation": "Germany's 7-1 win over debutants Curacao in Houston on 14 June 2026 produced eight goals, more than any other group-stage match; Livano Comenencia's consolation was Curacao's first ever World Cup goal.",
+    "difficulty": "HARD",
+    "popularity_score": 58,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-records",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "germany",
+      "curacao"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_E",
+    "fifty_fifty_hint": "Eight goals in total, and one of the sides was a World Cup debutant."
+  },
+  {
+    "id": "mundial26-043",
+    "question_text": "Senegal squeezed into the 2026 World Cup round of 32 as the last of the best third-placed teams. Which side did they beat 5-0 in their final Group I match to get there?",
+    "options": [
+      "Iraq",
+      "Norway",
+      "Uzbekistan",
+      "Jordan"
+    ],
+    "correct_answer": "Iraq",
+    "explanation": "Senegal thrashed 10-man Iraq 5-0 at BMO Field in Toronto on 26 June 2026, and the resulting +2 goal difference lifted them past the other three-point sides into the knockout rounds.",
+    "difficulty": "HARD",
+    "popularity_score": 55,
+    "subject_type": "team",
+    "subject_id": "senegal",
+    "subject_name": "Senegal",
+    "concept_id": "world-cup-group-stage",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "senegal",
+      "iraq"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_I",
+    "fifty_fifty_hint": "Their opponents finished bottom of Group I without a single point."
+  },
+  {
+    "id": "mundial26-044",
+    "question_text": "The 2026 World Cup was the first edition of the tournament to be contested by how many teams?",
+    "options": [
+      "32",
+      "40",
+      "48",
+      "64"
+    ],
+    "correct_answer": "48",
+    "explanation": "The 2026 World Cup in Canada, Mexico and the United States was the first to feature 48 teams, expanded from the previous 32-team format.",
+    "difficulty": "EASY",
+    "popularity_score": 88,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-format",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "tournament-format"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "An expansion of 16 places on the old format."
+  },
+  {
+    "id": "mundial26-045",
+    "question_text": "How many matches were played at the 2026 World Cup, a record for the tournament?",
+    "options": [
+      "64",
+      "80",
+      "104",
+      "128"
+    ],
+    "correct_answer": "104",
+    "explanation": "The expanded 48-team format produced 104 matches between 11 June and 19 July 2026, the most in World Cup history.",
+    "difficulty": "EASY",
+    "popularity_score": 80,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-format",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "tournament-format"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "Forty more than the old 32-team format produced."
+  },
+  {
+    "id": "mundial26-046",
+    "question_text": "How many goals were scored in total across the 104 matches of the 2026 World Cup?",
+    "options": [
+      "268",
+      "289",
+      "308",
+      "342"
+    ],
+    "correct_answer": "308",
+    "explanation": "A record 308 goals were scored at the 2026 World Cup, an average of 2.96 per match - the highest goals-per-game rate since 1970.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 68,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-records",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "goalscoring-records"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "Just over three hundred - a new World Cup record."
+  },
+  {
+    "id": "mundial26-047",
+    "question_text": "Which player finished the 2026 World Cup as the all-time leading goalscorer in FIFA World Cup history?",
+    "options": [
+      "Kylian Mbappe",
+      "Lionel Messi",
+      "Cristiano Ronaldo",
+      "Harry Kane"
+    ],
+    "correct_answer": "Kylian Mbappe",
+    "explanation": "Kylian Mbappe scored his 22nd career World Cup goal in the third-place play-off against England on 18 July 2026, overtaking Lionel Messi (21) to end the tournament as the all-time leading World Cup scorer.",
+    "difficulty": "HARD",
+    "popularity_score": 90,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "concept_id": "world-cup-top-scorers",
+    "answer_type": "player_name",
+    "nationality": "France",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "france",
+      "golden-boot"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "He overtook another player on this list in the closing days of the tournament."
+  },
+  {
+    "id": "mundial26-048",
+    "question_text": "At the 2026 World Cup, Cristiano Ronaldo became the first man in history to achieve which feat?",
+    "options": [
+      "Score in six different World Cups",
+      "Play in seven different World Cups",
+      "Score in three different World Cup finals",
+      "Reach 30 World Cup goals"
+    ],
+    "correct_answer": "Score in six different World Cups",
+    "explanation": "Ronaldo scored against Uzbekistan in Portugal's opening 2026 match to become the first player to find the net at six different World Cups, adding to his goals in 2006, 2010, 2014, 2018 and 2022.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 87,
+    "subject_type": "player",
+    "subject_id": "cristiano-ronaldo",
+    "subject_name": "Cristiano Ronaldo",
+    "concept_id": "world-cup-records",
+    "answer_type": "string",
+    "nationality": "Portugal",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "portugal",
+      "goalscoring-records"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/FIFA_World_Cup_records_and_statistics",
+    "fifty_fifty_hint": "It involved finding the net across a 20-year span of tournaments."
+  },
+  {
+    "id": "mundial26-049",
+    "question_text": "Which player set the record for the most FIFA World Cup match appearances, reaching 34 at the 2026 tournament?",
+    "options": [
+      "Lionel Messi",
+      "Cristiano Ronaldo",
+      "Guillermo Ochoa",
+      "Luka Modric"
+    ],
+    "correct_answer": "Lionel Messi",
+    "explanation": "Messi finished the 2026 World Cup with 34 appearances across six tournaments between 2006 and 2026, the most by any player in the competition's history.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 91,
+    "subject_type": "player",
+    "subject_id": "lionel-messi",
+    "subject_name": "Lionel Messi",
+    "concept_id": "world-cup-records",
+    "answer_type": "player_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "argentina",
+      "appearance-records"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/FIFA_World_Cup_records_and_statistics",
+    "fifty_fifty_hint": "He captained the beaten finalists in 2026."
+  },
+  {
+    "id": "mundial26-050",
+    "question_text": "Lionel Messi became the oldest player ever to score a World Cup hat-trick when he netted three times in a 3-0 win at the 2026 World Cup. Which team did Argentina beat that day?",
+    "options": [
+      "Algeria",
+      "Egypt",
+      "Morocco",
+      "Uzbekistan"
+    ],
+    "correct_answer": "Algeria",
+    "explanation": "Messi scored in the 17th, 60th and 76th minutes as Argentina beat Algeria 3-0 on 16 June 2026, becoming the oldest hat-trick scorer in World Cup history at 38.",
+    "difficulty": "HARD",
+    "popularity_score": 70,
+    "subject_type": "player",
+    "subject_id": "lionel-messi",
+    "subject_name": "Lionel Messi",
+    "concept_id": "world-cup-records",
+    "answer_type": "team_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "argentina",
+      "hat-tricks"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/List_of_FIFA_World_Cup_hat-tricks",
+    "fifty_fifty_hint": "Argentina's opening group-stage opponent of the tournament."
+  },
+  {
+    "id": "mundial26-051",
+    "question_text": "Enzo Fernandez scored the 3,000th goal in FIFA World Cup history at the 2026 tournament. Which team did Argentina beat 3-2 in that match?",
+    "options": [
+      "Egypt",
+      "Algeria",
+      "Nigeria",
+      "Morocco"
+    ],
+    "correct_answer": "Egypt",
+    "explanation": "Fernandez's late header against Egypt on 7 July 2026 completed a 3-2 comeback and was officially recognised by FIFA as the 3,000th goal in World Cup history.",
+    "difficulty": "HARD",
+    "popularity_score": 58,
+    "subject_type": "player",
+    "subject_id": "enzo-fernandez",
+    "subject_name": "Enzo Fernández",
+    "concept_id": "world-cup-records",
+    "answer_type": "team_name",
+    "nationality": "Argentina",
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "argentina",
+      "milestone-goals"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/FIFA_World_Cup_records_and_statistics",
+    "fifty_fifty_hint": "The side that led Argentina 2-0 before the comeback."
+  },
+  {
+    "id": "mundial26-052",
+    "question_text": "Which country scored the fastest goal of the 2026 World Cup, finding the net after around 65 seconds?",
+    "options": [
+      "Paraguay",
+      "Morocco",
+      "Japan",
+      "Norway"
+    ],
+    "correct_answer": "Paraguay",
+    "explanation": "Matias Galarza struck from outside the box after about 65 seconds as Paraguay beat Turkiye 1-0 in the group stage, the quickest goal of the 2026 tournament.",
+    "difficulty": "HARD",
+    "popularity_score": 52,
+    "subject_type": "team",
+    "subject_id": "paraguay",
+    "subject_name": "Paraguay",
+    "concept_id": "world-cup-records",
+    "answer_type": "country",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "paraguay",
+      "fastest-goal"
+    ],
+    "source_url": "https://sports.yahoo.com/soccer/breaking-news/article/2026-world-cup-hours-after-moroccos-ismael-saibari-delivers-fastest-goal-paraguays-matias-galarza-sets-new-record-224107077.html",
+    "fifty_fifty_hint": "A South American side who won that match 1-0."
+  },
+  {
+    "id": "mundial26-053",
+    "question_text": "The 2026 World Cup set an all-time attendance record with roughly 6.8 million spectators. Which World Cup had held the previous record?",
+    "options": [
+      "1994",
+      "1998",
+      "2006",
+      "2014"
+    ],
+    "correct_answer": "1994",
+    "explanation": "The 2026 tournament drew 6,810,966 spectators in total, surpassing the mark of 3,587,538 set at the 1994 World Cup in the United States.",
+    "difficulty": "HARD",
+    "popularity_score": 56,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-records",
+    "answer_type": "year",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-2026",
+      "attendance-records"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "The last time the United States hosted the tournament."
+  },
+  {
+    "id": "mundial26-054",
+    "question_text": "Which three countries jointly hosted the 2026 FIFA World Cup?",
+    "options": [
+      "Canada, Mexico and the United States",
+      "The United States, Mexico and Costa Rica",
+      "The United States, Canada and Jamaica",
+      "Mexico, Guatemala and the United States"
+    ],
+    "correct_answer": "Canada, Mexico and the United States",
+    "explanation": "The 2026 World Cup, played from 11 June to 19 July 2026, was the first FIFA World Cup staged by three countries: Canada, Mexico and the United States.",
+    "difficulty": "EASY",
+    "popularity_score": 95,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-hosts",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "canada",
+      "mexico",
+      "united-states"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "All three are North American nations, and it was the first World Cup shared by three hosts."
+  },
+  {
+    "id": "mundial26-055",
+    "question_text": "How many host cities staged matches at the 2026 FIFA World Cup across Canada, Mexico and the United States?",
+    "options": [
+      "16",
+      "12",
+      "14",
+      "20"
+    ],
+    "correct_answer": "16",
+    "explanation": "Sixteen host cities staged the 2026 World Cup, one stadium each: 11 in the United States, three in Mexico and two in Canada.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 72,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-venues",
+    "answer_type": "number",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "venues",
+      "host-cities"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "The United States alone supplied 11 of them."
+  },
+  {
+    "id": "mundial26-056",
+    "question_text": "Which stadium hosted the opening match of the 2026 FIFA World Cup on 11 June 2026?",
+    "options": [
+      "Estadio Azteca in Mexico City",
+      "Estadio Akron in Guadalajara",
+      "SoFi Stadium in Los Angeles",
+      "BMO Field in Toronto"
+    ],
+    "correct_answer": "Estadio Azteca in Mexico City",
+    "explanation": "Mexico beat South Africa 2-0 in the opener at Estadio Azteca, known as Mexico City Stadium during the tournament; it thereby became the first ground to be used at three different World Cups, after 1970 and 1986.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 76,
+    "subject_type": "stadium",
+    "subject_id": "estadio-azteca",
+    "subject_name": "Estadio Azteca",
+    "concept_id": "world-cup-venues",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "estadio-azteca",
+      "mexico"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "The same ground staged the 1970 and 1986 finals."
+  },
+  {
+    "id": "mundial26-057",
+    "question_text": "Maple, Zayu and Clutch were the three official mascots of the 2026 FIFA World Cup. Which animals were they, in that order?",
+    "options": [
+      "A moose, a jaguar and a bald eagle",
+      "A beaver, a bull and a bald eagle",
+      "A bear, a jaguar and a buffalo",
+      "A moose, an eagle and a coyote"
+    ],
+    "correct_answer": "A moose, a jaguar and a bald eagle",
+    "explanation": "FIFA unveiled the trio on 25 September 2025: Maple the moose for Canada, Zayu the jaguar for Mexico and Clutch the bald eagle for the United States.",
+    "difficulty": "HARD",
+    "popularity_score": 58,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-mascots",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "mascots",
+      "canada",
+      "mexico"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Maple,_Zayu_and_Clutch",
+    "fifty_fifty_hint": "One animal per host nation, and the Canadian one is not a beaver."
+  },
+  {
+    "id": "mundial26-058",
+    "question_text": "What was the name of the adidas official match ball of the 2026 FIFA World Cup?",
+    "options": [
+      "Trionda",
+      "Al Rihla",
+      "Brazuca",
+      "Jabulani"
+    ],
+    "correct_answer": "Trionda",
+    "explanation": "The Trionda, unveiled on 2 October 2025, took its name from 'tri' and the Spanish 'onda' (wave) in tribute to the three host nations, and used just four panels plus a connected-ball chip for VAR.",
+    "difficulty": "HARD",
+    "popularity_score": 60,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-match-ball",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "match-ball",
+      "adidas"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Adidas_Trionda",
+    "fifty_fifty_hint": "Its name means 'three waves', a nod to the three hosts."
+  },
+  {
+    "id": "mundial26-059",
+    "question_text": "Which host city staged the most matches at the 2026 FIFA World Cup, with nine including a semi-final?",
+    "options": [
+      "Dallas",
+      "New York/New Jersey",
+      "Los Angeles",
+      "Mexico City"
+    ],
+    "correct_answer": "Dallas",
+    "explanation": "AT&T Stadium in Arlington, renamed Dallas Stadium for the tournament, hosted nine matches, more than any other venue; New York/New Jersey, Los Angeles and Atlanta had eight apiece.",
+    "difficulty": "HARD",
+    "popularity_score": 55,
+    "subject_type": "stadium",
+    "subject_id": "att-stadium",
+    "subject_name": "AT&T Stadium",
+    "concept_id": "world-cup-venues",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "venues",
+      "att-stadium"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup",
+    "fifty_fifty_hint": "A Texas venue that staged the 14 July semi-final."
+  },
+  {
+    "id": "mundial26-060",
+    "question_text": "Which four-time world champions failed to qualify for the 2026 World Cup, missing out on a third consecutive tournament?",
+    "options": [
+      "Italy",
+      "Uruguay",
+      "France",
+      "Brazil"
+    ],
+    "correct_answer": "Italy",
+    "explanation": "Italy missed the 2026 World Cup after losing the European play-off final, becoming the first former champion to miss three World Cups in a row. Uruguay, France and Brazil all reached the finals.",
+    "difficulty": "EASY",
+    "popularity_score": 85,
+    "subject_type": "team",
+    "subject_id": "italy",
+    "subject_name": "Italy",
+    "concept_id": "world-cup-qualification",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "italy",
+      "world-cup-qualification"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_qualification",
+    "fifty_fifty_hint": "Four world titles, but the Azzurri watched this one on television."
+  },
+  {
+    "id": "mundial26-061",
+    "question_text": "Which set of four nations made their FIFA World Cup debut at the 2026 tournament?",
+    "options": [
+      "Cape Verde, Curacao, Jordan and Uzbekistan",
+      "Cape Verde, Curacao, Iraq and Suriname",
+      "Jordan, Uzbekistan, New Caledonia and Bolivia",
+      "Curacao, Jordan, Panama and Georgia"
+    ],
+    "correct_answer": "Cape Verde, Curacao, Jordan and Uzbekistan",
+    "explanation": "Cape Verde, Curacao, Jordan and Uzbekistan all reached a World Cup for the first time in 2026, the first edition with 48 teams. Iraq had played in 1986 and Panama in 2018, while Suriname, New Caledonia, Bolivia and Georgia did not qualify.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 70,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-debutants",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "world-cup-debutants",
+      "cape-verde",
+      "curacao"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_qualification",
+    "fifty_fifty_hint": "An African island, a Caribbean island, an Arab kingdom and a Central Asian republic."
+  },
+  {
+    "id": "mundial26-062",
+    "question_text": "Which 2026 World Cup debutant became the smallest nation by population ever to play at a World Cup?",
+    "options": [
+      "Curacao",
+      "Cape Verde",
+      "Iceland",
+      "Trinidad and Tobago"
+    ],
+    "correct_answer": "Curacao",
+    "explanation": "Curacao, with a population of roughly 156,000, topped their CONCACAF qualifying group and became the smallest nation ever to reach a World Cup. Iceland (2018) previously held the record.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 66,
+    "subject_type": "team",
+    "subject_id": "curacao",
+    "subject_name": "Curaçao",
+    "concept_id": "world-cup-debutants",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "curacao",
+      "world-cup-debutants",
+      "world-cup-records"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Cura%C3%A7ao_national_football_team",
+    "fifty_fifty_hint": "A Dutch Caribbean island of around 150,000 people."
+  },
+  {
+    "id": "mundial26-063",
+    "question_text": "Which of the four debutant nations at the 2026 World Cup was the only one to reach the knockout stage?",
+    "options": [
+      "Cape Verde",
+      "Uzbekistan",
+      "Jordan",
+      "Curacao"
+    ],
+    "correct_answer": "Cape Verde",
+    "explanation": "Cape Verde drew all three Group H matches - 0-0 with Spain, 2-2 with Uruguay and 0-0 with Saudi Arabia - to finish second and reach the round of 32. Uzbekistan, Jordan and Curacao all went out in the group stage.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 68,
+    "subject_type": "team",
+    "subject_id": "cape-verde",
+    "subject_name": "Cape Verde",
+    "concept_id": "world-cup-debutants",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "cape-verde",
+      "world-cup-debutants",
+      "world-cup-group-stage"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_Group_H",
+    "fifty_fifty_hint": "An Atlantic island nation that went unbeaten in its group without winning a game."
+  },
+  {
+    "id": "mundial26-064",
+    "question_text": "Which country knocked Italy out of the 2026 World Cup qualifiers, winning the European play-off final on penalties?",
+    "options": [
+      "Bosnia and Herzegovina",
+      "North Macedonia",
+      "Wales",
+      "Poland"
+    ],
+    "correct_answer": "Bosnia and Herzegovina",
+    "explanation": "Bosnia and Herzegovina drew 1-1 with Italy after extra time in Zenica on 31 March 2026 and won 4-1 on penalties to reach the World Cup. North Macedonia had been the side that eliminated Italy in the 2022 cycle.",
+    "difficulty": "MEDIUM",
+    "popularity_score": 62,
+    "subject_type": "team",
+    "subject_id": "bosnia-and-herzegovina",
+    "subject_name": "Bosnia and Herzegovina",
+    "concept_id": "world-cup-qualification",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "bosnia-and-herzegovina",
+      "italy",
+      "world-cup-qualification"
+    ],
+    "source_url": "https://www.aljazeera.com/sports/2026/3/31/bosnia-and-herzegovina-dump-italy-out-of-world-cup-2026-qualifier",
+    "fifty_fifty_hint": "A Balkan side who played the tie at home in Zenica."
+  },
+  {
+    "id": "mundial26-065",
+    "question_text": "Argentina needed extra time to see off debutants Cape Verde in the round of 32 at the 2026 World Cup - what was the final score?",
+    "options": [
+      "3-2",
+      "2-1",
+      "4-2",
+      "2-0"
+    ],
+    "correct_answer": "3-2",
+    "explanation": "Argentina beat Cape Verde 3-2 after extra time, with Lionel Martinez and a late Diney Borges own goal settling it after Cape Verde had twice drawn level. Lionel Messi opened the scoring.",
+    "difficulty": "HARD",
+    "popularity_score": 76,
+    "subject_type": "team",
+    "subject_id": "cape-verde",
+    "subject_name": "Cape Verde",
+    "concept_id": "world-cup-knockout-results",
+    "answer_type": "score",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "cape-verde",
+      "argentina",
+      "world-cup-knockout-results"
+    ],
+    "source_url": "https://www.skysports.com/football/news/12026/13558801/world-cup-2026-argentina-3-2-cape-verde-reigning-champions-avoid-biggest-upset-in-tournament-history-after-extra-time-winner",
+    "fifty_fifty_hint": "Five goals in all, with the winner arriving in extra time."
+  },
+  {
+    "id": "mundial26-066",
+    "question_text": "Which two teams won the inter-confederation play-off tournament in Mexico in March 2026 to claim the last two places at the 2026 World Cup?",
+    "options": [
+      "DR Congo and Iraq",
+      "Jamaica and Bolivia",
+      "Suriname and New Caledonia",
+      "Nigeria and Bolivia"
+    ],
+    "correct_answer": "DR Congo and Iraq",
+    "explanation": "DR Congo beat Jamaica 1-0 after extra time and Iraq beat Bolivia 2-1 in the two play-off finals on 31 March 2026 to complete the 48-team field. Nigeria had already been eliminated by DR Congo in the African play-off.",
+    "difficulty": "HARD",
+    "popularity_score": 50,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "concept_id": "world-cup-qualification",
+    "answer_type": "string",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "dr-congo",
+      "iraq",
+      "world-cup-qualification"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_qualification",
+    "fifty_fifty_hint": "One African side back after a 52-year wait, plus an Asian side."
+  },
+  {
+    "id": "mundial26-067",
+    "question_text": "Uzbekistan sealed their first ever World Cup qualification in June 2025 with a goalless draw away to which country?",
+    "options": [
+      "United Arab Emirates",
+      "Qatar",
+      "Iran",
+      "Saudi Arabia"
+    ],
+    "correct_answer": "United Arab Emirates",
+    "explanation": "A 0-0 draw against the United Arab Emirates in Abu Dhabi on 5 June 2025 confirmed Uzbekistan's place at the 2026 World Cup, making them the first Central Asian nation to reach the finals.",
+    "difficulty": "HARD",
+    "popularity_score": 48,
+    "subject_type": "team",
+    "subject_id": "uzbekistan",
+    "subject_name": "Uzbekistan",
+    "concept_id": "world-cup-qualification",
+    "answer_type": "team_name",
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "uzbekistan",
+      "world-cup-qualification",
+      "world-cup-debutants"
+    ],
+    "source_url": "https://www.cnn.com/2025/06/06/sport/uzbekistan-uae-world-cup-qualifiers-soccer-intl-hnk",
+    "fifty_fifty_hint": "A Gulf side whose home matches are played in Abu Dhabi and Dubai."
+  }
+]
