@@ -9,6 +9,9 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { RedisService } from '../redis/redis.service';
+import { PowersService } from '../powers/powers.service';
+import { FeatureFlagsService } from '../config/feature-flags.service';
+import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { DuelGameRow } from './duel.types';
 import { makeChainable } from '../../test/helpers/supabase-chain.mock';
 
@@ -103,6 +106,23 @@ async function buildModule(
           acquireLock: jest.fn().mockResolvedValue(true),
           releaseLock: jest.fn().mockResolvedValue(undefined),
         },
+      },
+      {
+        provide: PowersService,
+        useValue: {
+          consumeForDuel: jest.fn().mockResolvedValue(2),
+          refundCharge: jest.fn().mockResolvedValue(3),
+          takeAnswerPowers: jest.fn().mockResolvedValue(null),
+        },
+      },
+      {
+        provide: FeatureFlagsService,
+        // Duel powers ship dark; specs that exercise them flip this.
+        useValue: { powersEnabled: jest.fn().mockResolvedValue(false) },
+      },
+      {
+        provide: AnomalyFlagService,
+        useValue: { checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined) },
       },
     ],
   }).compile();
@@ -221,7 +241,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
       current_question_index: 2,
       question_results: [],
     });
-    const updateChain = makeChainable({ data: null, error: null });
+    const updateChain = makeChainable({ data: { id: 'g1' }, error: null });
     supabase.client.from = jest.fn().mockReturnValue(updateChain);
     jest
       .spyOn(service as any, 'finalizeDuelGame')
@@ -246,7 +266,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
       current_question_index: 2,
       question_results: [],
     });
-    const updateChain = makeChainable({ data: null, error: null });
+    const updateChain = makeChainable({ data: { id: 'g1' }, error: null });
     supabase.client.from = jest.fn().mockReturnValue(updateChain);
     jest
       .spyOn(service as any, 'finalizeDuelGame')
@@ -269,7 +289,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
       current_question_index: 2,
       question_results: [],
     });
-    const updateChain = makeChainable({ data: null, error: null });
+    const updateChain = makeChainable({ data: { id: 'g1' }, error: null });
     supabase.client.from = jest.fn().mockReturnValue(updateChain);
     jest
       .spyOn(service as any, 'finalizeDuelGame')
@@ -292,7 +312,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
     const finalizeSpy = jest
       .spyOn(service as any, 'finalizeDuelGame')
       .mockImplementation(() => undefined);
-    const updateChain = makeChainable({ data: null, error: null });
+    const updateChain = makeChainable({ data: { id: 'g1' }, error: null });
     supabase.client.from = jest.fn().mockReturnValue(updateChain);
 
     await (service as any).advanceTimedOutQuestion(row);
@@ -304,7 +324,7 @@ describe('timeoutQuestion / advanceTimedOutQuestion', () => {
 
   it('advanceTimedOutQuestion uses CAS .eq("current_question_index") to prevent double-advance', async () => {
     const row = makeRow({ status: 'active', current_question_index: 5 });
-    const updateChain = makeChainable({ data: null, error: null });
+    const updateChain = makeChainable({ data: { id: 'g1' }, error: null });
     supabase.client.from = jest.fn().mockReturnValue(updateChain);
     jest
       .spyOn(service as any, 'finalizeDuelGame')

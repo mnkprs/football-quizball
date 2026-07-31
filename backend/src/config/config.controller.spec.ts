@@ -22,6 +22,7 @@
  */
 
 import { ConfigController } from './config.controller';
+import { FeatureFlagsService } from './feature-flags.service';
 import { AuthGuard } from '../auth/auth.guard';
 
 // ---------------------------------------------------------------------------
@@ -46,13 +47,22 @@ function makeSupabase(overrides: Partial<{ getSetting: jest.Mock }> = {}) {
   };
 }
 
+/** Two-arg shim: ConfigController gained a FeatureFlagsService dep, which is
+ *  constructed from the same supabase/redis mocks so behaviour is unchanged. */
+function makeCtrl(supabase: any, redis: any): ConfigController {
+  return new ConfigController(supabase, redis, new FeatureFlagsService(supabase, redis));
+}
+
 function makeController(
   redisOverrides?: Parameters<typeof makeRedis>[0],
   supabaseOverrides?: Parameters<typeof makeSupabase>[0],
 ): ConfigController {
+  const supabase = makeSupabase(supabaseOverrides) as any;
+  const redis = makeRedis(redisOverrides) as any;
   return new ConfigController(
-    makeSupabase(supabaseOverrides) as any,
-    makeRedis(redisOverrides) as any,
+    supabase,
+    redis,
+    new FeatureFlagsService(supabase, redis),
   );
 }
 
@@ -121,7 +131,7 @@ describe('ConfigController — GET /api/config/ads', () => {
     };
     const supabase = makeSupabase();
     const redis = makeRedis({ get: jest.fn().mockResolvedValue(cachedAd) });
-    const ctrl = new ConfigController(supabase as any, redis as any);
+    const ctrl = new ConfigController(supabase as any, redis as any, new FeatureFlagsService(supabase as any, redis as any));
 
     const result = await ctrl.getAdConfig();
 
@@ -137,7 +147,7 @@ describe('ConfigController — GET /api/config/ads', () => {
           JSON.stringify({ answerReveal: { everyNthQuestion: 10 } }),
         ),
     });
-    const ctrl = new ConfigController(supabase as any, makeRedis() as any);
+    const ctrl = makeCtrl(supabase as any, makeRedis() as any);
 
     const result = await ctrl.getAdConfig();
 
@@ -150,7 +160,7 @@ describe('ConfigController — GET /api/config/ads', () => {
     const supabase = makeSupabase({
       getSetting: jest.fn().mockResolvedValue('not-valid-json{{{'),
     });
-    const ctrl = new ConfigController(supabase as any, makeRedis() as any);
+    const ctrl = makeCtrl(supabase as any, makeRedis() as any);
 
     const result = await ctrl.getAdConfig();
 
@@ -160,7 +170,7 @@ describe('ConfigController — GET /api/config/ads', () => {
 
   it('populates Redis cache after Supabase read', async () => {
     const redis = makeRedis();
-    const ctrl = new ConfigController(makeSupabase() as any, redis as any);
+    const ctrl = makeCtrl(makeSupabase() as any, redis as any);
 
     await ctrl.getAdConfig();
 
@@ -231,7 +241,7 @@ describe('ConfigController — GET /api/config/version', () => {
     };
     const supabase = makeSupabase();
     const redis = makeRedis({ get: jest.fn().mockResolvedValue(cached) });
-    const ctrl = new ConfigController(supabase as any, redis as any);
+    const ctrl = new ConfigController(supabase as any, redis as any, new FeatureFlagsService(supabase as any, redis as any));
 
     const result = await ctrl.getVersionConfig();
 
@@ -317,7 +327,7 @@ describe('ConfigController — GET /api/config/feature-flags', () => {
         .fn()
         .mockResolvedValue(JSON.stringify({ modes: { battleRoyale: false } })),
     });
-    const ctrl = new ConfigController(supabase as any, makeRedis() as any);
+    const ctrl = makeCtrl(supabase as any, makeRedis() as any);
 
     const result = await ctrl.getFeatureFlags();
 
@@ -331,7 +341,7 @@ describe('ConfigController — GET /api/config/feature-flags', () => {
     const supabase = makeSupabase({
       getSetting: jest.fn().mockResolvedValue(JSON.stringify('invalid-string')),
     });
-    const ctrl = new ConfigController(supabase as any, makeRedis() as any);
+    const ctrl = makeCtrl(supabase as any, makeRedis() as any);
 
     const result = await ctrl.getFeatureFlags();
 
@@ -357,7 +367,7 @@ describe('ConfigController — GET /api/config/feature-flags', () => {
     };
     const supabase = makeSupabase();
     const redis = makeRedis({ get: jest.fn().mockResolvedValue(cached) });
-    const ctrl = new ConfigController(supabase as any, redis as any);
+    const ctrl = new ConfigController(supabase as any, redis as any, new FeatureFlagsService(supabase as any, redis as any));
 
     const result = await ctrl.getFeatureFlags();
 
@@ -540,7 +550,7 @@ describe('AdConfig — new fields (Step 2)', () => {
     };
     const supabase = makeSupabase();
     const redis = makeRedis({ get: jest.fn().mockResolvedValue(cachedConfig) });
-    const ctrl = new ConfigController(supabase as any, redis as any);
+    const ctrl = new ConfigController(supabase as any, redis as any, new FeatureFlagsService(supabase as any, redis as any));
 
     const result = await ctrl.getAdConfig();
 

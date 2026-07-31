@@ -19,12 +19,16 @@ import {
 } from './powers.constants';
 
 /** 'solo' means solo NORMAL (the ±Score mode). Both hardcore modes exist only
- *  to be rejected — hardcore is the powers-free tier, server-enforced. */
+ *  to be rejected — hardcore is the powers-free tier, server-enforced.
+ *  'duel'/'duel_logo' are driven by DuelService, which owns the per-duel caps
+ *  and the CAS arbitration; they never reach usePower's generic dispatch. */
 export type PowerMode =
   | 'solo'
   | 'solo_hardcore'
   | 'logo_quiz'
-  | 'logo_quiz_hardcore';
+  | 'logo_quiz_hardcore'
+  | 'duel'
+  | 'duel_logo';
 
 /** What POST /api/powers/use returns; effect payload depends on the power. */
 export interface UsePowerResult {
@@ -200,6 +204,12 @@ export class PowersService {
     if (mode === 'logo_quiz_hardcore' || mode === 'solo_hardcore') {
       throw new ForbiddenException('powers_disabled_in_hardcore');
     }
+    // Duel powers are driven by DuelService (per-duel caps, CAS arbitration
+    // and refunds all live there) — they must not come through this generic
+    // per-question path, which has no notion of a duel row.
+    if (mode === 'duel' || mode === 'duel_logo') {
+      throw new BadRequestException('use_duel_power_endpoint');
+    }
     if (!def.modes.includes(mode)) {
       throw new BadRequestException('power_not_allowed_in_mode');
     }
@@ -214,6 +224,54 @@ export class PowersService {
       default:
         throw new BadRequestException('power_not_available');
     }
+  }
+
+  /**
+   * Consume one charge for a duel power. Public because DuelService owns the
+   * duel rules (per-duel caps, CAS arbitration, refunds) and can't go through
+   * usePower's generic per-question dispatch. Validates the catalog + mode
+   * allowlist exactly as usePower does, so "no 50/50 in duels" and
+   * "letter_reveal in logo duels only" stay expressed as catalog data.
+   */
+  async consumeForDuel(
+    userId: string,
+    power: PowerKey,
+    mode: 'duel' | 'duel_logo',
+  ): Promise<number> {
+    const def = POWER_CATALOG[power];
+    if (!def) throw new BadRequestException('unknown_power');
+    if (!def.available) throw new BadRequestException('power_not_available');
+    if (!def.modes.includes(mode)) {
+      throw new BadRequestException('power_not_allowed_in_mode');
+    }
+    return this.consume(userId, power);
+  }
+
+  /**
+   * Return one charge. Idempotent on `ref` — a retried response or a
+   * double-fired auto-release must never mint charges. Refunds are always
+   * +1 CHARGE, never +N Points: a Points refund would turn a duel action into
+   * a currency faucet (a 60-pt mint per failed skip).
+   */
+  async refundCharge(
+    userId: string,
+    power: PowerKey,
+    ref: string,
+  ): Promise<number | null> {
+    const { data, error } = await this.supabase.client.rpc(
+      'refund_power_charge',
+      { p_user_id: userId, p_power: power, p_ref: ref },
+    );
+    if (error) {
+      // Never fail the caller's gameplay path on a refund hiccup — log loud so
+      // charge drift is visible.
+      this.logger.error(
+        `refund_power_charge failed (user=${userId} power=${power} ref=${ref}): ${error.message}`,
+      );
+      return null;
+    }
+    const result = (data ?? {}) as { success?: boolean; charges?: number };
+    return result.success ? (result.charges ?? 0) : null;
   }
 
   private async consume(userId: string, power: PowerKey): Promise<number> {

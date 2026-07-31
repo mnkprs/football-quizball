@@ -8,6 +8,9 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { RedisService } from '../redis/redis.service';
+import { PowersService } from '../powers/powers.service';
+import { FeatureFlagsService } from '../config/feature-flags.service';
+import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { makeChainable } from '../../test/helpers/supabase-chain.mock';
 import type { DuelGameRow } from './duel.types';
 
@@ -117,6 +120,23 @@ async function buildModule(opts: {
           acquireLock: jest.fn().mockResolvedValue(true),
           releaseLock: jest.fn().mockResolvedValue(undefined),
         },
+      },
+      {
+        provide: PowersService,
+        useValue: {
+          consumeForDuel: jest.fn().mockResolvedValue(2),
+          refundCharge: jest.fn().mockResolvedValue(3),
+          takeAnswerPowers: jest.fn().mockResolvedValue(null),
+        },
+      },
+      {
+        provide: FeatureFlagsService,
+        // Duel powers ship dark; specs that exercise them flip this.
+        useValue: { powersEnabled: jest.fn().mockResolvedValue(false) },
+      },
+      {
+        provide: AnomalyFlagService,
+        useValue: { checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined) },
       },
     ],
   }).compile();

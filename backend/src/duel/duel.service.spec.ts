@@ -8,6 +8,9 @@ import { AchievementsService } from '../achievements/achievements.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { RedisService } from '../redis/redis.service';
+import { PowersService } from '../powers/powers.service';
+import { FeatureFlagsService } from '../config/feature-flags.service';
+import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 
 /**
  * Scoped to `finalizeDuelGame` — the shared finalize pipeline extracted
@@ -79,6 +82,24 @@ describe('DuelService.finalizeDuelGame', () => {
           useValue: {
             acquireLock: jest.fn().mockResolvedValue(true),
             releaseLock: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: PowersService,
+          useValue: {
+            consumeForDuel: jest.fn().mockResolvedValue(2),
+            refundCharge: jest.fn().mockResolvedValue(3),
+            takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          },
+        },
+        {
+          provide: FeatureFlagsService,
+          useValue: { powersEnabled: jest.fn().mockResolvedValue(false) },
+        },
+        {
+          provide: AnomalyFlagService,
+          useValue: {
+            checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined),
           },
         },
       ],
@@ -217,6 +238,24 @@ describe('DuelService.toPublicQuestion', () => {
         { provide: NotificationsService, useValue: {} },
         { provide: XpService, useValue: {} },
         { provide: RedisService, useValue: {} },
+        {
+          provide: PowersService,
+          useValue: {
+            consumeForDuel: jest.fn().mockResolvedValue(2),
+            refundCharge: jest.fn().mockResolvedValue(3),
+            takeAnswerPowers: jest.fn().mockResolvedValue(null),
+          },
+        },
+        {
+          provide: FeatureFlagsService,
+          useValue: { powersEnabled: jest.fn().mockResolvedValue(false) },
+        },
+        {
+          provide: AnomalyFlagService,
+          useValue: {
+            checkSustainedAccuracy: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
     service = module.get<DuelService>(DuelService);

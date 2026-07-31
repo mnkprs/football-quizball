@@ -1,6 +1,10 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
+import {
+  FeatureFlagsService,
+  type FeatureFlags,
+} from './feature-flags.service';
 
 interface AdConfig {
   answerReveal: { everyNthQuestion: number };
@@ -40,101 +44,12 @@ const DEFAULT_VERSION_CONFIG: VersionConfig = {
   },
 };
 
-/**
- * Remote kill-switch and mode-availability flags for shipped native builds.
- * Default = everything enabled. Flip a mode to `false` by upserting
- * `app_settings.feature_flags` to disable it for all clients without requiring
- * a store-review cycle. Partial overrides are deep-merged with defaults.
- */
-interface FeatureFlags {
-  modes: {
-    battleRoyale: boolean;
-    duel: boolean;
-    solo: boolean;
-    blitz: boolean;
-    mayhem: boolean;
-    logoQuiz: boolean;
-    twoPlayer: boolean;
-    daily: boolean;
-  };
-  maintenance: {
-    enabled: boolean;
-    message: string;
-  };
-  purchases: {
-    enabled: boolean;
-  };
-  /** Powers rollout (Monetization v2 Phase 5): normal modes first, ranked
-   *  after anomaly integration is verified in prod. */
-  powers: {
-    normal: boolean;
-    ranked: boolean;
-  };
-}
-
-const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
-  modes: {
-    battleRoyale: true,
-    duel: true,
-    solo: true,
-    blitz: true,
-    mayhem: true,
-    logoQuiz: true,
-    twoPlayer: true,
-    daily: true,
-  },
-  maintenance: {
-    enabled: false,
-    message: '',
-  },
-  purchases: {
-    enabled: true,
-  },
-  powers: {
-    normal: true,
-    ranked: false,
-  },
-};
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function mergeFeatureFlags(override: unknown): FeatureFlags {
-  if (!isPlainObject(override)) return DEFAULT_FEATURE_FLAGS;
-  const modes = isPlainObject(override['modes']) ? override['modes'] : {};
-  const maintenance = isPlainObject(override['maintenance'])
-    ? override['maintenance']
-    : {};
-  const purchases = isPlainObject(override['purchases'])
-    ? override['purchases']
-    : {};
-  const powers = isPlainObject(override['powers']) ? override['powers'] : {};
-  return {
-    modes: {
-      ...DEFAULT_FEATURE_FLAGS.modes,
-      ...modes,
-    } as FeatureFlags['modes'],
-    maintenance: {
-      ...DEFAULT_FEATURE_FLAGS.maintenance,
-      ...maintenance,
-    } as FeatureFlags['maintenance'],
-    purchases: {
-      ...DEFAULT_FEATURE_FLAGS.purchases,
-      ...purchases,
-    } as FeatureFlags['purchases'],
-    powers: {
-      ...DEFAULT_FEATURE_FLAGS.powers,
-      ...powers,
-    } as FeatureFlags['powers'],
-  };
-}
-
 @Controller('api/config')
 export class ConfigController {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly redis: RedisService,
+    private readonly featureFlags: FeatureFlagsService,
   ) {}
 
   // Config endpoints are hit on every cold app start (~100k/day in prod).
@@ -192,13 +107,12 @@ export class ConfigController {
     );
   }
 
+  // Flags live in FeatureFlagsService so the SERVER can gate on them too
+  // (client-side gating alone is decoration). Same Redis key + TTL, so this
+  // endpoint's behaviour is unchanged.
   @Get('feature-flags')
   @Header('Cache-Control', 'public, max-age=300')
   async getFeatureFlags(): Promise<FeatureFlags> {
-    return this.getCachedSetting<FeatureFlags>(
-      'feature_flags',
-      DEFAULT_FEATURE_FLAGS,
-      (raw) => mergeFeatureFlags(JSON.parse(raw)),
-    );
+    return this.featureFlags.getFlags();
   }
 }
