@@ -25,7 +25,7 @@
   position: relative;
   width: 100%;
   max-width: 22rem;
-  background: var(--color-card, #1a1a1a);
+  background: var(--color-card);
   border-radius: 1.25rem;
   padding: 2rem 1.5rem;
   display: flex;
@@ -52,7 +52,7 @@
   font-size: 1.25rem;
   font-weight: 800;
   margin: 0;
-  color: var(--mat-sys-on-surface, #fff);
+  color: var(--mat-sys-on-surface);
   text-align: center;
 }
 
@@ -80,7 +80,7 @@
 .um-label {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-foreground, #fff);
+  color: var(--color-foreground);
 }
 
 .um-optional {
@@ -93,9 +93,9 @@
   width: 100%;
   padding: 0.875rem 1rem;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-border, rgba(255,255,255,0.12));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-foreground, #fff);
+  color: var(--color-foreground);
   font-size: 1rem;
   outline: none;
   transition: border-color 0.15s;
@@ -107,7 +107,7 @@
 }
 
 .um-input--error {
-  border-color: var(--color-loss, #ef4444) !important;
+  border-color: var(--color-loss) !important;
 }
 
 /* Select — matches .um-input */
@@ -115,9 +115,9 @@
   width: 100%;
   padding: 0.875rem 1rem;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-border, rgba(255,255,255,0.12));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-foreground, #fff);
+  color: var(--color-foreground);
   font-size: 1rem;
   outline: none;
   transition: border-color 0.15s;
@@ -136,9 +136,9 @@
   width: 100%;
   padding: 0.875rem 1rem;
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--color-border, rgba(255,255,255,0.12));
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-foreground, #fff);
+  color: var(--color-foreground);
   font-size: 1rem;
   outline: none;
   transition: border-color 0.15s;
@@ -156,12 +156,12 @@
 @media (prefers-color-scheme: light) {
   .um-select {
     background: rgba(0, 0, 0, 0.04);
-    color: var(--color-foreground, #111);
+    color: var(--color-foreground);
   }
 
   .um-textarea {
     background: rgba(0, 0, 0, 0.04);
-    color: var(--color-foreground, #111);
+    color: var(--color-foreground);
   }
 }
 
@@ -172,12 +172,12 @@
 }
 
 .um-hint--error {
-  color: var(--color-loss, #ef4444);
+  color: var(--color-loss);
 }
 
 .um-error {
   font-size: 0.875rem;
-  color: var(--color-loss, #ef4444);
+  color: var(--color-loss);
   text-align: center;
   margin: 0;
 }
@@ -186,7 +186,7 @@
   width: 100%;
   padding: 0.9rem 1.5rem;
   background: var(--color-accent);
-  color: #000;
+  color: var(--color-accent-foreground); /* was #000 — the only accent CTA in the app with black text */
   border: none;
   border-radius: 0.875rem;
   font-size: 1rem;

@@ -182,7 +182,7 @@
   background: var(--color-error-bg);
   border: 1px solid rgba(255, 180, 171, 0.2);
   color: var(--color-error);
-  animation: wrong-shake-tight 400ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+  animation: wrong-shake-tight 400ms var(--ease-out-quart);
 }
 
 /* Dimmed inactive */
@@ -256,7 +256,7 @@
   color: var(--color-foreground);
   text-shadow: 0 0 32px rgba(0, 122, 255, 0.45);
   margin-bottom: 0.5rem;
-  animation: daily-finished-score-pop 700ms var(--ease-out-quart, cubic-bezier(.22,1,.36,1)) both;
+  animation: daily-finished-score-pop 700ms var(--ease-out-quart) both;
 }
 .daily-finished-score__total {
   color: var(--color-muted-foreground);
@@ -300,7 +300,7 @@
   color: var(--color-accent);
   line-height: 0.95;
   text-shadow: 0 0 18px rgba(0, 122, 255, 0.28);
-  animation: daily-date-day-pop 600ms var(--ease-out-quart, cubic-bezier(.22,1,.36,1)) both;
+  animation: daily-date-day-pop 600ms var(--ease-out-quart) both;
 }
 .daily-date-hero__meta {
   color: var(--color-muted-foreground);
@@ -378,7 +378,7 @@
   gap: 0.25rem;
   margin: 0.5rem 0 1.5rem;
   padding: 1rem 1.25rem;
-  border-radius: var(--radius-xl, 24px);
+  border-radius: var(--radius-xl);
   background: var(--glass-bg-subtle);
   border: 1px solid var(--glass-border);
 }

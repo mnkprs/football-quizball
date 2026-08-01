@@ -51,7 +51,7 @@
 .duel-stat-card__record {
   display: flex;
   gap: 0.5rem;
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -70,7 +70,7 @@
 }
 
 .duel-active-games__title {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 500;
   color: var(--color-fg-label);
@@ -86,7 +86,7 @@
   width: 100%;
   text-align: left;
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--glass-bg-ultra-subtle);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -134,40 +134,10 @@
   color: var(--color-accent);
 }
 
-/* ── Bottom Sheet (Stitch design) ─────────── */
-
-.duel-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(14, 14, 14, 0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  z-index: 100;
-}
-
-.duel-sheet {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 101;
-  background: #1a1a1a;
-  border-radius: 2.5rem 2.5rem 0 0;
-  border-top: 1px solid rgba(72, 72, 72, 0.1);
-  box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.8);
-  padding: 0 2rem calc(env(safe-area-inset-bottom, 0px) + 2.5rem);
-  max-width: var(--content-narrow-width);
-  margin: 0 auto;
-  animation: sheet-slide-up 0.25s cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-.duel-sheet__handle {
-  width: 3rem;
-  height: 0.375rem;
-  background: rgba(72, 72, 72, 0.5);
-  border-radius: 9999px;
-  margin: 1rem auto;
-}
+/* ── Bottom Sheet ──
+   Shell comes from the shared .so-backdrop / .so-sheet primitives
+   (styles/components/_modal.css) — this was the pre-tokenization twin
+   of online-lobby's sheet; the shared primitive is the tokenized one. */
 
 .duel-sheet__title {
   font-family: var(--font-numeric);

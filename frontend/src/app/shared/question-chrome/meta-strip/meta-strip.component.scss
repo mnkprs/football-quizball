@@ -8,7 +8,7 @@
 .ms {
   padding: 14px 6px;
   background: var(--color-surface-low);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: stretch;
 }
@@ -49,7 +49,7 @@
   color: var(--color-fg);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-  transition: color 200ms var(--ease-out-quart, ease);
+  transition: color 200ms var(--ease-out-quart);
 }
 .ms__value--warn { color: var(--color-warning); }
 
@@ -75,6 +75,6 @@
   background: var(--color-fg);
   transform-origin: left;
   will-change: transform;
-  transition: transform 1s linear, background 200ms var(--ease-out-quart, ease);
+  transition: transform 1s linear, background 200ms var(--ease-out-quart);
 }
 .ms__bar-fill--warn { background: var(--color-warning); }

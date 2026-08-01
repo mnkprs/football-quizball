@@ -4,24 +4,6 @@
    timer, modals, splash) stay in their component CSS files.
    ========================================================== */
 
-@keyframes correctPulse {
-  0%, 100% { background-color: transparent; }
-  50% { background-color: rgba(204,255,0,0.2); }
-}
-
-@keyframes wrongShake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-8px); }
-  40% { transform: translateX(8px); }
-  60% { transform: translateX(-8px); }
-  80% { transform: translateX(8px); }
-}
-
-@keyframes scoreFloat {
-  0%   { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-40px); }
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -42,18 +24,6 @@
 }
 
 /* ── Answer feedback ─────────────────────────── */
-@keyframes option-tap {
-  0%   { transform: scale(1); }
-  50%  { transform: scale(0.97); }
-  100% { transform: scale(1); }
-}
-
-@keyframes correct-flash {
-  0%   { opacity: 0; transform: scale(0.95); }
-  40%  { opacity: 1; transform: scale(1.02); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
 @keyframes wrong-shake-tight {
   0%, 100% { transform: translateX(0); }
   15%  { transform: translateX(-6px); }
@@ -78,11 +48,6 @@
 @keyframes anim-scale-in {
   from { opacity: 0; transform: scale(0.92); }
   to   { opacity: 1; transform: scale(1); }
-}
-
-@keyframes anim-slide-up {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
 }
 
 /* ── Bottom sheet entrance ──────────────────── */
@@ -116,44 +81,27 @@
   100% { transform: scale(1); }
 }
 
-/* ── ELO delta badge entrance ───────────────── */
-@keyframes delta-pop-in {
-  0%   { opacity: 0; transform: scale(0.6) translateX(-4px); }
-  60%  { opacity: 1; transform: scale(1.08) translateX(0); }
-  100% { opacity: 1; transform: scale(1) translateX(0); }
-}
-
-/* ── Session header border glow ─────────────── */
-@keyframes border-glow {
-  0%   { border-left-color: var(--tier-color); box-shadow: none; }
-  40%  { border-left-color: var(--tier-color); box-shadow: -4px 0 12px var(--tier-glow); }
-  100% { border-left-color: var(--tier-color); box-shadow: none; }
-}
-
-@keyframes border-glow-strong {
-  0%   { border-left-color: var(--tier-color); box-shadow: none; }
-  30%  { border-left-color: var(--tier-color); box-shadow: -6px 0 20px var(--tier-glow), inset 0 0 12px var(--tier-glow); }
-  70%  { border-left-color: var(--tier-color); box-shadow: -4px 0 14px var(--tier-glow), inset 0 0 6px var(--tier-glow); }
-  100% { border-left-color: var(--tier-color); box-shadow: none; }
-}
-
-/* ── Tier promotion flash ───────────────────── */
-@keyframes tier-promote {
-  0%   { opacity: 1; transform: scale(1); }
-  30%  { opacity: 1; transform: scale(1.12); text-shadow: 0 0 8px var(--tier-color); }
-  100% { opacity: 1; transform: scale(1); text-shadow: none; }
-}
-
-/* ── Score counter tick ─────────────────────── */
-@keyframes counter-tick {
-  0%   { transform: translateY(0); }
-  25%  { transform: translateY(-2px); }
-  100% { transform: translateY(0); }
-}
-
 /* ── Result badge entrance ───────────────────── */
 @keyframes badge-pop {
   0%   { opacity: 0; transform: scale(0.6); }
   60%  { opacity: 1; transform: scale(1.08); }
   100% { opacity: 1; transform: scale(1); }
 }
+
+/* ── Page-stagger: auto-stagger direct children on route entrance.
+   (Moved from _animation-utils.css when that file was merged away.)
+   Uses `both` fill mode so late-rendered @if blocks still animate in.
+   The keyframe itself handles opacity 0→1 — no static opacity:0 that
+   would stick on elements whose animation already ran. ── */
+.page-stagger > * {
+  animation: anim-stagger-in 400ms ease-out both;
+}
+.page-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.page-stagger > *:nth-child(2) { animation-delay: 60ms; }
+.page-stagger > *:nth-child(3) { animation-delay: 120ms; }
+.page-stagger > *:nth-child(4) { animation-delay: 180ms; }
+.page-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.page-stagger > *:nth-child(6) { animation-delay: 300ms; }
+.page-stagger > *:nth-child(7) { animation-delay: 360ms; }
+.page-stagger > *:nth-child(8) { animation-delay: 420ms; }
+.page-stagger > *:nth-child(n+9) { animation-delay: 480ms; }

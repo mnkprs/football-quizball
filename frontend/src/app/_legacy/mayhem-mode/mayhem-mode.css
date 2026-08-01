@@ -71,7 +71,7 @@
   background: rgba(255, 107, 43, 0.12);
   border: 1px solid rgba(255, 107, 43, 0.35);
   border-radius: 9999px;
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 700;
   color: #ff6b2b;
@@ -95,7 +95,7 @@
 }
 
 .mayhem-elo-card__label {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.45);
@@ -113,7 +113,7 @@
 }
 
 .mayhem-elo-card__tier {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;

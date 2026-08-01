@@ -11,7 +11,7 @@
   border: 1px solid transparent;
   white-space: nowrap;
   text-transform: uppercase;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 var(--glass-border-strong);
 }
 
 .badge--accent {

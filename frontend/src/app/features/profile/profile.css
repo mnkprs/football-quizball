@@ -131,8 +131,8 @@
   display: inline-flex; align-items: center; justify-content: center;
   width: 2rem; height: 2rem;
   border-radius: 50%;
-  background: var(--glass-bg-subtle, rgba(0,0,0,0.5));
-  border: 1px solid var(--glass-border-strong, rgba(255,255,255,0.08));
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border-strong);
   color: rgba(255,255,255,0.85);
   cursor: pointer;
   text-decoration: none;
@@ -403,8 +403,8 @@
   font-size: 1.5rem;
   width: 2.5rem; height: 2.5rem;
   display: grid; place-items: center;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.06);
+  background: var(--glass-bg-ultra-subtle);
+  border: 1px solid var(--glass-border);
   border-radius: 10px;
 }
 

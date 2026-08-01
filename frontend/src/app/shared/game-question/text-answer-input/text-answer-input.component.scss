@@ -30,9 +30,9 @@
   padding: 0.875rem 1rem;
   border-radius: var(--gq-option-radius);
   border: 0;
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-subtle);
   color: var(--color-foreground);
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 500;
   transition: box-shadow 180ms, background 180ms;
@@ -42,12 +42,12 @@
   }
 
   &::placeholder {
-    color: var(--color-fg-subtitle, rgba(255, 255, 255, 0.55));
+    color: var(--color-fg-subtitle);
   }
 
   &:focus-visible {
     outline: none;
-    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+    background: var(--glass-bg-default);
     box-shadow:
       inset 0 0 0 1px color-mix(in srgb, var(--gq-accent) 55%, transparent),
       0 0 0 4px color-mix(in srgb, var(--gq-accent) 18%, transparent);
@@ -76,7 +76,7 @@
   overflow: hidden;
   box-shadow:
     0 -0.5rem 1.5rem rgba(0, 0, 0, 0.45),
-    inset 0 0 0 1px var(--color-border-ghost, rgba(255, 255, 255, 0.06));
+    inset 0 0 0 1px var(--color-border-ghost);
   z-index: 10;
   max-height: 12rem;
   overflow-y: auto;
@@ -84,7 +84,7 @@
 
 .so-tai__suggestion {
   padding: 0.625rem 0.875rem;
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--color-foreground);
@@ -92,12 +92,12 @@
   user-select: none;
 
   & + & {
-    border-top: 1px solid var(--color-border-ghost, rgba(255, 255, 255, 0.06));
+    border-top: 1px solid var(--color-border-ghost);
   }
 
   &:hover,
   &:focus-visible {
-    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+    background: var(--glass-bg-default);
   }
 }
 
@@ -113,8 +113,8 @@
   border: 0;
   border-radius: var(--gq-option-radius);
   background: var(--gq-accent);
-  color: var(--color-accent-foreground, #fff);
-  font-family: var(--font-display, inherit);
+  color: var(--color-accent-foreground);
+  font-family: var(--font-display);
   font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -122,7 +122,7 @@
   cursor: pointer;
   box-shadow: var(--gq-cta-glow);
   transition:
-    transform var(--gq-anim-tap, 120ms),
+    transform var(--gq-anim-tap),
     filter 180ms,
     opacity 180ms,
     box-shadow 180ms;
@@ -147,8 +147,8 @@
   width: 0.875rem;
   height: 0.875rem;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--color-accent-foreground, #fff) 35%, transparent);
-  border-top-color: var(--color-accent-foreground, #fff);
+  border: 2px solid color-mix(in srgb, var(--color-accent-foreground) 35%, transparent);
+  border-top-color: var(--color-accent-foreground);
   animation: so-tai-spin 700ms linear infinite;
 }
 

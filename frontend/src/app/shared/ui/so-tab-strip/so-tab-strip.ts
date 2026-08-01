@@ -78,7 +78,7 @@ export interface SoTab {
     .so-tab-strip__tab--active .so-tab-strip__label { color: var(--tab-color, var(--color-accent)); }
     .so-tab-strip__sub {
       display: block; margin-top: 0.125rem;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.5625rem; letter-spacing: 0.02em;
       color: var(--color-fg-muted);
     }

@@ -7,13 +7,12 @@ import { LanguageService } from '../../core/language.service';
 import { ShellUiService } from '../../core/shell-ui.service';
 import { RefreshService } from '../../core/refresh.service';
 import { AuthService } from '../../core/auth.service';
-import { MatIconModule } from '@angular/material/icon';
 import { DailyHeroComponent } from '../../shared/daily-hero/daily-hero';
 
 @Component({
   selector: 'app-today',
   standalone: true,
-  imports: [DailyHeroComponent, MatIconModule],
+  imports: [DailyHeroComponent],
   templateUrl: './today.html',
   styleUrl: './today.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

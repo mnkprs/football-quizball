@@ -3,7 +3,7 @@
 .force-overlay {
   position: fixed;
   inset: 0;
-  z-index: 10001;
+  z-index: var(--z-max);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -74,7 +74,7 @@
   bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10000;
+  z-index: var(--z-toast);
   width: calc(100% - 2rem);
   max-width: var(--app-max-width);
   display: flex;

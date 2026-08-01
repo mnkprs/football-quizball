@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import { BadgeComponent } from '../badge/badge';
 import { ModeCardContainerComponent } from '../mode-card-container/mode-card-container';
 import { ProService } from '../../core/pro.service';
@@ -10,7 +9,7 @@ export type ModeCardVariant = 'primary' | 'accent' | 'outline';
 @Component({
   selector: 'app-mode-card',
   standalone: true,
-  imports: [MatIconModule, ModeCardContainerComponent],
+  imports: [ ModeCardContainerComponent],
   templateUrl: './mode-card.html',
   styleUrl: './mode-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

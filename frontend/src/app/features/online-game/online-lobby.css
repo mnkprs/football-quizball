@@ -93,9 +93,9 @@
 }
 
 .online-active-game__delete:hover:not(:disabled) {
-  color: var(--color-error-text, #f87171);
-  border-color: color-mix(in srgb, var(--color-error-text, #f87171) 40%, transparent);
-  background: color-mix(in srgb, var(--color-error-text, #f87171) 8%, transparent);
+  color: var(--color-error-text);
+  border-color: color-mix(in srgb, var(--color-error-text) 40%, transparent);
+  background: color-mix(in srgb, var(--color-error-text) 8%, transparent);
 }
 
 .online-active-game__delete:disabled {
@@ -182,8 +182,8 @@
 }
 
 .online-active-game__badge--expired {
-  background: color-mix(in srgb, var(--color-error-text, #f87171) 18%, transparent);
-  color: var(--color-error-text, #f87171);
+  background: color-mix(in srgb, var(--color-error-text) 18%, transparent);
+  color: var(--color-error-text);
 }
 
 /* ── Skeleton + load-error states ── */
@@ -196,7 +196,7 @@
 .online-active-game--skeleton {
   display: block;
   height: 64px;
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-lg);
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--color-white) 4%, transparent) 0%,
@@ -215,8 +215,8 @@
 .online-load-error {
   width: 100%;
   padding: var(--space-4);
-  border-radius: var(--radius-lg, 12px);
-  background: color-mix(in srgb, var(--color-error-text, #f87171) 10%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-error-text) 10%, transparent);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -265,42 +265,9 @@
 }
 
 /* ── Bottom Sheet ──
-   NOTE: This sheet pattern is nearly identical to the one in duel-lobby.css.
-   A future refactor should extract these styles into a shared
-   styles/components/_sheet.css and consolidate both lobbies under a single
-   `.app-sheet` class system. Keeping scope tight for this normalization. */
-.online-sheet-backdrop {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--color-surface-lowest) 60%, transparent);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  z-index: var(--z-overlay);
-}
-
-.online-sheet {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: calc(var(--z-overlay) + 1);
-  background: var(--color-surface-low);
-  border-radius: 2.5rem 2.5rem 0 0;
-  border-top: 1px solid color-mix(in srgb, var(--color-neutral-500) 15%, transparent);
-  box-shadow: 0 -20px 50px color-mix(in srgb, var(--color-black) 80%, transparent);
-  padding: 0 var(--space-8) calc(env(safe-area-inset-bottom, 0px) + var(--space-10));
-  max-width: var(--content-narrow-width);
-  margin: 0 auto;
-  animation: sheet-slide-up var(--duration-slow) cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-.online-sheet__handle {
-  width: 3rem;
-  height: 0.375rem;
-  background: color-mix(in srgb, var(--color-neutral-500) 50%, transparent);
-  border-radius: var(--radius-full);
-  margin: var(--space-4) auto;
-}
+   Shell comes from the shared .so-backdrop / .so-sheet primitives
+   (styles/components/_modal.css) — the extraction this section's old
+   TODO asked for. Only lobby-specific content styles live below. */
 
 .online-sheet__title {
   font-family: var(--font-headline);

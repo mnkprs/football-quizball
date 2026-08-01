@@ -1,20 +1,7 @@
 /* ==========================================================
-   Glow Effects — box-shadow utilities
-   Available: .glow-accent-sm, .glow-accent, .glow-accent-lg,
-              .glow-accent-xl, .glow-gold, .glow-error
-   ========================================================== */
-
-.glow-accent-sm { box-shadow: var(--glow-accent-sm); }
-.glow-accent    { box-shadow: var(--glow-accent-md); }
-.glow-accent-lg { box-shadow: var(--glow-accent-lg); }
-.glow-accent-xl { box-shadow: var(--glow-accent-xl); }
-.glow-gold      { box-shadow: var(--glow-gold); }
-.glow-error     { box-shadow: var(--glow-error); }
-.glow-purple-sm { box-shadow: var(--glow-purple-sm); }
-.glow-purple    { box-shadow: var(--glow-purple-md); }
-
-/* ==========================================================
    Spotlight Pattern — ambient glow pseudo-elements
+   (The .glow-* utility classes were removed 2026-08 — every
+   consumer applies var(--glow-*) tokens directly instead.)
    Usage: add .spotlight to a positioned container, then set
    --spotlight-left and --spotlight-right custom properties
    for the radial-gradient colors.

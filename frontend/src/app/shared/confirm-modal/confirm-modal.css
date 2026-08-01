@@ -20,7 +20,7 @@
   border-radius: 1rem;
   padding: 1.5rem;
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-card, 0 4px 24px rgba(0, 0, 0, 0.3));
+  box-shadow: var(--shadow-card);
   animation: anim-scale-in 250ms var(--ease-out-quart);
 }
 

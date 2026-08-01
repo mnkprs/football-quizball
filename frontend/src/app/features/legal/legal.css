@@ -1,7 +1,7 @@
 .legal-page {
   min-height: 100dvh;
-  background: var(--color-bg, #000);
-  color: var(--color-foreground, #fff);
+  background: var(--color-bg);
+  color: var(--color-foreground);
   padding: 0 1.25rem calc(2rem + env(safe-area-inset-bottom));
 }
 
@@ -65,7 +65,7 @@
 
 .legal-page__content strong {
   font-weight: 600;
-  color: var(--color-foreground, #fff);
+  color: var(--color-foreground);
 }
 
 :host-context(html:not(.dark)) .legal-page__content strong {

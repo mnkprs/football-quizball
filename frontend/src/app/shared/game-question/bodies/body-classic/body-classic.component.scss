@@ -6,7 +6,7 @@
 :host { display: contents; }
 
 .so-bc__card {
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-subtle);
   border-radius: var(--gq-card-radius);
   padding: 1.25rem 1.125rem;
   margin-bottom: 0.875rem;
@@ -20,7 +20,7 @@
   font-size: var(--gq-question-size);
   font-weight: var(--gq-question-weight);
   line-height: var(--gq-question-line);
-  letter-spacing: var(--gq-question-track, normal);
+  letter-spacing: var(--gq-question-track);
   margin: 0;
   text-wrap: pretty;
   color: var(--color-foreground);

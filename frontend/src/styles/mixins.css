@@ -1,10 +1,9 @@
 /* =========================================================
    StepOver — CSS utility mixins
-   Drop-in for: frontend/src/styles/mixins.css
-   Import in styles.scss AFTER tokens.css + Tailwind:
-     @tailwind base; @tailwind components; @tailwind utilities;
-     @import './styles/tokens.css';
-     @import './styles/mixins.css';
+   Loaded as a global stylesheet via angular.json (after
+   tokens.css). Unused variants pruned 2026-08: so-overlay-radial,
+   so-glass-subtle, so-glow(-floodlit), so-ghost-border,
+   so-tier-* stripes, so-text-display/label.
    ========================================================= */
 
 /* Atmospheric overlay — put on any image-background card */
@@ -21,13 +20,6 @@
     rgba(14,14,14,0.88) 0%,
     rgba(14,14,14,0.45) 100%);
 }
-.so-overlay-radial::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at top,
-    rgba(14,14,14,0.10) 0%,
-    rgba(14,14,14,0.92) 85%);
-}
-
 /* Glass surface — nav pills, bottom nav, modal cards */
 .so-glass {
   background: var(--glass-bg);
@@ -35,25 +27,6 @@
   -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: inset 0 0 0 1px var(--glass-border);
 }
-.so-glass-subtle {
-  background: var(--glass-bg-subtle);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-}
-
-/* Accent glow — primary CTAs & active states */
-.so-glow        { box-shadow: var(--neon-glow); }
-.so-glow-floodlit { box-shadow: var(--floodlit-glow); }
-
-/* Tonal border (no visible line — inset shadow instead) */
-.so-ghost-border { box-shadow: var(--ghost-border); }
-
-/* Tier stripe (left-border 3px for leaderboard rows, mode rows) */
-.so-tier-legend     { border-left: 3px solid var(--tier-legend); }
-.so-tier-elite      { border-left: 3px solid var(--tier-elite); }
-.so-tier-challenger { border-left: 3px solid var(--tier-challenger); }
-.so-tier-contender  { border-left: 3px solid var(--tier-contender); }
-.so-tier-grassroots { border-left: 3px solid var(--tier-grassroots); }
 
 /* Answer reveal shake — preserves your existing wrong-shake */
 @keyframes so-pulse-accent {
@@ -63,6 +36,4 @@
 .so-pulse-accent { animation: so-pulse-accent 1.8s ease-in-out infinite; }
 
 /* Text treatments — aligned to role tokens in tokens.css */
-.so-text-display  { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; }
 .so-text-numeric  { font-family: var(--font-numeric); font-variant-numeric: tabular-nums; }
-.so-text-label    { font-family: var(--font-headline); text-transform: uppercase; letter-spacing: 0.14em; font-size: 10px; color: var(--color-muted-foreground); }

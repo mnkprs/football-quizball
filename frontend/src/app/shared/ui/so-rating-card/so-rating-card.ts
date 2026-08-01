@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 
 export type SoRatingCardType = 'elo' | 'record';
 
@@ -13,7 +12,7 @@ export interface SoRatingTier {
 @Component({
   selector: 'so-rating-card',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule],
+  imports: [CommonModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ng-container *ngIf="routerLink(); else staticTpl">
@@ -29,7 +28,7 @@ export interface SoRatingTier {
 
     <ng-template #body>
       <div class="so-rating-card__head">
-        <mat-icon *ngIf="icon()" class="so-rating-card__icon">{{ icon() }}</mat-icon>
+        <span *ngIf="icon()" class="material-icons so-rating-card__icon" aria-hidden="true">{{ icon() }}</span>
         <span class="so-rating-card__label">{{ label() }}</span>
       </div>
       <div class="so-rating-card__value">{{ displayValue() }}</div>
@@ -62,7 +61,7 @@ export interface SoRatingTier {
     }
     .so-rating-card__head {
       display: flex; align-items: center; gap: 0.375rem;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.6875rem; letter-spacing: 0.08em;
       text-transform: uppercase; color: var(--color-fg-muted);
     }
@@ -75,7 +74,7 @@ export interface SoRatingTier {
       color: var(--color-fg);
     }
     .so-rating-card__tier {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.625rem; letter-spacing: 0.12em;
       text-transform: uppercase;
     }

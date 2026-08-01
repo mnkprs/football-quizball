@@ -53,7 +53,7 @@
 }
 
 .today-header__date {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.625rem;
   font-weight: 700;
   text-transform: uppercase;

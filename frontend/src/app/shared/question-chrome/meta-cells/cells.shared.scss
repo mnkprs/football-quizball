@@ -53,7 +53,7 @@
        setTimeout(() => this.pulse.set(false), 450);
      }); */
 .cell__value--pulse {
-  animation: cell-value-pulse 450ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+  animation: cell-value-pulse 450ms var(--ease-out-quart);
 }
 
 @keyframes cell-value-pulse {

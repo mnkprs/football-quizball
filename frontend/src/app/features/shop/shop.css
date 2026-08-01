@@ -27,24 +27,24 @@
   gap: 0.375rem;
   padding: 0.375rem 0.75rem;
   border-radius: 999px;
-  background: var(--glass-bg-strong, rgba(20, 20, 24, 0.85));
-  border: 1px solid var(--glass-border-strong, rgba(255, 255, 255, 0.14));
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border-strong);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 .shop-balance__icon {
   font-size: 1rem;
-  color: var(--color-pro, #e6a800);
+  color: var(--color-pro);
 }
 .shop-balance__amount {
   font-family: var(--font-headline);
   font-weight: 700;
   font-size: 0.9375rem;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
 }
 .shop-balance__unit {
   font-size: 0.75rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-fg-muted);
 }
 
 /* --- Header ------------------------------------------------------------- */
@@ -61,13 +61,13 @@
   font-size: clamp(1.5rem, 6vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
 }
 .shop-header__subtitle {
   margin: 0;
   font-family: 'Lexend', 'Inter', sans-serif;
   font-size: 0.875rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-fg-muted);
 }
 
 /* --- Sections ----------------------------------------------------------- */
@@ -79,29 +79,29 @@
 }
 .shop-section__title {
   margin: 0;
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.8125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-fg-muted);
 }
 .shop-section__note {
   margin: -0.375rem 0 0;
   font-size: 0.75rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.5));
+  color: var(--color-fg-muted);
 }
 
 .shop-hint {
   margin: 0;
   font-size: 0.8125rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+  color: var(--color-fg-muted);
 }
 
 .shop-error {
   margin: 0;
   font-size: 0.8125rem;
-  color: var(--color-error-text, #ff6b6b);
+  color: var(--color-error-text);
 }
 
 /* --- ① Pro hero --------------------------------------------------------- */
@@ -116,7 +116,7 @@
   border-radius: 1.25rem;
   text-align: left;
   cursor: pointer;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
   background:
     linear-gradient(135deg, rgba(230, 168, 0, 0.16), rgba(230, 168, 0, 0.04));
   border: 1px solid rgba(230, 168, 0, 0.35);
@@ -125,14 +125,14 @@
   cursor: default;
 }
 .shop-pro__badge {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 0.25rem 0.625rem;
   border-radius: 999px;
-  color: var(--color-pro, #e6a800);
-  background: var(--color-pro-bg, rgba(230, 168, 0, 0.12));
+  color: var(--color-pro);
+  background: var(--color-pro-bg);
   border: 1px solid rgba(230, 168, 0, 0.4);
 }
 .shop-pro__title {
@@ -145,14 +145,14 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.45;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.7));
+  color: var(--color-fg-muted);
 }
 .shop-pro__cta {
   margin-top: 0.25rem;
   font-family: var(--font-headline);
   font-size: 0.875rem;
   font-weight: 700;
-  color: var(--color-pro, #e6a800);
+  color: var(--color-pro);
 }
 
 /* --- ② Points packs ----------------------------------------------------- */
@@ -171,12 +171,12 @@
   padding: 1.25rem 0.75rem 1rem;
   border-radius: 1rem;
   cursor: pointer;
-  color: var(--color-fg, #fff);
-  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  color: var(--color-fg);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
 }
 .shop-pack--featured {
-  border-color: var(--color-accent, #22c55e);
+  border-color: var(--color-accent);
 }
 .shop-pack:disabled {
   opacity: 0.6;
@@ -188,14 +188,14 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
-  color: var(--color-bg, #0b0b0e);
-  background: var(--color-accent, #22c55e);
+  color: var(--color-bg);
+  background: var(--color-accent);
 }
 .shop-pack__points {
   font-family: var(--font-headline);
@@ -205,13 +205,13 @@
 .shop-pack__bonus {
   font-size: 0.6875rem;
   letter-spacing: 0.04em;
-  color: var(--color-accent, #22c55e);
+  color: var(--color-accent);
 }
 .shop-pack__price {
   margin-top: 0.375rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.75));
+  color: var(--color-fg-muted);
 }
 
 /* --- ③ Power bundles ---------------------------------------------------- */
@@ -227,8 +227,8 @@
   gap: 0.625rem;
   padding: 0.875rem 1rem;
   border-radius: 1rem;
-  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
 }
 .shop-power__head {
   display: flex;
@@ -240,16 +240,16 @@
   font-family: var(--font-headline);
   font-size: 0.9375rem;
   font-weight: 700;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
 }
 .shop-power__desc {
   flex: 1 1 auto;
   font-size: 0.75rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+  color: var(--color-fg-muted);
 }
 .shop-power__owned {
   font-size: 0.6875rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+  color: var(--color-fg-muted);
 }
 .shop-power__bundles {
   display: grid;
@@ -264,9 +264,9 @@
   padding: 0.625rem 0.25rem;
   border-radius: 0.75rem;
   cursor: pointer;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--glass-border);
 }
 .shop-bundle:disabled {
   opacity: 0.6;
@@ -279,11 +279,11 @@
 }
 .shop-bundle__cost {
   font-size: 0.75rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.75));
+  color: var(--color-fg-muted);
 }
 .shop-bundle__usd {
   font-size: 0.625rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+  color: var(--color-fg-muted);
 }
 
 /* --- ④ Content ---------------------------------------------------------- */
@@ -298,9 +298,9 @@
   border-radius: 1rem;
   cursor: pointer;
   text-align: left;
-  color: var(--color-fg, #fff);
-  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  color: var(--color-fg);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
 }
 .shop-quiz__info {
   display: flex;
@@ -315,17 +315,17 @@
 }
 .shop-quiz__subtitle {
   font-size: 0.75rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.55));
+  color: var(--color-fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .shop-quiz__owned {
   flex-shrink: 0;
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--color-accent, #22c55e);
+  color: var(--color-accent);
 }
 .shop-quiz__cost {
   flex-shrink: 0;
@@ -341,7 +341,7 @@
 }
 .shop-quiz__usd {
   font-size: 0.625rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+  color: var(--color-fg-muted);
 }
 
 /* --- Footnote + ⑤ earn row ---------------------------------------------- */
@@ -350,7 +350,7 @@
   margin: 0;
   font-size: 0.6875rem;
   line-height: 1.5;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.45));
+  color: var(--color-fg-muted);
 }
 
 .shop-earn {
@@ -359,8 +359,8 @@
   gap: 0.625rem;
   padding: 0.875rem 1rem;
   border-radius: 1rem;
-  background: var(--glass-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.1));
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
 }
 .shop-earn__row {
   display: flex;
@@ -369,10 +369,10 @@
 }
 .shop-earn__icon {
   font-size: 1.125rem;
-  color: var(--color-accent, #22c55e);
+  color: var(--color-accent);
 }
 .shop-earn__text {
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.7));
+  color: var(--color-fg-muted);
 }

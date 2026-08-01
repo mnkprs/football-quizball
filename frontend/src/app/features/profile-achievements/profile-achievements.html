@@ -1,7 +1,7 @@
 <div class="achievements-page page-stagger">
   <header class="achievements-header">
     <button class="achievements-back" (click)="goBack()" aria-label="Back">
-      <mat-icon>arrow_back</mat-icon>
+      <span class="material-icons">arrow_back</span>
     </button>
     <h1 class="achievements-title">Trophy Cabinet</h1>
     <span class="achievements-count">{{ earned() }} / {{ achievements().length }}</span>
@@ -50,7 +50,7 @@
 
         @if (a.earned_at) {
           <div class="achv-popup__badge achv-popup__badge--earned">
-            <mat-icon style="font-size:1rem;">check_circle</mat-icon>
+            <span class="material-icons achv-popup__badge-icon" aria-hidden="true">check_circle</span>
             Earned {{ formatDate(a.earned_at) }}
           </div>
         } @else {

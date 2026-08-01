@@ -51,20 +51,20 @@ export type SoProgressCardMode = 'tier' | 'level';
       margin-bottom: 0.625rem;
     }
     .so-progress-card__label {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.625rem; letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--color-fg-muted);
     }
     .so-progress-card__values {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.6875rem;
       color: var(--color-fg-variant);
     }
     .so-progress-card__foot {
       display: flex; justify-content: space-between;
       margin-top: 0.5rem;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.625rem; letter-spacing: 0.08em;
       color: var(--color-fg-muted);
     }

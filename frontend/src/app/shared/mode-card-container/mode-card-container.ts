@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 
 export type ModeCardContainerVariant = 'primary' | 'accent' | 'outline';
 
 @Component({
   selector: 'app-mode-card-container',
   standalone: true,
-  imports: [MatIconModule],
+  imports: [],
   templateUrl: './mode-card-container.html',
   styleUrl: './mode-card-container.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

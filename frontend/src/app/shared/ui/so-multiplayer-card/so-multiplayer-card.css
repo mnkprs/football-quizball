@@ -14,7 +14,7 @@
   padding: 1.25rem;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  border: 1px solid var(--glass-border, rgba(255,255,255,0.08));
+  border: 1px solid var(--glass-border);
   background: var(--color-surface-low);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
   text-align: left;

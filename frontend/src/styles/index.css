@@ -6,20 +6,22 @@
    of truth, consolidated 2026-05-08.
    ========================================================== */
 
-/* Base — resets, typography, animations, a11y */
+/* Base — resets, animations, a11y.
+   (_typography.css legacy classes removed 2026-08 — superseded by the
+   .type-* role classes in tokens.css. _animation-utils.css merged into
+   _animations.css + tokens.css. _shadows.css removed — components use
+   var(--shadow-*) directly.) */
 @import './base/_reset.css';
-@import './base/_typography.css';
 @import './base/_animations.css';
-@import './base/_animation-utils.css';
 @import './base/_a11y.css';
 @import './base/_safe-area.css';
 
 /* Components — shared utility classes */
 @import './components/_glass.css';
+@import './components/_modal.css';
 @import './components/_buttons.css';
 @import './components/_badges.css';
 @import './components/_glows.css';
-@import './components/_shadows.css';
 @import './components/_states.css';
 @import './components/_hero.css';
 @import './components/_lobby.css';
