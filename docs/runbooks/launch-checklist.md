@@ -44,11 +44,11 @@ arrive.
 
 After the TestFlight build installs on a real device and you've signed in (so a `device_tokens` row exists for the test account):
 
-```powershell
-curl -X POST `
-  https://football-quizball-production.up.railway.app/api/admin/push-test `
-  -H "x-admin-key: $env:ADMIN_API_KEY" `
-  -H "Content-Type: application/json" `
+```bash
+curl -X POST \
+  https://football-quizball-production.up.railway.app/api/admin/push-test \
+  -H "x-admin-key: $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
   -d '{"userId":"<your-test-user-uuid>","title":"Smoke","body":"hello","route":"/profile"}'
 ```
 
