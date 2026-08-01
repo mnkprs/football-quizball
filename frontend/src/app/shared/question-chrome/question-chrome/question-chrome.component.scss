@@ -38,7 +38,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 150ms var(--ease-out-quart, ease);
+  transition: background 150ms var(--ease-out-quart);
 }
 .qc__report { color: var(--color-fg-muted); }
 .qc__close:hover,

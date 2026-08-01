@@ -28,7 +28,7 @@
   --_m15: color-mix(in srgb, var(--mode-color) 15%, transparent);
   --_m35: color-mix(in srgb, var(--mode-color) 35%, transparent);
   --_m40: color-mix(in srgb, var(--mode-color) 40%, transparent);
-  --_ease: var(--ease-out-quart, cubic-bezier(0.25,1,0.5,1));
+  --_ease: var(--ease-out-quart);
   display: flex;
   flex-direction: column;
   gap: 1rem;

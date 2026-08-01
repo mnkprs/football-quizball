@@ -24,9 +24,9 @@
   align-items: center;
   padding: 0.1875rem 0.5rem;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  font-family: var(--font-headline);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  font-family: var(--font-label);
   font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.15em;
@@ -86,7 +86,7 @@
   background: linear-gradient(135deg, rgba(156, 39, 176, 0.25), rgba(206, 147, 216, 0.12));
   border: 1px solid rgba(206, 147, 216, 0.3);
   color: var(--color-purple-light);
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -116,9 +116,9 @@
   gap: 0.25rem;
   padding: 0.1875rem 0.5rem;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  font-family: var(--font-headline);
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  font-family: var(--font-label);
   font-size: 0.5625rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.6);

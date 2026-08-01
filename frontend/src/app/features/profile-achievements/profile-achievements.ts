@@ -2,7 +2,6 @@ import { Component, ChangeDetectionStrategy, inject, signal, computed, OnInit } 
 import { Router, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
-import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth.service';
 import { LanguageService } from '../../core/language.service';
 import { AchievementsApiService, Achievement } from '../../core/achievements-api.service';
@@ -12,7 +11,7 @@ import { SoSectionHeaderComponent } from '../../shared/ui';
   selector: 'app-profile-achievements',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatIconModule, SoSectionHeaderComponent],
+  imports: [CommonModule, SoSectionHeaderComponent],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.css',
 })

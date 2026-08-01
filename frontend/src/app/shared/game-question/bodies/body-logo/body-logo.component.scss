@@ -106,14 +106,14 @@
   position: absolute;
   top: 0.625rem;
   right: 0.625rem;
-  font-family: var(--font-mono, inherit);
+  font-family: var(--font-mono);
   font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   padding: 0.1875rem 0.5rem;
   border-radius: 999px;
-  color: var(--color-accent-foreground, #fff);
+  color: var(--color-accent-foreground);
   background: var(--gq-accent);
   box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.35);
 }
@@ -124,7 +124,7 @@
   font-size: var(--gq-question-size);
   font-weight: var(--gq-question-weight);
   line-height: var(--gq-question-line);
-  letter-spacing: var(--gq-question-track, normal);
+  letter-spacing: var(--gq-question-track);
   text-align: center;
   color: var(--color-foreground);
   text-wrap: pretty;

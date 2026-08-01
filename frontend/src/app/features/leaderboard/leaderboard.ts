@@ -12,7 +12,6 @@ import {
   LogoQuizHardcoreLeaderboardEntry,
   DuelLeaderboardEntry,
 } from '../../core/leaderboard-api.service';
-import { MatIconModule } from '@angular/material/icon';
 import { ErrorStateComponent } from '../../shared/error-state/error-state';
 import { SoTabStripComponent, SoTab } from '../../shared/ui/so-tab-strip/so-tab-strip';
 import { LbSectionComponent } from './lb-section/lb-section';
@@ -56,7 +55,6 @@ const MODE_TABS: SoTab[] = [
   standalone: true,
   imports: [
     RouterLink,
-    MatIconModule,
     ErrorStateComponent,
     SoTabStripComponent,
     LbSectionComponent,

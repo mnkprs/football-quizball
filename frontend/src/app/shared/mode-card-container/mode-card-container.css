@@ -11,11 +11,11 @@
   border-radius: 2rem;
   overflow: hidden;
   border: 1px solid var(--glass-border);
-  background: var(--color-surface, #131313);
+  background: var(--color-surface);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
   cursor: pointer;
   transition: transform var(--anim-feedback) var(--ease-out-quart),
-              box-shadow var(--anim-state) var(--ease-out-quart);
+              box-shadow var(--anim-transition) var(--ease-out-quart);
 }
 
 .mode-card-container:active {

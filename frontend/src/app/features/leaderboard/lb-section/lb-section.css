@@ -42,7 +42,7 @@
   animation: badge-pop 600ms ease-out 400ms both;
   line-height: 1;
 }
-.podium__crown mat-icon {
+.podium__crown .material-icons {
   font-size: var(--text-2xl);
   width: 1.5rem;
   height: 1.5rem;
@@ -253,7 +253,7 @@
   text-align: center;
 }
 
-.lb-empty mat-icon {
+.lb-empty .material-symbols-outlined {
   font-size: var(--text-5xl);
   width: 3rem;
   height: 3rem;

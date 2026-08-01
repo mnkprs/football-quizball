@@ -17,7 +17,7 @@
 .splash-overlay {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: var(--z-takeover);
   background: var(--mat-sys-surface);
   display: flex;
   flex-direction: column;
@@ -43,7 +43,7 @@
 }
 .splash-tagline {
   font-size: 0.875rem;
-  color: var(--mat-sys-on-surface-variant, #9ca3af);
+  color: var(--mat-sys-on-surface-variant);
   margin: 0;
   animation: splashFadeUp 0.4s 0.2s ease-out both;
 }

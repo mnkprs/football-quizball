@@ -443,7 +443,7 @@ function toMb(bytes: number): string {
     .threshold-viz-labels {
       display: flex;
       justify-content: space-between;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.625rem;
       font-weight: 500;
       color: var(--color-fg-muted, #6b7a8d);
@@ -551,7 +551,7 @@ function toMb(bytes: number): string {
     }
 
     .info-key {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.75rem;
       color: var(--color-fg-muted, #6b7a8d);

@@ -50,7 +50,7 @@
 }
 .leaderboard-refresh-btn:hover:not(:disabled) { background: var(--glass-bg-default); }
 .leaderboard-refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.leaderboard-refresh-btn mat-icon { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
+.leaderboard-refresh-btn .material-icons { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
 
 .leaderboard-info-btn {
   border: 1px solid rgba(0, 122, 255, 0.25);
@@ -58,7 +58,7 @@
   color: var(--color-accent);
 }
 .leaderboard-info-btn:hover { background: rgba(0, 122, 255, 0.2); }
-.leaderboard-info-btn mat-icon { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
+.leaderboard-info-btn .material-icons { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
 
 /* ============================================
    Your Rankings — horizontal snap-scroll strip
@@ -137,7 +137,7 @@
 .your-rank-card--logo-duel .your-rank-icon { color: #a855f7; }
 
 .your-rank-icon { display: flex; align-items: center; flex-shrink: 0; }
-.your-rank-icon mat-icon,
+.your-rank-icon .material-icons,
 .your-rank-icon .material-symbols-outlined { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
 
 .your-rank-info {
@@ -419,7 +419,7 @@
   border-radius: var(--radius-full);
   background: var(--color-accent);
   color: var(--color-accent-foreground);
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-weight: 700;
   font-size: var(--text-label-sm);
   letter-spacing: 0.08em;

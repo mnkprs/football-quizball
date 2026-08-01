@@ -6,7 +6,7 @@
   gap: var(--space-2);
   width: 100%;
   padding: var(--space-4) var(--space-5);
-  background: var(--glass-bg-ultra-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-ultra-subtle);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -28,14 +28,14 @@
 
 .so-toggle__label {
   font-family: var(--font-headline, var(--font-numeric));
-  font-size: var(--text-base, 1rem);
+  font-size: var(--text-base);
   font-weight: 700;
   color: rgba(255, 255, 255, 0.85);
   transition: color 300ms var(--ease-out-quart);
 }
 
 .so-toggle__desc {
-  font-size: var(--text-xs, 0.75rem);
+  font-size: var(--text-xs);
   color: rgba(255, 255, 255, 0.40);
 }
 
@@ -44,7 +44,7 @@
 .so-toggle__switch {
   width: 44px;
   height: 24px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.12);
   position: relative;
   transition: background 300ms var(--ease-out-quart);
@@ -114,13 +114,13 @@
 
 /* success — green tile when checked */
 .variant-success.so-toggle--checked { background: rgba(34, 197, 94, 0.08); }
-.variant-success.so-toggle--checked .so-toggle__label { color: var(--color-success, #22c55e); }
-.variant-success .so-toggle__switch--on { background: var(--color-success, #22c55e); }
+.variant-success.so-toggle--checked .so-toggle__label { color: var(--color-success); }
+.variant-success .so-toggle__switch--on { background: var(--color-success); }
 
 /* pro — gold tile when checked */
 .variant-pro.so-toggle--checked { background: rgba(230, 168, 0, 0.10); }
-.variant-pro.so-toggle--checked .so-toggle__label { color: var(--color-pro, #e6a800); }
-.variant-pro .so-toggle__switch--on { background: var(--color-pro, #e6a800); }
+.variant-pro.so-toggle--checked .so-toggle__label { color: var(--color-pro); }
+.variant-pro .so-toggle__switch--on { background: var(--color-pro); }
 
 @media (prefers-reduced-motion: reduce) {
   .variant-danger.so-toggle--checked,

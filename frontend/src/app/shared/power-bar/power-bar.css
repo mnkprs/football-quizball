@@ -86,7 +86,7 @@
 .pb-sheet__bundle:disabled { opacity: 0.45; }
 .pb-sheet__price { font-size: 0.75rem; font-weight: 500; color: var(--color-muted-foreground); }
 
-.pb-sheet__error { margin: 0; color: var(--color-loss, #e5484d); font-size: var(--text-body-sm); }
+.pb-sheet__error { margin: 0; color: var(--color-loss); font-size: var(--text-body-sm); }
 
 .pb-sheet__close {
   align-self: center;

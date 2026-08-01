@@ -5,8 +5,8 @@
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-lg);
-  background: var(--color-surface-high, #2a2a2a);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--color-surface-high);
+  border: 1px solid var(--glass-border);
   cursor: pointer;
   transition: transform 0.2s;
   -webkit-tap-highlight-color: transparent;
@@ -46,7 +46,7 @@
 
 .daily-strip__meta,
 .daily-strip__timer {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.5);

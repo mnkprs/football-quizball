@@ -76,7 +76,7 @@
 .game-shell > app-question,
 .game-shell > app-result,
 .game-shell > app-results {
-  animation: phase-fade-in 220ms var(--ease-out-quart, ease-out) both;
+  animation: phase-fade-in 220ms var(--ease-out-quart) both;
 }
 
 @keyframes phase-fade-in {

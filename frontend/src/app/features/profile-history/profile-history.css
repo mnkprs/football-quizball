@@ -6,7 +6,7 @@
   min-height: 100%;
   display: flex; flex-direction: column;
   padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem 6rem;
-  max-width: var(--content-narrow-width, 28rem);
+  max-width: var(--content-narrow-width);
   margin: 0 auto;
   gap: 1rem;
 }
@@ -21,8 +21,8 @@
 .phist-back {
   display: inline-flex; align-items: center; justify-content: center;
   width: 2.5rem; height: 2.5rem;
-  background: var(--glass-bg-subtle, rgba(255,255,255,0.06));
-  border: 1px solid var(--glass-border-strong, rgba(255,255,255,0.1));
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border-strong);
   border-radius: 50%;
   color: var(--color-fg);
   cursor: pointer;
@@ -41,7 +41,7 @@
   color: var(--color-fg);
 }
 .phist-cap-hint {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.625rem; letter-spacing: 0.08em;
   color: var(--color-fg-muted);
   margin-top: 0.125rem;
@@ -86,14 +86,14 @@
   color: var(--color-fg-muted);
   margin: 0;
 }
-.phist-state--error .phist-state__icon { color: var(--color-error, #ef4444); }
+.phist-state--error .phist-state__icon { color: var(--color-error); }
 .phist-retry {
   margin-top: 0.75rem;
   padding: 0.5rem 1.25rem;
   background: var(--color-accent);
   color: #fff;
   border: 0;
-  border-radius: var(--radius-full, 999px);
+  border-radius: var(--radius-full);
   font-family: var(--font-numeric);
   font-weight: 600; font-size: 0.875rem;
   cursor: pointer;
@@ -104,7 +104,7 @@
 /* ── Spinner (lightweight) ──────────────────── */
 .phist-spinner {
   width: 2rem; height: 2rem;
-  border: 2.5px solid rgba(255,255,255,0.12);
+  border: 2.5px solid var(--glass-border-strong);
   border-top-color: var(--color-accent);
   border-radius: 50%;
   animation: phist-spin 0.8s linear infinite;

@@ -6,8 +6,8 @@
 .so-bg__meta {
   background: linear-gradient(
     135deg,
-    var(--color-surface-low, rgba(255, 255, 255, 0.03)) 0%,
-    var(--color-surface, rgba(255, 255, 255, 0.02)) 100%
+    var(--color-surface-low) 0%,
+    var(--color-surface) 100%
   );
   border-radius: 1rem;
   padding: 0.875rem 1rem;
@@ -15,7 +15,7 @@
 }
 
 .so-bg__eyebrow {
-  font-family: var(--font-mono, inherit);
+  font-family: var(--font-mono);
   font-size: 0.5625rem;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -57,7 +57,7 @@
 }
 
 .so-bg__team-name {
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-body);
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-foreground);
@@ -66,7 +66,7 @@
 }
 
 .so-bg__team-side {
-  font-family: var(--font-mono, inherit);
+  font-family: var(--font-mono);
   font-size: 0.5rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -75,7 +75,7 @@
 }
 
 .so-bg__vs {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 700;
   color: var(--color-foreground-muted, rgba(255, 255, 255, 0.6));
@@ -87,7 +87,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 1rem;
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  background: var(--color-glass-soft, var(--glass-bg-ultra-subtle));
   padding: 1.125rem 1rem;
   border-radius: 1rem;
   margin-bottom: 0.875rem;
@@ -104,23 +104,23 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.625rem;
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  background: var(--color-glass-soft, var(--glass-bg-ultra-subtle));
   color: var(--color-foreground);
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 180ms, transform 120ms;
 
   &:hover:not(:disabled) {
-    background: var(--color-glass-hard, rgba(255, 255, 255, 0.08));
+    background: var(--color-glass-hard, var(--glass-bg-subtle));
   }
   &:active:not(:disabled) { transform: scale(0.95); }
   &:disabled { opacity: 0.35; cursor: not-allowed; }
 }
 
 .so-bg__digit {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 3.5rem;
   line-height: 1;
@@ -131,7 +131,7 @@
 }
 
 .so-bg__colon {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 800;
   color: var(--color-foreground-muted, rgba(255, 255, 255, 0.6));
@@ -149,7 +149,7 @@
   border-radius: 0.75rem;
   background: var(--gq-accent, var(--color-accent));
   color: var(--color-on-accent, #fff);
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-size: 0.9375rem;
   font-weight: 700;
   letter-spacing: 0.02em;

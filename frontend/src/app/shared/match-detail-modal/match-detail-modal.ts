@@ -48,7 +48,7 @@ export class MatchDetailModalService {
   standalone: true,
   imports: [CommonModule],
   templateUrl: './match-detail-modal.html',
-  styleUrl: './match-detail-modal.css',
+  styleUrls: ['./match-detail-shared.css', './match-detail-modal.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MatchDetailModalComponent {

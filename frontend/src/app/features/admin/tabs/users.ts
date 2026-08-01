@@ -568,7 +568,7 @@ import { AdminUser, AdminUserDetail } from '../../../core/admin-api.types';
     }
 
     .stat-label {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.6875rem;
       color: var(--color-fg-muted, #6b7a8d);
@@ -592,7 +592,7 @@ import { AdminUser, AdminUserDetail } from '../../../core/admin-api.types';
     }
 
     .sparkline-label {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-size: 0.6875rem;
       font-weight: 500;
       color: var(--color-fg-muted, #6b7a8d);

@@ -25,13 +25,13 @@
   font-size: clamp(1.5rem, 6vw, 2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--color-fg, #fff);
+  color: var(--color-fg);
 }
 .quizzes-header__subtitle {
   margin: 0;
   font-family: 'Lexend', 'Inter', sans-serif;
   font-size: 0.875rem;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-fg-muted);
 }
 
 /* One category block (label + its stacked cards). */
@@ -52,7 +52,7 @@
   margin: 0;
   padding: 2rem 1rem;
   text-align: center;
-  color: var(--color-fg-muted, rgba(255, 255, 255, 0.6));
+  color: var(--color-fg-muted);
 }
 
 @media (min-width: 768px) {

@@ -7,13 +7,13 @@
 :host {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-overlay);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   /* Lifts the sheet above the soft keyboard on Android (set from TS via Keyboard plugin). */
   padding-bottom: var(--kb-height, 0px);
-  transition: padding-bottom var(--anim-reveal, 200ms) var(--ease-out-quart);
+  transition: padding-bottom var(--anim-reveal) var(--ease-out-quart);
   animation: am-fade-in 180ms ease-out;
 }
 
@@ -132,9 +132,9 @@
   color: var(--color-muted-foreground);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
-              color var(--anim-feedback, 150ms) var(--ease-out-quart),
-              transform var(--anim-tap, 100ms) var(--ease-out-quart);
+  transition: background var(--anim-feedback) var(--ease-out-quart),
+              color var(--anim-feedback) var(--ease-out-quart),
+              transform var(--anim-tap) var(--ease-out-quart);
 }
 .auth-modal-close:hover { background: var(--color-surface-high); color: var(--color-foreground); }
 .auth-modal-close:active { transform: scale(0.92); }
@@ -153,9 +153,9 @@
 
 .auth-modal-title {
   /* Title-lg per DESIGN.md typography scale: Inter 600 / 22px / 1.25 */
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   font-weight: 600;
-  font-size: var(--text-title-lg, 1.375rem);
+  font-size: var(--text-title-lg);
   line-height: 1.25;
   letter-spacing: -0.01em;
   color: var(--color-foreground);
@@ -163,9 +163,9 @@
 }
 
 .auth-modal-subtitle {
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   font-weight: 400;
-  font-size: var(--text-body-md, 0.875rem);
+  font-size: var(--text-body-md);
   line-height: 1.5;
   color: var(--color-muted-foreground);
   margin: 0;
@@ -187,14 +187,14 @@
   border: none;
   background: transparent;
   color: var(--color-muted-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   font-weight: 600;
-  font-size: var(--text-body-md, 0.875rem);
+  font-size: var(--text-body-md);
   border-radius: var(--radius-md);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
-              color var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: background var(--anim-feedback) var(--ease-out-quart),
+              color var(--anim-feedback) var(--ease-out-quart);
 }
 
 /* Active tab — tonal step, no drop shadow (anti-slop) */
@@ -219,13 +219,13 @@
   box-shadow: var(--ghost-border);
   border-radius: var(--radius-md);
   color: var(--color-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   /* Must be >= 16px on iOS to prevent auto-zoom on focus (WKWebView behavior). */
   font-size: 16px;
   outline: none;
   box-sizing: border-box;
-  transition: box-shadow var(--anim-feedback, 150ms) var(--ease-out-quart),
-              background var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: box-shadow var(--anim-feedback) var(--ease-out-quart),
+              background var(--anim-feedback) var(--ease-out-quart);
 }
 
 .auth-input::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
@@ -247,17 +247,17 @@
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dim) 100%);
   color: var(--color-accent-foreground); /* WHITE — fixes contrast vs previous black */
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   font-weight: 600;
-  font-size: var(--text-label-lg, 0.875rem);
+  font-size: var(--text-label-lg);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   cursor: pointer;
   box-shadow: var(--neon-glow);
   -webkit-tap-highlight-color: transparent;
-  transition: box-shadow var(--anim-feedback, 150ms) var(--ease-out-quart),
-              transform var(--anim-tap, 100ms) var(--ease-out-quart),
-              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: box-shadow var(--anim-feedback) var(--ease-out-quart),
+              transform var(--anim-tap) var(--ease-out-quart),
+              opacity var(--anim-feedback) var(--ease-out-quart);
 }
 
 .auth-submit-btn:hover:not(:disabled) {
@@ -286,8 +286,8 @@
 }
 
 .auth-divider-text {
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-label-md, 0.75rem);
+  font-family: var(--font-body);
+  font-size: var(--text-label-md);
   color: var(--color-muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -306,14 +306,14 @@
   gap: 0.625rem;
   border: none;
   border-radius: var(--radius-lg);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
+  font-family: var(--font-body);
   font-weight: 600;
-  font-size: var(--text-body-lg, 1rem);
+  font-size: var(--text-body-lg);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
-              transform var(--anim-tap, 100ms) var(--ease-out-quart),
-              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: background var(--anim-feedback) var(--ease-out-quart),
+              transform var(--anim-tap) var(--ease-out-quart),
+              opacity var(--anim-feedback) var(--ease-out-quart);
 }
 
 .auth-google-btn:active:not(:disabled),
@@ -354,8 +354,8 @@
   background: rgba(255, 180, 171, 0.08);
   box-shadow: var(--ghost-border);
   color: var(--color-loss);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-body-md, 0.875rem);
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
   text-align: center;
 }
 
@@ -363,8 +363,8 @@
 .auth-modal-legal {
   margin: 0.5rem 0 0;
   color: var(--color-muted-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-label-sm, 0.6875rem);
+  font-family: var(--font-body);
+  font-size: var(--text-label-sm);
   line-height: 1.5;
   text-align: center;
   letter-spacing: 0.01em;
@@ -373,7 +373,7 @@
   color: var(--color-muted-foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
-  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: color var(--anim-feedback) var(--ease-out-quart);
 }
 .auth-modal-legal a:hover { color: var(--color-foreground); }
 
@@ -428,8 +428,8 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart),
-              background var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: color var(--anim-feedback) var(--ease-out-quart),
+              background var(--anim-feedback) var(--ease-out-quart);
 }
 .auth-affix-btn:hover { color: var(--color-foreground); background: var(--glass-bg-subtle); }
 .auth-affix-btn:active { transform: translateY(-50%) scale(0.92); }
@@ -444,22 +444,22 @@
   background: transparent;
   padding: 0.5rem 0.25rem;
   color: var(--color-muted-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-body-md, 0.875rem);
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
   font-weight: 500;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
   -webkit-tap-highlight-color: transparent;
-  transition: color var(--anim-feedback, 150ms) var(--ease-out-quart),
-              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: color var(--anim-feedback) var(--ease-out-quart),
+              opacity var(--anim-feedback) var(--ease-out-quart);
 }
 .auth-link:hover:not(:disabled) { color: var(--color-foreground); }
 .auth-link:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .auth-link--end       { align-self: flex-end; margin-top: -0.25rem; padding: 0.25rem; }
 .auth-link--center    { align-self: center; }
-.auth-link--small     { font-size: var(--text-label-md, 0.8125rem); }
+.auth-link--small     { font-size: var(--text-label-md); }
 
 /* Soft success-style notice (distinct from .auth-modal-error) */
 .auth-modal-notice {
@@ -468,9 +468,9 @@
   border-radius: var(--radius-md);
   background: rgba(34, 197, 94, 0.08);
   box-shadow: var(--ghost-border);
-  color: var(--color-win, #22C55E);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-body-md, 0.875rem);
+  color: var(--color-win);
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
   text-align: center;
 }
 
@@ -487,14 +487,14 @@
   background: transparent;
   box-shadow: var(--ghost-border);
   color: var(--color-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-body-lg, 0.9375rem);
+  font-family: var(--font-body);
+  font-size: var(--text-body-lg);
   font-weight: 500;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background var(--anim-feedback, 150ms) var(--ease-out-quart),
-              transform var(--anim-feedback, 150ms) var(--ease-out-quart),
-              opacity var(--anim-feedback, 150ms) var(--ease-out-quart);
+  transition: background var(--anim-feedback) var(--ease-out-quart),
+              transform var(--anim-feedback) var(--ease-out-quart),
+              opacity var(--anim-feedback) var(--ease-out-quart);
 }
 .auth-ghost-btn:hover:not(:disabled),
 .auth-email-reveal:hover { background: var(--color-surface-hover, rgba(255, 255, 255, 0.04)); }
@@ -506,16 +506,16 @@
    pattern so it composes with .auth-input--with-affix without box-shadow stacking issues. */
 .auth-input--error,
 .auth-input--error:focus {
-  box-shadow: 0 0 0 1.5px var(--color-error, #FF3B30);
+  box-shadow: 0 0 0 1.5px var(--color-error);
 }
 .auth-input--error::placeholder { color: rgba(255, 59, 48, 0.55); }
 
 /* Field-level error message — appears directly under the offending input. */
 .auth-field-error {
   margin: -0.25rem 0.125rem 0;
-  color: var(--color-error, #FF3B30);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-label-md, 0.8125rem);
+  color: var(--color-error);
+  font-family: var(--font-body);
+  font-size: var(--text-label-md);
   font-weight: 500;
   line-height: 1.35;
 }
@@ -543,7 +543,7 @@
   border-radius: 50%;
   /* Soft accent halo — telegraphs success without color-coding it green. */
   background: radial-gradient(closest-side, rgba(0, 122, 255, 0.18), rgba(0, 122, 255, 0) 70%);
-  animation: auth-confirm-pop 520ms var(--ease-out-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  animation: auth-confirm-pop 520ms var(--ease-out-spring) both;
 }
 .auth-confirm-icon svg { display: block; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.25)); }
 
@@ -551,7 +551,7 @@
 .auth-confirm-check {
   stroke-dasharray: 14;
   stroke-dashoffset: 14;
-  animation: auth-check-draw 320ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)) 280ms forwards;
+  animation: auth-check-draw 320ms var(--ease-out-quart) 280ms forwards;
 }
 
 @keyframes auth-confirm-pop {
@@ -595,9 +595,9 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 28%, transparent);
 }
 .auth-score-preview__num {
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: var(--text-headline-md, 1.5rem);
+  font-size: var(--text-headline-md);
   line-height: 1;
   letter-spacing: -0.02em;
   color: var(--color-foreground);
@@ -611,8 +611,8 @@
 }
 .auth-score-preview__verdict {
   margin: 0;
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-label-md, 0.8125rem);
+  font-family: var(--font-body);
+  font-size: var(--text-label-md);
   font-weight: 500;
   color: var(--color-muted-foreground);
   letter-spacing: 0.005em;
@@ -625,8 +625,8 @@
   margin: -0.25rem 0 0.25rem;
   text-align: center;
   color: var(--color-muted-foreground);
-  font-family: var(--font-body, 'Inter', system-ui, sans-serif);
-  font-size: var(--text-label-sm, 0.75rem);
+  font-family: var(--font-body);
+  font-size: var(--text-label-sm);
   letter-spacing: 0.01em;
 }
 .auth-last-used strong {

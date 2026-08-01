@@ -116,9 +116,9 @@
 
 <!-- Bottom Sheet -->
 @if (showPlaySheet()) {
-  <div class="duel-sheet-backdrop" (click)="closePlaySheet()" aria-hidden="true"></div>
-  <div class="duel-sheet" role="dialog" aria-modal="true" aria-label="Start a duel">
-    <div class="duel-sheet__handle"></div>
+  <div class="so-backdrop duel-sheet-backdrop" (click)="closePlaySheet()" aria-hidden="true"></div>
+  <div class="so-sheet duel-sheet" role="dialog" aria-modal="true" aria-label="Start a duel">
+    <div class="so-sheet__handle"></div>
     <h2 class="duel-sheet__title">How do you want to play?</h2>
 
     <div class="duel-sheet__options">

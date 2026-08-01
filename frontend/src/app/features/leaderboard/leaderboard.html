@@ -3,10 +3,10 @@
     <h1 class="leaderboard-title type-headline-md">{{ lang.t().lbTitle }}</h1>
     <div class="leaderboard-header-actions">
       <button class="leaderboard-info-btn" (click)="openLegend()" aria-label="View ranking tiers">
-        <mat-icon>info_outline</mat-icon>
+        <span class="material-icons">info_outline</span>
       </button>
       <!-- <button class="leaderboard-refresh-btn" (click)="load()" [disabled]="loading()" aria-label="Refresh leaderboard">
-        <mat-icon>refresh</mat-icon>
+        <span class="material-icons">refresh</span>
       </button> -->
     </div>
   </header>
@@ -25,7 +25,7 @@
         <div class="your-ranks-strip">
           @if (soloMeRow(); as me) {
             <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--solo">
-              <div class="your-rank-icon"><mat-icon>military_tech</mat-icon></div>
+              <div class="your-rank-icon"><span class="material-icons">military_tech</span></div>
               <div class="your-rank-info">
                 <span class="your-rank-mode">Solo</span>
                 <span class="your-rank-value">#{{ me.rank }}</span>
@@ -38,7 +38,7 @@
           }
           @if (logoQuizMeRow(); as me) {
             <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--logo-quiz">
-              <div class="your-rank-icon"><mat-icon>extension</mat-icon></div>
+              <div class="your-rank-icon"><span class="material-icons">extension</span></div>
               <div class="your-rank-info">
                 <span class="your-rank-mode">Logo</span>
                 <span class="your-rank-value">#{{ me.rank }}</span>
@@ -52,7 +52,7 @@
           @if (logoDuelMeRow(); as me) {
             <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--logo-duel">
               <!-- 'swords' is Material Symbols-only (not in legacy Material Icons font
-                   that <mat-icon> uses). Use the span form so the registered icon ships. -->
+                   that <span class="material-icons"> uses). Use the span form so the registered icon ships. -->
               <div class="your-rank-icon"><span class="material-symbols-outlined">swords</span></div>
               <div class="your-rank-info">
                 <span class="your-rank-mode">Logo Duel</span>
@@ -124,7 +124,7 @@
     @if (showLegend()) {
       <div class="legend-card" (click)="$event.stopPropagation()">
         <button class="legend-close" (click)="closeLegend()" aria-label="Close">
-          <mat-icon>close</mat-icon>
+          <span class="material-icons">close</span>
         </button>
 
         <div class="legend-header">

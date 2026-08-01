@@ -51,24 +51,29 @@
   --radius-sm: 4px;  --radius-md: 8px;  --radius-lg: 12px;  --radius-xl: 24px;  --radius-full: 9999px;
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
-  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
 
   --anim-tap: 100ms; --anim-feedback: 150ms; --anim-reveal: 200ms; --anim-transition: 250ms;
   --ease-out-quart:  cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-expo:   cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-sheet:      cubic-bezier(0.32, 0.72, 0, 1); /* iOS bottom-sheet curve */
 
   /* ---- Typography (role-based) ----
      Reference these in components instead of hardcoding font-family strings.
      Families are loaded in src/index.html (Google Fonts) + styles.scss (Alfa Slab One).
 
-     NOTE: --font-headline / --font-numeric currently still resolve to the
-     pre-design-system fonts (Lexend / Space Grotesk respectively). Refactored
-     screens (home, profile, leaderboard, logo-quiz) compose typography via the
-     .type-* utility classes below, which use direct font names so they render
-     correctly without flipping the global tokens. The token semantics will be
-     fixed app-wide once all remaining screens are refactored to .type-*. */
+     NOTE: --font-headline still resolves to the pre-design-system Lexend.
+     Refactored screens compose typography via the .type-* utility classes
+     below (direct font names, flip-immune). 2026-08: every label-tier
+     consumer (small uppercase labels / badges / eyebrows — 57 sites) was
+     migrated to --font-label, and --font-numeric was verified flip-immune
+     (its value doesn't change). Flipping --font-headline to
+     'Space Grotesk' is now a ONE-LINE change that corrects the ~39
+     remaining title/CTA consumers — pending visual QA on device. */
   --font-display:  'Alfa Slab One', Georgia, serif;          /* hero / brand moments */
   --font-headline: 'Lexend', ui-sans-serif, system-ui, sans-serif;         /* titles, labels */
+  --font-label:    'Lexend', ui-sans-serif, system-ui, sans-serif;         /* small uppercase labels, badges, eyebrows — STAYS Lexend when --font-headline flips to Space Grotesk (label-tier consumers migrated here 2026-08, making the flip a safe one-line change pending visual QA) */
   --font-numeric:  'Space Grotesk', ui-sans-serif, system-ui, sans-serif;  /* scores, ELO, counters */
   --font-body:     'Inter', ui-sans-serif, system-ui, sans-serif;          /* body copy */
   --font-mono:     'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; /* debug / code */
@@ -83,6 +88,7 @@
   --text-title-md:    1rem;       /* 16px — sub-headings */
   --text-body-lg:     1rem;       /* 16px — body */
   --text-body-md:     0.875rem;   /* 14px — secondary */
+  --text-body-sm:     0.8125rem;  /* 13px — fine print (power-bar + upgrade-modal already referenced this before it existed) */
   --text-label-lg:    0.875rem;   /* 14px — UPPERCASE buttons */
   --text-label-md:    0.75rem;    /* 12px — chips / timer */
   --text-label-sm:    0.6875rem;  /* 11px — timestamps */
@@ -113,7 +119,7 @@
 
   /* Eyebrow rules: small uppercase tags above the question heading
      (e.g. "TOP 5", "GUESS THIS PLAYER FROM HIS CAREER PATH"). */
-  --gq-eyebrow-font:    var(--font-headline);   /* Lexend */
+  --gq-eyebrow-font:    var(--font-label);   /* Lexend */
   --gq-eyebrow-size:    var(--text-label-sm);   /* 11px */
   --gq-eyebrow-weight:  600;
   --gq-eyebrow-track:   0.14em;
@@ -124,11 +130,6 @@
      a mode without a code change. */
   --gq-mode-color-default: var(--color-accent);   /* #007AFF — solo, duel, 2p, news, blitz */
   --gq-mode-color-mayhem:  var(--color-warning);  /* #FF9500 — mayhem */
-
-  /* Body card surfaces. Replace borders + inset-shadows with tonal
-     elevation per DESIGN.md "The No-Line Rule". */
-  --gq-surface-card:        var(--color-surface-low);    /* default body card surface */
-  --gq-surface-card-raised: var(--color-surface);        /* raised slot / option / sub-card */
 
   /* Semantic state tokens — every body consumes these for correct /
      wrong feedback so the win-green and loss-red read identically
@@ -153,11 +154,13 @@
   /* Motion. wrong-shake-tight, question-enter, question-exit
      @keyframes live in styles/base/_animations.css. */
   --gq-anim-tap:             100ms;
-  --gq-anim-reveal:          200ms;
   --gq-wrong-shake-duration: 400ms;
 
   /* ---- Glass / shadows ---- */
-  --glass-bg:            rgba(58, 57, 57, 0.40);
+  /* Alias of --glass-bg-default so the light-theme override below flows
+     into every var(--glass-bg) consumer (.so-glass, nav pills, sheets).
+     Previously a repeated literal that stayed dark in light mode. */
+  --glass-bg:            var(--glass-bg-default);
   --glass-bg-subtle:     rgba(255, 255, 255, 0.08);
   --glass-blur:          blur(20px);
   --glass-border:        rgba(255, 255, 255, 0.06);
@@ -223,14 +226,21 @@
 
   --color-warning-bg-subtle: rgba(255, 149, 0, 0.08);
   --color-warning-border-soft: rgba(255, 149, 0, 0.22);
-  --color-warning-border-med: rgba(255, 149, 0, 0.4);
 
   /* ---- Purple accent (battle-royale, logo-quiz) ---- */
   --color-purple: #a855f7;
-  --color-purple-dim: #9333ea;
-  --color-purple-deep: #7c3aed;
   --color-purple-light: #ce93d8;
   --color-purple-bg: rgba(156, 39, 176, 0.15);
+
+  /* ---- StepOvr Points identity (indigo) ----
+     Shop, streak rewards, points badges, debug grants. Previously
+     hardcoded per-component ("indigo to match the StepOvr Points
+     identity" — streak-rewards-modal). One family, one place. ---- */
+  --color-points:        #6366f1;
+  --color-points-light:  #a5b4fc;
+  --color-points-soft:   #818cf8;
+  --color-points-bg:     rgba(99, 102, 241, 0.15);
+  --color-points-border: rgba(99, 102, 241, 0.4);
 
   /* ---- Disabled / "coming soon" lockup ---- */
   --state-disabled-opacity:        0.55;
@@ -246,7 +256,6 @@
   --color-tier-bronze: #cd7f32;
 
   /* ---- Orphan accents (kept for the components that reference them) ---- */
-  --color-forest: #1B5E20;
   --color-blue: #3b82f6;
   --color-blue-400: #60a5fa;
   --color-blue-light: #90caf9;
@@ -259,11 +268,8 @@
   /* ---- Neutral palette ---- */
   --color-white: #ffffff;
   --color-black: #000000;
-  --color-neutral-800: #27272a;
   --color-neutral-700: #3f3f46;
   --color-neutral-500: #71717a;
-  --color-neutral-400: #a1a1aa;
-  --color-neutral-200: #e4e4e7;
 
   /* ---- Tag palette (mode-card + battle-hero) ---- */
   --color-tag-red: #ff6b6b;
@@ -299,13 +305,9 @@
 
   /* ---- Spacing extras (px to match the scale above) ---- */
   --space-0: 0;
-  --space-px: 1px;
   --space-0\.5: 2px;
-  --space-1\.5: 6px;
   --space-2\.5: 10px;
   --space-3\.5: 14px;
-  --space-7: 28px;
-  --space-16: 64px;
 
   /* ---- Font sizes (size-keyed scale, complements the role-keyed --text-* above) ---- */
   --text-2xs: 0.5625rem;    /* 9px - tiny badges */
@@ -320,23 +322,22 @@
   --text-4xl: 2.5rem;       /* 40px - display */
   --text-5xl: 3rem;         /* 48px - large display */
 
-  /* ---- Transitions (duration-keyed; complements --anim-* above) ---- */
-  --duration-fast: 0.1s;
-  --duration-base: 0.15s;
-  --duration-normal: 0.2s;
-  --duration-slow: 0.3s;
-  --duration-slower: 0.5s;
+  /* ---- Transitions (size-keyed LEGACY aliases of the role-keyed
+     --anim-* scale above; prefer --anim-* in new code) ---- */
+  --duration-fast: var(--anim-tap);      /* 100ms */
+  --duration-normal: var(--anim-reveal); /* 200ms */
+  --duration-slow: 0.3s;                 /* no --anim-* equivalent */
   --duration-pulse: 2s;
 
-  /* ---- Z-index layers ---- */
-  --z-base: 0;
+  /* ---- Z-index layers (global fixed-position stack) ----
+     Local stacking contexts keep small literals (0/1/2); these tokens
+     are for app-wide fixed layers only. ---- */
   --z-raised: 1;
-  --z-dropdown: 50;
-  --z-sticky: 100;
-  --z-overlay: 200;
-  --z-modal: 1000;
-  --z-toast: 10000;
-  --z-max: 10001;
+  --z-overlay: 200;    /* modal/sheet backdrops: auth, match-detail */
+  --z-modal: 1000;     /* dialog panels: quiz-unlock, streak, upgrade */
+  --z-takeover: 9999;  /* full-app takeovers: splash, level-up, tier promotion */
+  --z-toast: 10000;    /* toasts sit above takeovers */
+  --z-max: 10001;      /* force-update banner — nothing may cover it */
 
   /* ---- Glass extras (blur scale + dark default surfaces) ----
      --glass-bg-default / --glass-bg-strong are dark-mode defaults;
@@ -363,11 +364,11 @@
   --glow-purple-md: 0 0 20px rgba(168, 85, 247, 0.3);
 
   /* ---- Shadow depths ---- */
-  --shadow-sm:          0 2px 8px rgba(0, 0, 0, 0.1);
-  --shadow-md:          0 8px 24px rgba(0, 0, 0, 0.15);
-  --shadow-lg:          0 12px 28px rgba(0, 0, 0, 0.24);
-  --shadow-xl:          0 20px 50px rgba(0, 0, 0, 0.4);
-  --shadow-text-subtle: 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-sm:   0 2px 8px rgba(0, 0, 0, 0.1);
+  --shadow-md:   0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-lg:   0 12px 28px rgba(0, 0, 0, 0.24);
+  --shadow-xl:   0 20px 50px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3); /* raised card/dialog — auth-card + confirm-modal referenced this before it existed */
 }
 
 /* ---- Light theme overrides (no .dark class on <html>) ----

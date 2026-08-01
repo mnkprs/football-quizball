@@ -18,8 +18,6 @@ module.exports = {
     'bg-yellow-900/50', 'text-yellow-400', 'border-yellow-700',
     'text-white/80',
     'animate-wrong-shake',
-    // StepOver tier classes for dynamic leaderboard rows
-    'so-tier-legend','so-tier-elite','so-tier-challenger','so-tier-contender','so-tier-grassroots',
   ],
   theme: {
     extend: {
@@ -68,12 +66,17 @@ module.exports = {
         sans:     ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         headline: ['Space Grotesk', 'sans-serif'],
         display:  ['Space Grotesk', 'sans-serif'],
-        numeric:  ['Lexend', 'sans-serif'],
+        // Space Grotesk for scores/ELO/counters — matches var(--font-numeric)
+        // and .so-text-numeric. (Was 'Lexend', a leftover of the pre-design-system
+        // mapping, which made so-chip/so-rank-badge numerals render in a
+        // different face than every other numeric surface.)
+        numeric:  ['Space Grotesk', 'sans-serif'],
         mono:     ['JetBrains Mono', 'monospace'],
         brand:    ['Alfa Slab One', 'serif'],
       },
       borderRadius: {
-        sm: '4px', md: '8px', lg: '12px', xl: '24px',
+        // Single source of truth: styles/tokens.css --radius-* (4/8/12/24px)
+        sm: 'var(--radius-sm)', md: 'var(--radius-md)', lg: 'var(--radius-lg)', xl: 'var(--radius-xl)',
       },
       boxShadow: {
         'accent-glow':     '0 0 15px rgba(0, 122, 255, 0.30)',

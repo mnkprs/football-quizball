@@ -32,9 +32,9 @@
 }
 
 .eq-badge--finish {
-  background: color-mix(in srgb, var(--color-pro, #e6a800) 18%, transparent);
-  border-color: color-mix(in srgb, var(--color-pro, #e6a800) 45%, transparent);
-  color: var(--color-pro, #e6a800);
+  background: color-mix(in srgb, var(--color-pro) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-pro) 45%, transparent);
+  color: var(--color-pro);
 }
 
 .eq-stat-unit {
@@ -45,7 +45,7 @@
 }
 
 .eq-inline-error {
-  color: var(--color-destructive, #ef4444);
+  color: var(--color-destructive);
   font-size: var(--text-sm);
   text-align: center;
   margin: 0;
@@ -70,7 +70,7 @@
   font-size: clamp(3.5rem, 18vw, 5.5rem);
   font-weight: 700;
   line-height: 1;
-  color: var(--color-white, #fff);
+  color: var(--color-white);
   letter-spacing: -0.02em;
 }
 
