@@ -1,29 +1,11 @@
-:host { display: contents; }
-
-.srm__backdrop {
-  position: fixed; inset: 0; z-index: 1000;
-  background: rgba(4, 7, 14, 0.62);
-  backdrop-filter: blur(3px);
-}
+/* Shell comes from the shared .so-backdrop / .so-dialog primitives
+   (styles/components/_modal.css); only this modal's deltas live here. */
+:host { display: contents; --so-layer: var(--z-modal); --so-dialog-width: 400px; }
 
 .srm {
-  position: fixed; z-index: 1001;
-  left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(400px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px); overflow: auto;
-  background: var(--color-surface, #14181f);
   color: var(--color-text, #f3f5f8);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   padding: 26px 22px 22px;
   text-align: center;
-  animation: srm-rise 200ms var(--ease-out-quart, cubic-bezier(0.16, 1, 0.3, 1));
-}
-
-@keyframes srm-rise {
-  from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); }
-  to   { opacity: 1; transform: translate(-50%, -50%); }
 }
 
 .srm__close {
@@ -48,7 +30,7 @@
 
 .srm__streak {
   margin: 0; font-size: 44px; font-weight: 800; line-height: 1;
-  font-family: var(--font-numeric, inherit);
+  font-family: var(--font-numeric);
 }
 .srm__streak-label {
   margin: 2px 0 0; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase;
@@ -71,11 +53,11 @@
   flex: 1;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 12px 10px; border-radius: 12px; font-size: 15px; font-weight: 800;
-  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--glass-bg-ultra-subtle); border: 1px solid rgba(255, 255, 255, 0.07);
 }
 .srm__reward-icon { font-size: 18px; }
 .srm__reward-icon--xp  { color: #ffd24a; }
-.srm__reward-icon--pts { color: #818cf8; }
+.srm__reward-icon--pts { color: var(--color-points-soft); }
 
 .srm__balance {
   width: 100%; margin-top: 12px; cursor: pointer;
@@ -87,7 +69,7 @@
 .srm__balance-text strong { font-weight: 800; }
 .srm__balance-cta {
   display: inline-flex; align-items: center; gap: 1px;
-  color: #a5b4fc; font-weight: 700; white-space: nowrap;
+  color: var(--color-points-light); font-weight: 700; white-space: nowrap;
 }
 .srm__balance-cta .material-icons { font-size: 18px; }
 
@@ -104,7 +86,7 @@
 .srm__milestone-name { flex: 1; font-size: 14px; font-weight: 700; }
 .srm__milestone-days {
   font-size: 12px; color: var(--color-text-muted, rgba(243, 245, 248, 0.5));
-  font-family: var(--font-numeric, inherit);
+  font-family: var(--font-numeric);
 }
 .srm__milestone-meta { min-width: 56px; text-align: right; }
 .srm__milestone-check { font-size: 20px; color: #4ade80; vertical-align: middle; }
@@ -113,15 +95,15 @@
 .srm__cta {
   width: 100%; margin-top: 18px; border: 0; border-radius: 12px; cursor: pointer;
   padding: 14px 16px; font-size: 15px; font-weight: 800;
-  background: var(--color-accent, #ff9500); color: var(--color-on-accent, #0b1020);
+  background: var(--color-accent); color: var(--color-on-accent, #0b1020);
 }
 .srm__cta:disabled { opacity: 0.6; cursor: not-allowed; }
 /* Claim is the hero action — indigo to match the StepOvr Points identity. */
-.srm__cta--claim { background: #6366f1; color: #fff; margin-top: 14px; }
+.srm__cta--claim { background: var(--color-points); color: #fff; margin-top: 14px; }
 .srm__cta--ghost {
   margin-top: 10px;
   background: transparent; color: var(--color-text-muted, rgba(243, 245, 248, 0.7));
-  border: 1px solid rgba(255, 255, 255, 0.12); font-weight: 700;
+  border: 1px solid var(--glass-border-strong); font-weight: 700;
 }
 
 .srm__claimed {

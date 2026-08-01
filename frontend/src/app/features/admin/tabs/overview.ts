@@ -198,7 +198,7 @@ import { AdminPollingService } from '../../../core/admin-polling.service';
     }
 
     .metric-label {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.75rem;
       color: var(--color-fg-muted, #6b7a8d);

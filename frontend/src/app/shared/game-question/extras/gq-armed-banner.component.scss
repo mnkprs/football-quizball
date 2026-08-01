@@ -16,12 +16,12 @@
 }
 
 .gq-ab__badge {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.875rem;
   // Tokenized — matches the project pattern used in 9+ other rules.
   color: var(--color-on-warning, #0a0a0a);
-  background: var(--color-warning, #e6a800);
+  background: var(--color-warning);
   padding: 0.125rem 0.5rem;
   border-radius: 0.375rem;
 }
@@ -29,10 +29,10 @@
 .gq-ab__copy { flex: 1; }
 
 .gq-ab__title {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.8125rem;
-  color: var(--color-warning, #e6a800);
+  color: var(--color-warning);
 }
 
 .gq-ab__sub {

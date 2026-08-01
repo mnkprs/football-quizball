@@ -233,7 +233,7 @@ function shortId(id: string): string {
     }
 
     .mode-badge-label {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.6875rem;
       text-transform: uppercase;
@@ -260,7 +260,7 @@ function shortId(id: string): string {
     }
 
     .game-section-heading {
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.6875rem;
       color: var(--color-fg-muted, #6b7a8d);
@@ -373,7 +373,7 @@ function shortId(id: string): string {
     .recent-table th {
       text-align: left;
       padding: 0.375rem 0.5rem;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.6875rem;
       color: var(--color-fg-muted, #6b7a8d);
@@ -418,7 +418,7 @@ function shortId(id: string): string {
       display: inline-block;
       padding: 0.125rem 0.4rem;
       border-radius: 4px;
-      font-family: var(--font-headline);
+      font-family: var(--font-label);
       font-weight: 500;
       font-size: 0.6875rem;
       text-transform: uppercase;

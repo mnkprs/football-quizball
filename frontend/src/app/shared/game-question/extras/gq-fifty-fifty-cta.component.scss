@@ -4,14 +4,14 @@
   margin: 0 1rem;
   padding: 0.75rem 0.875rem;
   border-radius: 0.75rem;
-  background: var(--color-glass-soft, rgba(255, 255, 255, 0.04));
+  background: var(--color-glass-soft, var(--glass-bg-ultra-subtle));
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
 .gq-ff__badge {
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.8125rem;
   color: var(--gq-accent, var(--color-accent));
@@ -49,13 +49,13 @@
   background: var(--gq-accent, var(--color-accent));
   // Tokenized — matches the project pattern used in 9+ other rules.
   color: var(--color-on-accent, #fff);
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: filter var(--duration-normal, 180ms);
+  transition: filter var(--duration-normal);
 
   &:hover:not(:disabled) { filter: brightness(1.08); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }

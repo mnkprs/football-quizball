@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, HostBinding, booleanAttribute, input, output } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-daily-hero',
   standalone: true,
-  imports: [MatIconModule],
+  imports: [],
   templateUrl: './daily-hero.html',
   styleUrl: './daily-hero.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -19,8 +19,8 @@
   padding: env(safe-area-inset-top, 0px) var(--space-4) 0;
   z-index: 50;
   background: linear-gradient(180deg, rgba(14,14,14,0.78) 0%, rgba(14,14,14,0.55) 100%);
-  backdrop-filter: blur(var(--glass-blur-lg, 16px));
-  -webkit-backdrop-filter: blur(var(--glass-blur-lg, 16px));
+  backdrop-filter: blur(var(--glass-blur-lg));
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg));
   border-bottom: 1px solid var(--glass-border);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
   /* iOS double-tap-zoom suppression for the safe-area padding band above
@@ -67,11 +67,11 @@
   height: 40px;
   transform: rotate(-90deg);
   /* Animates fill on XP gain — avoid jumps when /api/profile re-fetches. */
-  transition: stroke-dashoffset 400ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+  transition: stroke-dashoffset 400ms var(--ease-out-quart);
 }
 
 .top-nav__ring circle {
-  transition: stroke-dashoffset 400ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+  transition: stroke-dashoffset 400ms var(--ease-out-quart);
 }
 
 .top-nav__avatar {
@@ -146,7 +146,7 @@
 }
 
 .top-nav__pro-tag {
-  color: var(--color-pro, #e6a800);
+  color: var(--color-pro);
   letter-spacing: 0.08em;
   margin-left: 2px;
 }
@@ -204,13 +204,13 @@
   height: 28px;
   padding: 0 8px 0 6px;
   border-radius: var(--radius-full);
-  background: rgba(99, 102, 241, 0.14);
+  background: var(--color-points-bg);
   border: 1px solid rgba(99, 102, 241, 0.26);
   display: inline-flex;
   align-items: center;
   gap: 4px;
   text-decoration: none;
-  color: #a5b4fc;
+  color: var(--color-points-light);
   margin-right: 2px;
   font: inherit;
   cursor: pointer;
@@ -221,7 +221,7 @@
 .top-nav__points-dot {
   position: absolute; top: -2px; right: -2px;
   width: 9px; height: 9px; border-radius: 50%;
-  background: #f59e0b; border: 1.5px solid var(--color-surface, #14181f);
+  background: #f59e0b; border: 1.5px solid var(--color-surface);
   animation: top-nav-points-pulse 1.8s ease-in-out infinite;
 }
 @keyframes top-nav-points-pulse {
@@ -231,14 +231,14 @@
 
 .top-nav__points:hover {
   background: rgba(99, 102, 241, 0.2);
-  border-color: rgba(99, 102, 241, 0.4);
+  border-color: var(--color-points-border);
 }
 
 .top-nav__points:active { transform: scale(0.96); }
 
 .top-nav__points .material-icons {
   font-size: 16px;
-  color: #818cf8;
+  color: var(--color-points-soft);
 }
 
 .top-nav__points-num {
@@ -270,7 +270,7 @@
 .top-nav__icon-btn:hover,
 .top-nav__icon-btn:focus-visible {
   color: var(--color-fg);
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.06));
+  background: var(--glass-bg-subtle);
 }
 
 /* Single unread → tiny dot. >1 unread → pill count (caps at 99+). */
@@ -342,7 +342,7 @@
   border-radius: var(--radius-md);
   background: var(--color-accent);
   border: 0;
-  color: var(--color-accent-fg, #fff);
+  color: var(--color-accent-fg);
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 700;
@@ -354,7 +354,7 @@
 }
 
 .top-nav__sign-in:hover {
-  background: var(--color-accent-light, #3395ff);
+  background: var(--color-accent-light);
   box-shadow: 0 0 22px rgba(0, 122, 255, 0.45);
 }
 
@@ -383,7 +383,7 @@
   font-size: var(--text-xl);
   font-weight: 700;
   margin: 0;
-  color: var(--mat-sys-on-surface, #fff);
+  color: var(--mat-sys-on-surface);
 }
 
 .tsp__close {
@@ -402,7 +402,7 @@
 
 .tsp__close:hover {
   color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--glass-bg-subtle);
 }
 
 @keyframes tn-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -482,7 +482,7 @@
 
 .tsp__field-label {
   font-family: var(--font-numeric);
-  font-size: var(--text-2xs, 0.625rem);
+  font-size: var(--text-2xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -492,7 +492,7 @@
 .tsp__field-input {
   padding: 0.625rem 0.75rem;
   border-radius: 0.5rem;
-  background: var(--glass-bg-default, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-default);
   border: 1px solid var(--glass-border);
   color: var(--color-fg);
   font-size: var(--text-base);

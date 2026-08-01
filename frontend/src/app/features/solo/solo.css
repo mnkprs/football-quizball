@@ -62,7 +62,7 @@
   font-family: var(--font-body);
   font-size: 0.9375rem;
   font-weight: 500;
-  color: var(--color-fg-variant, #a8b3c4);
+  color: var(--color-fg-variant);
   text-align: center;
   margin-bottom: 1.5rem;
 }

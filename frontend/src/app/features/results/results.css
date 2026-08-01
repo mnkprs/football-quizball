@@ -114,7 +114,7 @@
 .finals-player-name--p2 { color: var(--color-warning); }
 
 .finals-pill {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--glass-bg-subtle);
   color: var(--color-fg-muted);
   font-weight: 600;
   font-family: var(--font-numeric);

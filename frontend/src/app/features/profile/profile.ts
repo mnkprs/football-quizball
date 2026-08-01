@@ -19,7 +19,6 @@ import { RefreshService } from '../../core/refresh.service';
 import { PlatformService } from '../../core/platform.service';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
   SoAvatarComponent,
@@ -46,7 +45,7 @@ const TIER_BOUNDARIES: ReadonlyArray<readonly [number, number | null]> = [
   imports: [
     RouterLink,
     DecimalPipe,
-    MatButtonModule, MatIconModule, MatProgressSpinnerModule,
+    MatButtonModule, MatProgressSpinnerModule,
     EmptyStateComponent,
     SoAvatarComponent, SoSectionHeaderComponent,
     SoHistoryRowComponent, SoProgressCardComponent,

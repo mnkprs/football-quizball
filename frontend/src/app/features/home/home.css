@@ -34,7 +34,7 @@
 }
 
 .home-content {
-  max-width: var(--content-narrow-width, 28rem);
+  max-width: var(--content-narrow-width);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -44,7 +44,7 @@
 /* Stagger reveal */
 .home-content > * {
   opacity: 0;
-  animation: anim-stagger-in 300ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)) forwards;
+  animation: anim-stagger-in 300ms var(--ease-out-quart) forwards;
 }
 .home-content > *:nth-child(1) { animation-delay:   0ms; }
 .home-content > *:nth-child(2) { animation-delay:  60ms; }
@@ -78,7 +78,7 @@
 }
 .pro-arena-tier > so-mode-row {
   opacity: 0;
-  animation: anim-stagger-in 250ms var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1)) forwards;
+  animation: anim-stagger-in 250ms var(--ease-out-quart) forwards;
 }
 .pro-arena-tier > so-mode-row:nth-child(1) { animation-delay: 200ms; }
 .pro-arena-tier > so-mode-row:nth-child(2) { animation-delay: 280ms; }

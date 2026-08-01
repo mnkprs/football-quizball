@@ -9,7 +9,7 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  background: var(--mat-sys-error, #d32f2f);
+  background: var(--mat-sys-error);
   color: var(--mat-sys-on-error, #fff);
   font-size: 0.875rem;
   font-weight: 500;

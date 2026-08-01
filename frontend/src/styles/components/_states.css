@@ -1,28 +1,10 @@
 /* ==========================================================
-   Interactive States — answer feedback + selection states
-   Available: .state-correct, .state-wrong, .state-selected,
-              .state-dimmed, .state-loading, .is-coming-soon
+   Interactive States — the coming-soon lockup.
+   (The old .state-correct/.state-wrong/.state-selected globals were
+   removed 2026-08: every consumer implements its own scoped version
+   (so-answer-card) or uses the --gq-state-* tokens, and the global
+   class names only risked leaking styles into those components.)
    ========================================================== */
-
-.state-correct {
-  background: rgba(34, 197, 94, 0.15);
-  border-color: var(--color-success);
-}
-
-.state-wrong {
-  background: rgba(147, 0, 10, 0.15);
-  border-color: var(--color-error);
-}
-
-.state-selected {
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent);
-}
-
-.state-dimmed {
-  opacity: 0.5;
-  pointer-events: none;
-}
 
 /* ── Coming-soon lockup — composable utility ─────────────────
    Apply to any card / row / panel that holds an unshipped feature.
@@ -72,35 +54,4 @@
 .is-coming-soon--strong {
   opacity: var(--state-disabled-opacity-strong);
   box-shadow: inset 0 0 0 9999px var(--state-disabled-tint);
-}
-
-.state-loading {
-  background: linear-gradient(90deg,
-    rgba(255, 255, 255, 0.03) 25%,
-    rgba(255, 255, 255, 0.08) 50%,
-    rgba(255, 255, 255, 0.03) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
-}
-
-/* ── Error banner — soft error surface ────────── */
-.error-banner {
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-lg);
-  background: var(--color-error-surface);
-  border: 1px solid var(--color-error-surface-border);
-  color: var(--color-error-text);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-/* ── Progress fill — scaleX driven by --progress ── */
-.progress-fill {
-  height: 100%;
-  width: 100%;
-  border-radius: inherit;
-  transform: scaleX(var(--progress, 0));
-  transform-origin: left;
-  transition: transform 0.4s ease-out;
 }

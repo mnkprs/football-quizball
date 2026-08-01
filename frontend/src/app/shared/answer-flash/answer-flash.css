@@ -3,7 +3,7 @@
 }
 
 .af {
-  --_ease: var(--ease-out-quart, cubic-bezier(0.25, 1, 0.5, 1));
+  --_ease: var(--ease-out-quart);
   animation: af-enter 200ms var(--_ease) both;
 }
 

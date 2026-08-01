@@ -13,13 +13,7 @@
       0 4px 12px rgba(0, 0, 0, 0.15),
       0 2px 8px rgba(0, 0, 0, 0.1);
   }
-  .bg-gradient-accent {
-    background: linear-gradient(135deg, var(--color-forest), var(--color-accent));
-  }
 }
 
 /* Animation utility classes (keyframes are in styles/base/_animations.css) */
-.animate-correct { animation: correctPulse 0.6s ease-in-out; }
-.animate-wrong   { animation: wrongShake 0.5s ease-in-out; }
-.score-float     { animation: scoreFloat 1.2s ease-out forwards; }
 .animate-spin-slow { animation: spin-slow 3s linear infinite; }

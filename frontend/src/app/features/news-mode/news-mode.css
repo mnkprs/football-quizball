@@ -317,7 +317,7 @@
 }
 
 .news-countdown-label {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.625rem;
   font-weight: 600;
   text-transform: uppercase;

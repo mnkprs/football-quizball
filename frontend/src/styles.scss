@@ -1,4 +1,8 @@
-// Angular Material theming — kickup-inspired green palette
+// Angular Material theming. NOTE: the green/blue mat palettes below are
+// legacy — StepOvr's real look comes from the --mat-sys-* overrides in
+// styles/tokens.css (surface + primary remapped to the design system).
+// The mat.theme output only feeds Material roles those overrides don't
+// cover (ripples, secondary/tertiary containers on the admin screens).
 @use '@angular/material' as mat;
 
 @font-face {

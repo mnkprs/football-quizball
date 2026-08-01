@@ -16,7 +16,7 @@
       }
       @if (first(); as r) {
         <a [routerLink]="['/profile', r.id]" class="podium__spot podium__spot--gold">
-          <div class="podium__crown"><mat-icon>emoji_events</mat-icon></div>
+          <div class="podium__crown"><span class="material-icons">emoji_events</span></div>
           <div class="podium__medal podium__medal--gold">1</div>
           <div class="podium__avatar" [class.podium__avatar--you]="r.isMe">{{ initial(r.username) }}</div>
           <div class="podium__name">
@@ -80,7 +80,9 @@
   }
 } @else {
   <div class="lb-empty">
-    <mat-icon>{{ emptyIcon() }}</mat-icon>
+    <!-- Symbols (not legacy Material Icons): the passed names include
+         'swords', which only exists in the Material Symbols set. -->
+    <span class="material-symbols-outlined">{{ emptyIcon() }}</span>
     <p>{{ emptyMessage() }}</p>
   </div>
 }

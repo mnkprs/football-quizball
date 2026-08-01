@@ -64,10 +64,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.08));
-  backdrop-filter: blur(var(--glass-blur-lg, 16px));
-  -webkit-backdrop-filter: blur(var(--glass-blur-lg, 16px));
-  border: 1px solid var(--glass-border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(var(--glass-blur-lg));
+  -webkit-backdrop-filter: blur(var(--glass-blur-lg));
+  border: 1px solid var(--glass-border-strong);
   border-radius: 999px;
   color: rgba(255, 255, 255, 0.7);
   pointer-events: none;
@@ -82,8 +82,8 @@
 }
 
 .shell-ptr--ready {
-  color: var(--color-accent, #007aff);
-  border-color: var(--color-accent, #007aff);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .shell-ptr--ready .shell-ptr__icon {
@@ -226,7 +226,7 @@
 }
 
 .bottom-nav__label {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;

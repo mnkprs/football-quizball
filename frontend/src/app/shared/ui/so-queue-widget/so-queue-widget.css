@@ -224,7 +224,7 @@
  * This isn't a button — it's a status. Marking it as one helps screen readers
  * and stops users from poking a dead button. */
 .so-queue-widget__status {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: var(--text-label-md);
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -271,7 +271,7 @@
 .so-queue-widget__collapse-btn:hover,
 .so-queue-widget__collapse-btn:focus-visible {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--glass-bg-subtle);
   outline: none;
 }
 
@@ -357,7 +357,7 @@
   color: var(--color-foreground);
   padding: 6px 12px;
   border-radius: var(--radius-md);
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: var(--text-label-md);
   white-space: nowrap;
   pointer-events: auto;

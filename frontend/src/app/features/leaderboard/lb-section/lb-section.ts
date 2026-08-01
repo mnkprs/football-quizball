@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { SoLeaderboardRowComponent } from '../../../shared/ui';
 import type { LeaderboardRow } from '../leaderboard-row';
 
@@ -13,7 +12,7 @@ import type { LeaderboardRow } from '../leaderboard-row';
   selector: 'lb-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, MatIconModule, SoLeaderboardRowComponent],
+  imports: [CommonModule, RouterLink, SoLeaderboardRowComponent],
   templateUrl: './lb-section.html',
   styleUrl: './lb-section.css',
 })

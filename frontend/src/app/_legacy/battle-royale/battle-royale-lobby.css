@@ -125,7 +125,7 @@
 }
 
 .br-identity__subtitle {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.6875rem;
   font-weight: 500;
   color: var(--color-fg-muted);
@@ -137,7 +137,7 @@
 /* ── Active rooms ─────────────────────────────────────────── */
 
 .br-rooms__header {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.5625rem;
   font-weight: 700;
   letter-spacing: 0.14em;
@@ -182,7 +182,7 @@
 }
 
 .br-room-card__meta {
-  font-family: var(--font-headline);
+  font-family: var(--font-label);
   font-size: 0.625rem;
   color: var(--color-fg-muted);
   letter-spacing: 0.02em;

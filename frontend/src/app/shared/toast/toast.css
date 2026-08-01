@@ -3,7 +3,7 @@
   bottom: 1.5rem;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10000;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -23,7 +23,7 @@
 }
 .toast--error   { background: #ef4444; }
 .toast--success { background: var(--color-success); }
-.toast--info    { background: #3b82f6; }
+.toast--info    { background: var(--color-accent); } /* brand accent, not Tailwind blue-500 */
 @keyframes slideUp {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }

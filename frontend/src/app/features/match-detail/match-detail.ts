@@ -12,7 +12,7 @@ import { LobbyHeaderComponent } from '../../shared/lobby-header/lobby-header';
   standalone: true,
   imports: [CommonModule, LobbyHeaderComponent],
   templateUrl: './match-detail.html',
-  styleUrl: './match-detail.css',
+  styleUrls: ['../../shared/match-detail-modal/match-detail-shared.css', './match-detail.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MatchDetailComponent implements OnInit {

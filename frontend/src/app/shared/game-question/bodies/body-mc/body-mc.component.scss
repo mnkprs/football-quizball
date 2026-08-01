@@ -9,7 +9,7 @@
 :host { display: contents; }
 
 .so-bm__card {
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-subtle);
   border-radius: var(--gq-card-radius);
   padding: 1.125rem;
   margin-bottom: 0.875rem;
@@ -20,7 +20,7 @@
   font-size: var(--gq-question-size);
   font-weight: var(--gq-question-weight);
   line-height: var(--gq-question-line);
-  letter-spacing: var(--gq-question-track, normal);
+  letter-spacing: var(--gq-question-track);
   margin: 0;
   text-wrap: pretty;
   color: var(--color-foreground);
@@ -42,7 +42,7 @@
   border: 0;
   cursor: pointer;
   text-align: left;
-  background: var(--glass-bg-subtle, rgba(255, 255, 255, 0.04));
+  background: var(--glass-bg-subtle);
   color: var(--color-foreground);
   transition:
     background 180ms,
@@ -51,7 +51,7 @@
   font: inherit;
 
   &:hover:not(:disabled) {
-    background: var(--glass-bg-default, rgba(255, 255, 255, 0.08));
+    background: var(--glass-bg-default);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gq-accent) 35%, transparent);
   }
 
@@ -107,7 +107,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display, inherit);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.8125rem;
   color: currentColor;
@@ -116,7 +116,7 @@
 
 .so-bm__label {
   flex: 1;
-  font-family: var(--font-body, inherit);
+  font-family: var(--font-body);
   font-size: 0.875rem;
   font-weight: 500;
   text-wrap: pretty;
@@ -130,7 +130,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
-  font-family: var(--font-headline, inherit);
+  font-family: var(--font-label);
   font-size: 0.5rem;
   font-weight: 800;
   letter-spacing: 0.16em;
