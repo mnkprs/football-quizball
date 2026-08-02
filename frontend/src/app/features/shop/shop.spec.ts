@@ -374,7 +374,7 @@ describe('ShopComponent', () => {
     const chips = Array.from(crest.querySelectorAll('.shop-bundle-card__chip')).map((c) =>
       c.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(chips).toEqual(['A_×5', '2××5']);
+    expect(chips).toEqual(['5×Letter reveal', '5×Double']);
     expect(crest.querySelector('.shop-bundle-card__price')?.textContent).toBe('330');
     expect(crest.querySelector('.shop-bundle-card__save')?.textContent).toBe('SAVE 22%');
     expect(crest.querySelector('.shop-bundle-card__usd')?.textContent).toBe('≈ $3.30');

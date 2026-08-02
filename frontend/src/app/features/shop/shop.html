@@ -88,7 +88,7 @@
                     [style.z-index]="coin.z"
                     [style.transform]="'translateY(-50%) rotate(' + coin.tilt + 'deg)'"
                   >
-                    <img src="/shop-points-coin.png" alt="" />
+                    <span class="shop-pack__coin-mark" aria-hidden="true"></span>
                   </span>
                 }
               </span>
@@ -149,6 +149,13 @@
                 class="shop-bundle-card__banner"
                 [style.background-image]="'url(' + card.img + ')'"
               >
+                <!-- Flat per-image shade first (luminance normalizer), then
+                     the shared fade into the card surface. -->
+                <span
+                  class="shop-bundle-card__banner-shade"
+                  aria-hidden="true"
+                  [style.background]="'rgba(10, 10, 10, ' + card.scrim + ')'"
+                ></span>
                 <span class="shop-bundle-card__banner-scrim" aria-hidden="true"></span>
                 @if (card.best) {
                   <span class="shop-bundle-card__best">BEST VALUE</span>
@@ -158,10 +165,10 @@
               </span>
 
               <span class="shop-bundle-card__contents">
-                @for (chip of card.chips; track chip.glyph) {
+                @for (chip of card.chips; track chip.label) {
                   <span class="shop-bundle-card__chip">
-                    <span class="shop-bundle-card__chip-glyph">{{ chip.glyph }}</span>
-                    <span class="shop-bundle-card__chip-count">×{{ chip.count }}</span>
+                    <span class="shop-bundle-card__chip-count">{{ chip.count }}</span>
+                    <span class="shop-bundle-card__chip-label">{{ chip.label }}</span>
                   </span>
                 }
               </span>

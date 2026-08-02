@@ -102,13 +102,18 @@ const POWER_DEFS: Partial<Record<PowerKey, { glyph: string; name: string; desc: 
 };
 
 /** Bundle-card banner art — reuses the shipped mode images (same files the
- *  home mode cards render; nothing new ships in the bundle). */
-const BUNDLE_IMG: Record<string, string> = {
-  first_touch: '/blitz-mode.png',
-  derby_day: '/duel-mode.png',
-  crest_collector: '/logo-quiz.png',
-  match_winner: '/solo-mode.png',
-  full_kit: '/mayhem-mode.png',
+ *  home mode cards render; nothing new ships in the bundle). The flat scrim
+ *  opacity normalizes the five banners to the redesign's common luminance
+ *  target so the white italic names read identically everywhere. The design's
+ *  hand-tuned values were calibrated against ITS banner exports; these are
+ *  the same calibration re-computed against OUR images (measured over the
+ *  visible 104px cover-crop at center 45%). */
+const BUNDLE_IMG: Record<string, { img: string; scrim: number }> = {
+  first_touch: { img: '/blitz-mode.png', scrim: 0.14 },
+  derby_day: { img: '/duel-mode.png', scrim: 0.58 },
+  crest_collector: { img: '/logo-quiz.png', scrim: 0.17 },
+  match_winner: { img: '/solo-mode.png', scrim: 0.55 },
+  full_kit: { img: '/mayhem-mode.png', scrim: 0.52 },
 };
 
 interface CoinSpec {
@@ -129,11 +134,14 @@ interface BundleCard {
   readonly id: string;
   readonly name: string;
   readonly tag: string;
-  readonly chips: ReadonlyArray<{ glyph: string; count: number }>;
+  /** Contents as list rows: "5×" + the power's display name. */
+  readonly chips: ReadonlyArray<{ count: string; label: string }>;
   readonly price: number;
   readonly listPrice: number;
   readonly savePercent: number;
   readonly img: string;
+  /** Flat darkening overlay opacity for this banner (see BUNDLE_IMG). */
+  readonly scrim: number;
   /** Points missing at the current balance; 0 = affordable. */
   readonly shortBy: number;
   readonly best: boolean;
@@ -217,21 +225,25 @@ export class ShopComponent implements OnInit, OnDestroy {
     const bundles = this.powersStore.bundles();
     if (!bundles) return [];
     const balance = this.balance();
-    return bundles.map((b: PowerBundle) => ({
-      id: b.id,
-      name: b.name,
-      tag: b.tag,
-      chips: b.contents.map((c) => ({
-        glyph: POWER_DEFS[c.power]?.glyph ?? c.power,
-        count: c.count,
-      })),
-      price: b.price,
-      listPrice: b.listPrice,
-      savePercent: b.savePercent,
-      img: BUNDLE_IMG[b.id] ?? '/solo-mode.png',
-      shortBy: Math.max(0, b.price - balance),
-      best: b.id === 'full_kit',
-    }));
+    return bundles.map((b: PowerBundle) => {
+      const art = BUNDLE_IMG[b.id] ?? { img: '/solo-mode.png', scrim: 0.2 };
+      return {
+        id: b.id,
+        name: b.name,
+        tag: b.tag,
+        chips: b.contents.map((c) => ({
+          count: `${c.count}×`,
+          label: POWER_DEFS[c.power]?.name ?? c.power.replace(/_/g, ' '),
+        })),
+        price: b.price,
+        listPrice: b.listPrice,
+        savePercent: b.savePercent,
+        img: art.img,
+        scrim: art.scrim,
+        shortBy: Math.max(0, b.price - balance),
+        best: b.id === 'full_kit',
+      };
+    });
   });
 
   /** One collapsible row per available power (1/5/15 singles). Powers whose
