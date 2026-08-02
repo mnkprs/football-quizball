@@ -36,6 +36,28 @@ export interface PowersInventory {
   catalog: Record<PowerKey, PowerDef>;
 }
 
+/** One charge line of a combined bundle ("5× fifty_fifty"). */
+export interface PowerBundleContent {
+  power: PowerKey;
+  count: number;
+}
+
+/**
+ * A combined power bundle from the server-authoritative catalog
+ * (backend POWER_BUNDLES). listPrice is the real à-la-carte sum of the
+ * contents at 1× prices — the ONLY lawful reference for the save-% claim.
+ * The server pre-filters duel bundles while powers.duel is dark.
+ */
+export interface PowerBundle {
+  id: string;
+  name: string;
+  tag: string;
+  contents: PowerBundleContent[];
+  listPrice: number;
+  price: number;
+  savePercent: number;
+}
+
 export interface UsePowerResult {
   power: PowerKey;
   /** −1 = idempotent replay (no charge consumed). */
@@ -98,6 +120,42 @@ export class PowersApiService {
     return this.http.post<UsePowerResult>(
       `${this.base}/use`,
       { power, mode, questionId },
+      { headers: this.headers() },
+    );
+  }
+
+  /** Combined-bundle catalog, already filtered by the powers.duel flag
+   *  server-side (duel bundles never reach a client while the flag is off). */
+  getBundles(): Observable<{ bundles: PowerBundle[] }> {
+    return this.http.get<{ bundles: PowerBundle[] }>(`${this.base}/bundles`, {
+      headers: this.headers(),
+    });
+  }
+
+  /**
+   * Buy a combined bundle. The client names ONLY the bundle id — price and
+   * contents are server-authoritative; the spend is one idempotent ledger row
+   * keyed on requestId with every charge line granted in the same transaction.
+   */
+  purchaseBundle(
+    userId: string,
+    bundleId: string,
+    requestId: string,
+  ): Observable<{
+    success: boolean;
+    newBalance: number;
+    granted: PowerBundleContent[];
+    /** New per-power charge TOTALS for the bundle's powers (not deltas). */
+    charges?: Record<string, number>;
+  }> {
+    return this.http.post<{
+      success: boolean;
+      newBalance: number;
+      granted: PowerBundleContent[];
+      charges?: Record<string, number>;
+    }>(
+      `${this.base}/bundles/purchase`,
+      { userId, bundleId, requestId },
       { headers: this.headers() },
     );
   }

@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   PowersApiService,
   PowersInventory,
+  PowerBundle,
   PowerKey,
   PowerMode,
   UsePowerResult,
@@ -38,6 +39,11 @@ export class PowersStoreService {
   readonly catalog = signal<PowersInventory['catalog'] | null>(null);
   readonly loaded = signal(false);
   readonly busy = signal(false);
+
+  /** Combined-bundle catalog (server-filtered by powers.duel). null until the
+   *  first load resolves — the shop renders nothing rather than a flash of an
+   *  empty state. */
+  readonly bundles = signal<PowerBundle[] | null>(null);
 
   /** Flag gate per mode. Hardcore is NEVER enabled regardless of flags. */
   powersEnabledFor(mode: PowerMode): boolean {
@@ -115,6 +121,49 @@ export class PowersStoreService {
       return res.charges;
     } catch {
       return null;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Fetch the combined-bundle catalog (idempotent; safe to call on every
+   *  shop open — the server filters duel bundles by flag, so a flag flip
+   *  shows up on the next visit without a client release). */
+  async loadBundles(): Promise<void> {
+    if (!this.auth.isLoggedIn()) return;
+    try {
+      const res = await firstValueFrom(this.api.getBundles());
+      this.bundles.set(res.bundles ?? []);
+    } catch {
+      // Leave the previous value (or null) — the shop keeps its last render.
+    }
+  }
+
+  /**
+   * Buy a combined bundle. One idempotent server-side spend delivers every
+   * charge line in the same transaction. The success response carries the new
+   * per-power charge TOTALS (merged in directly — no follow-up inventory GET);
+   * the Points balance refreshes through the profile store. Returns false on
+   * refusal (insufficient balance, flag-gated bundle, offline) — the caller
+   * renders the inline error.
+   */
+  async purchaseBundle(bundleId: string): Promise<boolean> {
+    if (this.busy()) return false;
+    const userId = this.auth.user()?.id;
+    if (!userId) return false;
+    this.busy.set(true);
+    try {
+      const res = await firstValueFrom(
+        this.api.purchaseBundle(userId, bundleId, this.newRequestId()),
+      );
+      this.analytics.track('shop_bundle_purchased', { bundle_id: bundleId });
+      if (res.charges) {
+        this.charges.update((c) => ({ ...c, ...res.charges }));
+      }
+      void this.profileStore.refresh();
+      return true;
+    } catch {
+      return false;
     } finally {
       this.busy.set(false);
     }

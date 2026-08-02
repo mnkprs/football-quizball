@@ -1,159 +1,288 @@
-<div class="shop-page page-stagger">
-  <!-- Pinned balance chip — the wallet the whole screen spends from. -->
-  <div class="shop-balance" role="status" aria-label="StepOvr Points balance">
-    <span class="shop-balance__icon material-icons" aria-hidden="true">toll</span>
-    <span class="shop-balance__amount">{{ balance() }}</span>
-    <span class="shop-balance__unit">pts</span>
-  </div>
-
-  <header class="shop-header">
-    <h1 class="shop-header__title">Shop</h1>
-    <p class="shop-header__subtitle">Packs buy Points. Points buy powers &amp; quizzes.</p>
+<div class="shop-page">
+  <!-- WALLET HERO — the balance is the header. Background reuses the shared
+       header-banner photo under a scrim that fades into the page bg. -->
+  <header class="shop-hero">
+    <div class="shop-hero__content">
+      @if (auth.isLoggedIn()) {
+        <span class="shop-hero__eyebrow">Your StepOvr Points</span>
+        <div class="shop-balance" role="status" aria-label="StepOvr Points balance">
+          <span class="shop-balance__amount">{{ balanceText() }}</span>
+          <span class="shop-balance__unit">pts</span>
+        </div>
+        <p class="shop-hero__tagline">Packs buy Points. Points buy powers.</p>
+      } @else {
+        <span class="shop-hero__eyebrow">StepOvr Points</span>
+        <h1 class="shop-hero__headline">Packs buy Points.<br />Points buy powers.</h1>
+        <button type="button" class="shop-hero__signin pressable" (click)="signIn()">
+          Sign in to start
+        </button>
+      }
+    </div>
   </header>
 
-  <!-- ① PRO HERO -->
-  <section class="shop-section shop-section--pro" aria-label="StepOvr Pro">
-    @if (pro.isPro()) {
-      <div class="shop-pro shop-pro--owned">
-        <span class="shop-pro__badge shop-pro__badge--owned">PRO ACTIVE</span>
-        <h2 class="shop-pro__title">You're Pro</h2>
-        <p class="shop-pro__copy">Every mode, every logo, no limits — thanks for backing StepOvr.</p>
+  <div class="shop-body">
+    <!-- ① MEMBERSHIP -->
+    <section class="shop-section shop-section--pro" aria-label="StepOvr Pro">
+      <div class="shop-section__head">
+        <span class="shop-section__label">Membership</span>
       </div>
-    } @else {
-      <button type="button" class="shop-pro pressable" (click)="openPro()">
-        <span class="shop-pro__badge">FOUNDERS PRICE</span>
-        <h2 class="shop-pro__title">StepOvr Pro</h2>
-        <p class="shop-pro__copy">
-          All 1,000+ club logos, unlimited duels, full match history &amp; analytics.
-          Monthly, yearly, or once forever — the price rises after launch.
-        </p>
-        <span class="shop-pro__cta">See Pro plans</span>
-      </button>
-    }
-  </section>
-
-  <!-- ② POINTS PACKS -->
-  <section class="shop-section shop-section--packs" aria-label="Points packs">
-    <h2 class="shop-section__title">Points Packs</h2>
-    @if (!auth.isLoggedIn()) {
-      <!-- A purchase without a session charges real money whose credit can
-           never land (validate-receipt is auth-gated) — never render enabled
-           buy buttons to a signed-out user. -->
-      <p class="shop-hint">Sign in to buy Points packs.</p>
-    } @else if (packCards().length) {
-      <div class="shop-packs">
-        @for (card of packCards(); track card.product.id) {
-          <button
-            type="button"
-            class="shop-pack pressable"
-            [class.shop-pack--featured]="card.meta.badge === 'MOST POPULAR'"
-            [disabled]="buyingPack()"
-            (click)="buyPack(card.product.id)"
-          >
-            @if (card.meta.badge) {
-              <span class="shop-pack__badge">{{ card.meta.badge }}</span>
-            }
-            <span class="shop-pack__points">{{ card.totalPoints }} pts</span>
-            @if (card.meta.bonus > 0) {
-              <span class="shop-pack__bonus">{{ card.meta.base }} + {{ card.meta.bonus }} BONUS</span>
-            }
-            <span class="shop-pack__price">{{ card.product.price }}</span>
-          </button>
-        }
-      </div>
-      @if (packError()) {
-        <p class="shop-error" role="alert">{{ packError() }}</p>
+      @if (pro.isPro()) {
+        <div class="shop-pro shop-pro--owned">
+          <span class="shop-pro__badge">
+            <span class="shop-pro__badge-icon material-icons" aria-hidden="true">workspace_premium</span>
+            PRO ACTIVE
+          </span>
+          <h2 class="shop-pro__title">You're Pro</h2>
+          <p class="shop-pro__copy">Every mode, every logo, no limits — thanks for backing StepOvr.</p>
+        </div>
+      } @else {
+        <button type="button" class="shop-pro pressable" (click)="openPro()">
+          <span class="shop-pro__badge">
+            <span class="shop-pro__badge-dot" aria-hidden="true"></span>
+            FOUNDERS PRICE
+          </span>
+          <h2 class="shop-pro__title">StepOvr<br />Pro</h2>
+          <p class="shop-pro__copy">
+            All 1,000+ club logos, unlimited duels, full match history &amp; analytics.
+            Monthly, yearly, or once forever — the price rises after launch.
+          </p>
+          <span class="shop-pro__cta">
+            See Pro plans
+            <span class="material-icons" aria-hidden="true">arrow_forward</span>
+          </span>
+        </button>
       }
-    } @else {
-      <!-- Web / no store metadata: a hint, never dead purchase buttons
-           (same degradation as the power-bar recharge sheet). -->
-      <p class="shop-hint">Points packs are available in the StepOvr app on iOS and Android.</p>
-    }
-  </section>
+    </section>
 
-  <!-- ③ POWER BUNDLES -->
-  <section class="shop-section shop-section--powers" aria-label="Power bundles">
-    <h2 class="shop-section__title">Power Bundles</h2>
-    <p class="shop-section__note">Spend Points on charges — use them in normal &amp; duel modes. Hardcore stays powers-free.</p>
-    @if (powerRows().length) {
-      <div class="shop-powers">
-        @for (row of powerRows(); track row.key) {
-          <div class="shop-power">
-            <div class="shop-power__head">
-              <span class="shop-power__name">{{ row.name }}</span>
-              <span class="shop-power__desc">{{ row.desc }}</span>
-              <span class="shop-power__owned">Owned: {{ powersStore.chargesFor(row.key) }}</span>
-            </div>
-            <div class="shop-power__bundles">
-              @for (bundle of row.bundles; track bundle.size) {
-                <button
-                  type="button"
-                  class="shop-bundle pressable"
-                  [disabled]="powersStore.busy()"
-                  (click)="buyBundle(row.key, bundle.size, bundle.cost)"
-                >
-                  <span class="shop-bundle__size">×{{ bundle.size }}</span>
-                  <span class="shop-bundle__cost">{{ bundle.cost }} pts</span>
-                  <span class="shop-bundle__usd">{{ approxUsd(bundle.cost) }}</span>
-                </button>
+    <!-- ② POINTS PACKS -->
+    <section class="shop-section shop-section--packs" aria-label="Points packs" #packsSection>
+      <div class="shop-section__head">
+        <span class="shop-section__label">Points packs</span>
+        <span class="shop-section__hint">Real money → Points</span>
+      </div>
+
+      @if (!auth.isLoggedIn()) {
+        <!-- A purchase without a session charges real money whose credit can
+             never land (validate-receipt is auth-gated) — never render enabled
+             buy buttons to a signed-out user. -->
+        <p class="shop-hint">Sign in to buy Points packs.</p>
+      } @else if (packCards().length) {
+        <div class="shop-packs" [class.shop-packs--busy]="buyingPack()">
+          @for (card of packCards(); track card.product.id) {
+            <button
+              type="button"
+              class="shop-pack pressable"
+              [class.shop-pack--featured]="card.meta.featured"
+              [disabled]="buyingPack()"
+              (click)="buyPack(card.product.id)"
+            >
+              <span
+                class="shop-pack__coins"
+                aria-hidden="true"
+                [style.width.px]="card.clusterW"
+              >
+                @for (coin of card.coins; track coin.z) {
+                  <span
+                    class="shop-pack__coin"
+                    [style.left.px]="coin.left"
+                    [style.z-index]="coin.z"
+                    [style.transform]="'translateY(-50%) rotate(' + coin.tilt + 'deg)'"
+                  >
+                    <img src="/shop-points-coin.png" alt="" />
+                  </span>
+                }
+              </span>
+              <span class="shop-pack__info">
+                <span class="shop-pack__points-row">
+                  <span class="shop-pack__points">{{ fmt(card.totalPoints) }}</span>
+                  <span class="shop-pack__unit">pts</span>
+                </span>
+                @if (card.meta.bonus > 0) {
+                  <span class="shop-pack__bonus">{{ card.meta.base }} + {{ card.meta.bonus }} bonus</span>
+                }
+              </span>
+              @if (card.meta.badge) {
+                <span class="shop-pack__badge">{{ card.meta.badge }}</span>
               }
-            </div>
+              <span class="shop-pack__price">{{ card.product.price }}</span>
+            </button>
+          }
+        </div>
+        @if (buyingPack()) {
+          <div class="shop-buying" role="status">
+            <span class="shop-buying__spinner" aria-hidden="true"></span>
+            <span class="shop-buying__text">Completing your purchase with {{ storeName }}…</span>
           </div>
         }
-      </div>
-      @if (powerError()) {
-        <p class="shop-error" role="alert">{{ powerError() }}</p>
-      }
-    } @else {
-      <p class="shop-hint">Sign in to see your powers.</p>
-    }
-  </section>
-
-  <!-- ④ CONTENT -->
-  <section class="shop-section shop-section--content" aria-label="Quizzes and content">
-    <h2 class="shop-section__title">Quizzes &amp; Content</h2>
-    @for (quiz of quizzes; track quiz.quizKey) {
-      <button type="button" class="shop-quiz pressable" [attr.data-quiz]="quiz.quizKey" (click)="goQuiz(quiz)">
-        <span class="shop-quiz__info">
-          <span class="shop-quiz__title">{{ quiz.config.title }}</span>
-          <span class="shop-quiz__subtitle">{{ quiz.config.subtitle }}</span>
-        </span>
-        @if (isOwned(quiz)) {
-          <span class="shop-quiz__owned">OWNED · Play</span>
-        } @else {
-          <span class="shop-quiz__cost">
-            <span class="shop-quiz__pts">{{ quiz.unlockCost }} pts</span>
-            <span class="shop-quiz__usd">{{ approxUsd(quiz.unlockCost) }}</span>
-          </span>
+        @if (packError()) {
+          <p class="shop-error" role="alert">
+            <span class="material-icons" aria-hidden="true">error</span>
+            {{ packError() }}
+          </p>
         }
-      </button>
-    } @empty {
-      <p class="shop-hint">No themed quizzes right now — check back soon.</p>
-    }
-  </section>
+      } @else {
+        <!-- Web / no store metadata: a hint, never dead purchase buttons. -->
+        <div class="shop-hint shop-hint--store">
+          <span class="material-icons" aria-hidden="true">smartphone</span>
+          <p>Points packs are available in the StepOvr app on iOS and Android.</p>
+        </div>
+      }
+    </section>
 
-  <!-- Single disclosure of the ≈$ basis (EU virtual-currency transparency).
-       Deliberately NOT printed beside any specific pack. -->
-  <p class="shop-footnote">
-    Approximate value at the 100 pts = $1 base rate — bigger packs include bonus Points.
-  </p>
+    <!-- ③ POWER BUNDLES (+ singles behind a collapse) -->
+    <section class="shop-section shop-section--powers" aria-label="Power bundles">
+      <div class="shop-section__head">
+        <span class="shop-section__label">Power bundles</span>
+        <span class="shop-section__hint">Points → charges</span>
+      </div>
+      <p class="shop-section__subline">
+        Mode-matched charge sets, cheaper than buying the same charges one at a time.
+      </p>
 
-  <!-- ⑤ EARN ROW — read-only faucet summary; grants nothing itself. -->
-  <section class="shop-section shop-section--earn" aria-label="Earn free Points">
-    <h2 class="shop-section__title">Earn free Points</h2>
-    <div class="shop-earn">
-      <div class="shop-earn__row">
-        <span class="shop-earn__icon material-icons" aria-hidden="true">local_fire_department</span>
-        <span class="shop-earn__text">{{ streakLine() }}</span>
-      </div>
-      <div class="shop-earn__row">
-        <span class="shop-earn__icon material-icons" aria-hidden="true">smart_display</span>
-        <span class="shop-earn__text">Rewarded ads: up to 5 a day, +20 pts each — from the recharge sheet in-game.</span>
-      </div>
-      <div class="shop-earn__row">
-        <span class="shop-earn__icon material-icons" aria-hidden="true">quiz</span>
-        <span class="shop-earn__text">Finish quiz sessions for a daily Points drip.</span>
-      </div>
-    </div>
-  </section>
+      @if (!auth.isLoggedIn()) {
+        <p class="shop-hint">Sign in to see your powers.</p>
+      } @else {
+        <div class="shop-bundles">
+          @for (card of bundleCards(); track card.id) {
+            <div class="shop-bundle-card" [class.shop-bundle-card--best]="card.best">
+              <span
+                class="shop-bundle-card__banner"
+                [style.background-image]="'url(' + card.img + ')'"
+              >
+                <span class="shop-bundle-card__banner-scrim" aria-hidden="true"></span>
+                @if (card.best) {
+                  <span class="shop-bundle-card__best">BEST VALUE</span>
+                }
+                <span class="shop-bundle-card__tag">{{ card.tag }}</span>
+                <span class="shop-bundle-card__name">{{ card.name }}</span>
+              </span>
+
+              <span class="shop-bundle-card__contents">
+                @for (chip of card.chips; track chip.glyph) {
+                  <span class="shop-bundle-card__chip">
+                    <span class="shop-bundle-card__chip-glyph">{{ chip.glyph }}</span>
+                    <span class="shop-bundle-card__chip-count">×{{ chip.count }}</span>
+                  </span>
+                }
+              </span>
+
+              <span class="shop-bundle-card__footer">
+                <span class="shop-bundle-card__pricing">
+                  <span class="shop-bundle-card__price-row">
+                    <span class="shop-bundle-card__price">{{ fmt(card.price) }}</span>
+                    <span class="shop-bundle-card__price-unit">pts</span>
+                    <!-- REAL reference: the struck value is the sum of the 1×
+                         à-la-carte prices genuinely charged in-app (basis in
+                         the shop footnote) — not a fictitious "was" price. -->
+                    <s class="shop-bundle-card__list">{{ fmt(card.listPrice) }}</s>
+                  </span>
+                  <span class="shop-bundle-card__meta-row">
+                    <span class="shop-bundle-card__save">SAVE {{ card.savePercent }}%</span>
+                    <span class="shop-bundle-card__usd">{{ approxUsd(card.price) }}</span>
+                  </span>
+                </span>
+                @if (card.shortBy === 0) {
+                  <button
+                    type="button"
+                    class="shop-bundle-card__buy pressable"
+                    [disabled]="powersStore.busy()"
+                    (click)="buyBundleCard(card)"
+                  >
+                    Buy
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="shop-bundle-card__short pressable"
+                    (click)="goGetPoints(card)"
+                  >
+                    Need {{ fmt(card.shortBy) }} more<br />
+                    <span class="shop-bundle-card__short-cta">Get Points ↑</span>
+                  </button>
+                }
+              </span>
+            </div>
+          }
+        </div>
+        @if (bundleError()) {
+          <p class="shop-error" role="alert">
+            <span class="material-icons" aria-hidden="true">error</span>
+            {{ bundleError() }}
+          </p>
+        }
+
+        <button
+          type="button"
+          class="shop-singles__toggle"
+          [attr.aria-expanded]="singlesOpen()"
+          (click)="toggleSingles()"
+        >
+          <span class="shop-singles__toggle-text">
+            <span class="shop-singles__toggle-title">Single charges</span>
+            <span class="shop-singles__toggle-sub">Buy 1, 5 or 15 of any one power</span>
+          </span>
+          <span
+            class="material-icons shop-singles__chevron"
+            [class.shop-singles__chevron--open]="singlesOpen()"
+            aria-hidden="true"
+            >expand_more</span
+          >
+        </button>
+
+        @if (singlesOpen()) {
+          <div class="shop-powers">
+            @for (row of powerRows(); track row.key) {
+              <div class="shop-power">
+                <div class="shop-power__head">
+                  <div class="shop-power__id">
+                    <span class="shop-power__glyph">{{ row.glyph }}</span>
+                    <div class="shop-power__text">
+                      <span class="shop-power__name">{{ row.name }}</span>
+                      <span class="shop-power__desc">{{ row.desc }}</span>
+                    </div>
+                  </div>
+                  <span
+                    class="shop-power__owned"
+                    [class.shop-power__owned--some]="ownedSome(row.key)"
+                    >{{ ownedText(row.key) }}</span
+                  >
+                </div>
+                <div class="shop-power__singles">
+                  @for (single of row.singles; track single.size) {
+                    <button
+                      type="button"
+                      class="shop-bundle pressable"
+                      [disabled]="powersStore.busy()"
+                      (click)="buySingle(row.key, single.size, single.cost)"
+                    >
+                      <span class="shop-bundle__size">×{{ single.size }}</span>
+                      <span class="shop-bundle__cost-row">
+                        <span class="shop-bundle__cost">{{ single.cost }}</span>
+                        <span class="shop-bundle__unit">pts</span>
+                      </span>
+                      <span class="shop-bundle__usd">{{ approxUsd(single.cost) }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          @if (powerError()) {
+            <p class="shop-error" role="alert">
+              <span class="material-icons" aria-hidden="true">error</span>
+              {{ powerError() }}
+            </p>
+          }
+        }
+      }
+    </section>
+
+    <!-- Single disclosure of the ≈$ basis AND the save-% basis (EU
+         virtual-currency transparency). Deliberately NOT printed beside any
+         specific pack. -->
+    <p class="shop-footnote">
+      Approximate value at the 100 pts = $1 base rate. Bigger packs include bonus
+      Points; bundle savings are measured against buying the same charges singly.
+    </p>
+  </div>
 </div>

@@ -1,107 +1,150 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   OnInit,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { ProfileStore } from '../../core/profile-store.service';
 import { IapService, IAPProduct } from '../../core/iap.service';
 import { PowersStoreService } from '../../core/powers-store.service';
-import type { PowerKey } from '../../core/powers-api.service';
+import type { PowerBundle, PowerKey } from '../../core/powers-api.service';
 import { ProService } from '../../core/pro.service';
-import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { ShellUiService } from '../../core/shell-ui.service';
-import { THEMED_QUIZZES, type ThemedQuiz } from '../quizzes/themed-quizzes';
+import { ConfigApiService } from '../../core/config-api.service';
 
 /**
- * /shop — Monetization v3 Phase 4. The center bottom-navbar slot's commerce
- * hub: one scrollable screen with four sections + an earn row.
+ * /shop — the Shop Redesign (claude.ai/design "Shop Redesign.dc.html",
+ * approved 2026-08-02). One scrollable screen:
  *
- *   ① PRO HERO      — lifetime + subs summary; tap → the existing upgrade
- *                     modal (ProService.showUpgradeModal). Founders-price
- *                     framing ONLY: forward-looking copy, never a crossed-out
- *                     "was" price (fictitious-reference-price violation — EU
- *                     Omnibus Art. 6a / FTC 16 CFR 233.1; see upgrade-modal).
- *   ② POINTS PACKS  — consumable IAPs from the native store catalog. Web /
- *                     missing metadata → a hint, never dead buttons (same
- *                     degradation as the power-bar recharge sheet).
- *   ③ POWER BUNDLES — 1/5/15 per available power, Points-priced via
- *                     PowersStore.recharge(). This section visually teaches
- *                     "packs buy Points, Points buy powers".
- *   ④ CONTENT       — themed/event quizzes with Points price + owned state;
- *                     locked → the existing QuizUnlockService modal (rendered
- *                     globally by the shell), owned → straight into the quiz.
- *   ⑤ EARN ROW      — read-only faucet summary (streak claim state, rewarded
- *                     ads cap). Showing the faucet next to the sinks builds
- *                     trust; it grants nothing itself.
+ *   WALLET HERO     — the balance IS the header (58px numeral over the shared
+ *                     header-banner photo). Signed-out: value prop + sign-in.
+ *   ① MEMBERSHIP    — Pro gold card; tap → the existing upgrade modal
+ *                     (ProService.showUpgradeModal). Founders-price framing
+ *                     ONLY — forward-looking copy, never a crossed-out "was"
+ *                     price (EU Omnibus Art. 6a / FTC 16 CFR 233.1).
+ *   ② POINTS PACKS  — consumable IAPs as 88px rows with coin clusters,
+ *                     price-ascending. Web / missing metadata → a hint,
+ *                     never dead buttons.
+ *   ③ POWER BUNDLES — combined charge sets from the server-authoritative
+ *                     catalog (GET /api/powers/bundles, flag-filtered), plus
+ *                     the 1/5/15 single-charge grid demoted behind a
+ *                     collapse. Bundle cards show the à-la-carte total struck
+ *                     through with a SAVE-% pill: this is a REAL reference —
+ *                     the 1× prices are genuinely charged in-app — so it is
+ *                     NOT a fictitious-reference-price violation. The claim's
+ *                     basis shares the single shop footnote.
  *
- * EU virtual-currency transparency (advisory §6.2): every Points-PRICED item
- * shows a real-money equivalent "≈ $X.XX" at the 1pt = 1¢ base rate, with one
- * footnote disclosing the basis. The rate line is NEVER printed beside a
- * specific pack (bigger packs include bonus Points, so their effective rate
- * differs from the base rate).
+ * The redesign REMOVED the v3-Phase-4 content (themed quizzes) and earn-row
+ * sections: quiz unlocks still happen from the quiz surfaces themselves
+ * (QuizUnlockService), and the faucet summary moved out of the shop.
+ *
+ * Insufficient balance on a bundle is NEVER a payment prompt: the card's
+ * action becomes "Need N more → Get Points ↑" and scrolls to the packs
+ * section (catalog spec hard-constraint #5).
  *
  * All value movement stays on existing rails: IapService (server-credited
- * consumables), PowersStore.recharge (ledger spend RPC), QuizUnlockService
- * (server-authoritative unlock spend). The shop itself never grants anything.
+ * consumables), PowersStore.recharge / purchaseBundle (ledger spend RPCs).
+ * The shop itself never grants anything.
  */
 
 interface PackMeta {
   /** Base Points at the 1¢ anchor (e.g. 500 of the 550 pack). */
   readonly base: number;
-  /** Bonus Points on top ("500 + 50 BONUS" framing — a real bonus, not a
+  /** Bonus Points on top ("500 + 50 bonus" framing — a real bonus, not a
    *  fabricated discount). */
   readonly bonus: number;
   /** Client-side merchandising badge (no server work; never a price claim). */
   readonly badge?: string;
+  /** The MOST-POPULAR visual treatment (accent ring + accent price button). */
+  readonly featured?: boolean;
+  /** Coins in the cluster illustration (1..5, grows with pack size). */
+  readonly coins: number;
 }
 
 /** v3 pack ladder — display metadata only; credited amounts are
- *  server-authoritative in the backend's POINTS_PACKS. */
+ *  server-authoritative in the backend's POINTS_PACKS. Rendered
+ *  price-ascending (design order). */
 const PACK_META: Record<string, PackMeta> = {
-  stepovr_points_100: { base: 100, bonus: 0 },
-  stepovr_points_210: { base: 200, bonus: 10 },
-  stepovr_points_550: { base: 500, bonus: 50, badge: 'MOST POPULAR' },
-  stepovr_points_1200: { base: 1000, bonus: 200, badge: 'BEST VALUE' },
-  stepovr_points_2800: { base: 2000, bonus: 800 },
+  stepovr_points_100: { base: 100, bonus: 0, coins: 1 },
+  stepovr_points_210: { base: 200, bonus: 10, coins: 2 },
+  stepovr_points_550: { base: 500, bonus: 50, badge: 'MOST POPULAR', featured: true, coins: 3 },
+  stepovr_points_1200: { base: 1000, bonus: 200, badge: 'BEST VALUE', coins: 4 },
+  stepovr_points_2800: { base: 2000, bonus: 800, coins: 5 },
 };
 
-/** Shop display order — most-popular first (advisory §5), then price-ascending. */
 const PACK_DISPLAY_ORDER: readonly string[] = [
-  'stepovr_points_550',
   'stepovr_points_100',
   'stepovr_points_210',
+  'stepovr_points_550',
   'stepovr_points_1200',
   'stepovr_points_2800',
 ];
 
-const POWER_DEFS: Partial<Record<PowerKey, { name: string; desc: string }>> = {
-  fifty_fifty: { name: '50:50', desc: 'Remove two wrong options' },
-  double_points: { name: '2×', desc: 'Double what you earn on your next correct answer' },
-  letter_reveal: { name: 'Letter Reveal', desc: 'Reveal two letters of the answer' },
-  skip: { name: 'Skip', desc: 'Skip the question — a replacement is drawn' },
-  time_plus: { name: 'Extra Time', desc: 'More seconds on the clock' },
-  second_chance: { name: 'Second Chance', desc: 'One more try after a miss' },
+/** Coin-cluster geometry (design: d=34, step=13, hand-tuned tilts). */
+const COIN_SIZE = 34;
+const COIN_STEP = 13;
+const COIN_TILTS = [-7, 5, -4, 8, -6] as const;
+
+const POWER_DEFS: Partial<Record<PowerKey, { glyph: string; name: string; desc: string }>> = {
+  fifty_fifty: { glyph: '50:50', name: '50/50', desc: 'Removes two wrong options · solo normal' },
+  double_points: { glyph: '2×', name: 'Double', desc: 'Doubles your next correct answer · solo, logo, duels' },
+  skip: { glyph: '⏭', name: 'Skip', desc: 'Skips a question · duels only, ×1 per match' },
+  letter_reveal: { glyph: 'A_', name: 'Letter reveal', desc: 'Reveals two letters · logo quiz & logo duels' },
 };
 
-interface PowerRow {
-  readonly key: PowerKey;
-  readonly name: string;
-  readonly desc: string;
-  readonly bundles: ReadonlyArray<{ size: 1 | 5 | 15; cost: number }>;
+/** Bundle-card banner art — reuses the shipped mode images (same files the
+ *  home mode cards render; nothing new ships in the bundle). */
+const BUNDLE_IMG: Record<string, string> = {
+  first_touch: '/blitz-mode.png',
+  derby_day: '/duel-mode.png',
+  crest_collector: '/logo-quiz.png',
+  match_winner: '/solo-mode.png',
+  full_kit: '/mayhem-mode.png',
+};
+
+interface CoinSpec {
+  readonly left: number;
+  readonly tilt: number;
+  readonly z: number;
 }
 
 interface PackCard {
   readonly product: IAPProduct;
   readonly meta: PackMeta;
   readonly totalPoints: number;
+  readonly coins: readonly CoinSpec[];
+  readonly clusterW: number;
+}
+
+interface BundleCard {
+  readonly id: string;
+  readonly name: string;
+  readonly tag: string;
+  readonly chips: ReadonlyArray<{ glyph: string; count: number }>;
+  readonly price: number;
+  readonly listPrice: number;
+  readonly savePercent: number;
+  readonly img: string;
+  /** Points missing at the current balance; 0 = affordable. */
+  readonly shortBy: number;
+  readonly best: boolean;
+}
+
+interface PowerRow {
+  readonly key: PowerKey;
+  readonly glyph: string;
+  readonly name: string;
+  readonly desc: string;
+  readonly singles: ReadonlyArray<{ size: 1 | 5 | 15; cost: number }>;
 }
 
 @Component({
@@ -112,10 +155,9 @@ interface PackCard {
   styleUrl: './shop.css',
 })
 export class ShopComponent implements OnInit, OnDestroy {
-  private router = inject(Router);
   private analytics = inject(AnalyticsService);
   private shellUi = inject(ShellUiService);
-  private quizUnlock = inject(QuizUnlockService);
+  private config = inject(ConfigApiService);
   readonly profileStore = inject(ProfileStore);
   readonly powersStore = inject(PowersStoreService);
   readonly iap = inject(IapService);
@@ -123,20 +165,25 @@ export class ShopComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private authModal = inject(AuthModalService);
 
-  /** Live StepOvr Points balance for the pinned chip. */
-  readonly balance = this.profileStore.stepOvrPoints;
+  private packsSection = viewChild<ElementRef<HTMLElement>>('packsSection');
 
-  /** Themed-quiz catalog for the content section (display costs — the spend
-   *  endpoint reads the authoritative cost from the backend registry). */
-  readonly quizzes: readonly ThemedQuiz[] = THEMED_QUIZZES;
+  /** Live StepOvr Points balance — the wallet hero's headline number. */
+  readonly balance = this.profileStore.stepOvrPoints;
+  readonly balanceText = computed(() => this.fmt(this.balance()));
 
   readonly buyingPack = signal(false);
   readonly packError = signal('');
   readonly powerError = signal('');
+  readonly bundleError = signal('');
+  readonly singlesOpen = signal(false);
 
-  /** Points packs with store metadata. Empty on web / when the native store
-   *  returned no pricing — the template renders a hint instead (never a
-   *  purchasable-looking card without a real price). */
+  /** "the App Store" / "Google Play" for the purchase-in-flight line. */
+  readonly storeName =
+    Capacitor.getPlatform() === 'android' ? 'Google Play' : 'the App Store';
+
+  /** Points packs with store metadata, price-ascending. Empty on web / when
+   *  the native store returned no pricing — the template renders a hint
+   *  instead (never a purchasable-looking card without a real price). */
   readonly packCards = computed<PackCard[]>(() => {
     const byId = new Map(
       this.iap
@@ -149,25 +196,68 @@ export class ShopComponent implements OnInit, OnDestroy {
       const product = byId.get(id);
       const meta = PACK_META[id];
       if (!product || !meta) continue;
-      cards.push({ product, meta, totalPoints: meta.base + meta.bonus });
+      cards.push({
+        product,
+        meta,
+        totalPoints: meta.base + meta.bonus,
+        coins: Array.from({ length: meta.coins }, (_, i) => ({
+          left: i * COIN_STEP,
+          tilt: COIN_TILTS[i],
+          z: i + 1,
+        })),
+        clusterW: COIN_SIZE + COIN_STEP * (meta.coins - 1),
+      });
     }
     return cards;
   });
 
-  /** One row per available power from the server catalog, with 1/5/15
-   *  Points-priced bundles. */
+  /** Combined bundles from the server catalog (already flag-filtered), with
+   *  affordability against the live balance. */
+  readonly bundleCards = computed<BundleCard[]>(() => {
+    const bundles = this.powersStore.bundles();
+    if (!bundles) return [];
+    const balance = this.balance();
+    return bundles.map((b: PowerBundle) => ({
+      id: b.id,
+      name: b.name,
+      tag: b.tag,
+      chips: b.contents.map((c) => ({
+        glyph: POWER_DEFS[c.power]?.glyph ?? c.power,
+        count: c.count,
+      })),
+      price: b.price,
+      listPrice: b.listPrice,
+      savePercent: b.savePercent,
+      img: BUNDLE_IMG[b.id] ?? '/solo-mode.png',
+      shortBy: Math.max(0, b.price - balance),
+      best: b.id === 'full_kit',
+    }));
+  });
+
+  /** One collapsible row per available power (1/5/15 singles). Powers whose
+   *  every usable surface is a duel mode stay hidden while powers.duel is
+   *  dark — the same gate the server enforces on use. */
   readonly powerRows = computed<PowerRow[]>(() => {
     const catalog = this.powersStore.catalog();
     if (!catalog) return [];
+    const duelOn = this.config.featureFlags().powers?.duel === true;
     return (Object.keys(catalog) as PowerKey[])
-      .filter((key) => catalog[key]?.available)
+      .filter((key) => {
+        const def = catalog[key];
+        if (!def?.available) return false;
+        const modes = def.modes ?? [];
+        const duelOnly =
+          modes.length > 0 && modes.every((m) => m === 'duel' || m === 'duel_logo');
+        return duelOn || !duelOnly;
+      })
       .map((key) => {
         const def = POWER_DEFS[key];
         return {
           key,
+          glyph: def?.glyph ?? key.replace(/_/g, ' '),
           name: def?.name ?? key.replace(/_/g, ' '),
           desc: def?.desc ?? '',
-          bundles: ([1, 5, 15] as const).map((size) => ({
+          singles: ([1, 5, 15] as const).map((size) => ({
             size,
             cost: catalog[key].bundles[String(size) as '1' | '5' | '15'] ?? 0,
           })),
@@ -180,6 +270,7 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.shellUi.showTopNavBar.set(true);
     this.analytics.track('shop_viewed', {});
     void this.powersStore.ensureLoaded();
+    void this.powersStore.loadBundles();
     void this.profileStore.loadProfile();
     if (!this.iap.initialized()) {
       void this.iap.initialize();
@@ -189,6 +280,10 @@ export class ShopComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     // MANDATORY reset — see ShellUiService.showTopNavBar doc-comment.
     this.shellUi.showTopNavBar.set(false);
+  }
+
+  fmt(n: number): string {
+    return n.toLocaleString('en-US');
   }
 
   /**
@@ -201,7 +296,12 @@ export class ShopComponent implements OnInit, OnDestroy {
     return `≈ $${(points / 100).toFixed(2)}`;
   }
 
-  /** ① Pro hero → the existing upgrade modal (purchase logic lives there). */
+  /** Signed-out hero CTA. */
+  signIn(): void {
+    this.authModal.open();
+  }
+
+  /** ① Membership → the existing upgrade modal (purchase logic lives there). */
   openPro(): void {
     if (!this.auth.isLoggedIn()) {
       this.authModal.open();
@@ -237,17 +337,41 @@ export class ShopComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** ③ Power bundle — Points spend via the store's ledger-backed recharge. */
-  async buyBundle(power: PowerKey, size: 1 | 5 | 15, cost: number): Promise<void> {
+  /** ③ Combined bundle — one idempotent server spend delivers every charge
+   *  line. The unaffordable path never reaches here (the card's action is
+   *  the scroll-to-packs shortfall button instead). */
+  async buyBundleCard(card: BundleCard): Promise<void> {
+    if (this.powersStore.busy() || card.shortBy > 0) return;
+    this.analytics.track('shop_section_tapped', { section: 'bundles', item: card.id });
+    this.bundleError.set('');
+    const ok = await this.powersStore.purchaseBundle(card.id);
+    if (!ok) {
+      this.bundleError.set("Couldn't complete the bundle purchase. Please try again.");
+    }
+  }
+
+  /** Shortfall action — routes to the packs section, NEVER to a payment
+   *  sheet (catalog spec hard-constraint #5). */
+  goGetPoints(card: BundleCard): void {
+    this.analytics.track('shop_section_tapped', {
+      section: 'bundles_shortfall',
+      item: card.id,
+    });
+    this.packsSection()?.nativeElement.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }
+
+  /** ③b Single charges — Points spend via the store's ledger-backed recharge. */
+  async buySingle(power: PowerKey, size: 1 | 5 | 15, cost: number): Promise<void> {
     if (this.powersStore.busy()) return;
     this.analytics.track('shop_section_tapped', {
       section: 'powers',
       item: `${power}_x${size}`,
     });
     if (this.balance() < cost) {
-      this.powerError.set(
-        'Not enough Points — grab a pack above or earn more below.',
-      );
+      this.powerError.set('Not enough Points — grab a pack above.');
       return;
     }
     this.powerError.set('');
@@ -257,34 +381,16 @@ export class ShopComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** ④ Content — owned quizzes open directly; locked ones go through the
-   *  existing unlock modal (rendered globally by the shell). */
-  goQuiz(quiz: ThemedQuiz): void {
-    this.analytics.track('shop_section_tapped', { section: 'content', item: quiz.quizKey });
-    if (!this.auth.isLoggedIn()) {
-      this.authModal.open();
-      return;
-    }
-    if (this.profileStore.isQuizUnlocked(quiz.quizKey)) {
-      void this.router.navigate([quiz.route]);
-    } else {
-      this.quizUnlock.open(quiz);
-    }
+  toggleSingles(): void {
+    this.singlesOpen.update((open) => !open);
   }
 
-  isOwned(quiz: ThemedQuiz): boolean {
-    return this.profileStore.isQuizUnlocked(quiz.quizKey);
+  ownedText(key: PowerKey): string {
+    const owned = this.powersStore.chargesFor(key);
+    return owned > 0 ? `${owned} owned` : 'None owned';
   }
 
-  /** ⑤ Earn row — read-only streak-claim state (cheap: envelope siblings of
-   *  the profile fetch; no extra HTTP). */
-  streakLine(): string {
-    if (this.profileStore.streakRewardClaimable()) {
-      return 'Daily streak reward is ready — claim it on the Home screen.';
-    }
-    if (this.profileStore.streakRewardClaimedToday()) {
-      return 'Daily streak reward claimed today.';
-    }
-    return 'Keep your daily streak going to earn Points.';
+  ownedSome(key: PowerKey): boolean {
+    return this.powersStore.chargesFor(key) > 0;
   }
 }

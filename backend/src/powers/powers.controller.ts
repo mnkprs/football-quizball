@@ -12,6 +12,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { UserIdMatchGuard } from '../auth/user-id-match.guard';
 import type { AuthenticatedRequest } from '../common/interfaces/request.interface';
 import { PowersService, PowerMode } from './powers.service';
+import { PowerBundlesService } from './power-bundles.service';
 import { POWER_CATALOG, PowerKey } from './powers.constants';
 
 const POWER_KEYS = Object.keys(POWER_CATALOG) as PowerKey[];
@@ -29,13 +30,44 @@ const MODES: PowerMode[] = [
  */
 @Controller('api/powers')
 export class PowersController {
-  constructor(private readonly powers: PowersService) {}
+  constructor(
+    private readonly powers: PowersService,
+    private readonly bundles: PowerBundlesService,
+  ) {}
 
   /** GET /api/powers — charge inventory + catalog (seeds starter grant). */
   @Get()
   @UseGuards(AuthGuard)
   getInventory(@Req() req: AuthenticatedRequest) {
     return this.powers.getInventory(req.user.id);
+  }
+
+  /** GET /api/powers/bundles — bundle catalog (duel bundles flag-filtered). */
+  @Get('bundles')
+  @UseGuards(AuthGuard)
+  getBundles() {
+    return this.bundles.getBundles();
+  }
+
+  /** POST /api/powers/bundles/purchase — one Points spend, several charge lines. */
+  @Post('bundles/purchase')
+  // Money path (Points spend) — see UserIdMatchGuard doc for the contract.
+  @UseGuards(AuthGuard, UserIdMatchGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  purchaseBundle(
+    @Req() req: AuthenticatedRequest,
+    @Body()
+    body: { userId?: string; bundleId?: string; requestId?: string },
+  ) {
+    const bundleId = (body?.bundleId ?? '').trim();
+    if (!bundleId) {
+      throw new BadRequestException('bundleId required');
+    }
+    const requestId = (body?.requestId ?? '').trim();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) {
+      throw new BadRequestException('requestId must be 8-64 url-safe chars');
+    }
+    return this.bundles.purchase(req.user.id, bundleId, requestId);
   }
 
   /** POST /api/powers/recharge — spend Points for a charge bundle. */
