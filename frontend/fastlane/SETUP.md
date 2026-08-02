@@ -124,6 +124,11 @@ Then run the smoke checklist (runbook §6/§6.5) before promoting anything.
 
 ## Gotchas
 
+- **`metadata/review_information/demo_password.txt` is gitignored** (real App
+  Review demo credentials). It exists locally, so uploads from this machine
+  include it — but on a fresh clone recreate it before running `ios metadata`,
+  or deliver may blank the demo password in App Store Connect.
+
 - **First-ever Play rollout**: an app that has never been published only
   accepts `release_status: draft` — set `STEPOVR_PLAY_RELEASE_STATUS=draft`
   for that one run, then roll out manually in the console and unset it.
