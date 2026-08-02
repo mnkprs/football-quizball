@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   PowersApiService,
@@ -34,6 +34,7 @@ export class PowersStoreService {
   private config = inject(ConfigApiService);
   private profileStore = inject(ProfileStore);
   private analytics = inject(AnalyticsService);
+  private injector = inject(Injector);
 
   readonly charges = signal<Record<string, number>>({});
   readonly catalog = signal<PowersInventory['catalog'] | null>(null);
@@ -44,6 +45,32 @@ export class PowersStoreService {
    *  first load resolves — the shop renders nothing rather than a flash of an
    *  empty state. */
   readonly bundles = signal<PowerBundle[] | null>(null);
+
+  /** Which user id the cached inventory/bundles belong to (mirror of
+   *  ProfileStore.loadedForUserId — same account-switch invalidation). */
+  private loadedForUserId: string | null = null;
+
+  constructor() {
+    // React to identity changes: ensureLoaded()/loadBundles() silently no-op
+    // while signed out, so a user who signs in ON a surface that already
+    // called them (the shop's hero CTA, a cold deep-link that renders before
+    // getSession() resolves) would otherwise stare at a powers section that
+    // never populates until they navigate away and back. Clear on sign-out,
+    // (re)load whenever a user id appears or changes.
+    effect(() => {
+      const userId = this.auth.user()?.id ?? null;
+      if (userId === this.loadedForUserId) return;
+      this.loadedForUserId = userId;
+      this.charges.set({});
+      this.catalog.set(null);
+      this.loaded.set(false);
+      this.bundles.set(null);
+      if (userId) {
+        void this.ensureLoaded();
+        void this.loadBundles();
+      }
+    }, { injector: this.injector });
+  }
 
   /** Flag gate per mode. Hardcore is NEVER enabled regardless of flags. */
   powersEnabledFor(mode: PowerMode): boolean {
@@ -126,28 +153,39 @@ export class PowersStoreService {
     }
   }
 
+  /** The active bundle fetch, if any — the identity effect and the shop's
+   *  ngOnInit can both request a load in the same tick; share one GET. */
+  private bundlesInFlight: Promise<void> | null = null;
+
   /** Fetch the combined-bundle catalog (idempotent; safe to call on every
    *  shop open — the server filters duel bundles by flag, so a flag flip
    *  shows up on the next visit without a client release). */
-  async loadBundles(): Promise<void> {
-    if (!this.auth.isLoggedIn()) return;
-    try {
-      const res = await firstValueFrom(this.api.getBundles());
-      this.bundles.set(res.bundles ?? []);
-    } catch {
-      // Leave the previous value (or null) — the shop keeps its last render.
-    }
+  loadBundles(): Promise<void> {
+    if (!this.auth.isLoggedIn()) return Promise.resolve();
+    if (this.bundlesInFlight) return this.bundlesInFlight;
+    this.bundlesInFlight = (async () => {
+      try {
+        const res = await firstValueFrom(this.api.getBundles());
+        this.bundles.set(res.bundles ?? []);
+      } catch {
+        // Leave the previous value (or null) — the shop keeps its last render.
+      } finally {
+        this.bundlesInFlight = null;
+      }
+    })();
+    return this.bundlesInFlight;
   }
 
   /**
    * Buy a combined bundle. One idempotent server-side spend delivers every
    * charge line in the same transaction. The success response carries the new
    * per-power charge TOTALS (merged in directly — no follow-up inventory GET);
-   * the Points balance refreshes through the profile store. Returns false on
-   * refusal (insufficient balance, flag-gated bundle, offline) — the caller
-   * renders the inline error.
+   * the Points balance refreshes through the profile store. Returns
+   * 'insufficient' when the server refuses for balance (409
+   * insufficient_points), false on any other refusal — the caller renders the
+   * matching inline error.
    */
-  async purchaseBundle(bundleId: string): Promise<boolean> {
+  async purchaseBundle(bundleId: string): Promise<boolean | 'insufficient'> {
     if (this.busy()) return false;
     const userId = this.auth.user()?.id;
     if (!userId) return false;
@@ -162,8 +200,14 @@ export class PowersStoreService {
       }
       void this.profileStore.refresh();
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      // A refusal usually means the client balance signal was stale-high
+      // (spend from another device, refund clawback). Refresh so the shop's
+      // bundleCards recompute their shortfall and the card flips from a
+      // permanently-failing Buy to "Need N more → Get Points".
+      void this.profileStore.refresh();
+      const e = err as { error?: { error?: string } };
+      return e?.error?.error === 'insufficient_points' ? 'insufficient' : false;
     } finally {
       this.busy.set(false);
     }

@@ -424,6 +424,26 @@ describe('ShopComponent', () => {
     expect(err?.textContent).toContain("Couldn't complete");
   });
 
+  it("explains a server-side insufficient_points refusal (stale-high balance) and routes to packs", async () => {
+    // Client thinks 1240 but the server refused for balance — the store
+    // returns 'insufficient' after kicking off a profile refresh; the card
+    // flips to the shortfall state once the refreshed balance lands.
+    const ctx = build({ bundles: LAUNCH_BUNDLES, points: 1240 });
+    ctx.powersStub.purchaseBundle.mockResolvedValue('insufficient');
+    ctx.el.querySelector<HTMLButtonElement>('.shop-bundle-card__buy')!.click();
+    await ctx.fixture.whenStable();
+    ctx.fixture.detectChanges();
+    expect(ctx.el.querySelector('.shop-error')?.textContent).toContain(
+      'Not enough Points for this bundle',
+    );
+    // Simulate the refreshed (true) balance arriving: the Buy button is gone.
+    ctx.profileStub.stepOvrPoints.set(200);
+    ctx.fixture.detectChanges();
+    const first = ctx.el.querySelector('.shop-bundle-card');
+    expect(first?.querySelector('.shop-bundle-card__buy')).toBeNull();
+    expect(first?.querySelector('.shop-bundle-card__short')?.textContent).toContain('Need 130 more');
+  });
+
   // ── ③b Singles collapse ──────────────────────────────────────────────────
 
   it('singles are collapsed by default and expand from the toggle (aria-expanded tracks)', () => {

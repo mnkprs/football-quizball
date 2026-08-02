@@ -344,8 +344,12 @@ export class ShopComponent implements OnInit, OnDestroy {
     if (this.powersStore.busy() || card.shortBy > 0) return;
     this.analytics.track('shop_section_tapped', { section: 'bundles', item: card.id });
     this.bundleError.set('');
-    const ok = await this.powersStore.purchaseBundle(card.id);
-    if (!ok) {
+    const result = await this.powersStore.purchaseBundle(card.id);
+    if (result === 'insufficient') {
+      // The client balance was stale-high; the store already refreshed it, so
+      // the card is flipping to "Need N more → Get Points" — explain why.
+      this.bundleError.set('Not enough Points for this bundle — grab a pack above.');
+    } else if (!result) {
       this.bundleError.set("Couldn't complete the bundle purchase. Please try again.");
     }
   }
