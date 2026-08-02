@@ -1,0 +1,105 @@
+<div class="legal-page">
+  <app-lobby-header title="Support" (back)="goBack()" />
+
+  <div class="legal-page__content">
+    <p class="legal-page__updated">StepOver — help &amp; contact</p>
+
+    <h2>Contact us</h2>
+    <p>
+      The fastest way to reach us is email. We read every message and aim to reply within
+      <strong>2 business days</strong>.
+    </p>
+    <ul>
+      <li>Support &amp; bug reports: <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a></li>
+      <li>Privacy &amp; data requests: <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a></li>
+    </ul>
+    <p>
+      To help us resolve an issue quickly, please include your username, your device and OS version, and
+      the app version shown at the bottom of the in-app Settings sheet.
+    </p>
+
+    <h2>Frequently asked questions</h2>
+
+    <h3>How do I restore a purchase?</h3>
+    <p>
+      Open <strong>Settings → Manage subscription</strong> (or the Shop) and choose <strong>Restore
+      purchases</strong>. Purchases are tied to the App Store account that bought them, so make sure you are
+      signed in to that account on the device. Lifetime unlocks bought under earlier pricing remain valid and
+      restore normally.
+    </p>
+
+    <h3>I bought Points but they haven't appeared</h3>
+    <p>
+      Points are credited by our server once the store confirms the purchase, which is usually instant but
+      can take up to a minute on a slow connection. Reopen the app while online and the balance will sync. If
+      the balance is still wrong after a few minutes, email us with the date of purchase and we will
+      reconcile it manually.
+    </p>
+
+    <h3>How do I cancel a subscription?</h3>
+    <p>
+      Subscriptions are managed by the App Store, not by us. On iOS open the
+      <strong>Settings app → your name → Subscriptions</strong> and cancel there. On Android use
+      <strong>Google Play → Payments &amp; subscriptions</strong>. Cancelling stops future renewals; access
+      continues until the end of the paid period.
+    </p>
+
+    <h3>How do I request a refund?</h3>
+    <p>
+      Refunds for in-app purchases are handled by Apple and Google. On iOS use
+      <a href="https://reportaproblem.apple.com" target="_blank" rel="noopener noreferrer">reportaproblem.apple.com</a>;
+      on Android request a refund through Google Play. If a refund is granted, the corresponding Points are
+      removed from your balance.
+    </p>
+
+    <h3>How do I get off the public leaderboard?</h3>
+    <p>
+      Your username, country and scores appear on the global leaderboard only after you explicitly agree to
+      it when you set up your profile. If you change your mind, email us and we will remove your profile
+      from the leaderboard, or you can delete your account entirely (below). See the
+      <a routerLink="/privacy">Privacy Policy</a> for exactly what is stored and shared.
+    </p>
+
+    <h3>How do I delete my account and my data?</h3>
+    <p>
+      In the app, open <strong>Settings → Hang up the boots → Delete account</strong>. This permanently
+      removes your profile, scores, match history and purchases record. You can also start the process at
+      <a routerLink="/delete-account">our account deletion page</a> or by emailing us. Deletion is
+      irreversible and cannot be undone once confirmed.
+    </p>
+
+    <h3>How do I export my data?</h3>
+    <p>
+      Open <strong>Settings → Export my data</strong> to download a copy of the personal data associated
+      with your account.
+    </p>
+
+    <h3>A question looks wrong or has the wrong answer</h3>
+    <p>
+      Use the report button on the question itself, or email us the question text. We review reported
+      questions and correct or retire them.
+    </p>
+
+    <h3>I'm having trouble signing in</h3>
+    <p>
+      Sign-in supports Google, Apple and email/password. If an email sign-in link or verification email
+      hasn't arrived, check your spam folder first. Accounts created with Apple's Hide My Email relay work
+      normally — messages are forwarded to your real address by Apple.
+    </p>
+
+    <h2>Legal</h2>
+    <ul>
+      <li><a routerLink="/privacy">Privacy Policy</a></li>
+      <li><a routerLink="/terms">Terms of Service</a></li>
+      <li><a routerLink="/delete-account">Delete your account</a></li>
+    </ul>
+
+    <h2>About trademarks</h2>
+    <p>
+      StepOver is an independent football trivia game. It is not affiliated with, endorsed by, or sponsored
+      by any football club, league, federation or competition. Club and competition names referenced in
+      questions are used descriptively for the purpose of identifying the subject of a trivia question, and
+      all trademarks remain the property of their respective owners.
+    </p>
+  </div>
+</div>

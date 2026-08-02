@@ -157,8 +157,6 @@
 .ss-action--pro { border-color: rgba(230, 168, 0, 0.35); }
 .ss-action--pro .ss-action__icon { color: var(--color-pro); }
 
-.ss-action--coffee { color: #fbbf24; }
-.ss-action--coffee .ss-action__icon { color: #fbbf24; }
 
 /* Terminal action (sign out): no chevron, muted leading icon — reads as
    an end-state, not a navigation row. */

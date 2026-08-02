@@ -71,12 +71,14 @@ export class ProfileController {
     @Body() body: OnboardingBody,
     @Request() req: { user: { id: string } },
   ): Promise<void> {
-    const { username, country_code, bio } = validateOnboardingBody(body);
+    const { username, country_code, bio, leaderboard_consent } =
+      validateOnboardingBody(body);
     try {
       await this.supabaseService.updateProfileSetup(req.user.id, {
         username,
         country_code,
         bio,
+        leaderboard_consent,
       });
     } catch (err: unknown) {
       if (isPostgresUniqueViolation(err))

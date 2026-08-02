@@ -285,7 +285,12 @@ describe('ProfileController — setOnboardingComplete', () => {
     expect(mockSupabase.updateProfileSetup).toHaveBeenCalledTimes(1);
     expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
       'user-uuid-1',
-      { username: 'messi10', country_code: 'GR', bio: 'Football fan' },
+      {
+        username: 'messi10',
+        country_code: 'GR',
+        bio: 'Football fan',
+        leaderboard_consent: false,
+      },
     );
   });
 
@@ -355,7 +360,12 @@ describe('ProfileController — setOnboardingComplete', () => {
     );
     expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
       'user-uuid-1',
-      { username: 'messi10', country_code: 'GR', bio: null },
+      {
+        username: 'messi10',
+        country_code: 'GR',
+        bio: null,
+        leaderboard_consent: false,
+      },
     );
   });
 
@@ -367,7 +377,12 @@ describe('ProfileController — setOnboardingComplete', () => {
     );
     expect(mockSupabase.updateProfileSetup).toHaveBeenCalledWith(
       'user-uuid-1',
-      { username: 'messi10', country_code: 'GR', bio: null },
+      {
+        username: 'messi10',
+        country_code: 'GR',
+        bio: null,
+        leaderboard_consent: false,
+      },
     );
   });
 });

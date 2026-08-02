@@ -9,7 +9,6 @@ export const environment = {
   supabaseUrl: 'https://npwneqworgyclzaofuln.supabase.co',
   supabaseAnonKey: '', // Dashboard → Project Settings → API → anon public
   reportEmail: 'admin@stepover.xyz', // Your email to receive question reports
-  buyMeACoffeeUrl: '', // e.g. https://buymeacoffee.com/yourusername — leave empty to hide
   /** Google Ads tag ID (e.g. AW-123456789). Leave empty to disable. */
   googleAdsId: '',
   /** AdSense publisher ID (ca-pub-XXXXXXXXXXXXXXXX). Leave empty to hide display ads. */

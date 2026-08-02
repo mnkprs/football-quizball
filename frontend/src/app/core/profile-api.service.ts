@@ -26,10 +26,13 @@ export class ProfileApiService {
     username,
     country_code,
     bio,
+    leaderboard_consent,
   }: {
     username: string;
     country_code: string;
     bio: string | null;
+    /** Explicit leaderboard-publication opt-in (guideline 5.1.2). */
+    leaderboard_consent: boolean;
   }): Promise<void> {
     const token = this.auth.accessToken();
     if (!token) throw new Error('Not authenticated');
@@ -37,7 +40,7 @@ export class ProfileApiService {
     await firstValueFrom(
       this.http.patch(
         `${environment.apiUrl}/api/profile/onboarding-complete`,
-        { username, country_code, bio },
+        { username, country_code, bio, leaderboard_consent },
         { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) },
       ),
     );

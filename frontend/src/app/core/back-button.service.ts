@@ -5,7 +5,6 @@ import type { PluginListenerHandle } from '@capacitor/core';
 import { PlatformService } from './platform.service';
 import { AuthModalService } from './auth-modal.service';
 import { UsernameModalService } from './username-modal.service';
-import { DonateModalService } from './donate-modal.service';
 import { AchievementUnlockService } from './achievement-unlock.service';
 
 /**
@@ -28,7 +27,6 @@ export class BackButtonService {
   private router = inject(Router);
   private authModal = inject(AuthModalService);
   private usernameModal = inject(UsernameModalService);
-  private donateModal = inject(DonateModalService);
   private achievementUnlock = inject(AchievementUnlockService);
 
   private handle?: PluginListenerHandle;
@@ -62,7 +60,6 @@ export class BackButtonService {
     if (this.achievementUnlock.showModal()) { this.achievementUnlock.dismiss(); return true; }
     if (this.usernameModal.isOpen())        { this.usernameModal.close();      return true; }
     if (this.authModal.isOpen())            { this.authModal.close();          return true; }
-    if (this.donateModal.showModal())       { this.donateModal.dismiss();      return true; }
     return false;
   }
 
