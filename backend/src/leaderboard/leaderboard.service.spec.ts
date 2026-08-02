@@ -72,12 +72,15 @@ function makeChain(resolvedValue: unknown): FakeChain {
     limit:       jest.fn(),
     gt:          jest.fn(),
     eq:          jest.fn(),
+    // Public leaderboards filter `.not('leaderboard_consent_at','is',null)`
+    // — the guideline 5.1.2 publication gate.
+    not:         jest.fn(),
     maybeSingle: jest.fn().mockResolvedValue(resolvedValue),
     then:        jest.fn((onFulfilled: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
                    p.then(onFulfilled, onRejected)),
   };
   // Each chain method returns the same chain (fluent API)
-  for (const key of ['select', 'order', 'limit', 'gt', 'eq']) {
+  for (const key of ['select', 'order', 'limit', 'gt', 'eq', 'not']) {
     chain[key].mockReturnValue(chain);
   }
   return chain as FakeChain;
@@ -404,5 +407,39 @@ describe('SupabaseService — getDuelLeaderboardEntryForUser rank=0 quirk', () =
 
     const result = await service.getDuelLeaderboardEntryForUser('u3');
     expect(result).toBeNull();
+  });
+});
+
+// ============================================================================
+// PART 4 — Leaderboard publication consent (App Store guideline 5.1.2)
+//
+// App Review rejected the app because scores could reach the PUBLIC leaderboard
+// without a prior explicit opt-in. The consent checkbox in the username modal
+// was client-side only and bypassable (the Android back button dismisses that
+// modal), so the real gate has to live here: every public leaderboard query
+// filters on `profiles.leaderboard_consent_at IS NOT NULL`.
+//
+// These tests pin that filter. Dropping it silently re-publishes unconsented
+// profiles — the exact defect that was rejected.
+// ============================================================================
+
+describe('SupabaseService — public leaderboards require consent (guideline 5.1.2)', () => {
+  it.each([
+    ['getLeaderboard', (s: SupabaseService) => s.getLeaderboard(10)],
+    ['getLogoQuizLeaderboard', (s: SupabaseService) => s.getLogoQuizLeaderboard(10)],
+    [
+      'getLogoQuizHardcoreLeaderboard',
+      (s: SupabaseService) => s.getLogoQuizHardcoreLeaderboard(10),
+    ],
+  ])('%s filters on leaderboard_consent_at IS NOT NULL', async (_name, call) => {
+    const { service } = await buildService();
+    const chain = makeChain({ data: [], count: 0 });
+    (service.client as unknown as Record<string, unknown>).from = jest
+      .fn()
+      .mockReturnValue(chain);
+
+    await call(service);
+
+    expect(chain.not).toHaveBeenCalledWith('leaderboard_consent_at', 'is', null);
   });
 });

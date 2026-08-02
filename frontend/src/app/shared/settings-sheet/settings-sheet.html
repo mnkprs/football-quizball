@@ -27,19 +27,14 @@
         </button>
       }
 
-      <!-- Support (single item: no group label) -->
-      @if (buyMeACoffeeUrl) {
-        <a class="ss-action ss-action--coffee"
-           [href]="buyMeACoffeeUrl" target="_blank" rel="noopener noreferrer">
-          <span class="material-icons ss-action__icon">local_cafe</span>
-          <span class="ss-action__label">{{ lang.t().navBuyMeACoffee }}</span>
-          <span class="ss-action__chev material-icons">open_in_new</span>
-        </a>
-      }
-
       <!-- Legal & data — only group with multiple items, so the label earns its pixels -->
       <div class="ss-group">
         <h3 class="ss-group__label">{{ lang.t().settingsLegalData }}</h3>
+        <a class="ss-action" routerLink="/support" (click)="closeSheet()">
+          <span class="material-icons ss-action__icon">help_outline</span>
+          <span class="ss-action__label">{{ lang.t().settingsSupport }}</span>
+          <span class="ss-action__chev material-icons">chevron_right</span>
+        </a>
         <a class="ss-action" routerLink="/privacy" (click)="closeSheet()">
           <span class="material-icons ss-action__icon">lock</span>
           <span class="ss-action__label">{{ lang.t().settingsPrivacy }}</span>

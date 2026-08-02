@@ -60,6 +60,7 @@ const fullRoutes: Routes = [
   { path: 'onboarding', loadComponent: () => import('./features/onboarding/onboarding').then(m => m.OnboardingComponent) },
   { path: 'terms', loadComponent: () => import('./features/legal/terms').then(m => m.TermsComponent) },
   { path: 'privacy', loadComponent: () => import('./features/legal/privacy').then(m => m.PrivacyComponent) },
+  { path: 'support', loadComponent: () => import('./features/legal/support').then(m => m.SupportComponent) },
   { path: 'delete-account', loadComponent: () => import('./features/legal/delete-account').then(m => m.DeleteAccountComponent) },
   { path: '**', loadComponent: () => import('./features/not-found/not-found').then(m => m.NotFoundComponent) },
 ];
@@ -68,6 +69,7 @@ const landingRoutes: Routes = [
   { path: '', loadComponent: () => import('./features/landing/landing').then(m => m.LandingComponent) },
   { path: 'terms', loadComponent: () => import('./features/legal/terms').then(m => m.TermsComponent) },
   { path: 'privacy', loadComponent: () => import('./features/legal/privacy').then(m => m.PrivacyComponent) },
+  { path: 'support', loadComponent: () => import('./features/legal/support').then(m => m.SupportComponent) },
   { path: 'delete-account', loadComponent: () => import('./features/legal/delete-account').then(m => m.DeleteAccountComponent) },
   { path: '**', redirectTo: '' },
 ];

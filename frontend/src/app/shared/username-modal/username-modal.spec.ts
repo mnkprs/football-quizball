@@ -213,7 +213,24 @@ describe('UsernameModalComponent — submit() happy path', () => {
       username: 'alice',
       country_code: 'GR',
       bio: 'My bio',
+      leaderboard_consent: true,
     });
+  });
+
+  // Guideline 5.1.2: the ticked consent must actually reach the server — it is
+  // what stamps profiles.leaderboard_consent_at, and every public leaderboard
+  // query filters on that stamp. A submit that dropped the flag would leave the
+  // gate client-side only, which is exactly what App Review rejected.
+  it('sends leaderboard_consent so the server can authorise publication', async () => {
+    const { component, profileApi } = buildComponent();
+    component.username = 'alice';
+    component.countryCode = 'GR';
+
+    await component.submit();
+
+    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(
+      expect.objectContaining({ leaderboard_consent: true }),
+    );
   });
 
   it('passes null for bio when bio is empty string', async () => {

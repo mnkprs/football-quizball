@@ -122,6 +122,12 @@ export class UsernameModalComponent {
         username: trimmed,
         country_code: this.countryCode,
         bio: this.bio.trim() || null,
+        // Carries the ticked consent to the server, which stamps
+        // profiles.leaderboard_consent_at. Every public leaderboard query
+        // filters on that stamp, so dismissing this modal (e.g. via the
+        // Android back button) leaves the profile unpublished rather than
+        // relying on this component being the only gate.
+        leaderboard_consent: this.consent,
       });
       this.analytics.track('username_set', {
         has_bio: this.bio.trim().length > 0,

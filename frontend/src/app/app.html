@@ -5,11 +5,6 @@
       <app-achievement-unlock-modal />
     }
   }
-  @defer (when donateService.showModal(); prefetch on idle) {
-    @if (donateService.showModal()) {
-      <app-donate-modal />
-    }
-  }
   @defer (when authModal.isOpen(); prefetch on idle) {
     @if (authModal.isOpen()) {
       <app-auth-modal />
