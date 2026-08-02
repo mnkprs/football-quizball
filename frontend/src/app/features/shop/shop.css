@@ -379,14 +379,20 @@
     inset 0 -3px 6px rgba(60, 64, 110, 0.45),
     0 3px 8px rgba(0, 0, 0, 0.55);
 }
-.shop-pack__coin img {
+/* The coin face: the logo's alpha channel as a mask over a flat indigo-navy
+   fill — crisper than blending the photographic asset (redesign iteration). */
+.shop-pack__coin-mark {
   position: absolute;
-  inset: 15%;
-  width: 70%;
-  height: 70%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-  opacity: 0.92;
+  inset: 16%;
+  background: #252a4d;
+  -webkit-mask-image: url('/shop-points-coin-alpha.png');
+  mask-image: url('/shop-points-coin-alpha.png');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
 }
 
 .shop-pack__info {
@@ -524,27 +530,36 @@
   flex-direction: column;
   justify-content: flex-end;
   gap: 1px;
-  height: 88px;
+  height: 104px;
   padding: 0 16px 11px;
   background-color: var(--color-surface-lowest);
   background-size: cover;
-  background-position: center 40%;
+  background-position: center 45%;
+}
+/* Per-image flat shade (opacity set inline from BUNDLE_IMG's calibration). */
+.shop-bundle-card__banner-shade {
+  position: absolute;
+  inset: 0;
 }
 .shop-bundle-card__banner-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(10, 10, 10, 0.42) 0%,
-    rgba(19, 19, 19, 0.88) 62%,
+    rgba(10, 10, 10, 0) 0%,
+    rgba(19, 19, 19, 0.3) 42%,
+    rgba(19, 19, 19, 0.62) 56%,
+    rgba(19, 19, 19, 0.88) 82%,
     var(--color-surface-low) 100%
   );
 }
 .shop-bundle-card--best .shop-bundle-card__banner-scrim {
   background: linear-gradient(
     180deg,
-    rgba(10, 10, 10, 0.42) 0%,
-    rgba(19, 19, 19, 0.88) 62%,
+    rgba(10, 10, 10, 0) 0%,
+    rgba(19, 19, 19, 0.3) 42%,
+    rgba(19, 19, 19, 0.62) 56%,
+    rgba(19, 19, 19, 0.88) 82%,
     var(--color-surface) 100%
   );
 }
@@ -583,38 +598,44 @@
   color: #fff;
 }
 
+/* Contents as a compact ledger list: "5× Letter reveal" rows (redesign
+   iteration — replaces the glyph squares). */
 .shop-bundle-card__contents {
   display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  padding: 12px 16px 0;
+  flex-direction: column;
+  gap: 1px;
+  margin: 12px 16px 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.22);
   min-width: 0;
 }
 .shop-bundle-card__chip {
-  display: inline-flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 54px;
-  height: 54px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-}
-.shop-bundle-card__chip-glyph {
-  font-family: var(--font-label);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--color-points-light);
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 11px;
+  background: rgba(255, 255, 255, 0.035);
 }
 .shop-bundle-card__chip-count {
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  font-weight: 600;
+  font-family: var(--font-numeric);
+  font-size: 0.875rem;
+  font-weight: 700;
   line-height: 1;
-  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-points-light);
+}
+.shop-bundle-card__chip-label {
+  font-family: var(--font-label);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-fg-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shop-bundle-card__footer {
@@ -685,7 +706,7 @@
 .shop-bundle-card__buy {
   flex: 0 0 auto;
   border: 0;
-  height: 40px;
+  height: 44px;
   padding: 0 20px;
   border-radius: 10px;
   background: var(--color-accent);
