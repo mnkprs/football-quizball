@@ -471,9 +471,11 @@ export class SupabaseService {
 
     const cols =
       'id, username, elo, games_played, questions_answered, correct_answers';
+    // Guideline 5.1.2: only profiles that explicitly consented are published.
     const { data } = await this.client
       .from('profiles')
       .select(cols)
+      .not('leaderboard_consent_at', 'is', null)
       .order('elo', { ascending: false })
       .limit(limit);
 
@@ -504,10 +506,12 @@ export class SupabaseService {
     if (cached) return cached;
 
     const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
+    // Guideline 5.1.2: only profiles that explicitly consented are published.
     const { data } = await this.client
       .from('profiles')
       .select(cols)
       .gt('logo_quiz_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_elo', { ascending: false })
       .limit(limit);
 
@@ -558,10 +562,12 @@ export class SupabaseService {
 
     const cols =
       'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
+    // Guideline 5.1.2: only profiles that explicitly consented are published.
     const { data } = await this.client
       .from('profiles')
       .select(cols)
       .gt('logo_quiz_hardcore_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_hardcore_elo', { ascending: false })
       .limit(limit);
 
@@ -1743,16 +1749,28 @@ export class SupabaseService {
 
   async updateProfileSetup(
     userId: string,
-    input: { username: string; country_code: string; bio: string | null },
+    input: {
+      username: string;
+      country_code: string;
+      bio: string | null;
+      leaderboard_consent?: boolean;
+    },
   ): Promise<void> {
+    const update: Record<string, unknown> = {
+      username: input.username,
+      username_set: true,
+      country_code: input.country_code,
+      bio: input.bio,
+    };
+    // Guideline 5.1.2: stamp the consent that authorises publishing this
+    // profile on the public leaderboard. Only ever set — never cleared here,
+    // so a later profile edit can't silently revoke an existing consent.
+    if (input.leaderboard_consent) {
+      update['leaderboard_consent_at'] = new Date().toISOString();
+    }
     const { error } = await this.client
       .from('profiles')
-      .update({
-        username: input.username,
-        username_set: true,
-        country_code: input.country_code,
-        bio: input.bio,
-      })
+      .update(update)
       .eq('id', userId);
     if (error) throw error;
   }

@@ -261,12 +261,6 @@ const TRANSLATIONS = {
     achievementUnlocked: 'New Silverware!',
     achievementUnlockedSub: 'You added silverware this session',
     achievementDismiss: 'Awesome!',
-    // Donate modal
-    donateModalTitle: 'Loving the matchday?',
-    donateModalMessage: 'If you\'re having fun, consider supporting the creator with a coffee. Every bit helps!',
-    donateModalSupport: 'Support on Ko-fi',
-    donateModalMaybeLater: 'Maybe later',
-    navBuyMeACoffee: 'Buy me a coffee',
     // News mode
     btnNews: 'NEWS',
     btnNewsHint: 'Latest football headlines • Daily updates',
@@ -300,6 +294,7 @@ const TRANSLATIONS = {
     // Settings — legal & account
     settingsTerms: 'Terms of Service',
     settingsPrivacy: 'Privacy Policy',
+    settingsSupport: 'Help & Support',
     settingsContact: 'Contact & Support',
     settingsAbout: 'About',
     settingsExportData: 'Download My Data',

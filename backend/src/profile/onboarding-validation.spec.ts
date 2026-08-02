@@ -25,6 +25,8 @@ describe('validateOnboardingBody — happy path', () => {
       username: 'messi10',
       country_code: 'GR',
       bio: 'Football fan',
+      // Absent from the payload → not consented → stays off public leaderboards.
+      leaderboard_consent: false,
     });
   });
 

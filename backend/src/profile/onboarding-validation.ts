@@ -11,12 +11,21 @@ export interface OnboardingBody {
   username: unknown;
   country_code: unknown;
   bio: unknown;
+  leaderboard_consent?: unknown;
 }
 
 export interface OnboardingInput {
   username: string;
   country_code: string;
   bio: string | null;
+  /**
+   * Explicit opt-in to publishing username/country/scores on the public
+   * leaderboard (App Store guideline 5.1.2). The server stamps
+   * `profiles.leaderboard_consent_at` from this, and every public leaderboard
+   * query filters on that stamp — so a profile that never sent `true` is
+   * simply never listed.
+   */
+  leaderboard_consent: boolean;
 }
 
 export function validateOnboardingBody(body: OnboardingBody): OnboardingInput {
@@ -56,5 +65,16 @@ export function validateOnboardingBody(body: OnboardingBody): OnboardingInput {
   }
   const bio = trimmedBio === '' ? null : trimmedBio;
 
-  return { username, country_code: body.country_code, bio };
+  // leaderboard_consent — optional in the payload so older clients keep working,
+  // but anything other than an explicit `true` means "not consented", which
+  // keeps the profile off every public leaderboard.
+  if (
+    body.leaderboard_consent !== undefined &&
+    typeof body.leaderboard_consent !== 'boolean'
+  ) {
+    throw new BadRequestException('leaderboard_consent must be a boolean');
+  }
+  const leaderboard_consent = body.leaderboard_consent === true;
+
+  return { username, country_code: body.country_code, bio, leaderboard_consent };
 }

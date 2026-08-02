@@ -3,8 +3,6 @@ import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs';
 import { SwUpdate } from '@angular/service-worker';
-import { DonateModalComponent } from './shared/donate-modal/donate-modal';
-import { DonateModalService } from './core/donate-modal.service';
 import { AuthModalComponent } from './shared/auth-modal/auth-modal';
 import { AuthModalService } from './core/auth-modal.service';
 import { UsernameModalComponent } from './shared/username-modal/username-modal';
@@ -37,13 +35,12 @@ import { isLandingContext } from './core/landing-mode';
   // NOTE: Modal/overlay components below are referenced inside @defer blocks in
   // app.html. Angular's compiler detects @defer-only usage and code-splits them
   // out of the initial bundle automatically — they must remain in `imports:`.
-  imports: [RouterOutlet, DonateModalComponent, AuthModalComponent, UsernameModalComponent, AchievementUnlockModalComponent, ToastComponent, NgOptimizedImage, ForceUpdateBannerComponent, LevelUpOverlayComponent, TierPromotionOverlayComponent, OfflineBannerComponent, VerifyEmailBannerComponent],
+  imports: [RouterOutlet, AuthModalComponent, UsernameModalComponent, AchievementUnlockModalComponent, ToastComponent, NgOptimizedImage, ForceUpdateBannerComponent, LevelUpOverlayComponent, TierPromotionOverlayComponent, OfflineBannerComponent, VerifyEmailBannerComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App implements OnInit, OnDestroy {
-  donateService = inject(DonateModalService);
   authModal = inject(AuthModalService);
   usernameModal = inject(UsernameModalService);
   achievementUnlock = inject(AchievementUnlockService);

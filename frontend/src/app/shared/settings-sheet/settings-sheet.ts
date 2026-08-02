@@ -59,7 +59,6 @@ export class SettingsSheetComponent implements OnInit {
   private adService = inject(AdService);
 
   readonly open = signal(false);
-  readonly buyMeACoffeeUrl = environment.buyMeACoffeeUrl;
   readonly contactEmail = environment.reportEmail;
   readonly contactHref = computed(() =>
     this.contactEmail ? `mailto:${this.contactEmail}` : 'mailto:',
