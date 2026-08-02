@@ -6,6 +6,12 @@
 > Scope: **test phase only** (TestFlight Internal/External, Play Internal
 > Testing track). Production / public store releases are out of scope.
 
+> 🤖 **Automation (2026-08):** §§1–2 (version bumps) and §4 (Android AAB +
+> Play upload) are now fastlane lanes — `fastlane bump marketing:X.Y.Z` and
+> `fastlane android beta` from `frontend/`. See `frontend/fastlane/SETUP.md`.
+> The manual steps below remain valid as the fallback / reference path.
+> iOS §3 (Xcode Cloud) is unchanged.
+
 ---
 
 ## 0. Mental model — the three version fields
@@ -41,14 +47,14 @@ the app.
 Conventions used so far: `MAJOR.MINOR.PATCH.BUILD` — bump the last segment for
 every test build, the third for shipped fixes, etc.
 
-```powershell
+```bash
 # example: 0.10.1.1 -> 0.10.1.2
-notepad VERSION
+$EDITOR VERSION   # or: nano VERSION — or let `fastlane bump` do it (see banner)
 ```
 
 Then run the sync:
 
-```powershell
+```bash
 cd frontend
 npm run cap:sync
 ```
@@ -92,7 +98,10 @@ Rules:
 
 ### 2b. iOS (`frontend/ios/App/App.xcodeproj/project.pbxproj`)
 
-> No Xcode on Windows — edit `project.pbxproj` directly with a text editor.
+> Either edit `project.pbxproj` directly, or open the project in Xcode
+> (`npx cap open ios` from `frontend/`) and set Version / Build in the App
+> target → General tab. `fastlane bump` (see `frontend/fastlane/SETUP.md`)
+> updates both occurrences automatically.
 
 Open `frontend/ios/App/App.xcodeproj/project.pbxproj` and search for both keys.
 **Each appears twice** (once for Debug, once for Release configuration) — you
@@ -107,10 +116,10 @@ must bump **both occurrences**.
 
 Sanity check before committing:
 
-```powershell
+```bash
 # Should print 2 lines for each key
-Select-String -Path "frontend/ios/App/App.xcodeproj/project.pbxproj" `
-  -Pattern "MARKETING_VERSION|CURRENT_PROJECT_VERSION"
+grep -nE 'MARKETING_VERSION|CURRENT_PROJECT_VERSION' \
+  frontend/ios/App/App.xcodeproj/project.pbxproj
 ```
 
 Both lines per key should show your new values. If only one line shows the new
@@ -139,7 +148,7 @@ The Mac runner reproduces the local `npm run cap:sync` pipeline via
 
 > 💡 You do **not** need to run `npm run cap:sync` locally just for an iOS
 > build — the runner does it. Run it locally only when you want to test the
-> Angular build on Windows before burning Xcode Cloud minutes, or when you're
+> Angular build locally before burning Xcode Cloud minutes, or when you're
 > *also* building Android in the same push (Android Studio packages whatever
 > is in `android/app/src/main/assets/public` *as-is*, so for Android you do
 > need a fresh local sync).
@@ -205,10 +214,14 @@ Sanity check on-device:
 
 ## 4. Android — build AAB & upload to Play Console Internal Testing
 
-```powershell
+```bash
 cd frontend
 npm run cap:android   # opens android/ in Android Studio
 ```
+
+> 💡 The Android Studio GUI path below is the manual fallback —
+> `fastlane android beta` does the build + upload headlessly
+> (see `frontend/fastlane/SETUP.md`).
 
 In Android Studio:
 
@@ -245,8 +258,8 @@ Sanity check on-device:
 
 After both stores accept their uploads:
 
-```powershell
-git add VERSION frontend/android/app/build.gradle `
+```bash
+git add VERSION frontend/android/app/build.gradle \
         frontend/ios/App/App.xcodeproj/project.pbxproj
 git commit -m "chore(release): bump test build to <VERSION>"
 git tag "test-<VERSION>"          # e.g. test-0.10.1.2
@@ -302,9 +315,11 @@ If push fails on this step, do NOT promote the build to External Testing — fix
 
 ## Quick reference — the whole loop in 6 commands
 
-```powershell
+```bash
+# 0. or skip steps 1-2 entirely: `cd frontend && fastlane bump marketing:X.Y.Z`
+
 # 1. bump /VERSION (manual edit)
-notepad VERSION
+$EDITOR VERSION   # or: nano VERSION
 
 # 2. bump native version fields (manual edits — see Step 2)
 

@@ -1,0 +1,293 @@
+# StepOvr release automation. Run from frontend/: `fastlane <lane>`
+#
+#   fastlane verify_versions          assert the store-facing version fields agree
+#   fastlane bump [marketing:2.3.6] [build:42]
+#                                     bump /VERSION + MARKETING_VERSION + the shared
+#                                     Android versionCode / iOS build number
+#   fastlane android build            web build + cap sync + signed AAB (no upload)
+#   fastlane android beta             android build → upload to Play Internal testing
+#   fastlane ios metadata             push App Store listing text via deliver
+#                                     (the archive/TestFlight path stays on Xcode Cloud)
+#
+# Credentials contract lives in fastlane/.env.default (documentation) and
+# fastlane/.env (gitignored, your real values). See fastlane/SETUP.md.
+
+default_platform(:android)
+
+# ---------------------------------------------------------------------------
+# Paths — always absolute. fastlane resolves action paths relative to the
+# directory containing fastlane/ but `sh` runs from fastlane/ itself; absolute
+# paths sidestep both behaviors.
+# ---------------------------------------------------------------------------
+
+FASTLANE_DIR = File.expand_path(__dir__ || File.join(Dir.pwd, 'fastlane'))
+FRONTEND_DIR = File.expand_path('..', FASTLANE_DIR)
+REPO_ROOT    = File.expand_path('..', FRONTEND_DIR)
+
+GRADLE_FILE    = File.join(FRONTEND_DIR, 'android/app/build.gradle')
+PBXPROJ_FILE   = File.join(FRONTEND_DIR, 'ios/App/App.xcodeproj/project.pbxproj')
+VERSION_FILE   = File.join(REPO_ROOT, 'VERSION')
+MARKETING_FILE = File.join(REPO_ROOT, 'MARKETING_VERSION')
+AAB_PATH       = File.join(FRONTEND_DIR, 'android/app/build/outputs/bundle/release/app-release.aab')
+KEYSTORE_PATH  = File.expand_path('~/keystore.jks') # hardcoded in android/app/build.gradle
+
+MARKETING_VERSION_RE = /\A\d+(?:\.\d+)+\z/ # mirrors frontend/scripts/version-sync.js
+
+# ---------------------------------------------------------------------------
+# Version-field readers/writers
+# ---------------------------------------------------------------------------
+
+def gradle_versions
+  src = File.read(GRADLE_FILE)
+  {
+    code: src[/versionCode\s+(\d+)/, 1].to_i,
+    name: src[/versionName\s+"([^"]+)"/, 1],
+  }
+end
+
+def ios_versions
+  src = File.read(PBXPROJ_FILE)
+  {
+    # Both appear once per build configuration (Debug + Release) — keep the
+    # arrays so verify_versions can catch a half-edited pbxproj.
+    builds:     src.scan(/CURRENT_PROJECT_VERSION = (\d+);/).flatten.map(&:to_i),
+    marketings: src.scan(/MARKETING_VERSION = ([^;]+);/).flatten.map(&:strip),
+  }
+end
+
+def write_shared_build_number(n)
+  gradle = File.read(GRADLE_FILE)
+  File.write(GRADLE_FILE, gradle.sub(/versionCode\s+\d+/, "versionCode #{n}"))
+  pbx = File.read(PBXPROJ_FILE)
+  File.write(PBXPROJ_FILE, pbx.gsub(/CURRENT_PROJECT_VERSION = \d+;/, "CURRENT_PROJECT_VERSION = #{n};"))
+end
+
+# ---------------------------------------------------------------------------
+# Shared lanes
+# ---------------------------------------------------------------------------
+
+desc 'Assert MARKETING_VERSION, gradle versionName/versionCode and pbxproj ' \
+     'MARKETING_VERSION/CURRENT_PROJECT_VERSION all agree. Store uploads run this first.'
+lane :verify_versions do
+  marketing = File.read(MARKETING_FILE).strip
+  gradle = gradle_versions
+  ios = ios_versions
+  errors = []
+
+  errors << "MARKETING_VERSION file ('#{marketing}') is not dotted digits" unless marketing.match?(MARKETING_VERSION_RE)
+  errors << "Android versionName '#{gradle[:name]}' != MARKETING_VERSION '#{marketing}'" unless gradle[:name] == marketing
+  unless ios[:marketings].uniq == [marketing]
+    errors << "iOS MARKETING_VERSION #{ios[:marketings].uniq.inspect} != '#{marketing}' " \
+              '(both Debug + Release blocks must match)'
+  end
+  # ≥2 (one per build config), not ==2: a future extension target adding more
+  # entries at the same value is fine — the uniformity checks catch half-edits.
+  errors << "pbxproj has #{ios[:marketings].size} MARKETING_VERSION lines (expected ≥2)" unless ios[:marketings].size >= 2
+  errors << "pbxproj has #{ios[:builds].size} CURRENT_PROJECT_VERSION lines (expected ≥2)" unless ios[:builds].size >= 2
+  errors << "iOS build numbers differ between configs: #{ios[:builds].inspect}" unless ios[:builds].uniq.size == 1
+  unless ios[:builds].uniq == [gradle[:code]]
+    errors << "Shared build number drifted: Android versionCode #{gradle[:code]} vs " \
+              "iOS CURRENT_PROJECT_VERSION #{ios[:builds].uniq.inspect}. Run `fastlane bump` to realign."
+  end
+
+  if errors.any?
+    UI.user_error!("Version drift detected:\n  - #{errors.join("\n  - ")}")
+  end
+  UI.success("Versions in sync: marketing #{marketing}, shared build number #{gradle[:code]}, " \
+             "internal /VERSION #{File.read(VERSION_FILE).strip}")
+end
+
+desc 'Bump every version surface in one shot. ' \
+     'Options: marketing:2.3.6 (omit to keep current), build:42 (omit for max+1). ' \
+     'Also bumps the last segment of /VERSION and reruns sync-build-info.js.'
+lane :bump do |options|
+  marketing = (options[:marketing] || File.read(MARKETING_FILE).strip).to_s.strip
+  UI.user_error!("'#{marketing}' is not a valid marketing version (e.g. 2.3.6)") unless marketing.match?(MARKETING_VERSION_RE)
+
+  # ── Validate EVERYTHING before mutating anything — a user_error! below this
+  # block must never leave a half-bumped tree that a rerun then double-bumps.
+
+  # (a) An explicit build: override must beat both stores' current numbers.
+  current_max = ([gradle_versions[:code]] + ios_versions[:builds]).max
+  build = (options[:build] || current_max + 1).to_i
+  UI.user_error!("build:#{build} must be > current max #{current_max}") if build <= current_max
+
+  # (b) Stale canonical file: if marketing: was omitted and any platform surface
+  # is AHEAD of /MARKETING_VERSION, a plain `fastlane bump` would silently
+  # DOWNGRADE the store-facing version (this exact drift happened once: gradle
+  # was hand-bumped to 2.3.5 while the file stayed 2.3.4). Refuse and make the
+  # caller state which version wins. Gem::Version, not string compare — 2.3.10
+  # must beat 2.3.9.
+  unless options[:marketing]
+    ahead = ([gradle_versions[:name]] + ios_versions[:marketings])
+            .compact.uniq
+            .select { |v| v.match?(MARKETING_VERSION_RE) && Gem::Version.new(v) > Gem::Version.new(marketing) }
+    if ahead.any?
+      UI.user_error!("MARKETING_VERSION file (#{marketing}) is BEHIND platform surface(s): #{ahead.join(', ')}. " \
+                     'Plain `fastlane bump` would downgrade the store-facing version — ' \
+                     'pass marketing:<version> explicitly to state which one wins.')
+    end
+  end
+
+  # ── Mutations start here.
+
+  # 1. Internal build id (/VERSION) — bump the last dotted segment.
+  version_parts = File.read(VERSION_FILE).strip.split('.')
+  version_parts[-1] = (version_parts[-1].to_i + 1).to_s
+  new_internal = version_parts.join('.')
+  File.write(VERSION_FILE, "#{new_internal}\n")
+
+  # 2. Marketing version — write the canonical file, then let the repo's own
+  #    sync script fan it out (gradle versionName, pbxproj MARKETING_VERSION,
+  #    environment*.ts appVersion, build-info.ts). No duplicated regex logic.
+  File.write(MARKETING_FILE, "#{marketing}\n")
+  sh("cd #{FRONTEND_DIR.shellescape} && node scripts/sync-build-info.js")
+
+  # 3. Shared store build number — one monotonic integer for both stores
+  #    (Play versionCode rule: strictly increase vs anything ever uploaded).
+  write_shared_build_number(build)
+
+  verify_versions
+  UI.success("Bumped: marketing #{marketing}, build #{build}, /VERSION #{new_internal}")
+  UI.important('Review the diff, then commit + tag per docs/runbooks/test-build-release.md §5.')
+end
+
+# ---------------------------------------------------------------------------
+# Android
+# ---------------------------------------------------------------------------
+
+platform :android do
+  desc 'Production web build + cap sync android + signed release AAB (no upload).'
+  lane :build do
+    verify_versions
+    ensure_android_signing!
+
+    # Same pipeline as `npm run cap:sync`, minus the iOS pod steps — the
+    # Android shell packages whatever is in assets/public as-is, so the web
+    # build + sync MUST run before gradle (runbook §7, stale-bundle trap).
+    sh("cd #{FRONTEND_DIR.shellescape} && npm run build -- --configuration production")
+    sh("cd #{FRONTEND_DIR.shellescape} && npx cap sync android")
+
+    gradle(
+      project_dir: File.join(FRONTEND_DIR, 'android'),
+      task: 'bundle',
+      build_type: 'Release',
+    )
+    UI.user_error!("Expected AAB missing at #{AAB_PATH}") unless File.exist?(AAB_PATH)
+    UI.success("Signed AAB ready: #{AAB_PATH}")
+  end
+
+  desc 'Build the signed AAB and upload it to the Play Internal testing track.'
+  lane :beta do
+    ensure_play_json_key!
+    guard_version_code_unused!
+    build
+    supply(
+      track: 'internal',
+      aab: AAB_PATH,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true,
+      # A never-published app only accepts draft releases; once the app is
+      # live, completed rolls out to internal testers immediately.
+      release_status: ENV.fetch('STEPOVR_PLAY_RELEASE_STATUS', 'completed'),
+    )
+    UI.success("Uploaded versionCode #{gradle_versions[:code]} to Play Internal testing. " \
+               'Testers see it in 10–60 min. Now run runbook §6 smoke checks.')
+  end
+
+  # --- guards ---------------------------------------------------------------
+
+  def ensure_android_signing!
+    missing = []
+    missing << "keystore at #{KEYSTORE_PATH} (build.gradle hardcodes this path; alias 'upload')" unless File.exist?(KEYSTORE_PATH)
+    %w[STEPOVR_KEYSTORE_PASSWORD STEPOVR_KEY_PASSWORD].each do |var|
+      missing << "env #{var}" if ENV[var].to_s.empty?
+    end
+    return if missing.empty?
+
+    UI.user_error!("Android signing is not configured on this machine:\n  - #{missing.join("\n  - ")}\n" \
+                   'Generate the upload keystore and passwords per fastlane/SETUP.md § Android signing ' \
+                   '(Play App Signing holds the real key — a lost upload key is reset via Play Console).')
+  end
+
+  def ensure_play_json_key!
+    key = ENV['SUPPLY_JSON_KEY'].to_s
+    if key.empty?
+      UI.user_error!('SUPPLY_JSON_KEY is not set. Point it at the Play service-account JSON ' \
+                     '(fastlane/SETUP.md § Play service account walks through creating one).')
+    end
+    UI.user_error!("SUPPLY_JSON_KEY points at a missing file: #{key}") unless File.exist?(key)
+  end
+
+  # Fails fast (before the ~5 min build) when the versionCode was already
+  # uploaded — the #1 rejection in the runbook's failure-mode table.
+  def guard_version_code_unused!
+    vc = gradle_versions[:code]
+    tracks = %w[internal alpha beta production]
+    failures = 0
+    used = tracks.flat_map do |track|
+      begin
+        google_play_track_version_codes(track: track)
+      rescue StandardError => e
+        # An EMPTY track returns [] WITHOUT raising (supply handles that 404
+        # internally) — reaching here means Play could not be queried at all:
+        # bad/revoked SUPPLY_JSON_KEY, missing Play Console grant, or network.
+        failures += 1
+        UI.important("Could not read Play track '#{track}': #{e.message}")
+        []
+      end
+    end
+    if failures == tracks.size
+      UI.user_error!('Could not query ANY Play track — SUPPLY_JSON_KEY is likely invalid/revoked or lacks a ' \
+                     'Play Console grant. (This is not the first-upload case: empty tracks return no codes ' \
+                     'without erroring.) Fix credentials before burning a 5-minute build.')
+    end
+    return if used.empty?
+    return if vc > used.max
+
+    UI.user_error!("versionCode #{vc} won't be accepted: Play already has #{used.max} " \
+                   "(codes seen: #{used.uniq.sort.join(', ')}). Run `fastlane bump`.")
+  end
+end
+
+# ---------------------------------------------------------------------------
+# iOS — metadata only. Archive + TestFlight upload stay on Xcode Cloud
+# (frontend/ios/App/ci_scripts/ci_post_clone.sh); revisit gym/pilot/match if
+# Xcode Cloud is ever retired.
+# ---------------------------------------------------------------------------
+
+platform :ios do
+  desc 'Upload App Store listing metadata from fastlane/metadata (no binary, no screenshots). ' \
+       'First run: `fastlane deliver init --api_key_path ~/secrets/asc-api-key.json` to download the ' \
+       'current listing (standalone deliver ignores the ASC_* env — see SETUP.md).'
+  lane :metadata do
+    %w[ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_PATH].each do |var|
+      UI.user_error!("#{var} is not set — see fastlane/SETUP.md § App Store Connect API key.") if ENV[var].to_s.empty?
+    end
+    UI.user_error!("ASC_KEY_P8_PATH points at a missing file: #{ENV['ASC_KEY_P8_PATH']}") unless File.exist?(ENV['ASC_KEY_P8_PATH'])
+    unless Dir.exist?(File.join(FASTLANE_DIR, 'metadata'))
+      UI.user_error!('fastlane/metadata does not exist yet. Run `fastlane deliver init --api_key_path ' \
+                     '~/secrets/asc-api-key.json` once to pull the current App Store listing into the repo. ' \
+                     '(Standalone deliver does NOT read the ASC_* env vars — it needs the fastlane API-key ' \
+                     'JSON file; SETUP.md § App Store Connect API key shows how to create it.)')
+    end
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV['ASC_KEY_ID'],
+      issuer_id: ENV['ASC_ISSUER_ID'],
+      key_filepath: ENV['ASC_KEY_P8_PATH'],
+    )
+    deliver(
+      api_key: api_key,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      force: true, # no interactive HTML preview prompt
+      # Precheck cannot inspect IAPs when authenticated via API key, and this
+      # app has IAP products — leaving this on aborts the upload.
+      precheck_include_in_app_purchases: false,
+    )
+    UI.success('App Store metadata pushed. Screenshots stay manual until the Playwright pipeline exists.')
+  end
+end

@@ -21,6 +21,9 @@ const fullRoutes: Routes = [
       // Temporary limited-time mode — UEFA Champions League 2025-26.
       // Remove with the rest of the UCL 2026 mode (see features/ucl-2026/ucl-2026.ts teardown note).
       { path: 'ucl2026', data: { quizKey: 'ucl2026' }, canActivate: [quizUnlockGuard], loadComponent: () => import('./features/ucl-2026/ucl-2026').then(m => m.Ucl2026Component) },
+      // Temporary limited-time mode — FIFA World Cup 2026.
+      // Remove with the rest of the Mundial 2026 mode (see features/mundial-2026/mundial-2026.ts teardown note).
+      { path: 'mundial2026', data: { quizKey: 'mundial2026' }, canActivate: [quizUnlockGuard], loadComponent: () => import('./features/mundial-2026/mundial-2026').then(m => m.Mundial2026Component) },
       { path: 'daily', loadComponent: () => import('./features/daily/daily').then(m => m.DailyComponent) },
       { path: 'leaderboard', loadComponent: () => import('./features/leaderboard/leaderboard').then(m => m.LeaderboardComponent) },
       { path: 'profile', loadComponent: () => import('./features/profile/profile').then(m => m.ProfileComponent) },

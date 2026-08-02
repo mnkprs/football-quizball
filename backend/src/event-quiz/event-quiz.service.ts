@@ -47,10 +47,15 @@ export class EventQuizService {
   /**
    * Read-only themed fetch of an event's questions from `question_pool`.
    *
-   * Filters by the event's category + competition_id + event_year (see the
-   * registry) and returns only MCQ-shaped rows (correct_answer + 3 wrong_choices).
-   * This is a pure SELECT — it never touches `used`, so the dedicated mode can't
-   * dead-end and doesn't disturb the general category rotation.
+   * Filters by the event's category + competition_id + event_year + the
+   * generation_version marker (see the registry) and returns only MCQ-shaped rows
+   * (correct_answer + 3 wrong_choices). This is a pure SELECT — it never touches
+   * `used`, so the dedicated mode can't dead-end and doesn't disturb the general
+   * category rotation.
+   *
+   * The marker is what makes the set *curated*: competition + year alone would
+   * also match anything the general generator later emits for the same
+   * tournament, silently mixing unreviewed questions into the paid mode.
    */
   async getQuestions(key: string): Promise<EventQuizApiQuestion[]> {
     const cfg = getEventQuiz(key);
@@ -62,6 +67,7 @@ export class EventQuizService {
       .eq('category', cfg.category)
       .eq('competition_id', cfg.competitionId)
       .eq('event_year', cfg.eventYear)
+      .eq('generation_version', cfg.generationVersion)
       .limit(500);
 
     if (error) {

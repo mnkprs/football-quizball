@@ -1,0 +1,10 @@
+# Shared fastlane identifiers for StepOvr.
+#
+# Auth is intentionally NOT configured here:
+#   - Play Console:      SUPPLY_JSON_KEY env → service-account JSON path
+#   - App Store Connect: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8_PATH env → API key
+#     (never Apple ID + password — 2FA makes that unusable in automation)
+# See fastlane/.env.default for the full env contract and SETUP.md for setup.
+
+app_identifier 'com.stepovr.app' # iOS bundle id
+package_name 'com.stepovr.app'   # Android application id
