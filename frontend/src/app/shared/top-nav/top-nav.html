@@ -55,7 +55,7 @@
                 (click)="openStreak()"
                 [attr.aria-label]="stepOvrPoints() + ' StepOvr Points, streak and rewards' + (rewardClaimable() ? ', daily reward ready to claim' : '')"
                 [title]="'StepOvr Points — streak &amp; rewards'">
-          <span class="material-icons">stars</span>
+          <span class="so-points-icon" aria-hidden="true"></span>
           <span class="top-nav__points-num">{{ stepOvrPoints() }}</span>
           @if (rewardClaimable()) {
             <span class="top-nav__points-dot" aria-hidden="true"></span>

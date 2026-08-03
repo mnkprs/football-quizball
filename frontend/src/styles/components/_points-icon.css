@@ -1,0 +1,30 @@
+/* =========================================================
+   StepOvr Points icon — the currency S-mark (football + dot),
+   masked from /stepovr-points-icon-mask.png and tinted with
+   currentColor. THE icon for Points everywhere: top-nav chip,
+   unlock costs, reward rows, shop coins (the shop's coin faces
+   apply the same mask with their own fill).
+
+   Sizing follows font-size (1em box), so it drops in wherever a
+   material-icons glyph used to sit: keep the site's sizing/color
+   class on the span and set `color` to tint.
+
+     <span class="so-points-icon" aria-hidden="true"></span>
+   ========================================================= */
+.so-points-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+  /* Baseline nudge for inline (non-flex) contexts; no-op in flex rows. */
+  vertical-align: -0.1em;
+  background: currentColor;
+  -webkit-mask-image: url('/stepovr-points-icon-mask.png');
+  mask-image: url('/stepovr-points-icon-mask.png');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}

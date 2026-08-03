@@ -236,7 +236,7 @@
 
 .top-nav__points:active { transform: scale(0.96); }
 
-.top-nav__points .material-icons {
+.top-nav__points .so-points-icon {
   font-size: 16px;
   color: var(--color-points-soft);
 }

@@ -385,8 +385,8 @@
   position: absolute;
   inset: 16%;
   background: #252a4d;
-  -webkit-mask-image: url('/shop-points-coin-alpha.png');
-  mask-image: url('/shop-points-coin-alpha.png');
+  -webkit-mask-image: url('/stepovr-points-icon-mask.png');
+  mask-image: url('/stepovr-points-icon-mask.png');
   -webkit-mask-size: contain;
   mask-size: contain;
   -webkit-mask-repeat: no-repeat;
