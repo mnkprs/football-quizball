@@ -19,6 +19,7 @@ supabase/.temp/
 .cursor/mcp.json
 .vercel
 .env*.local
+graphify-out/*
 
 # Sensitive credentials
 backend/gen-lang-client-*.json
@@ -52,6 +53,7 @@ backend/scripts/_flcc-downloads/*/
 coverage/
 backend/coverage/
 *.lcov
+
 
 # Cygwin/bash crash dumps
 *.stackdump

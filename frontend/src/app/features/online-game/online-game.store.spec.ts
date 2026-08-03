@@ -358,6 +358,17 @@ describe('OnlineGameStore', () => {
       expect(store.error()).toBe('Failed to load game');
       expect(store.loading()).toBe(false);
     });
+
+    it('clears 50/50 residue carried over from a previous game', async () => {
+      await store.loadGame('game-1');
+      apiMock.useLifeline.mockReturnValue(of({ options: ['A', 'B'], points_if_correct: 100 }));
+      await store.useLifeline('q1');
+      expect(store.fiftyFiftyOptions()).toEqual(['A', 'B']);
+
+      await store.loadGame('game-2');
+
+      expect(store.fiftyFiftyOptions()).toBeNull();
+    });
   });
 
   // ── refreshGame ───────────────────────────────────────────────────────────
@@ -445,6 +456,17 @@ describe('OnlineGameStore', () => {
     it('does nothing when gameId is null', async () => {
       await store.selectQuestion('q1');
       expect(apiMock.selectQuestion).not.toHaveBeenCalled();
+    });
+
+    it('clears a stale 50/50 picker from the previous question', async () => {
+      await store.loadGame('game-1');
+      apiMock.useLifeline.mockReturnValue(of({ options: ['Argentina', 'France'], points_if_correct: 100 }));
+      await store.useLifeline('q1');
+      expect(store.fiftyFiftyOptions()).toEqual(['Argentina', 'France']);
+
+      await store.selectQuestion('q2');
+
+      expect(store.fiftyFiftyOptions()).toBeNull();
     });
   });
 

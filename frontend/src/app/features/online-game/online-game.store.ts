@@ -165,7 +165,8 @@ export const OnlineGameStore = signalStore(
       },
 
       async loadGame(gameId: string): Promise<void> {
-        patchState(store, { loading: true, gameId, error: null });
+        // Root-singleton store: drop any 50/50 residue from a previous game.
+        patchState(store, { loading: true, gameId, error: null, fiftyFiftyOptions: null });
         try {
           const view = await firstValueFrom(api.getGame(gameId));
           patchState(store, { gameView: view, loading: false, phase: derivePhase(view) });
@@ -224,7 +225,11 @@ export const OnlineGameStore = signalStore(
       async selectQuestion(questionId: string): Promise<void> {
         const gameId = store.gameId();
         if (!gameId) return;
-        patchState(store, { submitting: true, error: null });
+        // fiftyFiftyOptions is local-only state, and continueToBoard isn't the
+        // only path off the result screen (the opponent's continue advances the
+        // view via Realtime) — so a fresh question must always start clean or
+        // the previous question's 50/50 picker renders over it.
+        patchState(store, { submitting: true, error: null, fiftyFiftyOptions: null });
         try {
           const view = await firstValueFrom(api.selectQuestion(gameId, questionId));
           patchState(store, { gameView: view, phase: derivePhase(view), submitting: false });
