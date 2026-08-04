@@ -121,7 +121,7 @@ export class UpgradeModalComponent implements OnInit {
       }
       const products = this.iap.getProducts();
       this.lifetimeProduct.set(products.find(p => p.id === 'stepovr_pro_lifetime_v2') ?? null);
-      this.monthlyProduct.set(products.find(p => p.id === 'stepovr_pro_monthly') ?? null);
+      this.monthlyProduct.set(products.find(p => p.id === 'stepovr_pro_monthly_v2') ?? null);
       this.yearlyProduct.set(products.find(p => p.id === 'stepovr_pro_yearly') ?? null);
       this.state.set('idle');
     } catch {

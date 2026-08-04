@@ -45,7 +45,11 @@ const PRODUCT_LIFETIME = 'stepovr_pro_lifetime_v2';
 // packs (amounts are server-authoritative in POINTS_PACKS on the backend).
 // Monetization v3 ladder ($0.99–$19.99, replaced the v2 SKUs pre-store-setup):
 // 100 / 210 (+5%) / 550 (+10%) / 1200 (+20%) / 2800 (+40%).
-export const PRODUCT_PRO_MONTHLY = 'stepovr_pro_monthly';
+// `_v2`: the original monthly ID was created (and deleted) in ASC in the
+// past — Apple subscription product IDs are burned at the team level forever,
+// same story as the lifetime SKU. Google uses the same id for cross-platform
+// consistency.
+export const PRODUCT_PRO_MONTHLY = 'stepovr_pro_monthly_v2';
 export const PRODUCT_PRO_YEARLY = 'stepovr_pro_yearly';
 export const POINTS_PACK_PRODUCTS = [
   'stepovr_points_100',

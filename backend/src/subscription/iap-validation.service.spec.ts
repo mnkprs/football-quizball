@@ -420,6 +420,22 @@ describe('IapValidationService — Apple: validateAppleReceipt', () => {
     expect(result.valid).toBe(false);
   });
 
+  it('returns valid for the live monthly SKU (stepovr_pro_monthly_v2)', async () => {
+    // The v1 monthly ID is burned in ASC; _v2 is what the client sells.
+    const decoded = buildAppleDecodedTransaction({
+      productId: 'stepovr_pro_monthly_v2',
+      environment: 'Sandbox',
+    });
+    mockVerifyTransaction.mockResolvedValueOnce(decoded);
+    const v2Service = buildService({ NODE_ENV: 'development' });
+    const v2Result = await v2Service.validateAppleReceipt(
+      'jws.monthly-v2',
+      'stepovr_pro_monthly_v2',
+    );
+    expect(v2Result.valid).toBe(true);
+    expect(v2Result.purchaseType).toBe('subscription');
+  });
+
   it('returns valid for subscription productId (monthly)', async () => {
     // Arrange
     const decoded = buildAppleDecodedTransaction({

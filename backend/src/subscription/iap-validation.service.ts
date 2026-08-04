@@ -38,6 +38,10 @@ export interface IapValidationResult {
 // deleted in ASC during the launch-pricing reset — Apple product IDs are
 // permanent at the team level, so the v1 ID can never be reused.
 const APPLE_SUBSCRIPTION_PRODUCTS = [
+  // `_v2` is the live monthly SKU (the v1 ID was created-and-deleted in ASC
+  // long ago and is burned forever, like the lifetime SKU). v1 stays listed
+  // defensively — no receipt for it can exist, and it costs nothing.
+  'stepovr_pro_monthly_v2',
   'stepovr_pro_monthly',
   'stepovr_pro_yearly',
 ];
@@ -46,6 +50,9 @@ const APPLE_LIFETIME_PRODUCT = 'stepovr_pro_lifetime_v2';
 // TODO(subscription-refinement): Remove 'stepovr_pro_yearly' once all existing yearly subscriptions have fully lapsed.
 // Google product IDs (kept aligned with Apple for cross-platform consistency).
 const GOOGLE_SUBSCRIPTION_PRODUCTS = [
+  // Same id as Apple (`_v2`) for cross-platform consistency; Play never had
+  // the v1 product, it stays only as a defensive mirror of the Apple list.
+  'stepovr_pro_monthly_v2',
   'stepovr_pro_monthly',
   'stepovr_pro_yearly',
 ];
