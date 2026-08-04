@@ -23,7 +23,10 @@
 ⚠️ Do NOT create the v2 ids (`stepovr_points_250/700/1500/3400`) — replaced in
 code before any console setup ever happened.
 
-**Subscriptions** (one group, e.g. "StepOvr Pro"): `stepovr_pro_monthly`
+**Subscriptions** (one group, e.g. "StepOvr Pro"): `stepovr_pro_monthly_v2`
+(the plain `stepovr_pro_monthly` ID was created-and-deleted in ASC in the
+past and is burned at the team level forever — same story as the lifetime
+SKU)
 $2.99/month, `stepovr_pro_yearly` $14.99/year. (Yearly carries an old
 deprecation TODO in code but the shipped client still sells it — create both.)
 
@@ -38,7 +41,7 @@ go to review **attached to your next app version submission**.
 ## 2. Google Play Console — the same 8
 
 Products → In-app products: the same 5 consumable ids/prices + the
-`stepovr_pro_lifetime_v2` reprice. Subscriptions: `stepovr_pro_monthly` /
+`stepovr_pro_lifetime_v2` reprice. Subscriptions: `stepovr_pro_monthly_v2` /
 `stepovr_pro_yearly` with matching base plans.
 
 Known gap (documented in CLAUDE.md): Google consumable refunds arrive via the
