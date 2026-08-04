@@ -202,16 +202,16 @@ describe('AdService — initialize()', () => {
 // ---------------------------------------------------------------------------
 
 describe('AdService — showRewardedAd()', () => {
-  it('suppresses for Pro users (no ad, ad_suppressed tracked)', async () => {
+  it('shows the ad for Pro users too — Pro removes forced formats only, and rewarded is user-initiated', async () => {
     const { service, analytics } = configureTestBed(buildProStub(true));
     await service.initialize();
     const shown = await service.showRewardedAd('points_topup');
-    expect(shown).toBe(false);
-    expect(mockAdMob.showRewardVideoAd).not.toHaveBeenCalled();
-    expect(analytics.track).toHaveBeenCalledWith('ad_suppressed', {
-      trigger: 'points_topup',
-      reason: 'pro',
-    });
+    expect(shown).toBe(true);
+    expect(mockAdMob.showRewardVideoAd).toHaveBeenCalled();
+    expect(analytics.track).not.toHaveBeenCalledWith(
+      'ad_suppressed',
+      expect.objectContaining({ trigger: 'points_topup' }),
+    );
   });
 
   it('suppresses on web (not_supported)', async () => {
@@ -271,16 +271,21 @@ describe('AdService — showRewardedAd()', () => {
 // ---------------------------------------------------------------------------
 
 describe('AdService — rewarded readiness + plumbing', () => {
-  it('warmRewardedAd flips isRewardedReady, and is a no-op for Pro', async () => {
+  it('warmRewardedAd flips isRewardedReady — for Pro users too (rewarded is user-initiated)', async () => {
     const { service } = configureTestBed();
     await service.initialize();
     expect(service.isRewardedReady()).toBe(true); // boot warm
 
+    // Boot preload fails (no fill) → not ready; a later warm retries. Pro is
+    // NOT a gate here — Pro removes forced formats only.
+    mockAdMob.prepareRewardVideoAd.mockRejectedValueOnce(new Error('no fill'));
     const pro = configureTestBedFresh(buildProStub(true));
     await pro.service.initialize();
+    expect(pro.service.isRewardedReady()).toBe(false);
     mockAdMob.prepareRewardVideoAd.mockClear();
     await pro.service.warmRewardedAd();
-    expect(mockAdMob.prepareRewardVideoAd).not.toHaveBeenCalled();
+    expect(mockAdMob.prepareRewardVideoAd).toHaveBeenCalledTimes(1);
+    expect(pro.service.isRewardedReady()).toBe(true);
   });
 
   it('tracks ad_load_failed kind=rewarded when the preload fails', async () => {

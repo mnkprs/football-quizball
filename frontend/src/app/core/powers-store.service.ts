@@ -223,9 +223,8 @@ export class PowersStoreService {
   /**
    * True when the sheet may offer the ad row. Gates on the DEDICATED power
    * rewarded unit (one AdMob unit has one SSV URL — the Points unit's callback
-   * would mint +20 Points, never the charge) and on not-Pro: showRewardedAd
-   * suppresses ads for Pro, so offering the row would be a permanently dead
-   * button that also orphans server-side intents on every tap.
+   * would mint +20 Points, never the charge). Pro users see the row too —
+   * rewarded ads are user-initiated; Pro removes forced formats only.
    */
   adRechargeReady(): boolean {
     return this.ad.isPowerRewardedAvailable();
