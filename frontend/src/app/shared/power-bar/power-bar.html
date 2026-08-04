@@ -22,78 +22,142 @@
     </div>
 
     @if (rechargeFor(); as power) {
-      <div class="pb-sheet__backdrop" (click)="closeRecharge()"></div>
-      <div class="pb-sheet" role="dialog" aria-label="Recharge power">
-        <p class="pb-sheet__title">Recharge — balance {{ store.pointsBalance() }} pts</p>
-        <div class="pb-sheet__bundles">
+      <!-- Recharge sheet (claude.ai/design "Recharge Sheet.dc.html", 2026-08-04).
+           Composes the so-modal primitives — backdrop + sheet ride the token
+           z-ladder (--z-overlay), so --z-modal dialogs and the force-update
+           banner correctly cover it. -->
+      <div class="so-backdrop" (click)="closeRecharge()"></div>
+      <div
+        class="so-sheet pb-sheet"
+        role="dialog"
+        aria-label="Recharge power"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+      >
+        <div class="so-sheet__handle"></div>
+
+        <!-- Which power ran dry + the wallet funding the decision. -->
+        <div class="pb-sheet__head">
+          <div class="pb-sheet__id">
+            <span class="pb-sheet__glyph" aria-hidden="true">{{ rechargeDef().glyph }}</span>
+            <span class="pb-sheet__titles">
+              <span class="pb-sheet__eyebrow">Out of charges</span>
+              <span class="pb-sheet__power">{{ rechargeDef().name }}</span>
+            </span>
+          </div>
+          <span class="pb-sheet__wallet" role="status" aria-label="StepOvr Points balance">
+            <span class="so-points-icon" aria-hidden="true"></span>
+            <span class="pb-sheet__balance">{{ fmt(store.pointsBalance()) }}</span>
+          </span>
+        </div>
+
+        <p class="pb-sheet__desc">{{ rechargeDef().desc }}</p>
+
+        <!-- ×1/×5/×15 as ONE segmented control. Points only — never a ≈$
+             equivalent or a SAVE-% claim (these ARE the à-la-carte baseline
+             the shop's bundle savings are measured against). Unaffordable
+             steps read as out of reach before the tap; onRecharge's refusal
+             remains the backstop. -->
+        <div class="pb-sheet__bundles" role="group" aria-label="Recharge bundles">
           @for (bundle of bundleOptions; track bundle) {
             <button
               type="button"
               class="pb-sheet__bundle"
+              [class.pb-sheet__bundle--rec]="isRecommended(power, bundle)"
+              [class.pb-sheet__bundle--short]="bundleShort(power, bundle)"
               [disabled]="store.busy()"
               (click)="onRecharge(bundle)"
             >
-              ×{{ bundle }}
-              <span class="pb-sheet__price">{{ bundlePrice(power, bundle) }} pts</span>
+              <span class="pb-sheet__bundle-size">×{{ bundle }}</span>
+              <span class="pb-sheet__cost-row">
+                <span class="pb-sheet__price">{{ fmt(bundlePrice(power, bundle)) }}</span>
+                <span class="so-points-icon" role="img" aria-label="Points"></span>
+              </span>
+              <span class="pb-sheet__bundle-hint">{{ bundleHint(power, bundle) }}</span>
             </button>
           }
         </div>
+
         @if (rechargeError()) {
-          <p class="pb-sheet__error" role="alert">{{ rechargeError() }}</p>
+          <p class="pb-sheet__error" role="alert">
+            <span class="material-icons" aria-hidden="true">error</span>
+            {{ rechargeError() }}
+          </p>
         }
+
         @if (adAvailable()) {
           <!-- Watch-ad rescue: +1 charge, granted only by the server-verified
                SSV callback — so the copy promises "your next question", never
-               "instantly". Hidden in duels/hardcore and when no ad is loaded. -->
-          <hr class="pb-sheet__divider" />
-          @if (adPhase() === 'pending') {
-            <p class="pb-sheet__ad-pending" role="status">
-              <span class="pb-sheet__spinner" aria-hidden="true"></span>
-              Verifying your reward…
-            </p>
-          } @else if (adPhase() === 'timeout') {
-            <p class="pb-sheet__note" role="status">
-              Your charge will appear automatically — it arrives for your next question.
-            </p>
-          } @else if (adRemaining() === 0) {
-            <button type="button" class="pb-sheet__ad" disabled>
-              ▶ Watch ad · +1 charge
-              <span class="pb-sheet__ad-hint">Daily ad limit reached</span>
-            </button>
-          } @else {
-            <button
-              type="button"
-              class="pb-sheet__ad"
-              [disabled]="store.busy()"
-              (click)="onWatchAd()"
-            >
-              ▶ Watch ad · +1 charge{{ adRemaining() !== null ? ' (' + adRemaining() + ' left today)' : '' }}
-              <span class="pb-sheet__ad-hint">The charge arrives for your next question.</span>
-            </button>
-          }
-        }
-        @if (packProducts().length) {
-          <p class="pb-sheet__title pb-sheet__title--packs">Need more Points?</p>
-          <div class="pb-sheet__bundles">
-            @for (pack of packProducts(); track pack.id) {
+               "instantly". Hidden in duels/hardcore and when no ad is loaded.
+               At zero balance the free route is the hero action. -->
+          <div class="pb-sheet__ad-block">
+            @if (adPhase() === 'pending') {
+              <p class="pb-sheet__ad-pending" role="status">
+                <span class="pb-sheet__spinner" aria-hidden="true"></span>
+                Verifying your reward…
+              </p>
+            } @else if (adPhase() === 'timeout') {
+              <p class="pb-sheet__note" role="status">
+                <span class="material-icons" aria-hidden="true">schedule</span>
+                Your charge will appear automatically — it arrives for your next question.
+              </p>
+            } @else if (adRemaining() === 0) {
+              <button type="button" class="pb-sheet__ad pb-sheet__ad--capped" disabled>
+                <span class="material-icons" aria-hidden="true">play_disabled</span>
+                <span class="pb-sheet__ad-text">
+                  <span class="pb-sheet__ad-title">Watch ad · +1 charge</span>
+                  <span class="pb-sheet__ad-hint">Daily ad limit reached</span>
+                </span>
+              </button>
+            } @else {
               <button
                 type="button"
-                class="pb-sheet__bundle"
-                [disabled]="buyingPack() || store.busy()"
-                (click)="buyPack(pack.id)"
+                class="pb-sheet__ad"
+                [class.pb-sheet__ad--hero]="adHero()"
+                [disabled]="store.busy()"
+                (click)="onWatchAd()"
               >
-                {{ pack.title }}
-                <span class="pb-sheet__price">{{ pack.price }}</span>
+                <span class="material-icons" aria-hidden="true">play_circle</span>
+                <span class="pb-sheet__ad-text">
+                  <span class="pb-sheet__ad-title">Watch ad · +1 charge{{ adRemaining() !== null ? ' (' + adRemaining() + ' left today)' : '' }}</span>
+                  <span class="pb-sheet__ad-hint">The charge arrives for your next question.</span>
+                </span>
               </button>
             }
           </div>
         }
+
+        @if (packProducts().length) {
+          <!-- Real money is the guest on this surface, not the host: small,
+               secondary, clearly separated from the Points economy. -->
+          <div class="pb-sheet__packs">
+            <p class="pb-sheet__packs-title">Need more Points?</p>
+            <div class="pb-sheet__packs-row">
+              @for (pack of packProducts(); track pack.id) {
+                <button
+                  type="button"
+                  class="pb-sheet__pack"
+                  [disabled]="buyingPack() || store.busy()"
+                  (click)="buyPack(pack.id)"
+                >
+                  <span class="pb-sheet__pack-points">{{ packPoints(pack) }}</span>
+                  <span class="pb-sheet__pack-price">{{ pack.price }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
         @if (inDuel()) {
           <!-- Cash is deliberately absent mid-duel: soliciting a real-money
                purchase under a running question clock is the pressure pattern
                to avoid. Say so, rather than silently removing the option. -->
-          <p class="pb-sheet__note">Points packs are available after the duel.</p>
+          <p class="pb-sheet__note">
+            <span class="material-icons" aria-hidden="true">info</span>
+            Points packs are available after the duel.
+          </p>
         }
+
         <button type="button" class="pb-sheet__close" (click)="closeRecharge()">
           Close
         </button>
