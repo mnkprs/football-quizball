@@ -7,6 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import {
   PowersStoreService,
 } from '../../core/powers-store.service';
@@ -19,11 +20,36 @@ interface PowerChip {
   title: string;
 }
 
-const CHIP_DEFS: Record<string, Omit<PowerChip, 'key'>> = {
-  fifty_fifty: { label: '50:50', title: 'Remove two wrong answers' },
-  double_points: { label: '2×', title: 'Double the Points you earn this game' },
-  letter_reveal: { label: 'A_', title: 'Reveal two letters of the answer' },
-  skip: { label: '⏭', title: 'Skip this question — for BOTH players' },
+/** Chip glyph/tooltip + the recharge sheet's display copy per power
+ *  (claude.ai/design "Recharge Sheet.dc.html", approved 2026-08-04). */
+const CHIP_DEFS: Record<
+  string,
+  Omit<PowerChip, 'key'> & { name: string; desc: string }
+> = {
+  fifty_fifty: {
+    label: '50:50',
+    title: 'Remove two wrong answers',
+    name: '50/50',
+    desc: 'Removes two wrong answers from this question.',
+  },
+  double_points: {
+    label: '2×',
+    title: 'Double the Points you earn this game',
+    name: 'Double Points',
+    desc: 'Doubles the Points you earn for the rest of this game.',
+  },
+  letter_reveal: {
+    label: 'A_',
+    title: 'Reveal two letters of the answer',
+    name: 'Letter Reveal',
+    desc: 'Reveals two letters of the answer.',
+  },
+  skip: {
+    label: '⏭',
+    title: 'Skip this question — for BOTH players',
+    name: 'Skip',
+    desc: 'Skips this question — for both players.',
+  },
 };
 
 /**
@@ -40,6 +66,7 @@ const CHIP_DEFS: Record<string, Omit<PowerChip, 'key'>> = {
   selector: 'so-power-bar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [A11yModule],
   templateUrl: './power-bar.html',
   styleUrl: './power-bar.css',
 })
@@ -109,6 +136,60 @@ export class PowerBarComponent {
     return this.store.catalog()?.[power]?.bundles?.[String(bundle) as '1' | '5' | '15'] ?? 0;
   }
 
+  // ── Sheet display helpers (view-model only — no service traffic) ─────────
+
+  fmt(n: number): string {
+    return n.toLocaleString('en-US');
+  }
+
+  /** Header identity for the power being recharged. */
+  rechargeDef(): { glyph: string; name: string; desc: string } {
+    const key = this.rechargeFor();
+    const def = key ? CHIP_DEFS[key] : undefined;
+    return {
+      glyph: def?.label ?? '?',
+      name: def?.name ?? (key ?? '').replace(/_/g, ' '),
+      desc: def?.desc ?? '',
+    };
+  }
+
+  /** Points missing to afford a bundle at the live balance; 0 = affordable. */
+  bundleShortBy(power: PowerKey, bundle: 1 | 5 | 15): number {
+    return Math.max(0, this.bundlePrice(power, bundle) - this.store.pointsBalance());
+  }
+
+  /** "Out of reach" renders before the tap; onRecharge's refusal stays the
+   *  backstop for races (balance moved between render and tap). */
+  bundleShort(power: PowerKey, bundle: 1 | 5 | 15): boolean {
+    return this.bundleShortBy(power, bundle) > 0;
+  }
+
+  /** Per-charge rate for affordable steps, exact shortfall otherwise —
+   *  truthful merchandising that needs no SAVE-% claim (Points only). */
+  bundleHint(power: PowerKey, bundle: 1 | 5 | 15): string {
+    const short = this.bundleShortBy(power, bundle);
+    if (short > 0) return `Need ${this.fmt(short)} more`;
+    return `${Math.round(this.bundlePrice(power, bundle) / bundle)} pts/charge`;
+  }
+
+  /** ×5 is the recommended step — accent emphasis only while affordable. */
+  isRecommended(power: PowerKey, bundle: 1 | 5 | 15): boolean {
+    return bundle === 5 && !this.bundleShort(power, bundle);
+  }
+
+  /** With no Points at all the free route is the hero action, not a footnote. */
+  adHero(): boolean {
+    return this.store.pointsBalance() === 0;
+  }
+
+  /** Pack tile headline: the Points amount, derived from the SKU id
+   *  (stepovr_points_210 → "210" — the id number IS base+bonus). Falls back
+   *  to the store title for any non-ladder consumable. */
+  packPoints(pack: IAPProduct): string {
+    const m = /_(\d+)$/.exec(pack.id);
+    return m ? this.fmt(Number(m[1])) : pack.title;
+  }
+
   /** Per-duel cap for a power, or null outside duels. */
   duelCapFor(power: PowerKey): number | null {
     return this.store.catalog()?.[power]?.duelCap ?? null;
@@ -126,6 +207,11 @@ export class PowerBarComponent {
     if (this.disabled() || this.store.busy()) return;
     if (this.capReached(power)) return;
     if (this.store.chargesFor(power) <= 0) {
+      // Drop the soft keyboard before the sheet slides up: the fixed sheet
+      // (like every other sheet in the app) ignores --app-kb-height, so a
+      // focused typed-answer input would otherwise leave it hidden behind
+      // the native keyboard overlay.
+      (document.activeElement as HTMLElement | null)?.blur?.();
       this.rechargeError.set('');
       this.rechargeFor.set(power);
       // Ad row: hidden in duels and hardcore, and when no ad is preloaded.
