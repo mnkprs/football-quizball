@@ -52,7 +52,7 @@ QUESTION SHAPE — the question should TEACH something, not parrot the headline:
 OUTPUT RULES:
 - Answer must be SHORT: a name, team, score, year, or number (1-5 words).
 - AT MOST 1 question per headline. Generating ZERO questions is the correct outcome for headlines that fail the intrigue filter.
-- Across the whole batch, return only the strongest questions. Quality over quantity — 3 great questions beats 10 mediocre ones.
+- Across the whole batch, return only the strongest questions, up to a maximum of 12. Quality over quantity — skip weak headlines rather than padding the batch, but do not stop early if more headlines genuinely pass the intrigue filter.
 - Do NOT generate two questions about the same event or fact.
 - Do NOT create "reverse" questions (if you ask "Who scored for Everton?", do not also ask "Which team did the scorer play for?").
 - Avoid questions that go stale in a week ("who is currently manager") — anchor to a date or event ("who was appointed manager in March 2026").
