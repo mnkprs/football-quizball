@@ -85,7 +85,7 @@ const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
 const UMP_CONSENT_FORM_TIMEOUT_MS = 15000;
 
 /** Why an ad impression was suppressed without showing. */
-type SuppressReason = 'pro' | 'not_initialized' | 'not_supported';
+type SuppressReason = 'not_initialized' | 'not_supported';
 
 /**
  * Rewarded-only AdMob wrapper (Monetization v2 Phase 6).
@@ -382,7 +382,10 @@ export class AdService {
   }
 
   // ------------------------------------------------------------------
-  // Rewarded video — the only ad format (always user-initiated)
+  // Rewarded video — the only ad format (always user-initiated).
+  // Available to Pro users too: Pro removes FORCED ad formats only (all of
+  // which were deleted in Monetization v2 Phase 6) — a rewarded ad is a
+  // deliberate value exchange the user opts into, never an interruption.
   // ------------------------------------------------------------------
 
   /**
@@ -397,11 +400,11 @@ export class AdService {
 
   /**
    * Warm a rewarded ad so isRewardedReady() can flip true. Safe to call from a
-   * UI ngOnInit when a reward CTA might be shown. No-op for Pro / web / pre-init.
+   * UI ngOnInit when a reward CTA might be shown. No-op for web / pre-init.
    * Does NOT pass an SSV user id — that's attached at show time in showRewardedAd.
    */
   async warmRewardedAd(): Promise<void> {
-    if (this.pro.isPro() || !Capacitor.isNativePlatform() || !this.initialized) return;
+    if (!Capacitor.isNativePlatform() || !this.initialized) return;
     if (this.rewardedAdLoaded) return;
     await this.preloadRewardedAd();
   }
@@ -423,7 +426,6 @@ export class AdService {
    * ad-for-charge row must simply not exist.
    */
   isPowerRewardedAvailable(): boolean {
-    if (this.pro.isPro()) return false;
     if (!Capacitor.isNativePlatform() || !this.initialized) return false;
     const prodId =
       Capacitor.getPlatform() === 'ios'
@@ -444,7 +446,6 @@ export class AdService {
       purpose?: 'points' | 'power';
     },
   ): Promise<boolean> {
-    if (this.pro.isPro()) return this.suppressRewarded(trigger, 'pro');
     if (!Capacitor.isNativePlatform()) return this.suppressRewarded(trigger, 'not_supported');
     if (!this.initialized) return this.suppressRewarded(trigger, 'not_initialized');
     const purpose = opts?.purpose ?? 'points';
