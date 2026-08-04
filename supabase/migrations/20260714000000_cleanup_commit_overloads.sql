@@ -1,7 +1,11 @@
 -- Post-v2 hardening (surfaced by the Supabase security advisor after the
 -- monetization-v2 migrations were applied; already executed on the remote DB
--- as `cleanup_commit_overloads_and_lock_duel_grant` — this file keeps the
--- repo's migration chain in sync).
+-- as `cleanup_commit_overloads_and_lock_duel_grant`, prod history version
+-- 20260730161725 — this file keeps the repo's migration chain in sync).
+--
+-- Filed as 20260714000000 (not 20260707000000, which PR #336 originally
+-- used): that prefix collided with 20260707000000_solo_split.sql, and new
+-- files must sort after the chain's current max anyway.
 --
 -- 1) Drop the stale 7-arg and 8-arg overloads of the commit_*_answer RPCs.
 --    20260705000000_powers.sql replaced the 9-arg versions with 10-arg
