@@ -10,16 +10,20 @@ import { IapService, IAPProduct } from '../../core/iap.service';
 import type { PowerBundle } from '../../core/powers-api.service';
 import { ProService } from '../../core/pro.service';
 import { AnalyticsService } from '../../core/analytics.service';
-import { ConfigApiService } from '../../core/config-api.service';
 
 /**
  * /shop — the Shop Redesign. Wallet hero, membership, coin-cluster packs,
- * combined power bundles (server catalog), the singles collapse, the ≈$
- * transparency contract, and the reference-price rules.
+ * combined power bundles (server catalog), Points-only pricing, and the
+ * reference-price rules. Single charges are NOT sold here — the in-game
+ * recharge sheet (<so-power-bar>) covers 1/5/15 à-la-carte.
+ *
+ * Points-only pricing: Points-priced items show Points ONLY; a real-money
+ * figure appears solely on products that actually charge real money
+ * (packs, Pro).
  *
  * Reference-price rules under the redesign: bundle cards DO strike through
  * the à-la-carte total and claim "SAVE N%" — that reference is REAL (the 1×
- * prices are genuinely charged in-app), so it is lawful. The compliance test
+ * prices are genuinely charged in-game), so it is lawful. The compliance test
  * therefore scopes the bans: no "was $" anywhere, and strikethrough / save-%
  * NOWHERE except the bundle-card elements whose struck value equals the
  * server-provided à-la-carte listPrice.
@@ -134,8 +138,6 @@ describe('ShopComponent', () => {
     isPro?: boolean;
     loggedIn?: boolean;
     bundles?: PowerBundle[] | null;
-    duelFlag?: boolean;
-    charges?: Record<string, number>;
   } = {}) {
     // jsdom has no scrollIntoView — the shortfall CTA calls it on the packs section.
     Element.prototype.scrollIntoView = vi.fn();
@@ -145,16 +147,15 @@ describe('ShopComponent', () => {
       loadProfile: vi.fn().mockResolvedValue(undefined),
       refresh: vi.fn().mockResolvedValue(undefined),
     };
-    const chargesSig = signal<Record<string, number>>(opts.charges ?? {});
     const powersStub = {
       catalog: signal(CATALOG),
-      charges: chargesSig,
+      charges: signal<Record<string, number>>({}),
       bundles: signal<PowerBundle[] | null>(
         opts.bundles === undefined ? LAUNCH_BUNDLES : opts.bundles,
       ),
       busy: signal(false),
       loaded: signal(true),
-      chargesFor: (key: string) => chargesSig()[key] ?? 0,
+      chargesFor: () => 0,
       pointsBalance: profileStub.stepOvrPoints,
       ensureLoaded: vi.fn().mockResolvedValue(undefined),
       loadBundles: vi.fn().mockResolvedValue(undefined),
@@ -174,11 +175,6 @@ describe('ShopComponent', () => {
       triggerContext: signal('general'),
       ensureLoaded: vi.fn().mockResolvedValue(undefined),
     };
-    const configStub = {
-      featureFlags: signal({
-        powers: { normal: true, ranked: true, duel: opts.duelFlag ?? false },
-      }),
-    };
     const analyticsStub = { track: vi.fn() };
     const authModalStub = { open: vi.fn() };
 
@@ -197,7 +193,6 @@ describe('ShopComponent', () => {
         { provide: IapService, useValue: iapStub },
         { provide: ProService, useValue: proStub },
         { provide: AnalyticsService, useValue: analyticsStub },
-        { provide: ConfigApiService, useValue: configStub },
       ],
     });
 
@@ -214,11 +209,6 @@ describe('ShopComponent', () => {
       analyticsStub,
       authModalStub,
     };
-  }
-
-  function openSingles(ctx: ReturnType<typeof build>) {
-    ctx.el.querySelector<HTMLButtonElement>('.shop-singles__toggle')!.click();
-    ctx.fixture.detectChanges();
   }
 
   afterEach(() => {
@@ -357,7 +347,6 @@ describe('ShopComponent', () => {
     const { el } = build({ loggedIn: false });
     expect(el.querySelector('.shop-pack')).toBeNull();
     expect(el.querySelector('.shop-bundle-card')).toBeNull();
-    expect(el.querySelector('.shop-singles__toggle')).toBeNull();
     expect(el.querySelector('.shop-section--packs .shop-hint')?.textContent).toContain('Sign in');
     expect(el.querySelector('.shop-section--powers .shop-hint')?.textContent).toContain('Sign in');
   });
@@ -377,7 +366,9 @@ describe('ShopComponent', () => {
     expect(chips).toEqual(['5×Letter reveal', '5×Double']);
     expect(crest.querySelector('.shop-bundle-card__price')?.textContent).toBe('330');
     expect(crest.querySelector('.shop-bundle-card__save')?.textContent).toBe('SAVE 22%');
-    expect(crest.querySelector('.shop-bundle-card__usd')?.textContent).toBe('≈ $3.30');
+    // The struck à-la-carte total (REAL reference — the 1× prices are
+    // genuinely charged in-game via the power-bar recharge sheet).
+    expect(crest.querySelector('.shop-bundle-card__list')?.textContent).toBe('425');
   });
 
   it('BEST VALUE appears on the Full Kit card only (flag-ON catalog)', () => {
@@ -444,103 +435,40 @@ describe('ShopComponent', () => {
     expect(first?.querySelector('.shop-bundle-card__short')?.textContent).toContain('Need 130 more');
   });
 
-  // ── ③b Singles collapse ──────────────────────────────────────────────────
+  // ── Points-only pricing ──────────────────────────────────────────────────
 
-  it('singles are collapsed by default and expand from the toggle (aria-expanded tracks)', () => {
-    const ctx = build();
-    const toggle = ctx.el.querySelector<HTMLButtonElement>('.shop-singles__toggle');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(ctx.el.querySelector('.shop-power')).toBeNull();
-    openSingles(ctx);
-    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
-    expect(ctx.el.querySelectorAll('.shop-power').length).toBeGreaterThan(0);
+  it('no singles in the shop — the section sells combined bundles only', () => {
+    const { el } = build();
+    expect(el.querySelector('.shop-singles__toggle')).toBeNull();
+    expect(el.querySelector('.shop-power')).toBeNull();
+    expect(el.querySelector('.shop-bundle')).toBeNull();
   });
 
-  it('hides duel-only powers (skip) while powers.duel is OFF; shows them when ON', () => {
-    const off = build({ duelFlag: false });
-    expect(off.component.powerRows().map((r) => r.key)).toEqual([
-      'fifty_fifty',
-      'double_points',
-      'letter_reveal',
-    ]);
-    TestBed.resetTestingModule();
-    const on = build({ duelFlag: true });
-    expect(on.component.powerRows().map((r) => r.key)).toEqual([
-      'fifty_fifty',
-      'double_points',
-      'letter_reveal',
-      'skip',
-    ]);
-  });
-
-  it('renders owned pills and 1/5/15 rows per power', () => {
-    const ctx = build({ charges: { fifty_fifty: 3 } });
-    openSingles(ctx);
-    const rows = ctx.el.querySelectorAll('.shop-power');
-    expect(rows).toHaveLength(3);
-    expect(rows[0].querySelector('.shop-power__owned')?.textContent).toBe('3 owned');
-    expect(rows[0].querySelector('.shop-power__owned--some')).toBeTruthy();
-    expect(rows[1].querySelector('.shop-power__owned')?.textContent).toBe('None owned');
-    expect(rows[0].querySelectorAll('.shop-bundle')).toHaveLength(3);
-  });
-
-  it('recharges a single through PowersStore.recharge when the balance covers it', async () => {
-    const ctx = build({ points: 500 });
-    openSingles(ctx);
-    ctx.el.querySelector<HTMLButtonElement>('.shop-bundle')!.click();
-    await ctx.fixture.whenStable();
-    expect(ctx.powersStub.recharge).toHaveBeenCalledWith('fifty_fifty', 1);
-  });
-
-  it('refuses an unaffordable single with an inline error and no recharge call', async () => {
-    const ctx = build({ points: 10 });
-    openSingles(ctx);
-    ctx.el.querySelector<HTMLButtonElement>('.shop-bundle')!.click();
-    await ctx.fixture.whenStable();
-    expect(ctx.powersStub.recharge).not.toHaveBeenCalled();
-    expect(ctx.component.powerError()).toContain('Not enough Points');
-  });
-
-  // ── ≈$ transparency ──────────────────────────────────────────────────────
-
-  it('computes ≈$ equivalents at the 1pt = 1¢ base rate', () => {
-    const { component } = build();
-    expect(component.approxUsd(50)).toBe('≈ $0.50');
-    expect(component.approxUsd(330)).toBe('≈ $3.30');
-    expect(component.approxUsd(420)).toBe('≈ $4.20');
-    expect(component.approxUsd(950)).toBe('≈ $9.50');
-  });
-
-  it('shows the ≈$ equivalent on every Points-priced item and ONE basis footnote', () => {
-    const ctx = build({ bundles: LAUNCH_BUNDLES });
-    openSingles(ctx);
-    // Bundle cards: one ≈$ each.
-    expect(ctx.el.querySelectorAll('.shop-bundle-card__usd')).toHaveLength(2);
-    // Singles: 3 powers × 3 sizes.
-    const singleUsd = Array.from(ctx.el.querySelectorAll('.shop-bundle__usd')).map((n) =>
-      n.textContent?.trim(),
-    );
-    expect(singleUsd).toHaveLength(9);
-    expect(singleUsd[0]).toBe('≈ $0.40'); // fifty_fifty ×1 = 40 pts
-    expect(singleUsd[2]).toBe('≈ $4.20'); // fifty_fifty ×15 = 420 pts
-    // Exactly one footnote disclosing both bases (≈$ rate + savings reference).
-    const footnotes = ctx.el.querySelectorAll('.shop-footnote');
-    expect(footnotes).toHaveLength(1);
-    expect(footnotes[0].textContent).toContain('100 pts = $1 base rate');
-    expect(footnotes[0].textContent).toContain('buying the same charges singly');
-    // The rate line must never sit inside a pack card (bonus packs have a
-    // different effective rate — printing the base rate there would lie).
-    for (const pack of Array.from(ctx.el.querySelectorAll('.shop-pack'))) {
-      expect(pack.textContent).not.toContain('≈ $');
-      expect(pack.textContent).not.toContain('base rate');
+  it('Points-priced items show Points ONLY — no ≈$ equivalent, no rate footnote', () => {
+    const { el } = build({ bundles: LAUNCH_BUNDLES });
+    // Bundle cards spend Points — a real-money figure there would muddle
+    // which currency a tap spends.
+    for (const card of Array.from(el.querySelectorAll('.shop-bundle-card'))) {
+      expect(card.textContent).not.toContain('$');
     }
+    expect(el.querySelector('.shop-bundle-card__usd')).toBeNull();
+    expect(el.textContent).not.toContain('≈ $');
+    expect(el.textContent).not.toContain('base rate');
+    // …and the Points price itself still renders (absence-of-$ alone would
+    // pass on a price-less buy card).
+    expect(el.querySelector('.shop-bundle-card__price')?.textContent).toBe('330');
+    // ONE footnote remains, disclosing the SAVE-% basis only.
+    const footnotes = el.querySelectorAll('.shop-footnote');
+    expect(footnotes).toHaveLength(1);
+    expect(footnotes[0].textContent).toContain('same charges one at a time');
+    // Real-money products keep their real store price.
+    expect(el.querySelector('.shop-pack--featured')?.textContent).toContain('$4.99');
   });
 
   // ── Reference-price rules ────────────────────────────────────────────────
 
   it('allows ONLY the real à-la-carte reference on bundle cards — nothing fictitious anywhere', () => {
     const ctx = build({ bundles: ALL_BUNDLES, points: 2000 });
-    openSingles(ctx);
     const text = ctx.el.textContent ?? '';
     // Never a "was $X" money reference — no pack or Pro price was ever higher.
     expect(text).not.toMatch(/\bwas\s*\$/i);

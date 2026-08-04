@@ -1,7 +1,7 @@
 /* ============================================
    Shop — the Shop Redesign (claude.ai/design, 2026-08-02).
    Wallet hero · Membership · Points packs (coin rows) ·
-   Power bundles (+ singles collapse) · one footnote.
+   Power bundles · one footnote.
    Indigo --color-points family = the Points identity.
    ============================================ */
 
@@ -128,7 +128,11 @@
   width: 100%;
   max-width: var(--app-max-width);
   margin: 0 auto;
-  padding: 6px 1rem calc(var(--bottom-nav-reserve) + 1rem);
+  /* No bottom-nav reservation here — the shell's scroll container already
+     pads --bottom-nav-reserve (single source of truth; see shell.css).
+     Adding it again doubled the reserve into a dead band under the last
+     card. */
+  padding: 6px 1rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 1.625rem;
@@ -698,11 +702,6 @@
   background: var(--color-points-bg);
   color: var(--color-points-light);
 }
-.shop-bundle-card__usd {
-  font-family: var(--font-body);
-  font-size: 0.6875rem;
-  color: #8b97a8;
-}
 .shop-bundle-card__buy {
   flex: 0 0 auto;
   border: 0;
@@ -743,195 +742,6 @@
   color: var(--color-accent-light);
 }
 
-/* --- Singles collapse ---------------------------------------------------- */
-
-.shop-singles__toggle {
-  margin-top: 2px;
-  border: 0;
-  cursor: pointer;
-  width: 100%;
-  min-height: 48px;
-  padding: 11px 14px;
-  border-radius: var(--radius-lg);
-  background: rgba(28, 27, 27, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-}
-.shop-singles__toggle-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.shop-singles__toggle-title {
-  font-family: var(--font-label);
-  font-size: 0.78125rem;
-  font-weight: 600;
-  color: var(--color-fg);
-}
-.shop-singles__toggle-sub {
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  color: var(--color-fg-muted);
-}
-.shop-singles__chevron {
-  flex: 0 0 auto;
-  font-size: 1.25rem;
-  color: var(--color-fg-muted);
-  transition: transform 180ms ease;
-}
-.shop-singles__chevron--open {
-  transform: rotate(180deg);
-}
-
-.shop-powers {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.625rem;
-  min-width: 0;
-}
-.shop-power {
-  padding: 14px 14px 12px;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-low);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.shop-power__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.shop-power__id {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-}
-.shop-power__glyph {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--color-points-bg);
-  font-family: var(--font-label);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--color-points-light);
-}
-.shop-power__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.shop-power__name {
-  font-family: var(--font-numeric);
-  font-weight: 700;
-  font-size: 0.9375rem;
-  letter-spacing: -0.01em;
-  color: var(--color-fg);
-}
-.shop-power__desc {
-  font-size: 0.75rem;
-  line-height: 1.4;
-  color: var(--color-fg-variant);
-  text-wrap: pretty;
-}
-.shop-power__owned {
-  flex: 0 0 auto;
-  padding: 4px 9px;
-  border-radius: var(--radius-full);
-  white-space: nowrap;
-  font-family: var(--font-label);
-  font-size: 0.625rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-fg-muted);
-}
-.shop-power__owned--some {
-  background: var(--color-points-bg);
-  color: var(--color-points-light);
-}
-.shop-power__singles {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 3px;
-  border-radius: var(--radius-lg);
-  background: rgba(0, 0, 0, 0.28);
-}
-.shop-bundle {
-  border: 0;
-  cursor: pointer;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 4px;
-  background: var(--color-surface-high);
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  color: var(--color-fg);
-}
-.shop-bundle:first-child {
-  border-radius: 10px 10px 4px 4px;
-}
-.shop-bundle:last-child {
-  border-radius: 4px 4px 10px 10px;
-}
-.shop-bundle:disabled {
-  cursor: progress;
-  opacity: 0.55;
-}
-.shop-bundle__size {
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  color: var(--color-fg-muted);
-}
-.shop-bundle__cost-row {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-}
-.shop-bundle__cost {
-  font-family: var(--font-numeric);
-  font-weight: 700;
-  font-size: 0.9375rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-points-light);
-}
-.shop-bundle__unit {
-  font-family: var(--font-label);
-  font-size: 0.59375rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-points-soft);
-}
-.shop-bundle__usd {
-  font-family: var(--font-body);
-  font-size: 0.71875rem;
-  font-variant-numeric: tabular-nums;
-  color: #8b97a8;
-}
-
 /* --- Footnote ------------------------------------------------------------ */
 
 .shop-footnote {
@@ -962,9 +772,6 @@
   .shop-section--powers { grid-column: 1 / -1; }
   .shop-footnote { grid-column: 1 / -1; }
   .shop-bundles {
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  }
-  .shop-powers {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
 }

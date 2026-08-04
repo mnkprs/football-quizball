@@ -129,7 +129,7 @@
       }
     </section>
 
-    <!-- ③ POWER BUNDLES (+ singles behind a collapse) -->
+    <!-- ③ POWER BUNDLES (singles are sold in-game only — power-bar sheet) -->
     <section class="shop-section shop-section--powers" aria-label="Power bundles">
       <div class="shop-section__head">
         <span class="shop-section__label">Power bundles</span>
@@ -179,13 +179,13 @@
                     <span class="shop-bundle-card__price">{{ fmt(card.price) }}</span>
                     <span class="shop-bundle-card__price-unit">pts</span>
                     <!-- REAL reference: the struck value is the sum of the 1×
-                         à-la-carte prices genuinely charged in-app (basis in
+                         à-la-carte prices genuinely charged in-game (the
+                         power bar's recharge sheet sells 1×/5×/15×; basis in
                          the shop footnote) — not a fictitious "was" price. -->
                     <s class="shop-bundle-card__list">{{ fmt(card.listPrice) }}</s>
                   </span>
                   <span class="shop-bundle-card__meta-row">
                     <span class="shop-bundle-card__save">SAVE {{ card.savePercent }}%</span>
-                    <span class="shop-bundle-card__usd">{{ approxUsd(card.price) }}</span>
                   </span>
                 </span>
                 @if (card.shortBy === 0) {
@@ -218,78 +218,15 @@
           </p>
         }
 
-        <button
-          type="button"
-          class="shop-singles__toggle"
-          [attr.aria-expanded]="singlesOpen()"
-          (click)="toggleSingles()"
-        >
-          <span class="shop-singles__toggle-text">
-            <span class="shop-singles__toggle-title">Single charges</span>
-            <span class="shop-singles__toggle-sub">Buy 1, 5 or 15 of any one power</span>
-          </span>
-          <span
-            class="material-icons shop-singles__chevron"
-            [class.shop-singles__chevron--open]="singlesOpen()"
-            aria-hidden="true"
-            >expand_more</span
-          >
-        </button>
-
-        @if (singlesOpen()) {
-          <div class="shop-powers">
-            @for (row of powerRows(); track row.key) {
-              <div class="shop-power">
-                <div class="shop-power__head">
-                  <div class="shop-power__id">
-                    <span class="shop-power__glyph">{{ row.glyph }}</span>
-                    <div class="shop-power__text">
-                      <span class="shop-power__name">{{ row.name }}</span>
-                      <span class="shop-power__desc">{{ row.desc }}</span>
-                    </div>
-                  </div>
-                  <span
-                    class="shop-power__owned"
-                    [class.shop-power__owned--some]="ownedSome(row.key)"
-                    >{{ ownedText(row.key) }}</span
-                  >
-                </div>
-                <div class="shop-power__singles">
-                  @for (single of row.singles; track single.size) {
-                    <button
-                      type="button"
-                      class="shop-bundle pressable"
-                      [disabled]="powersStore.busy()"
-                      (click)="buySingle(row.key, single.size, single.cost)"
-                    >
-                      <span class="shop-bundle__size">×{{ single.size }}</span>
-                      <span class="shop-bundle__cost-row">
-                        <span class="shop-bundle__cost">{{ single.cost }}</span>
-                        <span class="shop-bundle__unit">pts</span>
-                      </span>
-                      <span class="shop-bundle__usd">{{ approxUsd(single.cost) }}</span>
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-          @if (powerError()) {
-            <p class="shop-error" role="alert">
-              <span class="material-icons" aria-hidden="true">error</span>
-              {{ powerError() }}
-            </p>
-          }
-        }
       }
     </section>
 
-    <!-- Single disclosure of the ≈$ basis AND the save-% basis (EU
-         virtual-currency transparency). Deliberately NOT printed beside any
-         specific pack. -->
+    <!-- Single disclosure of the SAVE-% basis. Points-priced items show
+         Points only — real-money figures appear solely on products that
+         actually charge real money (packs, Pro). -->
     <p class="shop-footnote">
-      Approximate value at the 100 pts = $1 base rate. Bigger packs include bonus
-      Points; bundle savings are measured against buying the same charges singly.
+      Bundle savings are measured against buying the same charges one at a time
+      from the in-game recharge sheet.
     </p>
   </div>
 </div>

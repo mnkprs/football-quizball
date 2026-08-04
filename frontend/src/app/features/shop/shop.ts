@@ -19,7 +19,6 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { ShellUiService } from '../../core/shell-ui.service';
-import { ConfigApiService } from '../../core/config-api.service';
 
 /**
  * /shop — the Shop Redesign (claude.ai/design "Shop Redesign.dc.html",
@@ -35,13 +34,18 @@ import { ConfigApiService } from '../../core/config-api.service';
  *                     price-ascending. Web / missing metadata → a hint,
  *                     never dead buttons.
  *   ③ POWER BUNDLES — combined charge sets from the server-authoritative
- *                     catalog (GET /api/powers/bundles, flag-filtered), plus
- *                     the 1/5/15 single-charge grid demoted behind a
- *                     collapse. Bundle cards show the à-la-carte total struck
- *                     through with a SAVE-% pill: this is a REAL reference —
- *                     the 1× prices are genuinely charged in-app — so it is
- *                     NOT a fictitious-reference-price violation. The claim's
- *                     basis shares the single shop footnote.
+ *                     catalog (GET /api/powers/bundles, flag-filtered).
+ *                     Single charges are deliberately NOT sold here — the
+ *                     in-game recharge sheet (<so-power-bar>) covers 1/5/15
+ *                     à-la-carte. Bundle cards show that à-la-carte total
+ *                     struck through with a SAVE-% pill: a REAL reference —
+ *                     the 1× prices are genuinely charged in-game — so it is
+ *                     NOT a fictitious-reference-price violation. Its basis
+ *                     is disclosed in the single shop footnote.
+ *
+ * Points-priced items show Points ONLY — a real-money figure appears solely
+ * on products that actually charge real money (packs, Pro). Mixing a
+ * $-equivalent into a Points price muddles which currency a tap spends.
  *
  * The redesign REMOVED the v3-Phase-4 content (themed quizzes) and earn-row
  * sections: quiz unlocks still happen from the quiz surfaces themselves
@@ -94,11 +98,12 @@ const COIN_SIZE = 34;
 const COIN_STEP = 13;
 const COIN_TILTS = [-7, 5, -4, 8, -6] as const;
 
-const POWER_DEFS: Partial<Record<PowerKey, { glyph: string; name: string; desc: string }>> = {
-  fifty_fifty: { glyph: '50:50', name: '50/50', desc: 'Removes two wrong options · solo normal' },
-  double_points: { glyph: '2×', name: 'Double', desc: 'Doubles your next correct answer · solo, logo, duels' },
-  skip: { glyph: '⏭', name: 'Skip', desc: 'Skips a question · duels only, ×1 per match' },
-  letter_reveal: { glyph: 'A_', name: 'Letter reveal', desc: 'Reveals two letters · logo quiz & logo duels' },
+/** Display names for bundle-content rows ("5× Letter reveal"). */
+const POWER_DEFS: Partial<Record<PowerKey, { name: string }>> = {
+  fifty_fifty: { name: '50/50' },
+  double_points: { name: 'Double' },
+  skip: { name: 'Skip' },
+  letter_reveal: { name: 'Letter reveal' },
 };
 
 /** Bundle-card banner art — reuses the shipped mode images (same files the
@@ -147,14 +152,6 @@ interface BundleCard {
   readonly best: boolean;
 }
 
-interface PowerRow {
-  readonly key: PowerKey;
-  readonly glyph: string;
-  readonly name: string;
-  readonly desc: string;
-  readonly singles: ReadonlyArray<{ size: 1 | 5 | 15; cost: number }>;
-}
-
 @Component({
   selector: 'app-shop',
   standalone: true,
@@ -165,7 +162,6 @@ interface PowerRow {
 export class ShopComponent implements OnInit, OnDestroy {
   private analytics = inject(AnalyticsService);
   private shellUi = inject(ShellUiService);
-  private config = inject(ConfigApiService);
   readonly profileStore = inject(ProfileStore);
   readonly powersStore = inject(PowersStoreService);
   readonly iap = inject(IapService);
@@ -181,9 +177,7 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   readonly buyingPack = signal(false);
   readonly packError = signal('');
-  readonly powerError = signal('');
   readonly bundleError = signal('');
-  readonly singlesOpen = signal(false);
 
   /** "the App Store" / "Google Play" for the purchase-in-flight line. */
   readonly storeName =
@@ -246,37 +240,6 @@ export class ShopComponent implements OnInit, OnDestroy {
     });
   });
 
-  /** One collapsible row per available power (1/5/15 singles). Powers whose
-   *  every usable surface is a duel mode stay hidden while powers.duel is
-   *  dark — the same gate the server enforces on use. */
-  readonly powerRows = computed<PowerRow[]>(() => {
-    const catalog = this.powersStore.catalog();
-    if (!catalog) return [];
-    const duelOn = this.config.featureFlags().powers?.duel === true;
-    return (Object.keys(catalog) as PowerKey[])
-      .filter((key) => {
-        const def = catalog[key];
-        if (!def?.available) return false;
-        const modes = def.modes ?? [];
-        const duelOnly =
-          modes.length > 0 && modes.every((m) => m === 'duel' || m === 'duel_logo');
-        return duelOn || !duelOnly;
-      })
-      .map((key) => {
-        const def = POWER_DEFS[key];
-        return {
-          key,
-          glyph: def?.glyph ?? key.replace(/_/g, ' '),
-          name: def?.name ?? key.replace(/_/g, ' '),
-          desc: def?.desc ?? '',
-          singles: ([1, 5, 15] as const).map((size) => ({
-            size,
-            cost: catalog[key].bundles[String(size) as '1' | '5' | '15'] ?? 0,
-          })),
-        };
-      });
-  });
-
   ngOnInit(): void {
     // Tab pages opt into the shell top-nav bar (home-only otherwise).
     this.shellUi.showTopNavBar.set(true);
@@ -296,16 +259,6 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   fmt(n: number): string {
     return n.toLocaleString('en-US');
-  }
-
-  /**
-   * Real-money equivalent of a Points price at the disclosed 1pt = 1¢ base
-   * rate (EU virtual-currency transparency). The basis is disclosed ONCE in
-   * the shop footnote — never beside a specific pack, whose bonus Points give
-   * it a different effective rate.
-   */
-  approxUsd(points: number): string {
-    return `≈ $${(points / 100).toFixed(2)}`;
   }
 
   /** Signed-out hero CTA. */
@@ -377,36 +330,5 @@ export class ShopComponent implements OnInit, OnDestroy {
       behavior: 'smooth',
       block: 'start',
     });
-  }
-
-  /** ③b Single charges — Points spend via the store's ledger-backed recharge. */
-  async buySingle(power: PowerKey, size: 1 | 5 | 15, cost: number): Promise<void> {
-    if (this.powersStore.busy()) return;
-    this.analytics.track('shop_section_tapped', {
-      section: 'powers',
-      item: `${power}_x${size}`,
-    });
-    if (this.balance() < cost) {
-      this.powerError.set('Not enough Points — grab a pack above.');
-      return;
-    }
-    this.powerError.set('');
-    const charges = await this.powersStore.recharge(power, size);
-    if (charges === null) {
-      this.powerError.set("Couldn't recharge. Please try again.");
-    }
-  }
-
-  toggleSingles(): void {
-    this.singlesOpen.update((open) => !open);
-  }
-
-  ownedText(key: PowerKey): string {
-    const owned = this.powersStore.chargesFor(key);
-    return owned > 0 ? `${owned} owned` : 'None owned';
-  }
-
-  ownedSome(key: PowerKey): boolean {
-    return this.powersStore.chargesFor(key) > 0;
   }
 }
