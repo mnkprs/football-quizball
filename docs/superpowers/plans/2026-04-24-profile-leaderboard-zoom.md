@@ -1903,7 +1903,7 @@ Replace the contents of `VERSION` with:
 
 - [ ] **Step 2: Add a CHANGELOG entry**
 
-In `CHANGELOG.md`, insert directly below the `All notable changes to StepOvr will be documented in this file.` line (before `## [0.9.6.0]`):
+In `CHANGELOG.md`, insert directly below the `All notable changes to Stepover will be documented in this file.` line (before `## [0.9.6.0]`):
 
 ```markdown
 ## [0.10.0.0] - 2026-04-24

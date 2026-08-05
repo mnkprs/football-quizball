@@ -3,7 +3,7 @@
         [style.background-image]="image() ? 'url(' + image() + ')' : null"
         [style.height.px]="height()"
         [style.border-left-color]="accent()"
-        [attr.aria-label]="locked() ? title() + (cost() != null ? ' — locked, costs ' + cost() + ' StepOvr Points' : ' — locked') : null"
+        [attr.aria-label]="locked() ? title() + (cost() != null ? ' — locked, costs ' + cost() + ' Stepover Points' : ' — locked') : null"
         (click)="pressed.emit()">
   <div class="so-content">
     <div class="so-top">

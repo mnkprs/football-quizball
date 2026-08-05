@@ -1,5 +1,5 @@
 /**
- * StepOvr Points — soft currency earned by keeping the daily-login streak and
+ * Stepover Points — soft currency earned by keeping the daily-login streak and
  * spent to unlock themed event-quizzes. Mirrors xp.constants.ts.
  *
  * Earn is flat per streak-day, credited once/day from

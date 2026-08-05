@@ -1,4 +1,4 @@
-# StepOvr release automation. Run from frontend/: `fastlane <lane>`
+# Stepover release automation. Run from frontend/: `fastlane <lane>`
 #
 #   fastlane verify_versions          assert the store-facing version fields agree
 #   fastlane bump [marketing:2.3.6] [build:42]
@@ -191,7 +191,7 @@ platform :android do
       skip_upload_changelogs: true,
       # A never-published app only accepts draft releases; once the app is
       # live, completed rolls out to internal testers immediately.
-      release_status: ENV.fetch('STEPOVR_PLAY_RELEASE_STATUS', 'completed'),
+      release_status: ENV.fetch('STEPOVER_PLAY_RELEASE_STATUS', 'completed'),
     )
     UI.success("Uploaded versionCode #{gradle_versions[:code]} to Play Internal testing. " \
                'Testers see it in 10–60 min. Now run runbook §6 smoke checks.')
@@ -202,7 +202,7 @@ platform :android do
   def ensure_android_signing!
     missing = []
     missing << "keystore at #{KEYSTORE_PATH} (build.gradle hardcodes this path; alias 'upload')" unless File.exist?(KEYSTORE_PATH)
-    %w[STEPOVR_KEYSTORE_PASSWORD STEPOVR_KEY_PASSWORD].each do |var|
+    %w[STEPOVER_KEYSTORE_PASSWORD STEPOVER_KEY_PASSWORD].each do |var|
       missing << "env #{var}" if ENV[var].to_s.empty?
     end
     return if missing.empty?

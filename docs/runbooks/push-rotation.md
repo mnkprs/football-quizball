@@ -35,7 +35,7 @@ Per A3:
 ### 1. Generate a new private key in Firebase Console
 
 1. Open <https://console.firebase.google.com/>.
-2. Select project **gen-lang-client-0272230126** (the StepOvr Firebase project
+2. Select project **gen-lang-client-0272230126** (the Stepover Firebase project
    confirmed in M8 Step 1 audit).
 3. Gear icon → **Project settings** → **Service accounts** tab.
 4. Confirm "Firebase Admin SDK" is selected (default).
@@ -56,7 +56,7 @@ quotes; Railway stores the literal string as-is.
 
 ### 3. Update Railway production env var
 
-1. Open the Railway project for StepOvr production.
+1. Open the Railway project for Stepover production.
 2. Service → **Variables** tab.
 3. Edit `FIREBASE_SERVICE_ACCOUNT_JSON`. Replace the entire value with the new
    single-line JSON.

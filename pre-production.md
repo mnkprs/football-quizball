@@ -1,4 +1,4 @@
-# Pre-Production Checklist — StepOver
+# Pre-Production Checklist — Stepover
 
 > Last updated: 2026-04-20
 > Target: 400 concurrent players
@@ -111,11 +111,25 @@
 - [ ] **App preview video** (optional but recommended) — 15-30 second gameplay
 
 #### App Store Listing
-- [ ] **App name:** StepOver
-- [ ] **Subtitle:** Football Trivia & Quiz Game
+
+> ⚠️ **"Stepover" alone is NOT available as an ASC app name.** App Store listing
+> names must be globally unique and the bare name is taken — most likely by
+> **StepOver GmbH** (e-signature software, Apple developer `id804783895`,
+> stepover.com). Entering it returns *"The app name you entered is already being
+> used."* This is an ASC-only rule: **Play has no uniqueness requirement**, and
+> `CFBundleDisplayName` (the home-screen name) is unaffected and stays
+> `Stepover`. Use the qualified listing name below on **both** stores so they
+> match. Decided 2026-08-06.
+
+- [ ] **App name:** `Stepover: Football Quiz` (23/30 chars)
+- [ ] **Subtitle:** `Trivia duels, badges & ranks` (28/30 chars)
 - [ ] **Category:** Trivia (primary), Sports (secondary)
 - [ ] **Description** — feature list, modes, what makes it unique
-- [ ] **Keywords** — football, trivia, quiz, soccer, ELO, ranked, daily
+- [ ] **Keywords** (100 chars max) — Apple indexes Name + Subtitle + Keywords
+      together, so **do not repeat** words already used above (stepover,
+      football, quiz, trivia, duel, badge, rank). Use singular forms, no spaces
+      after commas:
+      `soccer,logo,crest,club,league,player,footy,sports,guess,multiplayer,elo,puzzle,fan,game` (87 chars)
 - [ ] **Privacy policy URL** — must be publicly accessible (host on GitHub Pages or similar)
 - [ ] **Support URL** — can be same page or a simple contact page
 - [ ] **Age rating** — complete the questionnaire (likely 4+ or 9+ with no objectionable content)
@@ -140,7 +154,9 @@
 - [ ] **Screenshots** — minimum 2, recommended 4-8 (phone + tablet if supporting)
 
 #### Play Store Listing
-- [ ] **App name:** StepOver
+- [ ] **App name:** `Stepover: Football Quiz` — same string as ASC. Play imposes
+      no uniqueness rule, but matching the two stores keeps search, word of
+      mouth and support requests consistent.
 - [ ] **Short description** (80 chars max)
 - [ ] **Full description** — same as iOS but can be longer
 - [ ] **Category:** Trivia
@@ -159,7 +175,7 @@
 - [ ] **Deep links** — configure app-scheme URLs for duel/game invites
 - [ ] **Push notifications** — Firebase Cloud Messaging for both platforms (optional for launch)
 - [ ] **Offline handling** — graceful error when no network (currently shows nothing)
-- [ ] **Splash screen** — configured via `@capacitor/splash-screen` with new StepOver logo
+- [ ] **Splash screen** — configured via `@capacitor/splash-screen` with new Stepover logo
 - [ ] **Status bar** — dark background to match app theme
 
 ### Payment Architecture — Native IAP Setup (blocks store submission)
@@ -383,13 +399,22 @@
 - **Status:** App is at `football-quizball.vercel.app`. For a production app, a custom domain (e.g., `stepovr.com`) looks more professional and is needed for universal links.
 - **How:** Buy domain → Vercel → Settings → Domains → Add. Update all redirect URLs in Supabase, CORS, and universal link configs.
 
-### 29. App name consistency
-- **Status:** Multiple names in different places:
-  - Capacitor: `StepOvr`
-  - Environment: no app name field
-  - Pre-production doc: `Stepover`
-  - Repo name: `football-quizball`
-- **How:** Decide on one name. Update `capacitor.config.ts`, `AndroidManifest.xml` (`app_name`), `Info.plist`, store listings.
+### 29. App name consistency — ✅ RESOLVED 2026-08-06
+- **Product name is `Stepover`** (capital S, lowercase o) in every user-facing
+  surface: `capacitor.config.ts` `appName`, iOS `CFBundleDisplayName` + the
+  ATT/camera/photo usage strings, Android `app_name`/`title_activity_main`, the
+  `STEPOVER.` wordmark, `manifest.webmanifest`, `index.html` metadata, landing +
+  legal pages, share strings, and the currency ("Stepover Points").
+  The old `StepOvr` and `StepOver` spellings are retired — neither should reappear.
+- **Store listing name is `Stepover: Football Quiz`** — the bare name is
+  unavailable in ASC (see the App Store Listing section above).
+- **Lowercase `stepovr` identifiers are deliberately NOT renamed** and must stay:
+  bundle/package id `com.stepovr.app` (+ `custom_url_scheme`, and the Google
+  OAuth `server_client_id` bound to it), every IAP SKU (`stepovr_points_*`,
+  `stepovr_pro_*` — registered in ASC/Play and referenced by `iap_consumptions`
+  rows), `profiles.stepovr_points`, `backend/src/stepovr/`, and applied
+  migrations. A "make it consistent" sweep over these breaks store entitlements.
+- Repo name stays `football-quizball` — internal only, no user-facing impact.
 
 ---
 
@@ -402,7 +427,7 @@
   2. Create App ID with In-App Purchase capability in Certificates, Identifiers & Profiles
   3. In App Store Connect, create the app listing
   4. Create In-App Purchase products:
-     - `stepovr_pro_monthly` (Auto-Renewable Subscription) — Subscription Group: "STEPOVR Pro", Price: $2.99/mo (Tier 4)
+     - `stepovr_pro_monthly` (Auto-Renewable Subscription) — Subscription Group: "STEPOVER Pro", Price: $2.99/mo (Tier 4)
      - `stepovr_pro_lifetime` (Non-Consumable) — Price: $9.99 (Tier 13)
   5. Set per-territory pricing (UAE/Gulf: Tier 6/$3.99, SEA: Tier 2/$1.99, India: Tier 1/$0.99 for monthly; adjust lifetime accordingly)
   6. Add display names, descriptions, and review screenshots for each product

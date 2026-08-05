@@ -1,7 +1,7 @@
 /**
  * Generate 4 separate StepOver brand asset concepts via Vertex AI Imagen.
  *
- *   1. wordmark       — typographic treatments of "STEPOVR."
+ *   1. wordmark       — typographic treatments of "STEPOVER."
  *   2. hero           — wide marketing hero image (logo + football motif)
  *   3. brand-sheet    — logo applied across contexts (jersey, phone, stadium)
  *   4. loading-frames — keyframe stills as animation reference
@@ -34,7 +34,7 @@ const CONCEPTS: Concept[] = [
     count: 6,
     aspectRatio: '16:9',
     prompt: `
-Typographic wordmark exploration for "STEPOVR." — the word STEPOVR followed by a bold period. Premium sports brand wordmark design, italic slanted letterforms suggesting forward motion, thick extra-bold weight, modern geometric sans-serif. Various refined treatments: polished chrome-silver metallic finish, subtle gradient embossed depth, clean flat black on white, and one version with a silver-to-black gradient. Display-size lettering, precise kerning, confident negative space. Centered horizontal composition on pure white background with generous padding. Editorial magazine quality, high-end sports branding like Nike, Puma, or Adidas wordmarks. No logo mark — wordmark only.
+Typographic wordmark exploration for "STEPOVER." — the word STEPOVER followed by a bold period. Premium sports brand wordmark design, italic slanted letterforms suggesting forward motion, thick extra-bold weight, modern geometric sans-serif. Various refined treatments: polished chrome-silver metallic finish, subtle gradient embossed depth, clean flat black on white, and one version with a silver-to-black gradient. Display-size lettering, precise kerning, confident negative space. Centered horizontal composition on pure white background with generous padding. Editorial magazine quality, high-end sports branding like Nike, Puma, or Adidas wordmarks. No logo mark — wordmark only.
 `.trim(),
     negativePrompt: 'logo, icon, ball, soccer ball, infinity, color, neon, green, yellow, rainbow, ornate, handwritten, cursive, script, cluttered background',
   },
@@ -43,7 +43,7 @@ Typographic wordmark exploration for "STEPOVR." — the word STEPOVR followed by
     count: 4,
     aspectRatio: '16:9',
     prompt: `
-Wide cinematic hero banner image for "StepOver" football trivia app. Centered composition: a premium minimalist black S-shaped logo glyph wrapping a modern soccer ball, positioned to the left. To the right, a bold italic wordmark reading "STEPOVR." in chrome-silver finish. Dark moody background: deep black gradient with subtle stadium-night atmosphere — faint blurred floodlight glows in the distance, subtle volumetric light rays, premium dark editorial mood. Professional sports marketing banner quality, similar to FIFA or UEFA Champions League hero art. 16:9 aspect, cinematic, high contrast, sophisticated.
+Wide cinematic hero banner image for "StepOver" football trivia app. Centered composition: a premium minimalist black S-shaped logo glyph wrapping a modern soccer ball, positioned to the left. To the right, a bold italic wordmark reading "STEPOVER." in chrome-silver finish. Dark moody background: deep black gradient with subtle stadium-night atmosphere — faint blurred floodlight glows in the distance, subtle volumetric light rays, premium dark editorial mood. Professional sports marketing banner quality, similar to FIFA or UEFA Champions League hero art. 16:9 aspect, cinematic, high contrast, sophisticated.
 `.trim(),
     negativePrompt: 'bright colors, yellow, green, neon, cartoon, cluttered, multiple balls, text artifacts, lens flare excess, low quality',
   },

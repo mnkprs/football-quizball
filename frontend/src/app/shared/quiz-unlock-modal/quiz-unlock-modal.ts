@@ -10,7 +10,7 @@ import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 
 /**
- * Global StepOvr Points unlock prompt. Mounted once by <app-shell>, driven by
+ * Global Stepover Points unlock prompt. Mounted once by <app-shell>, driven by
  * QuizUnlockService.pending — opens when a locked themed-quiz card is tapped on
  * home or /quizzes. Shows cost vs balance and the right CTA for the user's state
  * (sign in / unlock / earn more), then delegates the actual spend to the service.

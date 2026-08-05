@@ -73,7 +73,7 @@ export class LogoQuizController {
 
   /**
    * POST /api/logo-quiz/unlock-bonus-logos
-   * Spend StepOvr Points to unlock +N free logos (Monetization v2 Phase 3 —
+   * Spend Stepover Points to unlock +N free logos (Monetization v2 Phase 3 —
    * replaces the client-trust rewarded grant; Points are earned via the
    * SSV-verified /api/ads/ssv/points faucet). Body carries a client-generated
    * requestId so a retried tap replays idempotently instead of double-charging.

@@ -10,7 +10,7 @@
 ## 0. Model at a glance
 
 ```
-Free tier:    rewarded-only ads → StepOvr Points faucet → sinks (powers, freezes, unlocks, cosmetics)
+Free tier:    rewarded-only ads → Stepover Points faucet → sinks (powers, freezes, unlocks, cosmetics)
 Pro sub:      $2.99/mo · $14.99/yr — no caps, full logo pool, analytics, +50% earned-Points bonus
 Lifetime:     $29.99 anchor (existing $4.99 `stepovr_pro_lifetime_v2` buyers grandfathered forever)
 Points packs: $1.99 → $19.99 consumable IAPs
@@ -20,7 +20,7 @@ Season pass:  LATER — only after two event quizzes shipped on calendar
 **Removed from v1:** interstitial ads, end-screen banners, non-IAP tips, Stripe fallback.
 Interstitials/banners are deleted, not gated — rewarded video is the only ad format.
 
-## 1. Currency: StepOvr Points
+## 1. Currency: Stepover Points
 
 - **Anchor: 1 Point ≈ 1¢ face value.** Every price below derives from this; tune
   by moving the anchor, not individual prices.

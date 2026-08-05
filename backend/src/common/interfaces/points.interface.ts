@@ -1,5 +1,5 @@
 /**
- * StepOvr Points ledger types (Monetization v2 Phase 1).
+ * Stepover Points ledger types (Monetization v2 Phase 1).
  * Mirrors the JSONB shapes returned by the grant_points / spend_points RPCs
  * in supabase/migrations/20260703000000_points_ledger.sql.
  */

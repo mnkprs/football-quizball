@@ -107,7 +107,7 @@ export const TESTIMONIALS: readonly Testimonial[] = [
 ];
 
 export const FAQS: readonly FaqEntry[] = [
-  { q: 'Is StepOver free?',
+  { q: 'Is Stepover free?',
     a: 'Yes — free to play, with every mode and leaderboard included. The free version is ad-supported. A one-time $4.99 unlock removes ads and adds the full logo pool and unlimited duels — no subscription.',
     open: true },
   { q: 'How does the ELO ranking work?',

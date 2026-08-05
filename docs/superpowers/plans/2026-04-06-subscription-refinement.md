@@ -104,7 +104,7 @@ if (yearly) {
   const pricing = yearly.pricing;
   mapped.push({
     id: PRODUCT_YEARLY,
-    title: yearly.title || 'STEPOVR Pro Yearly',
+    title: yearly.title || 'STEPOVER Pro Yearly',
     description: yearly.description || 'Annual subscription',
     price: pricing?.price || '$14.99',
     priceMicros: pricing?.priceMicros || 14990000,
@@ -120,7 +120,7 @@ if (lifetime) {
   const pricing = lifetime.pricing;
   mapped.push({
     id: PRODUCT_LIFETIME,
-    title: lifetime.title || 'STEPOVR Pro Lifetime',
+    title: lifetime.title || 'STEPOVER Pro Lifetime',
     description: lifetime.description || 'One-time purchase',
     price: pricing?.price || '$14.99',
     priceMicros: pricing?.priceMicros || 14990000,

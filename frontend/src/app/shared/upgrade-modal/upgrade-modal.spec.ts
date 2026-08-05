@@ -89,7 +89,7 @@ beforeEach(() => {
 function buildProduct(price: string | null = '$4.99', priceMicros: number | null = 4990000): IAPProduct {
   return {
     id: 'stepovr_pro_lifetime_v2',
-    title: 'STEPOVR Pro Lifetime',
+    title: 'STEPOVER Pro Lifetime',
     description: 'One-time purchase',
     price,
     priceMicros,

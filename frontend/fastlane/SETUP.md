@@ -1,4 +1,4 @@
-# fastlane — StepOvr release automation
+# fastlane — Stepover release automation
 
 > ⚠️ Don't document anything in `fastlane/README.md` — fastlane regenerates it
 > on every run. This file is the human-maintained one.
@@ -14,7 +14,7 @@ Run everything from `frontend/`:
 | Command | What it does |
 |---|---|
 | `fastlane verify_versions` | Fails if `/MARKETING_VERSION`, gradle `versionName`/`versionCode`, pbxproj `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` disagree. Runs automatically before any store upload. |
-| `fastlane bump marketing:2.3.6` | One command owns all versions: bumps `/VERSION` (last segment), writes `/MARKETING_VERSION`, reruns `scripts/sync-build-info.js` to fan it out, and sets **one shared build number** (`versionCode` == `CURRENT_PROJECT_VERSION`, max+1). `build:N` overrides the number; omit `marketing:` to keep the current version and only bump build numbers (re-upload case). |
+| `fastlane bump marketing:2.3.6` | One command owns all versions: bumps `/VERSION` (last segment), writes `/MARKETING_VERSION`, reruns `scripts/sync-build-info.js` to fan it out, and sets **one shared build number** (`versionCode` == `CURRENT_PROJECT_VERSION`, max+1). `build:N` overrides the number; omit `marketing:` to keep the current version and only bump build numbers (re-upload case). *Note: the iOS side of the number is repo-consistency only — Xcode Cloud stamps its own run counter on TestFlight archives; Play uses `versionCode` for real.* |
 | `fastlane android build` | Production web build → `cap sync android` → signed release AAB. Replaces the Android Studio GUI steps (runbook §4). |
 | `fastlane android beta` | `android build` + upload to Play **Internal testing**. Checks the versionCode against Play *before* building so "version code already used" fails in seconds, not after a 5-minute build. |
 | `fastlane ios metadata` | Pushes `fastlane/metadata/` listing text to App Store Connect (no binary, no screenshots). First run: `fastlane deliver init --api_key_path ~/secrets/asc-api-key.json` to download the current listing (see the ASC section below — standalone `deliver` ignores the `ASC_*` env vars). |
@@ -37,7 +37,7 @@ names from `.env.default`. Keep key **files** outside the repo, e.g. `~/secrets/
 `android/app/build.gradle` reads:
 
 - keystore file at `~/keystore.jks`, alias `upload`
-- `STEPOVR_KEYSTORE_PASSWORD`, `STEPOVR_KEY_PASSWORD` env vars
+- `STEPOVER_KEYSTORE_PASSWORD`, `STEPOVER_KEY_PASSWORD` env vars
 
 The original upload keystore lived on a now-retired Windows machine
 (2026-08). Because the app uploads AABs, it is enrolled in **Play App
@@ -68,7 +68,7 @@ the *upload key*, and a lost upload key is replaceable from the console:
    `fastlane-supply`), no GCP roles needed.
 3. Keys → **Add key → JSON** → save as `~/secrets/stepovr-play-service-account.json`.
 4. Back in Play Console API access: **Grant access** to the service account →
-   app permissions for StepOvr → at minimum *Releases: create and edit* on
+   app permissions for Stepover → at minimum *Releases: create and edit* on
    testing tracks.
 5. `SUPPLY_JSON_KEY=$HOME/secrets/stepovr-play-service-account.json`
 6. Validate without uploading anything: `fastlane run validate_play_store_json_key json_key:$SUPPLY_JSON_KEY`
@@ -130,7 +130,7 @@ Then run the smoke checklist (runbook §6/§6.5) before promoting anything.
   or deliver may blank the demo password in App Store Connect.
 
 - **First-ever Play rollout**: an app that has never been published only
-  accepts `release_status: draft` — set `STEPOVR_PLAY_RELEASE_STATUS=draft`
+  accepts `release_status: draft` — set `STEPOVER_PLAY_RELEASE_STATUS=draft`
   for that one run, then roll out manually in the console and unset it.
 - **`deliver` + IAP precheck**: precheck can't inspect in-app purchases when
   authenticated with an API key; the `ios metadata` lane already sets

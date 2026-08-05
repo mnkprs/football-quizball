@@ -39,7 +39,7 @@ export class ProfileStore {
   readonly xpProgressPct = computed(() => xpProgressPct(this.xp(), this.level()));
   readonly xpToNextLevel = computed(() => xpToNextLevel(this.xp(), this.level()));
   readonly dailyStreak = computed(() => this.profile()?.current_daily_streak ?? 0);
-  /** StepOvr Points balance — soft currency earned by streaking. */
+  /** Stepover Points balance — soft currency earned by streaking. */
   readonly stepOvrPoints = computed(() => this.profile()?.stepovr_points ?? 0);
   /** Keys of themed quizzes the user has unlocked. Sibling of `profile` in the
    *  solo-profile envelope, so it gets its own signal rather than a computed. */
@@ -50,7 +50,7 @@ export class ProfileStore {
     return this.unlockedQuizKeys().includes(quizKey);
   }
 
-  /** Daily streak StepOvr Points reward state — envelope siblings of `profile`. */
+  /** Daily streak Stepover Points reward state — envelope siblings of `profile`. */
   readonly streakRewardClaimable = signal(false);
   readonly streakRewardClaimedToday = signal(false);
 

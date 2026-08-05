@@ -135,7 +135,7 @@ export class LogoQuizApiService {
   }
 
   /**
-   * Spend StepOvr Points to unlock +N free logos and return the newly-unlocked
+   * Spend Stepover Points to unlock +N free logos and return the newly-unlocked
    * band for the one-shot unranked showcase (Monetization v2 Phase 3 — Points
    * replace the old rewarded-ad grant; earn Points via the rewarded faucet).
    * `requestId` is generated per tap so a network retry replays the purchase

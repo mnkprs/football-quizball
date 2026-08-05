@@ -136,7 +136,7 @@ export class HomeComponent implements OnInit {
     this.router.navigate(['/logo-quiz']);
   }
   /** Navigate to a themed quiz (UCL 2026, …) from the "Football Quizzes" section.
-   *  Owned quizzes open directly; locked ones open the StepOvr Points unlock modal. */
+   *  Owned quizzes open directly; locked ones open the Stepover Points unlock modal. */
   goQuiz(quiz: ThemedQuiz): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: quiz.config.id });
     if (this.store.isQuizUnlocked(quiz.quizKey)) {

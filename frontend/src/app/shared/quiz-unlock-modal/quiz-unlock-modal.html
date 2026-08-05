@@ -10,7 +10,7 @@
          [style.background-image]="q.config.heroImage ? 'url(' + q.config.heroImage + ')' : null">
       <span class="qum__kicker">
         <span class="material-icons qum__kicker-icon" aria-hidden="true">lock</span>
-        Unlock with StepOvr Points
+        Unlock with Stepover Points
       </span>
     </div>
 
@@ -31,7 +31,7 @@
 
     @if (!unlock.isLoggedIn()) {
       <button class="qum__cta" type="button" (click)="signIn()">Sign in to unlock</button>
-      <p class="qum__hint">Earn StepOvr Points by keeping your daily streak.</p>
+      <p class="qum__hint">Earn Stepover Points by keeping your daily streak.</p>
     } @else if (unlock.canAfford()) {
       <button class="qum__cta" type="button"
               (click)="unlock.confirm()"
@@ -44,7 +44,7 @@
       <button class="qum__cta" type="button" disabled>
         Need {{ shortfall() }} more {{ shortfall() === 1 ? 'point' : 'points' }}
       </button>
-      <p class="qum__hint">Keep your daily streak to earn more StepOvr Points.</p>
+      <p class="qum__hint">Keep your daily streak to earn more Stepover Points.</p>
     }
   </div>
 }

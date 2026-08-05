@@ -16,7 +16,7 @@ import { DuelApiService } from '../../features/duel/duel-api.service';
 
 /**
  * A Points-priced alternative to purchasing, contextual to why the modal
- * opened (Monetization v2 Phase 3). The user SPENDS StepOvr Points on the
+ * opened (Monetization v2 Phase 3). The user SPENDS Stepover Points on the
  * context reward; if short on Points, they EARN them by watching a rewarded
  * ad (+POINTS_PER_AD via the server-verified SSV callback).
  */
@@ -506,7 +506,7 @@ export class UpgradeModalComponent implements OnInit {
    *     Monetization v2 Phase 6 deleted interstitials and banners, and Pro
    *     users still see user-initiated rewarded ads. It was not a Pro benefit.
    *   • "Every future mode included" — event quizzes (ucl2026, mundial2026)
-   *     cost StepOvr Points with no Pro bypass, so it was false on day one.
+   *     cost Stepover Points with no Pro bypass, so it was false on day one.
    * The online-matches line states the real limit: 2 CONCURRENT games
    * (OnlineGameService.FREE_TIER_MAX_ACTIVE_GAMES), not 2 per day.
    *

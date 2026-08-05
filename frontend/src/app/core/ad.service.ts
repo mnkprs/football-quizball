@@ -91,7 +91,7 @@ type SuppressReason = 'not_initialized' | 'not_supported';
  * Rewarded-only AdMob wrapper (Monetization v2 Phase 6).
  *
  * Interstitials and banners are GONE — deleted, not gated (spec §5). Every ad
- * is user-initiated rewarded video, whose reward (StepOvr Points) is granted
+ * is user-initiated rewarded video, whose reward (Stepover Points) is granted
  * exclusively by the server-verified SSV callback (/api/ads/ssv/points). This
  * service only initializes the SDK (UMP consent + ATT), preloads/shows the
  * rewarded unit, and exposes diagnostics for the hidden debug panel.
@@ -411,7 +411,7 @@ export class AdService {
 
   /**
    * Show a rewarded video ad. Returns true only when the user watched the full
-   * ad and earned the reward. The actual value (StepOvr Points / power charge)
+   * ad and earned the reward. The actual value (Stepover Points / power charge)
    * is granted by AdMob's verified SSV callback server-side — pass ssvUserId so
    * the callback can attribute it, and ssvCustomData to ride the callback's
    * custom_data param (the power-charge flow passes ONLY the opaque ad-intent

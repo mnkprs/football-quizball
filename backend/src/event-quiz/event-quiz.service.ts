@@ -13,7 +13,7 @@ export interface EventQuizUnlockResult {
   unlocked: true;
   /** True when the user already owned it — call was an idempotent no-op (no charge). */
   already_unlocked: boolean;
-  /** StepOvr Points balance after the spend. */
+  /** Stepover Points balance after the spend. */
   remaining_points: number;
 }
 
@@ -117,7 +117,7 @@ export class EventQuizService {
   }
 
   /**
-   * Spend StepOvr Points to permanently unlock a themed quiz for this user.
+   * Spend Stepover Points to permanently unlock a themed quiz for this user.
    *
    * Cost is read from the registry (server-authoritative — never the request),
    * and the whole check-deduct-record is done atomically in the
@@ -158,7 +158,7 @@ export class EventQuizService {
       if (result.error === 'insufficient_points') {
         throw new ConflictException({
           error: 'insufficient_points',
-          message: `Not enough StepOvr Points to unlock this quiz (need ${result.required ?? cfg.pointsCost}, have ${result.available ?? 0}).`,
+          message: `Not enough Stepover Points to unlock this quiz (need ${result.required ?? cfg.pointsCost}, have ${result.available ?? 0}).`,
           required: result.required ?? cfg.pointsCost,
           available: result.available ?? 0,
         });

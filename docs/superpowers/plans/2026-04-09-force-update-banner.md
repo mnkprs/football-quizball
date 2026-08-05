@@ -266,7 +266,7 @@ Create `frontend/src/app/shared/force-update-banner/force-update-banner.html`:
       <span class="force-icon material-icons">system_update</span>
       <h2 class="force-title">Update Required</h2>
       <p class="force-body">
-        A new version of StepOvr is available. Please update to continue playing.
+        A new version of Stepover is available. Please update to continue playing.
       </p>
       <button class="force-cta" (click)="openStore()">Update Now</button>
     </div>

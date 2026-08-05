@@ -117,7 +117,7 @@ export class SupabaseService {
   }
 
   /**
-   * Returns the keys of every themed quiz this user has unlocked with StepOvr
+   * Returns the keys of every themed quiz this user has unlocked with Stepover
    * Points (e.g. ['ucl2026']). Folded into the solo-profile payload so the
    * frontend knows which quiz cards are owned. Best-effort: a read error yields
    * an empty list (treat as "nothing unlocked") rather than failing the profile.
@@ -157,7 +157,7 @@ export class SupabaseService {
   }
 
   /**
-   * Whether the user can claim their daily streak StepOvr Points right now, and
+   * Whether the user can claim their daily streak Stepover Points right now, and
    * whether they've already claimed today. Folded into the solo-profile payload
    * so the streak sheet renders the right CTA. Best-effort: a read error (e.g. the
    * migration hasn't run yet) degrades to "not claimable" rather than breaking the
@@ -186,7 +186,7 @@ export class SupabaseService {
   }
 
   /**
-   * Atomically grant the daily streak reward (StepOvr Points). The whole
+   * Atomically grant the daily streak reward (Stepover Points). The whole
    * play-today + once-per-day check-and-grant lives in claim_daily_streak_reward
    * (FOR UPDATE), so this just forwards and returns the RPC's JSONB verdict.
    */
@@ -216,7 +216,7 @@ export class SupabaseService {
   }
 
   /**
-   * Atomically credit StepOvr Points through the points ledger (grant_points
+   * Atomically credit Stepover Points through the points ledger (grant_points
    * RPC). Idempotent on `idempotencyKey`: a replayed key reports the original
    * grant and moves nothing. Value-minting → RPC is service_role-only.
    */
@@ -242,7 +242,7 @@ export class SupabaseService {
   }
 
   /**
-   * Atomically debit StepOvr Points through the points ledger (spend_points
+   * Atomically debit Stepover Points through the points ledger (spend_points
    * RPC). Fails loud on insufficient balance (never clamps); idempotent on
    * `idempotencyKey` like grantPoints.
    */
@@ -1522,7 +1522,7 @@ export class SupabaseService {
       );
     }
 
-    // Auto-claim the daily StepOvr Points (no manual tap). We just set
+    // Auto-claim the daily Stepover Points (no manual tap). We just set
     // last_active_date = today above, so claim_daily_streak_reward's play-today gate
     // passes; the RPC is atomic + once-per-day (last_streak_claim_date), so
     // concurrent plays can't double-grant, and it sets the claimed date so the

@@ -17,7 +17,7 @@ import {
 } from './streak.service';
 
 /**
- * POST /api/streak/claim — collect the daily streak StepOvr Points reward.
+ * POST /api/streak/claim — collect the daily streak Stepover Points reward.
  * POST /api/streak/freeze/purchase — bank a Streak Freeze (150 pts, cap 2).
  * Auth + light rate-limit; the once/day + play-gated grant and the freeze
  * purchase are atomic in the DB.

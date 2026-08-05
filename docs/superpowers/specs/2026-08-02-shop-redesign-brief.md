@@ -1,7 +1,7 @@
 # Shop Redesign Brief — `/shop` De-Slop Pass
 
 **Date:** 2026-08-02
-**Purpose:** Replace the visually generic first-pass Shop UI with a designed screen that belongs to the StepOvr design system ("The Floodlit Arena", `DESIGN.md`).
+**Purpose:** Replace the visually generic first-pass Shop UI with a designed screen that belongs to the Stepover design system ("The Floodlit Arena", `DESIGN.md`).
 **Handoff target:** `claude-design` agent (or any design-focused redesign pass).
 **Branch:** Work on top of `feat/design-system-consolidation` (or after PR #345 merges). The pass depends on tokens introduced there — notably the `--color-points*` family. Create a feature branch before starting (e.g. `redesign/shop`).
 
@@ -13,7 +13,7 @@
 
 | # | Section | What it does |
 |---|---------|--------------|
-| — | **Wallet / balance chip** | Live StepOvr Points balance — the currency the whole screen spends |
+| — | **Wallet / balance chip** | Live Stepover Points balance — the currency the whole screen spends |
 | ① | **Pro hero** | Lifetime + subscription summary; tap → the existing upgrade modal |
 | ② | **Points packs** | 5 consumable IAPs from the native store catalog (real money → Points) |
 | ③ | **Power bundles** | 1/5/15 charges per power, Points-priced (Points → powers) |
@@ -96,7 +96,7 @@ These are legal/store-review constraints, not styling choices. The spec enforces
 - **Bonus ≠ discount.** Pack framing is "`500 + 50 BONUS`" (a real bonus) — never "10% off" or "save $X".
 - **≈$ transparency (EU virtual-currency):** every Points-**priced** item (power bundles, quiz unlocks) shows `approxUsd(cost)`; the basis is disclosed in **exactly one** `.shop-footnote`; the ≈$ line is **never printed inside a pack card** (bonus Points give packs a different effective rate — the spec asserts packs contain no `≈` string).
 - **Signed-out users never see enabled buy buttons** (packs section renders a sign-in hint). A store purchase without a session charges money whose credit can't land.
-- **Web / missing store metadata → hint, never dead purchase cards** ("Points packs are available in the StepOvr app on iOS and Android").
+- **Web / missing store metadata → hint, never dead purchase cards** ("Points packs are available in the Stepover app on iOS and Android").
 - **No new purchase surfaces.** The shop opens the existing upgrade modal / quiz-unlock modal / recharge RPC. It never grants, never inlines a new checkout, never adds urgency mechanics (fake timers, countdowns, "only X left").
 - Merchandising badges stay limited to the truthful pair: `MOST POPULAR` (550 pack) and `BEST VALUE` (1200 pack).
 
@@ -191,7 +191,7 @@ Today all five sections have identical visual weight. The redesign's hierarchy: 
 | State | Behavior (already implemented — design each one) |
 |---|---|
 | Signed out | Packs → "Sign in to buy Points packs." hint; powers → "Sign in to see your powers."; Pro hero + quiz taps open the auth modal |
-| Web / no store metadata | Packs → "…available in the StepOvr app on iOS and Android." hint; **never** dead purchase cards |
+| Web / no store metadata | Packs → "…available in the Stepover app on iOS and Android." hint; **never** dead purchase cards |
 | Pro active | Hero owned state; rest of shop unchanged |
 | Purchase in flight | `buyingPack()` disables all pack cards (`cursor: progress` today — a designed busy state is welcome); `powersStore.busy()` disables bundles |
 | Insufficient Points | Inline `.shop-error` under powers: "Not enough Points — grab a pack above or earn more below." (role="alert") |

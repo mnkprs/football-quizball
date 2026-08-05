@@ -1,5 +1,5 @@
 /* =========================================================
-   StepOver Design System — Tokens (single source of truth).
+   Stepover Design System — Tokens (single source of truth).
    Loaded as a global stylesheet via angular.json (not imported
    from styles.scss). Bridges Tailwind config and Angular Material.
    ========================================================= */
@@ -232,9 +232,9 @@
   --color-purple-light: #ce93d8;
   --color-purple-bg: rgba(156, 39, 176, 0.15);
 
-  /* ---- StepOvr Points identity (indigo) ----
+  /* ---- Stepover Points identity (indigo) ----
      Shop, streak rewards, points badges, debug grants. Previously
-     hardcoded per-component ("indigo to match the StepOvr Points
+     hardcoded per-component ("indigo to match the Stepover Points
      identity" — streak-rewards-modal). One family, one place. ---- */
   --color-points:        #6366f1;
   --color-points-light:  #a5b4fc;
@@ -388,7 +388,7 @@
 
 /* =========================================================
    Angular Material system override — makes existing
-   components using --mat-sys-* inherit StepOver automatically.
+   components using --mat-sys-* inherit Stepover automatically.
    ========================================================= */
 :root, html {
   --mat-sys-surface:              var(--color-surface-lowest);

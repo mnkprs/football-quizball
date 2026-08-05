@@ -10,7 +10,7 @@ import type { ThemedQuiz } from '../features/quizzes/themed-quizzes';
 type UnlockState = 'confirming' | 'unlocking' | 'error';
 
 /**
- * Coordinates the single StepOvr Points unlock modal rendered by <app-shell>.
+ * Coordinates the single Stepover Points unlock modal rendered by <app-shell>.
  * Home and /quizzes both call open() when a locked quiz card is tapped; the
  * modal (QuizUnlockModalComponent) reacts to `pending`. Mirrors the global
  * modal-coordination pattern used by ProService.showUpgradeModal.
@@ -32,7 +32,7 @@ export class QuizUnlockService {
   readonly state = signal<UnlockState>('confirming');
   readonly error = signal<string | null>(null);
 
-  /** Live StepOvr Points balance (mirrors the store) for the modal. */
+  /** Live Stepover Points balance (mirrors the store) for the modal. */
   readonly balance = computed(() => this.store.stepOvrPoints());
   readonly isLoggedIn = computed(() => this.auth.isLoggedIn());
   /** True once the user can afford the pending quiz. */
@@ -85,7 +85,7 @@ export class QuizUnlockService {
       const msg =
         err?.error?.message ??
         (err?.status === 409
-          ? 'Not enough StepOvr Points yet.'
+          ? 'Not enough Stepover Points yet.'
           : 'Could not unlock this quiz. Please try again.');
       this.error.set(msg);
       this.state.set('error');

@@ -1,4 +1,4 @@
-# Store Privacy — Data Collection Matrix (StepOvr / football-quizball)
+# Store Privacy — Data Collection Matrix (Stepover / football-quizball)
 
 **What this is.** A transcription-ready reference for filling in **Apple App Store Connect → App Privacy** ("nutrition labels") and **Google Play Console → Data safety**. Each row maps one data type the app actually collects to its Apple and Google declarations. Source of truth for the inventory is `frontend/src/app/features/legal/privacy.html` §2, cross-checked against the Supabase `profiles` schema + `SupabaseService.getProfile` column list, the `device_tokens` table, and the SDKs in `frontend/package.json`.
 

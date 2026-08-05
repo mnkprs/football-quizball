@@ -73,26 +73,26 @@ export class ShareService {
     switch (mode) {
       case 'duel':
         return {
-          title: 'StepOvr Duel',
-          text: `⚔️ I'm challenging you to a StepOvr duel!\nTap: ${DEEP_LINK_SCHEME}duel/${code}\nOr use code ${code} in the app.`,
+          title: 'Stepover Duel',
+          text: `⚔️ I'm challenging you to a Stepover duel!\nTap: ${DEEP_LINK_SCHEME}duel/${code}\nOr use code ${code} in the app.`,
           url: `${DEEP_LINK_SCHEME}duel/${code}`,
         };
       case 'game':
         return {
-          title: 'StepOvr 1v1',
-          text: `🎮 Join my StepOvr game!\nTap: ${DEEP_LINK_SCHEME}game/${code}\nOr use code ${code} in the app.`,
+          title: 'Stepover 1v1',
+          text: `🎮 Join my Stepover game!\nTap: ${DEEP_LINK_SCHEME}game/${code}\nOr use code ${code} in the app.`,
           url: `${DEEP_LINK_SCHEME}game/${code}`,
         };
       case 'battle-royale':
         return {
-          title: 'StepOvr Battle Royale',
-          text: `👑 Join my Battle Royale on StepOvr!\nTap: ${DEEP_LINK_SCHEME}br/${code}\nOr use code ${code} in the app.`,
+          title: 'Stepover Battle Royale',
+          text: `👑 Join my Battle Royale on Stepover!\nTap: ${DEEP_LINK_SCHEME}br/${code}\nOr use code ${code} in the app.`,
           url: `${DEEP_LINK_SCHEME}br/${code}`,
         };
       case 'invite':
         return {
-          title: 'StepOvr',
-          text: `⚽ Come play StepOvr with me!\nTap: ${DEEP_LINK_SCHEME}invite\nOr sign up and I'll find you.`,
+          title: 'Stepover',
+          text: `⚽ Come play Stepover with me!\nTap: ${DEEP_LINK_SCHEME}invite\nOr sign up and I'll find you.`,
           url: `${DEEP_LINK_SCHEME}invite`,
         };
     }

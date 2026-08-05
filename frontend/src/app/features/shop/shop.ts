@@ -171,7 +171,7 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   private packsSection = viewChild<ElementRef<HTMLElement>>('packsSection');
 
-  /** Live StepOvr Points balance — the wallet hero's headline number. */
+  /** Live Stepover Points balance — the wallet hero's headline number. */
   readonly balance = this.profileStore.stepOvrPoints;
   readonly balanceText = computed(() => this.fmt(this.balance()));
 

@@ -7,7 +7,7 @@ import type {
 } from '../common/interfaces/points.interface';
 
 /**
- * StepOvr Points — the single backend gateway to the points ledger
+ * Stepover Points — the single backend gateway to the points ledger
  * (Monetization v2 Phase 1). Every grant/spend goes through the atomic,
  * idempotent grant_points / spend_points RPCs; no other code path may touch
  * profiles.stepovr_points. Callers own their idempotency-key namespace

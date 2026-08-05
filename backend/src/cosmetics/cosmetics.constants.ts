@@ -21,7 +21,7 @@ export interface CosmeticDef {
   kind: CosmeticKind;
   name: string;
   description: string;
-  /** Price in StepOvr Points. */
+  /** Price in Stepover Points. */
   cost: number;
   /**
    * Minimum hardcore ELO (profiles.elo) required to purchase. 0 = ungated.

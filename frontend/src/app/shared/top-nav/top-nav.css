@@ -198,7 +198,7 @@
 
 /* Streak chip — warm amber. Uses --color-warning hue but at low intensity
    so it doesn't compete with the in-game timer's pure orange. */
-/* StepOvr Points + rewards chip — cool indigo; opens the streak & rewards sheet. */
+/* Stepover Points + rewards chip — cool indigo; opens the streak & rewards sheet. */
 .top-nav__points {
   position: relative;
   height: 28px;

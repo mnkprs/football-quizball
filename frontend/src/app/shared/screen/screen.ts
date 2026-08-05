@@ -13,7 +13,7 @@ import {
 import { Location } from '@angular/common';
 
 /**
- * Canonical screen shell for StepOver.
+ * Canonical screen shell for Stepover.
  *
  * Modes:
  *   - `bleed`   full-bleed lobby (hero image behind, bottom-anchored content).

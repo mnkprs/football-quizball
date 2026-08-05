@@ -1,4 +1,4 @@
-# Shared fastlane identifiers for StepOvr.
+# Shared fastlane identifiers for Stepover.
 #
 # Auth is intentionally NOT configured here:
 #   - Play Console:      SUPPLY_JSON_KEY env → service-account JSON path

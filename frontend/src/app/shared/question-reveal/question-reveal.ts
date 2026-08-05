@@ -29,7 +29,7 @@ export class QuestionRevealComponent {
   /**
    * Unit label for the delta ("ELO" for rating modes, "SCORE" for solo
    * normal's ±Score). Never "Points"/"PTS" for Score — that word is reserved
-   * for the StepOvr Points wallet currency.
+   * for the Stepover Points wallet currency.
    */
   deltaLabel = input<string>('ELO');
 

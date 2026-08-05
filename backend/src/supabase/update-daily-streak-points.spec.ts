@@ -6,7 +6,7 @@ import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 
 /**
  * SupabaseService.updateDailyStreak — advances the streak, marks today active,
- * awards the daily-streak XP, and AUTO-CLAIMS the daily StepOvr Points (via the
+ * awards the daily-streak XP, and AUTO-CLAIMS the daily Stepover Points (via the
  * atomic claim_daily_streak_reward RPC; the manual /api/streak/claim endpoint
  * remains as a fallback). These tests pin: on a new day it updates + awards XP +
  * auto-claims; same-day is a no-op; a failed streak update awards nothing. They

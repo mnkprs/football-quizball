@@ -222,7 +222,7 @@ export class DailyService implements OnModuleInit {
     }
 
     // Playing the daily counts toward the daily-play streak: advance it and set
-    // last_active_date = today. This is also what makes the streak StepOvr Points
+    // last_active_date = today. This is also what makes the streak Stepover Points
     // reward claimable (claim requires having played today). Idempotent per day;
     // non-critical, so a failure is logged and never blocks the answer.
     void this.supabaseService

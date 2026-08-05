@@ -23,7 +23,7 @@ export interface PowerBundleDef {
   contents: ReadonlyArray<PowerBundleLine>;
   /** À-la-carte reference: sum of contents at ×1 catalog prices. */
   listPrice: number;
-  /** The only number ever charged (StepOvr Points). */
+  /** The only number ever charged (Stepover Points). */
   price: number;
   /** round((1 − price / listPrice) × 100) — display only. */
   savePercent: number;

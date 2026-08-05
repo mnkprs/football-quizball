@@ -65,7 +65,7 @@ The push code is fully wired and fail-open — backend logs a warning if `FIREBA
 - Failure mode without env: backend logs warn-once on boot, every `sendPush` call is silent no-op, in-app notifications still work normally
 
 ### Depends on
-- Access to the StepOver Firebase Console (project owner permissions)
+- Access to the Stepover Firebase Console (project owner permissions)
 - Railway env var update permissions
 
 ---
