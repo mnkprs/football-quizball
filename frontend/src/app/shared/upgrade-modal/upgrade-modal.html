@@ -1,138 +1,111 @@
 @if (pro.showUpgradeModal()) {
-  <div class="modal-backdrop" (click)="onBackdropClick()">
-    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
-         cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
-         (click)="$event.stopPropagation()">
+  <div class="so-backdrop" (click)="onBackdropClick()"></div>
 
-      <!-- SUCCESS STATE -->
-      @if (state() === 'success') {
-        <div class="success-state">
-          <div class="success-glow"></div>
-          <h2 class="success-headline">Welcome to the Arena</h2>
-          <p class="success-subtitle">You've unlocked STEPOVR Pro</p>
-          <ul class="feature-rail feature-rail--success">
-            @for (f of successFeatures; track f.label) {
-              <li class="feature" [class.feature--gold]="f.gold" [class.feature--wide]="f.wide">
-                <svg class="feature__check" [class.feature__check--gold]="f.gold" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                {{ f.label }}
-              </li>
-            }
-          </ul>
-          <button class="btn-cta" (click)="onSuccessCta()">{{ successCtaLabel }}</button>
-        </div>
-      } @else {
-        <!-- PRICING STATE -->
+  <div class="so-sheet um" role="dialog" aria-modal="true" aria-labelledby="upgrade-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+
+    <!-- SUCCESS STATE -->
+    @if (state() === 'success') {
+      <div class="um__success">
+        <div class="so-sheet__handle"></div>
+        <span class="um__success-glow" aria-hidden="true"></span>
+        <span class="material-icons um__crest" aria-hidden="true">workspace_premium</span>
+        <h2 class="um__success-headline" id="upgrade-title">Welcome to the Arena</h2>
+        <p class="um__success-sub">You've unlocked StepOvr Pro</p>
+
+        <ul class="um__rail um__rail--success">
+          @for (f of successFeatures; track f.label) {
+            <li class="um__feature" [class.um__feature--bright]="f.gold">
+              <span class="material-icons um__check um__check--gold" aria-hidden="true">check_circle</span>{{ f.label }}
+            </li>
+          }
+        </ul>
+
+        <button type="button" class="um__cta um__cta--gold" (click)="onSuccessCta()">{{ successCtaLabel }}</button>
+      </div>
+    } @else {
+      <!-- PRICING STATE -->
+      <div class="um__scroll">
 
         <!-- Hero photo header -->
-        <div class="hero">
-          <div class="hero__overlay"></div>
-          <div class="hero__grabber"></div>
-          <div class="hero__content">
-            <div class="hero__eyebrow">
-              <span class="hero__eyebrow-dot"></span>
-              STEPOVR PRO
-            </div>
-            <h2 class="hero__title" id="upgrade-title">{{ modalTitle }}</h2>
+        <div class="um__hero">
+          <span class="um__hero-overlay" aria-hidden="true"></span>
+          <span class="um__hero-glow" aria-hidden="true"></span>
+          <div class="so-sheet__handle um__hero-handle"></div>
+          <div class="um__hero-content">
+            <span class="um__eyebrow">
+              <span class="um__eyebrow-dot" aria-hidden="true"></span>StepOvr Pro
+            </span>
+            <h2 class="um__title" id="upgrade-title">{{ modalTitle }}</h2>
           </div>
         </div>
 
-        <div class="modal-body">
-          <!-- Feature rail — 2-column grid, 4 items in duel/BR contexts, 7 items in default
-               (last item spans both columns as the closing "every future mode" line). -->
-          <ul class="feature-rail">
+        <div class="um__body">
+
+          <!-- Benefit rail. Every line here must be strictly true: the ads and
+               "every future mode" claims were removed in the 2026-08 truth
+               pass (see contextFeatures) — do not reinstate them. -->
+          <ul class="um__rail">
             @for (f of contextFeatures; track f.label) {
-              <li class="feature" [class.feature--gold]="f.gold" [class.feature--wide]="f.wide">
-                <svg class="feature__check" [class.feature__check--gold]="f.gold" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M3 8.5L6.5 12L13 4.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                {{ f.label }}
+              <li class="um__feature"
+                  [class.um__feature--bright]="f.gold"
+                  [class.um__feature--wide]="f.wide">
+                <span class="material-icons um__check"
+                      [class.um__check--gold]="f.gold" aria-hidden="true">check</span>{{ f.label }}
               </li>
             }
           </ul>
 
-          <!-- Lifetime — single one-time purchase. Founders-price framing is
-               forward-looking only ("price rises after launch") — NEVER show
-               a crossed-out reference price that was not actually charged
-               (fictitious former price — EU Omnibus / FTC / App Review).
-               When the launch window ends, flip `launchOfferActive` to false
-               in upgrade-modal.ts and raise the store tier. -->
-          <div class="plans" aria-label="Lifetime plan">
-            <div class="plan plan--selected plan--solo"
-                 [attr.aria-label]="launchOfferActive
-                   ? ('Lifetime founders price, ' + selectedPrice + ', price rises after launch')
-                   : 'Lifetime, one-time purchase, keep forever'">
-              <span class="plan__main">
-                <span class="plan__title-row">
-                  <span class="plan__title">Lifetime</span>
-                  @if (launchOfferActive) {
-                    <span class="plan__badge plan__badge--launch">{{ launchBadgeLabel }}</span>
-                  } @else {
-                    <span class="plan__badge">BEST VALUE</span>
-                  }
+          <!-- Plans — one radiogroup, one CTA below. Founders-price framing is
+               forward-looking only and is stated ONCE, on the lifetime badge.
+               NEVER add a crossed-out reference price that was not actually
+               charged (fictitious former price — EU Omnibus Art. 6a / FTC
+               16 CFR 233.1), and never a %-discount claim. When the launch
+               window ends, flip `launchOfferActive` in upgrade-modal.ts. -->
+          <div class="um__plans" role="radiogroup" aria-label="Choose a plan">
+            @for (p of plans(); track p.id) {
+              <button type="button" class="um__plan" role="radio"
+                      [class.um__plan--selected]="effectivePlan() === p.id"
+                      [attr.aria-checked]="effectivePlan() === p.id"
+                      [disabled]="state() === 'purchasing'"
+                      (click)="selectPlan(p.id)">
+                <span class="um__plan-dot" aria-hidden="true"><span class="um__plan-dot-fill"></span></span>
+                <span class="um__plan-main">
+                  <span class="um__plan-title-row">
+                    <span class="um__plan-title">{{ p.name }}</span>
+                    @if (p.badge) {
+                      <span class="um__plan-badge">{{ p.badge }}</span>
+                    }
+                  </span>
+                  <span class="um__plan-sub">{{ p.sub }}</span>
                 </span>
-                <span class="plan__sub">
-                  @if (launchOfferActive) {
-                    Price rises after launch · one-time · keep forever
-                  } @else {
-                    One-time · keep forever
-                  }
-                </span>
-              </span>
-              @if (state() === 'loading') {
-                <span class="plan__price-skeleton"></span>
-              } @else {
-                <span class="plan__price-block">
-                  <span class="plan__price">{{ selectedPrice }}</span>
-                </span>
-              }
-            </div>
+                @if (state() === 'loading') {
+                  <span class="um__plan-skeleton" aria-hidden="true"></span>
+                } @else {
+                  <span class="um__plan-price">{{ p.price }}</span>
+                }
+              </button>
+            }
           </div>
 
-          <!-- Error message -->
+          <!-- Messages -->
           @if (state() === 'error' && errorMessage()) {
-            <p class="error-message" role="alert">{{ errorMessage() }}</p>
+            <p class="um__error" role="alert">
+              <span class="material-icons" aria-hidden="true">error</span>{{ errorMessage() }}
+            </p>
           }
           @if (state() === 'idle' && errorMessage()) {
-            <p class="info-message" role="status">{{ errorMessage() }}</p>
+            <p class="um__info" role="status">
+              <span class="material-icons" aria-hidden="true">info</span>{{ errorMessage() }}
+            </p>
           }
 
-          <!-- Subscription options (Monetization v2 Phase 7) — annual first,
-               lifetime below as the anchor. Rendered only when the store
-               returned subscription metadata (native builds). -->
-          @if (yearlyProduct(); as yearly) {
-            <button
-              class="btn-cta"
-              [disabled]="state() === 'purchasing' || state() === 'loading'"
-              (click)="subscribeTo('stepovr_pro_yearly')"
-            >
-              @if (state() === 'purchasing') {
-                <span class="spinner"></span> Processing...
-              } @else {
-                Pro Yearly — {{ yearly.price }}
-              }
-            </button>
-          }
-          @if (monthlyProduct(); as monthly) {
-            <button
-              class="btn-cta btn-cta--secondary"
-              [disabled]="state() === 'purchasing' || state() === 'loading'"
-              (click)="subscribeTo('stepovr_pro_monthly_v2')"
-            >
-              Pro Monthly — {{ monthly.price }}
-            </button>
-          }
-
-          <!-- CTA (lifetime — the anchor when subs are present) -->
-          <button
-            class="btn-cta"
-            [class.btn-cta--secondary]="yearlyProduct() !== null"
-            [disabled]="state() === 'purchasing' || state() === 'loading'"
-            (click)="subscribe()"
-          >
-            @if (state() === 'purchasing' && !yearlyProduct()) {
-              <span class="spinner"></span> Processing...
+          <!-- The one CTA — priced by the selected plan -->
+          <button type="button" class="um__cta"
+                  [disabled]="state() === 'purchasing' || state() === 'loading'"
+                  (click)="purchaseSelected()">
+            @if (state() === 'purchasing') {
+              <span class="um__spinner" aria-hidden="true"></span>Processing…
             } @else {
               {{ selectedCtaLabel }}
             }
@@ -140,57 +113,79 @@
 
           <!-- Points alternative (free users; context-specific spend + rewarded earn) -->
           @if (rewardedOffer(); as offer) {
-            <div class="rewarded-cta">
-              <div class="rewarded-cta__divider"><span>or</span></div>
+            <div class="um__points">
+              <div class="um__points-head">
+                <span class="um__points-label">Or spend Points</span>
+                <span class="um__wallet" role="status" aria-label="StepOvr Points balance">
+                  <span class="so-points-icon" aria-hidden="true"></span>
+                  <span class="um__balance">{{ pointsBalance() }}</span>
+                </span>
+              </div>
+
               @if (rewardedState() === 'granted' || rewardedState() === 'earned') {
-                <p class="rewarded-cta__granted" role="status">{{ rewardedResultLabel() }}</p>
-              } @else {
-                <p class="rewarded-cta__balance">
-                  Your Points: <strong>{{ pointsBalance() }}</strong>
+                <p class="um__granted" role="status">
+                  <span class="material-icons" aria-hidden="true">{{ rewardedPending() ? 'schedule' : 'check_circle' }}</span>{{ rewardedResultLabel() }}
                 </p>
-                <button
-                  class="rewarded-cta__btn"
-                  [disabled]="rewardedState() === 'spending' || rewardedState() === 'watching' || state() === 'purchasing' || !canAffordOffer()"
-                  (click)="spendForOffer()"
-                >
-                  @if (rewardedState() === 'spending') {
-                    <span class="spinner"></span> Unlocking…
-                  } @else {
-                    ⚡ {{ offer.label }} — {{ offer.cost }} pts
-                  }
-                </button>
-                @if (canWatchForPoints()) {
-                  <button
-                    class="rewarded-cta__btn rewarded-cta__btn--earn"
-                    [disabled]="rewardedState() === 'watching' || rewardedState() === 'spending' || state() === 'purchasing'"
-                    (click)="watchRewarded()"
-                  >
-                    @if (rewardedState() === 'watching') {
-                      <span class="spinner"></span> Loading ad…
-                    } @else {
-                      🎬 Watch an ad — earn +{{ POINTS_PER_AD }} pts
-                    }
+              } @else {
+                <div class="um__points-actions">
+                  <button type="button" class="um__points-btn"
+                          [disabled]="rewardedState() === 'spending' || rewardedState() === 'watching' || state() === 'purchasing' || !canAffordOffer()"
+                          (click)="spendForOffer()">
+                    <span class="um__points-btn-main">
+                      @if (rewardedState() === 'spending') {
+                        <span class="um__spinner um__spinner--points" aria-hidden="true"></span>
+                      }
+                      <span class="um__points-btn-label">{{ rewardedState() === 'spending' ? 'Unlocking…' : offer.label }}</span>
+                    </span>
+                    <span class="um__points-cost">
+                      <span class="um__points-cost-num">{{ offer.cost }}</span>
+                      <span class="so-points-icon" role="img" aria-label="Points"></span>
+                    </span>
                   </button>
-                }
+
+                  @if (canWatchForPoints()) {
+                    <!-- The +Points credit is granted exclusively by AdMob's
+                         signed SSV callback, which is async — the sub-label
+                         must stay honest about that, never "instantly". -->
+                    <button type="button" class="um__points-btn um__points-btn--earn"
+                            [disabled]="rewardedState() === 'watching' || rewardedState() === 'spending' || state() === 'purchasing'"
+                            (click)="watchRewarded()">
+                      @if (rewardedState() === 'watching') {
+                        <span class="um__spinner um__spinner--points" aria-hidden="true"></span>
+                      } @else {
+                        <span class="material-icons um__earn-icon" aria-hidden="true">play_circle</span>
+                      }
+                      <span class="um__earn-text">
+                        <span class="um__earn-title">{{ rewardedState() === 'watching' ? 'Loading ad…' : 'Watch an ad — earn +' + POINTS_PER_AD + ' pts' }}</span>
+                        <span class="um__earn-sub">Free — the Points arrive after the ad.</span>
+                      </span>
+                    </button>
+                  }
+                </div>
               }
+
               @if (rewardedError()) {
-                <p class="error-message" role="alert">{{ rewardedError() }}</p>
+                <p class="um__flow-msg" role="alert">
+                  <span class="material-icons" aria-hidden="true">info</span>{{ rewardedError() }}
+                </p>
               }
             </div>
           }
 
-          <!-- Footer links -->
-          <div class="footer-links">
-            <button class="link-btn" (click)="restore()" [disabled]="state() === 'purchasing'">
+          <!-- Restore is required for the non-consumable lifetime SKU
+               (App Review 3.1.1) — keep this entry point. -->
+          <div class="um__footer">
+            <button type="button" class="um__link" (click)="restore()" [disabled]="state() === 'purchasing'">
               Restore Purchase
             </button>
-            <span class="link-dot" aria-hidden="true"></span>
-            <button class="link-btn" (click)="close()" [disabled]="state() === 'purchasing'">
+            <span class="um__link-dot" aria-hidden="true"></span>
+            <button type="button" class="um__link" (click)="close()" [disabled]="state() === 'purchasing'">
               Maybe later
             </button>
           </div>
+
         </div>
-      }
-    </div>
+      </div>
+    }
   </div>
 }

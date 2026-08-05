@@ -27,6 +27,19 @@ interface PointsOffer {
   grantedLabel: string;
 }
 
+/** The three purchasable Pro plans, in the order the sheet lists them. */
+export type PlanId = 'monthly' | 'yearly' | 'lifetime';
+
+/** A row in the plan radiogroup — store-localized price, never hardcoded. */
+interface PlanRow {
+  id: PlanId;
+  name: string;
+  sub: string;
+  /** Empty string renders no badge. */
+  badge: string;
+  price: string;
+}
+
 @Component({
   selector: 'app-upgrade-modal',
   standalone: true,
@@ -59,6 +72,12 @@ export class UpgradeModalComponent implements OnInit {
   rewardedError = signal('');
   /** Label shown in the granted/earned confirmation state. */
   rewardedResultLabel = signal('');
+  /**
+   * True when a watched ad's SSV credit hasn't landed yet, so the confirmation
+   * renders as pending (clock) rather than done (check). Display only — the
+   * grant itself remains server-authoritative.
+   */
+  rewardedPending = signal(false);
 
   /** Live Points balance (server-authoritative, from the profile). */
   readonly pointsBalance = this.profileStore.stepOvrPoints;
@@ -109,6 +128,83 @@ export class UpgradeModalComponent implements OnInit {
   monthlyProduct = signal<IAPProduct | null>(null);
   yearlyProduct = signal<IAPProduct | null>(null);
 
+  /**
+   * Plan selection (one radiogroup + one CTA, replacing the three stacked
+   * purchase buttons). Lifetime is preselected as the value anchor; the
+   * subscription rows only exist when the native store returned metadata,
+   * so on web the group collapses to lifetime alone.
+   */
+  readonly selectedPlan = signal<PlanId>('lifetime');
+
+  readonly plans = computed<PlanRow[]>(() => {
+    const rows: PlanRow[] = [];
+    const monthly = this.monthlyProduct();
+    const yearly = this.yearlyProduct();
+    if (monthly) {
+      rows.push({
+        id: 'monthly',
+        name: 'Monthly',
+        sub: 'Cancel anytime',
+        badge: '',
+        price: monthly.price ?? '',
+      });
+    }
+    if (yearly) {
+      rows.push({
+        id: 'yearly',
+        name: 'Yearly',
+        sub: 'Cancel anytime',
+        badge: this.yearlySavingsBadge(),
+        price: yearly.price ?? '',
+      });
+    }
+    // Lifetime always renders — it is the anchor, and it is the only plan
+    // available on web (where the store returns no metadata at all).
+    rows.push({
+      id: 'lifetime',
+      name: 'Lifetime',
+      sub: this.launchOfferActive
+        ? 'Price rises after launch · one-time · keep forever'
+        : 'One-time — keep it forever',
+      badge: this.launchOfferActive ? this.launchBadgeLabel : 'BEST VALUE',
+      price: this.lifetimeProduct()?.price ?? '',
+    });
+    return rows;
+  });
+
+  /**
+   * Yearly-vs-monthly savings badge.
+   *
+   * Unlike the founders framing (forward-looking, no reference price), this IS
+   * a genuine comparison: both plans are concurrently offered and actually
+   * charged at these prices, which is what makes a %-claim legitimate here.
+   *
+   * Computed from the store's NUMERIC `priceMicros`, never by parsing the
+   * localized `price` strings — those vary by locale ("€14,99", "¥1,500") and
+   * parsing them would eventually produce a false claim. Bails out entirely
+   * unless both numeric prices exist in the SAME currency, and rounds DOWN so
+   * the number can only ever understate the saving.
+   */
+  private yearlySavingsBadge(): string {
+    const monthly = this.monthlyProduct();
+    const yearly = this.yearlyProduct();
+    if (!monthly?.priceMicros || !yearly?.priceMicros) return '';
+    if (!monthly.currency || monthly.currency !== yearly.currency) return '';
+
+    const twelveMonths = monthly.priceMicros * 12;
+    if (twelveMonths <= yearly.priceMicros) return '';
+
+    const pct = Math.floor((1 - yearly.priceMicros / twelveMonths) * 100);
+    // Below ~5% the badge is noise, not an argument.
+    return pct >= 5 ? `SAVE ${pct}%` : '';
+  }
+
+  /** Guards against a selection that no longer exists (e.g. web). */
+  readonly effectivePlan = computed<PlanId>(() => {
+    const selected = this.selectedPlan();
+    return this.plans().some(p => p.id === selected) ? selected : 'lifetime';
+  });
+
   ngOnInit(): void {
     this.loadProducts();
   }
@@ -146,11 +242,36 @@ export class UpgradeModalComponent implements OnInit {
   readonly launchOfferActive = true;
   readonly launchBadgeLabel = 'FOUNDERS PRICE';
 
+  /**
+   * One CTA for the whole radiogroup, priced by the selected plan. The
+   * founders-price framing is stated exactly ONCE — on the lifetime row's
+   * badge — instead of being repeated in the CTA for every plan (including
+   * the subscriptions, which are not founders-priced at all).
+   */
   get selectedCtaLabel(): string {
-    const price = this.lifetimeProduct()?.price ?? '';
-    return this.launchOfferActive
-      ? `Claim Founders Price — ${price}`
-      : `Continue — ${price}`;
+    const price = this.plans().find(p => p.id === this.effectivePlan())?.price ?? '';
+    return price ? `Go Pro — ${price}` : 'Go Pro';
+  }
+
+  /** Radiogroup selection. Locked while a purchase is in flight. */
+  selectPlan(id: PlanId): void {
+    if (this.state() === 'purchasing' || this.state() === 'loading') return;
+    this.selectedPlan.set(id);
+  }
+
+  /**
+   * The single CTA's action — dispatches to the existing per-SKU purchase
+   * methods so both state machines stay exactly as they were.
+   */
+  async purchaseSelected(): Promise<void> {
+    switch (this.effectivePlan()) {
+      case 'yearly':
+        return this.subscribeTo('stepovr_pro_yearly');
+      case 'monthly':
+        return this.subscribeTo('stepovr_pro_monthly_v2');
+      default:
+        return this.subscribe();
+    }
   }
 
   async subscribe(): Promise<void> {
@@ -179,7 +300,7 @@ export class UpgradeModalComponent implements OnInit {
       }
     } catch {
       this.state.set('error');
-      this.errorMessage.set('Purchase failed. Please try again.');
+      this.errorMessage.set("That didn't go through — you haven't been charged.");
     }
   }
 
@@ -211,7 +332,7 @@ export class UpgradeModalComponent implements OnInit {
       }
     } catch {
       this.state.set('error');
-      this.errorMessage.set('Purchase failed. Please try again.');
+      this.errorMessage.set("That didn't go through — you haven't been charged.");
     }
   }
 
@@ -228,7 +349,7 @@ export class UpgradeModalComponent implements OnInit {
         this.state.set('success');
       } else {
         this.state.set('idle');
-        this.errorMessage.set('No previous purchase found for this account.');
+        this.errorMessage.set('Nothing to restore on this account.');
       }
     } catch {
       this.state.set('error');
@@ -318,10 +439,12 @@ export class UpgradeModalComponent implements OnInit {
       this.analytics.track('rewarded_grant_requested', { reward: 'points_topup' });
       const landed = await this.profileStore.awaitPointsIncrease(baseline);
       if (landed) {
+        this.rewardedPending.set(false);
         this.rewardedResultLabel.set(`+${this.POINTS_PER_AD} Points added!`);
         this.rewardedState.set('earned');
       } else {
         // Credit may still land (SSV can lag) — tell the user, don't error.
+        this.rewardedPending.set(true);
         this.rewardedResultLabel.set('Points on the way — check back in a moment.');
         this.rewardedState.set('earned');
       }
@@ -352,46 +475,70 @@ export class UpgradeModalComponent implements OnInit {
     }
   }
 
-  /** Context-aware modal title — leads with benefit, not brand. */
+  /**
+   * Context-aware modal title — leads with benefit, not brand.
+   *
+   * The default was "Unlock Every Mode", which restated the very claim the
+   * 2026-08 truth pass deleted from the rail: event quizzes (ucl2026,
+   * mundial2026) are Points-unlocked with NO Pro bypass, so Pro does not
+   * unlock every mode. "Play Without Limits" is true against every bullet and
+   * matches the duel context's construction.
+   */
   get modalTitle(): string {
     switch (this.pro.triggerContext()) {
       case 'duel': return 'Duel Without Limits';
       case 'battle-royale': return 'Enter the Arena';
-      default: return 'Unlock Every Mode';
+      case 'logo': return 'Every Badge on the Board';
+      default: return 'Play Without Limits';
     }
   }
 
   /**
    * Context-aware feature rail. The default context surfaces concrete
-   * free-vs-pro limits (100-match history, unlimited online games) for
+   * free-vs-pro limits (100-match history, concurrent online games) for
    * loss-aversion framing. Duel and battle-royale contexts stay at 4 items
-   * to keep the CTA above the fold; default expands to 6 (2×3 grid).
+   * to keep the CTA above the fold; default runs 5, led by the full-width
+   * gold logo row so the 2-col grid closes even.
+   *
+   * Two claims were REMOVED here (2026-08 truth pass) — do not reinstate
+   * either in softened wording:
+   *   • "Ad-free, forever" — no forced ads exist for ANY tier since
+   *     Monetization v2 Phase 6 deleted interstitials and banners, and Pro
+   *     users still see user-initiated rewarded ads. It was not a Pro benefit.
+   *   • "Every future mode included" — event quizzes (ucl2026, mundial2026)
+   *     cost StepOvr Points with no Pro bypass, so it was false on day one.
+   * The online-matches line states the real limit: 2 CONCURRENT games
+   * (OnlineGameService.FREE_TIER_MAX_ACTIVE_GAMES), not 2 per day.
+   *
+   * "3,000+" is pinned to the live pool: 3,240 rows at
+   * `SELECT count(*) FROM question_pool WHERE category = 'LOGO_QUIZ'`
+   * (verified 2026-08-05). Re-check that count before raising the claim, and
+   * lower it if the pool ever shrinks — an unverified number here is the same
+   * failure mode as the two claims removed above.
    */
   get contextFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
     switch (this.pro.triggerContext()) {
       case 'duel':
         return [
           { label: 'Unlimited Duels' },
-          { label: 'All 1,000+ Club Logos', gold: true },
-          { label: 'Replay every match with analytics' },
-          { label: '100-match history (free: 10)' },
+          { label: 'All 3,000+ Club Logos', gold: true },
+          { label: 'Replay any match, with analytics' },
+          { label: 'Your last 100 matches (free: 10)' },
         ];
       case 'battle-royale':
         return [
           { label: 'Battle Royale access' },
           { label: 'Unlimited Duels' },
-          { label: 'All 1,000+ Club Logos', gold: true },
-          { label: '100-match history (free: 10)' },
+          { label: 'All 3,000+ Club Logos', gold: true },
+          { label: 'Your last 100 matches (free: 10)' },
         ];
       default:
         return [
-          { label: 'All 1,000+ Club Logos', gold: true },
+          { label: 'All 3,000+ Club Logos', gold: true, wide: true },
           { label: 'Unlimited Duels & Battle Royale' },
-          { label: '100-match history (free: 10)' },
-          { label: 'Unlimited online matches (free: 2)' },
-          { label: 'Replay every match with analytics' },
-          { label: 'Ad-free, forever' },
-          { label: 'Every future mode included', wide: true },
+          { label: 'Your last 100 matches (free: 10)' },
+          { label: 'Unlimited online games at once (free: 2)' },
+          { label: 'Replay any match, with analytics' },
         ];
     }
   }
@@ -399,17 +546,17 @@ export class UpgradeModalComponent implements OnInit {
   /**
    * Post-purchase celebration list. Drops the `(free: N)` loss-aversion
    * framing — at this point the user has already converted, so the bullets
-   * read as wins, not comparisons.
+   * read as wins, not comparisons. Mirrors the same truth pass as
+   * contextFeatures: "No ads. Ever." and "Every future mode — yours" are gone
+   * because neither was true (see the note there).
    */
   get successFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
     return [
-      { label: 'All 1,000+ Club Logos unlocked', gold: true },
+      { label: 'All 3,000+ Club Logos unlocked', gold: true },
       { label: 'Duels & Battle Royale — no limits' },
       { label: 'Full match history' },
-      { label: 'Unlimited online matches' },
+      { label: 'Unlimited online games at once' },
       { label: 'Match replay + analytics' },
-      { label: 'No ads. Ever.' },
-      { label: 'Every future mode — yours', wide: true },
     ];
   }
 
@@ -443,6 +590,8 @@ export class UpgradeModalComponent implements OnInit {
     this.errorMessage.set('');
     this.rewardedState.set('idle');
     this.rewardedError.set('');
+    this.rewardedPending.set(false);
+    this.selectedPlan.set('lifetime');
     this.pro.triggerContext.set('general');
   }
 
