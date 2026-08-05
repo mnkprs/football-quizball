@@ -212,15 +212,22 @@ describe('UpgradeModalComponent — selectedCtaLabel', () => {
     TestBed.resetTestingModule();
   });
 
-  it('contains founders price prefix with price when launchOfferActive and price is set', () => {
-    // Arrange
+  it('prices the CTA from the selected plan and states the founders claim only once', () => {
+    // The plan radiogroup replaced the three stacked purchase buttons, so the
+    // CTA is now a priced "Go Pro" and the founders-price framing lives solely
+    // on the lifetime row's badge — it must not be repeated in the CTA, which
+    // also prices the (never founders-priced) subscriptions.
     const { component } = buildComponent({ products: [buildProduct('$4.99')] });
     component.lifetimeProduct.set(buildProduct('$4.99'));
 
-    // Assert
-    expect(component.selectedCtaLabel).toContain('Claim Founders Price');
+    // Assert — priced CTA, no founders claim on it
+    expect(component.selectedCtaLabel).toContain('Go Pro');
     expect(component.selectedCtaLabel).toContain('$4.99');
     expect(component.selectedCtaLabel).not.toContain('$9.99');
+    expect(component.selectedCtaLabel).not.toContain('Founders');
+
+    // Assert — the claim is carried exactly once, on the lifetime plan row
+    expect(component.plans().find(p => p.id === 'lifetime')?.badge).toBe('FOUNDERS PRICE');
   });
 
   it('contains empty price slot when lifetimeProduct price is null', () => {
@@ -231,6 +238,71 @@ describe('UpgradeModalComponent — selectedCtaLabel', () => {
     // Assert — no hardcoded price in the label
     expect(component.selectedCtaLabel).not.toContain('$4.99');
     expect(component.selectedCtaLabel).not.toContain('$9.99');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Yearly savings badge — a real comparison, computed from numeric prices
+// ---------------------------------------------------------------------------
+
+describe('UpgradeModalComponent — yearly savings badge', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  /** Both subscription SKUs priced in the same currency. */
+  function withSubs(
+    component: UpgradeModalComponent,
+    monthlyMicros: number | null,
+    yearlyMicros: number | null,
+    yearlyCurrency = 'USD',
+  ): void {
+    component.monthlyProduct.set({
+      ...buildProduct('$2.99', monthlyMicros),
+      id: 'stepovr_pro_monthly_v2',
+      type: 'subscription',
+    });
+    component.yearlyProduct.set({
+      ...buildProduct('$14.99', yearlyMicros),
+      id: 'stepovr_pro_yearly',
+      type: 'subscription',
+      currency: yearlyCurrency,
+    });
+  }
+
+  function yearlyBadge(component: UpgradeModalComponent): string | undefined {
+    return component.plans().find(p => p.id === 'yearly')?.badge;
+  }
+
+  it('rounds the saving DOWN so the claim can only understate', () => {
+    // $2.99 x 12 = $35.88 vs $14.99 → 58.22% saved, must render as 58 not 59.
+    const { component } = buildComponent();
+    withSubs(component, 2990000, 14990000);
+
+    expect(yearlyBadge(component)).toBe('SAVE 58%');
+  });
+
+  it('renders no badge when either numeric price is missing', () => {
+    // Without priceMicros the only alternative is parsing localized strings,
+    // which is exactly how a false claim would get shipped.
+    const { component } = buildComponent();
+    withSubs(component, null, 14990000);
+
+    expect(yearlyBadge(component)).toBe('');
+  });
+
+  it('renders no badge when the two plans are in different currencies', () => {
+    const { component } = buildComponent();
+    withSubs(component, 2990000, 14990000, 'EUR');
+
+    expect(yearlyBadge(component)).toBe('');
+  });
+
+  it('renders no badge when yearly is not actually cheaper', () => {
+    const { component } = buildComponent();
+    withSubs(component, 2990000, 40000000);
+
+    expect(yearlyBadge(component)).toBe('');
   });
 });
 
@@ -477,7 +549,9 @@ describe('UpgradeModalComponent — subscribe()', () => {
 
     // Assert
     expect(component.state()).toBe('error');
-    expect(component.errorMessage()).toBe('Purchase failed. Please try again.');
+    // Copy must reassure that no money moved — a failed purchase otherwise
+    // reads as "did I just get charged?".
+    expect(component.errorMessage()).toContain("you haven't been charged");
   });
 
   it('does not initiate a new purchase when user already has pro entitlement (already-owned gating)', async () => {
