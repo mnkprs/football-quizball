@@ -62,6 +62,20 @@ export const DIFFICULTY_FALLBACK_ORDER: Difficulty[] = [
   'EASY',
 ];
 
+/**
+ * Fallback question Elo, used by EloService.calculate when a question has no
+ * learned question_elo — so these values set how much rating an answer wins or
+ * loses, not just which questions are drawn.
+ *
+ * These sit on the midpoints of the player bands in getDifficultyForElo (<900 /
+ * <1300 / <1800), which makes a mid-band player's expected score exactly 0.50.
+ * Since Elo converges on the rating where observed equals expected, in-band
+ * solve rates equilibrate to ~50% per band regardless of how hard the questions
+ * actually are. That contradicts the 86/65/45 spec in
+ * scripts/report-difficulty-calibration.ts, which would need EASY 385 /
+ * MEDIUM 992 / HARD 1585 instead. Changing these is a player-visible rating
+ * change and has not been made — see that file for the derivation.
+ */
 export const DIFFICULTY_ELO: Record<Difficulty, number> = {
   EASY: 700,
   MEDIUM: 1100,

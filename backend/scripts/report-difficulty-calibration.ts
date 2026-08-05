@@ -54,9 +54,36 @@ const SEP = '|';
 const DIFFICULTIES: Difficulty[] = ['EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const DIFFICULTY_SET = new Set<string>(DIFFICULTIES);
 
-/** Reference targets to tune against — a starting point, NOT a spec. */
+/**
+ * Product spec (decided 2026-08-06): the solve rate each label should hit.
+ *
+ * ⚠️ These do NOT agree with the rating system, and the rating system currently
+ * wins. DIFFICULTY_ELO (solo.types.ts) is EASY 700 / MEDIUM 1100 / HARD 1550 —
+ * the exact midpoints of the player bands in EloService.getDifficultyForElo
+ * (<900 / <1300 / <1800). A mid-band player therefore has an expected score of
+ * exactly 0.50, and Elo drives every player toward the rating where observed
+ * equals expected, so in-band solve rates self-equilibrate to ~50% for EVERY
+ * band no matter how the questions are written. Section B measures that
+ * equilibrium, not the questions.
+ *
+ * Making these targets reachable means moving DIFFICULTY_ELO to the question
+ * rating that yields the target for a mid-band player:
+ *   Q = P + 400 * log10((1 - target) / target)
+ *   EASY   P=700  target 0.86 → 385   (from 700)
+ *   MEDIUM P=1100 target 0.65 → 992   (from 1100)
+ *   HARD   P=1550 target 0.45 → 1585  (from 1550)
+ * That is a player-visible change: DIFFICULTY_ELO is the fallback question Elo
+ * in EloService.calculate, so it sets how much rating an answer wins or loses.
+ * Until it is made, expect Section B to sit near 50% and read any delta_pp
+ * there as "distance from the rating system's equilibrium", not as a defect in
+ * the question set. Section A (unbanded) is unaffected by this and can be read
+ * against these targets directly.
+ *
+ * EXPERT is unserved: NORMAL_DIFFICULTIES stops at HARD and the pool holds no
+ * EXPERT rows, so its target is retained only for when that changes.
+ */
 const TARGET_SOLVE_RATE: Record<string, number | undefined> = {
-  EASY: 0.85,
+  EASY: 0.86,
   MEDIUM: 0.65,
   HARD: 0.45,
   EXPERT: 0.3,
@@ -388,7 +415,7 @@ async function main() {
     'answered = times_correct + times_wrong (timeouts excluded); timeout% = timed_out / (answered + timed_out).',
   );
   console.log(
-    'target% is a REFERENCE to tune against, not gospel: EASY 85 / MEDIUM 65 / HARD 45 / EXPERT 30.',
+    'target% is the product spec (2026-08-06): EASY 86 / MEDIUM 65 / HARD 45. EXPERT 30 is unserved.',
   );
   console.log(
     `delta_pp = actual - target, in percentage points. * marks fewer than ${SMALL_N} answers.`,
@@ -628,10 +655,16 @@ async function main() {
         }
         const rate = cell!.correct / answered;
         const deltaPP = (rate - target) * 100;
+        // Deliberately NOT phrased as "too hard/easy for the label": while
+        // DIFFICULTY_ELO sits on the band midpoints this diagonal converges on
+        // ~50% by construction, so a delta here measures distance from the
+        // rating system's equilibrium, not a defect in the questions.
         let verdict: string;
         if (answered < ACTIONABLE_N) verdict = `n < ${ACTIONABLE_N} — not actionable`;
         else if (Math.abs(deltaPP) <= VERDICT_TOLERANCE_PP) verdict = 'on target';
-        else verdict = deltaPP > 0 ? 'too easy for the label' : 'too hard for the label';
+        else if (Math.abs(rate - 0.5) * 100 <= VERDICT_TOLERANCE_PP)
+          verdict = 'at rating equilibrium (~50%) — see DIFFICULTY_ELO';
+        else verdict = deltaPP > 0 ? 'above spec' : 'below spec';
         return [
           difficulty,
           answered.toString(),
