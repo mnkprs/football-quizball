@@ -24,11 +24,11 @@
 code before any console setup ever happened.
 
 **Subscriptions** (one group, e.g. "StepOvr Pro"): `stepovr_pro_monthly_v2`
-(the plain `stepovr_pro_monthly` ID was created-and-deleted in ASC in the
-past and is burned at the team level forever — same story as the lifetime
-SKU)
-$2.99/month, `stepovr_pro_yearly` $14.99/year. (Yearly carries an old
-deprecation TODO in code but the shipped client still sells it — create both.)
+$2.99/month and `stepovr_pro_yearly` $14.99/year — create both. (The plain
+`stepovr_pro_monthly` ID was created-and-deleted in ASC in the past and is
+burned at the team level forever, same story as the lifetime SKU. Yearly
+carries an old deprecation TODO in code but the shipped client still sells
+it.)
 
 **Non-consumable** `stepovr_pro_lifetime_v2`: already exists from the $4.99
 launch window — **reprice to $29.99**. Existing $4.99 owners keep Pro via
@@ -37,6 +37,22 @@ never a crossed-out reference price that was not actually charged.
 
 Each new IAP needs localized name/description + a review screenshot, and IAPs
 go to review **attached to your next app version submission**.
+
+⚠️ **A subscription needs TWO localizations, not one — this is the trap.** It
+only leaves *Missing Metadata* (and StoreKit only returns it to the app) when
+BOTH the product AND its **subscription group** carry an App Store
+localization. The group's localized display name lives on a different screen
+from the product's, and the product looks finished without it. Symptom: the
+plan never appears in the upgrade sheet on device while everything reads fine
+in ASC. Confirmed 2026-08-06 — a missing group localization was the only thing
+blocking `stepovr_pro_yearly`.
+
+Debugging any "product doesn't appear" report: the sheet renders a plan row
+only when the native store returns that product (`upgrade-modal.ts` `plans()`
+skips a null product; the shop drops packs with no `price`), so a missing row
+always means the store returned nothing. Run from Xcode and read the
+invalid-product-identifiers list StoreKit logs — that separates "ASC metadata
+incomplete" from "stale build that never asked for the id".
 
 ## 2. Google Play Console — the same 8
 
