@@ -18,3 +18,4 @@ export * from './difficulty.config';
 export * from './difficulty-scoring.config';
 export * from './difficulty-prompts.config';
 export * from './generation-version.config';
+export * from './question-elo.config';

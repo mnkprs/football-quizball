@@ -30,7 +30,11 @@ import {
   DuelPowerResult,
 } from './duel.types';
 import { PowersService } from '../powers/powers.service';
-import { POWER_CATALOG, PowerKey } from '../powers/powers.constants';
+import {
+  POWER_CATALOG,
+  POWER_MARK_TTL_SEC,
+  PowerKey,
+} from '../powers/powers.constants';
 import { FeatureFlagsService } from '../config/feature-flags.service';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { LogoQuizService } from '../logo-quiz/logo-quiz.service';
@@ -88,6 +92,44 @@ const FORFEIT_ELO_PENALTY = 5;
  *  derives `deadline = questionStartedAt + QUESTION_TIME_MS` and ticks
  *  against `serverNow + serverClockOffsetMs`. */
 export const QUESTION_TIME_MS = 30_000;
+
+/**
+ * TTL of the once-guard key that reserves a player's question-ELO evidence
+ * slot. It is a backstop against key accumulation in Redis, NOT the
+ * correctness boundary: nothing sweeps status='active' duels, so a key can
+ * expire under a still-open question — but an answer submitted that long after
+ * the question was served already fails the freshness gate below, so the
+ * re-claimable slot can never be spent.
+ */
+const QELO_GUARD_TTL_SECONDS = 86_400;
+/**
+ * Max age of an answer — measured against the server-stamped
+ * question_started_at — for it to count as question-difficulty evidence. An
+ * answer produced long after the question was served was not produced under
+ * the timed conditions the difficulty label describes, so it says nothing
+ * about how hard the question is.
+ *
+ * Lower bound (never discard a legitimate answer): the duel question timer is
+ * QUESTION_TIME_MS, and the server-side elapsed legitimately overshoots it via
+ * mobile latency plus the awaited LLM answerValidator round trip. 3 minutes is
+ * 6x the timer — headroom no honest submission reaches.
+ *
+ * Upper bound (load-bearing): STRICTLY less than POWER_MARK_TTL_SEC, with an
+ * order-of-magnitude margin. The power markers takeAnswerPowers pops live for
+ * POWER_MARK_TTL_SEC, so keeping the freshness window well inside that TTL
+ * guarantees the marker is still alive whenever an answer is young enough to
+ * be evidence. That is what makes a power-fed solve submitted after its marker
+ * expired impossible rather than merely unlikely: by then the answer is too
+ * old to count at all. Enforced below, not just asserted in prose.
+ */
+export const QELO_MAX_ANSWER_AGE_MS = 180_000;
+if (QELO_MAX_ANSWER_AGE_MS >= POWER_MARK_TTL_SEC * 1000) {
+  throw new Error(
+    'QELO_MAX_ANSWER_AGE_MS must stay strictly under POWER_MARK_TTL_SEC — ' +
+      'a freshness window outliving the power markers re-opens unassisted ' +
+      'write-back of power-fed answers.',
+  );
+}
 
 function generateInviteCode(): string {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -1483,6 +1525,12 @@ export class DuelService {
     // already recorded on this question (letter_reveal) are folded in.
     const duelMode: 'duel' | 'duel_logo' =
       row.game_type === 'logo' ? 'duel_logo' : 'duel';
+    // takeAnswerPowers CONSUMES the per-question markers, so it runs exactly
+    // once per answer — the audit row and the ELO gating below share this const.
+    const answerPowers = await this.powersService.takeAnswerPowers(
+      userId,
+      question.id,
+    );
     void this.recordPowerEvent({
       duelId: row.id,
       userId,
@@ -1490,7 +1538,7 @@ export class DuelService {
       mode: duelMode,
       difficulty: question.difficulty,
       correct,
-      powerUsed: await this.powersService.takeAnswerPowers(userId, question.id),
+      powerUsed: answerPowers,
     }).catch(() => {});
 
     // Duels are a race, so a cheat here steals questions from a real opponent.
@@ -1501,6 +1549,81 @@ export class DuelService {
         .catch(() => {});
     }
 
+    // Elapsed since the question was served, from the server-stamped
+    // question_started_at — never from client clocks. Feeds the ELO freshness
+    // gate below AND the endscreen pace graph further down (one derivation, so
+    // the two can't disagree). null when the stamp is absent (it is nulled once
+    // a game finishes), which both consumers read as "age unknown".
+    const startedAtMs = row.question_started_at
+      ? new Date(row.question_started_at).getTime()
+      : null;
+    const answerMs =
+      startedAtMs != null ? Math.max(0, Date.now() - startedAtMs) : null;
+
+    // The question-side ELO loop is two-sided: a wrong answer pushes the
+    // question UP, a correct one pushes it DOWN. The full evidence rule:
+    //  • FIRST attempt only, per player, per canonical game id, per question
+    //    index — a wrong duel answer does not claim the question and the client
+    //    keeps the input live, so wrong-then-right is the normal flow and would
+    //    otherwise book two contradictory rated games per encounter;
+    //  • an assisted attempt BURNS the slot without writing, so a power-fed
+    //    solve cannot be laundered by submitting junk first;
+    //  • an answer older than QELO_MAX_ANSWER_AGE_MS is not evidence at all,
+    //    and does not even claim the slot — an unknown age (missing stamp)
+    //    counts as too old;
+    //  • timeouts never reach this method.
+    // Flag-gated, default off.
+    const eloLoopEnabled =
+      (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
+        process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
+    // Keyed on row.id, never on the request param: the route takes the id as a
+    // bare string and uuid_in resolves every spelling (case, hyphenless,
+    // braced) to this same row, so a param-keyed guard would mint one fresh
+    // slot per spelling and re-open the double-count.
+    const qeloGuardKey = `duel:qelo:${row.id}:${row.current_question_index}:${userId}`;
+    // Gates the claim itself, not just the write-back: a stale submission must
+    // not burn the evidence slot a fresh attempt at the same question would
+    // spend. Unknown age fails closed (see QELO_MAX_ANSWER_AGE_MS).
+    const qeloAnswerFresh =
+      answerMs != null && answerMs <= QELO_MAX_ANSWER_AGE_MS;
+    // Claimed here, in request order, rather than inside the fire-and-forget
+    // below: the route allows two submissions in flight, and an unordered
+    // claim lets the real answer win the guard while the junk submission won
+    // the (atomic) power-marker pop, writing the power-fed solve as unassisted.
+    // Fails closed — losing a sample beats double-counting, and a Redis outage
+    // must never break the answer path.
+    let qeloFirstAttempt = false;
+    if (eloLoopEnabled && qeloAnswerFresh) {
+      try {
+        qeloFirstAttempt = await this.redisService.setNX(
+          qeloGuardKey,
+          1,
+          QELO_GUARD_TTL_SECONDS,
+        );
+      } catch {
+        qeloFirstAttempt = false;
+      }
+    }
+    // Fire-and-forget: a profile failure must never block gameplay.
+    const recordQuestionElo = (questionSideCorrect: boolean) => {
+      if (!qeloFirstAttempt || answerPowers?.length) return;
+      void (async () => {
+        try {
+          const profile = await this.supabaseService.getProfile(userId);
+          if (profile?.elo != null) {
+            await this.supabaseService.updateQuestionElo(
+              question.id,
+              profile.elo,
+              questionSideCorrect,
+              false,
+            );
+          }
+        } catch {
+          // swallowed by design
+        }
+      })();
+    };
+
     if (!correct) {
       // Increment profile-level questions_answered (wrong answer still counts as answered)
       void this.supabaseService
@@ -1510,6 +1633,10 @@ export class DuelService {
             `[submitAnswer] incrementQuestionStats failed: ${err?.message}`,
           ),
         );
+
+      // UP side — the question beat the player on their first look at it.
+      recordQuestionElo(false);
+
       const wrongXp = await this.xpService.awardForAnswer(
         userId,
         false,
@@ -1549,15 +1676,9 @@ export class DuelService {
       newScores[role] >= WIN_TARGET ||
       nextIndex >= this.effectiveMaxQuestions(row);
 
-    // Per-round answer timing for the endscreen pace graph. Compute from the
-    // server-stamped question_started_at — never from client clocks. null for
-    // the player who didn't answer this round (they lost the race or timed out).
-    const startedAtMs = row.question_started_at
-      ? new Date(row.question_started_at).getTime()
-      : null;
-    const answerMs =
-      startedAtMs != null ? Math.max(0, Date.now() - startedAtMs) : null;
-
+    // Per-round answer timing for the endscreen pace graph — `answerMs`,
+    // derived above from question_started_at. null for the player who didn't
+    // answer this round (they lost the race or timed out).
     const questionResult: DuelQuestionResult = {
       index: row.current_question_index,
       winner: role,
@@ -1587,7 +1708,7 @@ export class DuelService {
           ...(gameFinished ? { status: 'finished' } : {}),
           updated_at: new Date().toISOString(),
         })
-        .eq('id', gameId)
+        .eq('id', row.id)
         .eq('status', 'active') // CAS — abort if a concurrent abandon flipped to 'abandoned'
         .eq('current_question_index', row.current_question_index)
         .is('current_question_answered_by', null)
@@ -1597,6 +1718,10 @@ export class DuelService {
     if (claimError || !claimed) {
       // Another player claimed it first (race condition — both were correct simultaneously).
       // Still award answer XP — the user did answer correctly.
+      // The solve is real difficulty evidence even though the claim was lost;
+      // dropping it while every wrong answer counts would bias the learned ELO
+      // upward. Keys are per player, so the two racers never contend.
+      recordQuestionElo(true);
       const raceXp = await this.xpService.awardForAnswer(userId, true, 'duel');
       return {
         correct: true,
@@ -1619,30 +1744,10 @@ export class DuelService {
         ),
       );
 
-    // Fire-and-forget question-side ELO write-back (flag-gated, default off).
-    // Only on the confirmed-claim path (CAS winner) — never on the lostRace
-    // early-return. correct is always true here. Loads the answering user's
-    // ELO off the response hot path via an async IIFE.
-    const eloLoopEnabled =
-      (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
-        process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
-    if (eloLoopEnabled) {
-      void (async () => {
-        try {
-          const profile = await this.supabaseService.getProfile(userId);
-          if (profile?.elo != null) {
-            await this.supabaseService.updateQuestionElo(
-              question.id,
-              profile.elo,
-              correct,
-              false,
-            );
-          }
-        } catch {
-          // fire-and-forget
-        }
-      })();
-    }
+    // DOWN side (correct is always true here). The CAS makes the claim itself
+    // exactly-once, but the same player may have already spent this question's
+    // evidence slot on a wrong attempt — the guard, not the CAS, decides.
+    recordQuestionElo(correct);
 
     // Award XP for correct answer
     const correctXp = await this.xpService.awardForAnswer(userId, true, 'duel');

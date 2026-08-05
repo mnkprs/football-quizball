@@ -541,6 +541,23 @@ describe('SoloService — question-elo write-back (ENABLE_QUESTION_ELO_LOOP)', (
     );
   });
 
+  it('does NOT call updateQuestionElo for a timed-out answer even when the flag is on (a timeout carries no difficulty signal)', async () => {
+    const store = makeSessionStore(makeAnswerableSession());
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('true') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'TIMEOUT');
+
+    expect(result.timed_out).toBe(true);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+    // The player side still commits the timed-out answer.
+    expect(supabase.commitSoloAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ timed_out: true }),
+    );
+  });
+
   it("does NOT call updateQuestionElo for a synthetic 'solo-' question id even when the flag is on (no FK row to update)", async () => {
     const syntheticQuestion = { ...makeQuestion(), id: 'solo-llm-fallback-1' };
     const store = makeSessionStore(
