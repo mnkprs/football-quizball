@@ -615,10 +615,12 @@ export class SoloService {
     // Fire-and-forget question-side ELO write-back (flag-gated, default off).
     // Uses eloBefore — the answerer's ELO before this answer. Pool questions
     // only (synthetic 'solo-' ids resolve to null questionPoolId).
+    // Timeouts carry no difficulty signal; the RPC's own guard is authoritative,
+    // this skip just saves the round trip.
     const eloLoopEnabled =
       (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
         process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
-    if (eloLoopEnabled && questionPoolId) {
+    if (eloLoopEnabled && questionPoolId && !timedOut) {
       void this.supabaseService.updateQuestionElo(
         questionPoolId,
         eloBefore,

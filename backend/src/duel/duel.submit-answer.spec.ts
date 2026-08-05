@@ -1,7 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { DuelService } from './duel.service';
-import { WIN_TARGET, MAX_QUESTIONS } from './duel.service';
+import {
+  WIN_TARGET,
+  MAX_QUESTIONS,
+  QUESTION_TIME_MS,
+  QELO_MAX_ANSWER_AGE_MS,
+} from './duel.service';
+import { POWER_MARK_TTL_SEC } from '../powers/powers.constants';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { AnswerValidator } from '../questions/validators/answer.validator';
@@ -87,6 +93,8 @@ async function buildModule(
   answerValidator: any,
   logoQuiz: any,
   xpService: any,
+  redis: any,
+  powers: any,
 ) {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
@@ -101,23 +109,8 @@ async function buildModule(
         useValue: { create: jest.fn().mockResolvedValue(undefined) },
       },
       { provide: XpService, useValue: xpService },
-      {
-        provide: RedisService,
-        useValue: {
-          acquireLock: jest.fn().mockResolvedValue(true),
-          releaseLock: jest.fn().mockResolvedValue(undefined),
-        },
-      },
-      {
-        provide: PowersService,
-        useValue: {
-          consumeForDuel: jest.fn().mockResolvedValue(2),
-          refundCharge: jest.fn().mockResolvedValue(3),
-          takeAnswerPowers: jest.fn().mockResolvedValue(null),
-          markAnswerPower: jest.fn().mockResolvedValue(undefined),
-            markAnswerPower: jest.fn().mockResolvedValue(undefined),
-        },
-      },
+      { provide: RedisService, useValue: redis },
+      { provide: PowersService, useValue: powers },
       {
         provide: FeatureFlagsService,
         // Duel powers ship dark; specs that exercise them flip this.
@@ -132,6 +125,50 @@ async function buildModule(
   return module.get<DuelService>(DuelService);
 }
 
+/**
+ * Runs `fn` with the question-ELO loop flag on. No ConfigService is provided
+ * in this module, so the flag resolves from process.env — guarded/restored so
+ * a leak can't flip sibling specs. `fn` must settle the fire-and-forget
+ * write-back before returning.
+ */
+async function withEloLoopOn(fn: () => Promise<void>): Promise<void> {
+  const prev = process.env.ENABLE_QUESTION_ELO_LOOP;
+  process.env.ENABLE_QUESTION_ELO_LOOP = 'true';
+  try {
+    await fn();
+  } finally {
+    if (prev === undefined) delete process.env.ENABLE_QUESTION_ELO_LOOP;
+    else process.env.ENABLE_QUESTION_ELO_LOOP = prev;
+  }
+}
+
+/**
+ * Real NX semantics over an in-memory key set. The once-guard is the whole
+ * mechanism under test here, so a fixed mockResolvedValue would assert nothing
+ * about sequencing (wrong attempt → retry must see the key already taken).
+ * The returned set can be pre-seeded to stand in for an earlier attempt.
+ */
+function statefulSetNX(claimed: Set<string> = new Set()) {
+  const fn = jest.fn(async (key: string) => {
+    if (claimed.has(key)) return false;
+    claimed.add(key);
+    return true;
+  });
+  return { fn, claimed };
+}
+
+/**
+ * Answer age is derived server-side from question_started_at against
+ * Date.now(), and the freshness bound is minutes wide — so the clock is pinned
+ * rather than slept through. Only Date.now() is stubbed; the service's own
+ * `new Date()` row stamps and the real setTimeout used to settle the
+ * fire-and-forget write-backs are untouched.
+ */
+const PINNED_NOW = Date.parse('2026-05-24T12:00:00.000Z');
+function servedAgo(ageMs: number): string {
+  return new Date(PINNED_NOW - ageMs).toISOString();
+}
+
 // ---------------------------------------------------------------------------
 // submitAnswer
 // ---------------------------------------------------------------------------
@@ -143,6 +180,19 @@ describe('submitAnswer', () => {
   let answerValidator: any;
   let logoQuiz: any;
   let xpService: any;
+  let redisService: any;
+  let powersService: any;
+  let nowSpy: jest.SpyInstance | undefined;
+
+  /** Pins Date.now to PINNED_NOW so servedAgo() ages are exact. */
+  function pinNow(): void {
+    nowSpy = jest.spyOn(Date, 'now').mockReturnValue(PINNED_NOW);
+  }
+
+  afterEach(() => {
+    nowSpy?.mockRestore();
+    nowSpy = undefined;
+  });
 
   beforeEach(async () => {
     const defaultChain = makeChainable({ data: null, error: null });
@@ -202,12 +252,27 @@ describe('submitAnswer', () => {
       awardForAnswer: jest.fn().mockResolvedValue(FAKE_XP),
     };
 
+    redisService = {
+      acquireLock: jest.fn().mockResolvedValue(true),
+      releaseLock: jest.fn().mockResolvedValue(undefined),
+      setNX: jest.fn().mockResolvedValue(true),
+    };
+
+    powersService = {
+      consumeForDuel: jest.fn().mockResolvedValue(2),
+      refundCharge: jest.fn().mockResolvedValue(3),
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      markAnswerPower: jest.fn().mockResolvedValue(undefined),
+    };
+
     service = await buildModule(
       supabase,
       questionPool,
       answerValidator,
       logoQuiz,
       xpService,
+      redisService,
+      powersService,
     );
 
     (service as any).getUsername = jest.fn().mockResolvedValue('user');
@@ -458,6 +523,562 @@ describe('submitAnswer', () => {
     }
   });
 
+  it('does NOT write question-side ELO on a wrong answer when ENABLE_QUESTION_ELO_LOOP is off (default)', async () => {
+    const prev = process.env.ENABLE_QUESTION_ELO_LOOP;
+    delete process.env.ENABLE_QUESTION_ELO_LOOP;
+    try {
+      (service as any).fetchGame = jest
+        .fn()
+        .mockResolvedValue(
+          makeRow({ status: 'active', current_question_answered_by: null }),
+        );
+      answerValidator.validateAsync.mockResolvedValue(false);
+
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(redisService.setNX).not.toHaveBeenCalled();
+      expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.ENABLE_QUESTION_ELO_LOOP;
+      else process.env.ENABLE_QUESTION_ELO_LOOP = prev;
+    }
+  });
+
+  it('wrong answer with the loop on: writes question-side ELO with correct=false, once-guarded per (game, question, user)', async () => {
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(false);
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(result.correct).toBe(false);
+    });
+
+    expect(redisService.setNX).toHaveBeenCalledWith(
+      'duel:qelo:game-1:0:host-user',
+      1,
+      86_400,
+    );
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      false,
+      false,
+    );
+  });
+
+  it('wrong answer retry: once-guard already taken (setNX false) → no second write-back', async () => {
+    (service as any).fetchGame = jest
+      .fn()
+      .mockResolvedValue(
+        makeRow({ status: 'active', current_question_answered_by: null }),
+      );
+    answerValidator.validateAsync.mockResolvedValue(false);
+    redisService.setNX.mockResolvedValue(false);
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(redisService.setNX).toHaveBeenCalled();
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('assisted correct claim: powers used → no question-side ELO write-back', async () => {
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        scores: { host: 0, guest: 0 },
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    powersService.takeAnswerPowers.mockResolvedValue(['letter_reveal']);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(result.correct).toBe(true);
+    });
+
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+    // The claim path takes the guard too — an assisted claim still spends this
+    // player's evidence slot for the question.
+    expect(redisService.setNX).toHaveBeenCalledWith(
+      'duel:qelo:game-1:0:host-user',
+      1,
+      86_400,
+    );
+  });
+
+  it('assisted wrong answer: no write-back, but the once-guard is still burned', async () => {
+    (service as any).fetchGame = jest
+      .fn()
+      .mockResolvedValue(
+        makeRow({ status: 'active', current_question_answered_by: null }),
+      );
+    answerValidator.validateAsync.mockResolvedValue(false);
+    powersService.takeAnswerPowers.mockResolvedValue(['letter_reveal']);
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    // Guard claimed regardless of the power check, so an unassisted retry of
+    // the SAME question can't write back an answer that was assisted.
+    expect(redisService.setNX).toHaveBeenCalledWith(
+      'duel:qelo:game-1:0:host-user',
+      1,
+      86_400,
+    );
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('unassisted correct claim with the loop on: writes question-side ELO with correct=true', async () => {
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        scores: { host: 0, guest: 0 },
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      true,
+      false,
+    );
+  });
+
+  it('wrong then correct on the same question: exactly ONE write-back, from the first attempt (correct=false)', async () => {
+    // A wrong duel answer claims nothing, so the client keeps the input live —
+    // this two-submission sequence is the normal flow, not a retry edge case.
+    redisService.setNX = statefulSetNX().fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+
+    await withEloLoopOn(async () => {
+      answerValidator.validateAsync.mockResolvedValue(false);
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      answerValidator.validateAsync.mockResolvedValue(true);
+      supabase.client.from = jest
+        .fn()
+        .mockReturnValue(
+          makeChainable({ data: { id: 'game-1' }, error: null }),
+        );
+      const claim = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(claim.correct).toBe(true);
+    });
+
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      false,
+      false,
+    );
+  });
+
+  it('correct on the first attempt: exactly ONE write-back with correct=true', async () => {
+    redisService.setNX = statefulSetNX().fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      true,
+      false,
+    );
+  });
+
+  it('assisted wrong then unassisted correct retry: ZERO write-backs (the marker pop cannot be laundered)', async () => {
+    // takeAnswerPowers is a consuming pop, so the retry legitimately sees no
+    // powers — the burned guard is what stops the power-fed solve counting.
+    redisService.setNX = statefulSetNX().fn;
+    powersService.takeAnswerPowers
+      .mockResolvedValueOnce(['letter_reveal'])
+      .mockResolvedValue(null);
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+
+    await withEloLoopOn(async () => {
+      answerValidator.validateAsync.mockResolvedValue(false);
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Junk',
+        questionIndex: 0,
+      });
+      answerValidator.validateAsync.mockResolvedValue(true);
+      supabase.client.from = jest
+        .fn()
+        .mockReturnValue(
+          makeChainable({ data: { id: 'game-1' }, error: null }),
+        );
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('lostRace on a first attempt: writes question-side ELO with correct=true', async () => {
+    // The losing racer did solve it — dropping this while their wrong answers
+    // always count would bias the learned ELO upward.
+    redisService.setNX = statefulSetNX().fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: null, error: null }));
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(result.lostRace).toBe(true);
+    });
+
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      true,
+      false,
+    );
+  });
+
+  it('lostRace after that player already answered wrong: no second write-back', async () => {
+    // Guard pre-seeded to stand in for the earlier wrong attempt's slot.
+    redisService.setNX = statefulSetNX(
+      new Set(['duel:qelo:game-1:0:host-user']),
+    ).fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: null, error: null }));
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect(redisService.setNX).toHaveBeenCalled();
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('two spellings of the same game uuid: exactly ONE write-back (guard keys on row.id, not the raw param)', async () => {
+    // uuid_in is case-insensitive and the route takes the id as a bare string,
+    // so both spellings resolve to the SAME duel_games row. A param-keyed
+    // guard would hand the second submission a fresh evidence slot.
+    const GAME_UUID = '3f2a1c6e-8b47-4d59-9c21-0a6f5e7d8b90';
+    const guard = statefulSetNX();
+    redisService.setNX = guard.fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        id: GAME_UUID,
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(false);
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', GAME_UUID, {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await service.submitAnswer('host-user', GAME_UUID.toUpperCase(), {
+        answer: 'Wrong Again',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect([...guard.claimed]).toEqual([`duel:qelo:${GAME_UUID}:0:host-user`]);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+  });
+
+  it('Redis failure claiming the guard: zero write-backs, answer still returns normally', async () => {
+    // Fail closed — a lost sample beats a double count, and the answer path
+    // must survive a Redis outage without leaking an unhandled rejection.
+    redisService.setNX = jest.fn().mockRejectedValue(new Error('redis down'));
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        scores: { host: 0, guest: 0 },
+        current_question_index: 0,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    const rejections: unknown[] = [];
+    const onUnhandled = (err: unknown) => rejections.push(err);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await withEloLoopOn(async () => {
+        const result = await service.submitAnswer('host-user', 'game-1', {
+          answer: 'Manchester United',
+          questionIndex: 0,
+        });
+        await new Promise((r) => setTimeout(r, 10));
+        expect(result.correct).toBe(true);
+        expect(result.scores?.host).toBe(1);
+      });
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+
+    expect(rejections).toEqual([]);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('answer just inside the freshness bound: still writes question-side ELO', async () => {
+    // Positive control for the gate. Server-side elapsed legitimately overruns
+    // QUESTION_TIME_MS (mobile latency + the awaited LLM validator), so the
+    // bound is checked from the inside edge, not with a trivially fresh stamp.
+    pinNow();
+    const guard = statefulSetNX();
+    redisService.setNX = guard.fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+        question_started_at: servedAgo(QELO_MAX_ANSWER_AGE_MS - 1_000),
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(result.correct).toBe(true);
+    });
+
+    expect([...guard.claimed]).toEqual(['duel:qelo:game-1:0:host-user']);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'q1',
+      1000,
+      true,
+      false,
+    );
+  });
+
+  it('answer past the freshness bound: no write-back, no guard claim, gameplay unchanged', async () => {
+    // Nothing sweeps status='active' duels, so a row can sit on the same index
+    // indefinitely. An answer produced that far outside the question's timed
+    // conditions is not difficulty evidence — and must not spend the evidence
+    // slot a fresh attempt at the same question would use.
+    pinNow();
+    const guard = statefulSetNX();
+    redisService.setNX = guard.fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+        scores: { host: 0, guest: 0 },
+        question_started_at: servedAgo(QELO_MAX_ANSWER_AGE_MS + 1_000),
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      // Player-facing behaviour is untouched — the gate governs evidence only.
+      expect(result.correct).toBe(true);
+      expect(result.scores?.host).toBe(1);
+      expect(result.xp).toBeDefined();
+    });
+
+    expect(redisService.setNX).not.toHaveBeenCalled();
+    expect([...guard.claimed]).toEqual([]);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('power-assisted solve submitted after the power marker expired: ZERO write-backs', async () => {
+    // Regression: letter_reveal on a logo duel, the client's /timeout call
+    // suppressed, then the revealed answer submitted past POWER_MARK_TTL_SEC.
+    // takeAnswerPowers has nothing left to pop (marker gone), so the power
+    // check alone would book this power-fed solve as unassisted evidence. The
+    // freshness gate closes it: by the time the marker can expire, the answer
+    // is already far too old to count.
+    pinNow();
+    const guard = statefulSetNX();
+    redisService.setNX = guard.fn;
+    powersService.takeAnswerPowers.mockResolvedValue(null);
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+        game_type: 'logo',
+        question_started_at: servedAgo(POWER_MARK_TTL_SEC * 1000 + 60_000),
+      }),
+    );
+    logoQuiz.fuzzyMatch.mockReturnValue(true);
+    supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: { id: 'game-1' }, error: null }));
+
+    await withEloLoopOn(async () => {
+      const result = await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Manchester United',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(result.correct).toBe(true);
+    });
+
+    expect(powersService.takeAnswerPowers).toHaveBeenCalled();
+    expect([...guard.claimed]).toEqual([]);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('question_started_at null: age unknown → no write-back, no guard claim', async () => {
+    // The stamp is nulled when a game finishes, so an unknown age is a real row
+    // shape, not a hypothetical. Fails closed rather than assuming freshness.
+    pinNow();
+    const guard = statefulSetNX();
+    redisService.setNX = guard.fn;
+    (service as any).fetchGame = jest.fn().mockResolvedValue(
+      makeRow({
+        status: 'active',
+        current_question_answered_by: null,
+        current_question_index: 0,
+        question_started_at: null,
+      }),
+    );
+    answerValidator.validateAsync.mockResolvedValue(false);
+
+    await withEloLoopOn(async () => {
+      await service.submitAnswer('host-user', 'game-1', {
+        answer: 'Wrong Team',
+        questionIndex: 0,
+      });
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    expect([...guard.claimed]).toEqual([]);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
   it('logo gameType uses logoQuizService.fuzzyMatch, not answerValidator.validateAsync', async () => {
     const logoRow = makeRow({
       status: 'active',
@@ -477,5 +1098,18 @@ describe('submitAnswer', () => {
 
     expect(logoQuiz.fuzzyMatch).toHaveBeenCalled();
     expect(answerValidator.validateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('QELO_MAX_ANSWER_AGE_MS', () => {
+  it('stays strictly under the power-marker TTL, with headroom over the question timer', () => {
+    // Load-bearing: while the freshness window is inside POWER_MARK_TTL_SEC,
+    // takeAnswerPowers is guaranteed to still see the marker for any answer
+    // young enough to be evidence. Widening the window past the marker TTL
+    // would silently re-open unassisted write-back of power-fed answers.
+    expect(QELO_MAX_ANSWER_AGE_MS).toBeLessThan(POWER_MARK_TTL_SEC * 1000);
+    // And generous enough that no honest answer is discarded — the question
+    // timer is 30s and server-side elapsed legitimately overruns it.
+    expect(QELO_MAX_ANSWER_AGE_MS).toBeGreaterThan(QUESTION_TIME_MS * 2);
   });
 });

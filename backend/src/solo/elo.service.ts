@@ -64,7 +64,10 @@ export class EloService {
    *
    * actualQ is inverted relative to the player side: a correct player answer is
    * a "loss" for the question (actualQ = 0), a wrong answer is a "win" (1).
-   * There is no timeout penalty on the question side.
+   * There is no timeout penalty on the question side — timeouts are excluded
+   * from question-side updates entirely (guarded in the RPC, so a timed-out
+   * answer moves neither question_elo nor elo_games), hence no timedOut param
+   * here. Player-side timeout handling is unchanged.
    */
   calculateQuestionEloDelta(
     questionElo: number,

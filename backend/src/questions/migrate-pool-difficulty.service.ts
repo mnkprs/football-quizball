@@ -6,6 +6,10 @@ import type { GeneratedQuestion, QuestionCategory } from './question.types';
 import type { Difficulty } from './config';
 import { GENERATION_VERSION } from './config/generation-version.config';
 import {
+  MATURE_ELO_GAMES,
+  isEloRecalibratable,
+} from './config/question-elo.config';
+import {
   ThresholdConfigService,
   type ScoreThresholds,
 } from './threshold-config.service';
@@ -33,6 +37,7 @@ type PoolRow = {
   allowed_difficulties?: string[] | null;
   generation_version?: string | null;
   question_elo?: number | null;
+  elo_games?: number | null;
   question: GeneratedQuestion;
 };
 
@@ -66,6 +71,8 @@ export interface MigratePoolDifficultyResult {
   rejected: number;
   /** Rows whose question_elo would be (or was) seeded this run. Reported in both apply and dry-run modes. */
   seeded: number;
+  /** Rows left untouched because their measured question_elo outranks the prediction. */
+  eloCalibrated: number;
   changes: MigratePoolDifficultyChange[];
   generationVersion: string;
   thresholds: ScoreThresholds;
@@ -166,6 +173,26 @@ function parseRowRange(raw: string | undefined): RowRange | null {
   return { start, endExclusive };
 }
 
+/**
+ * Re-scores question_pool rows from their FROZEN generation-time LLM factors
+ * (difficulty, allowed_difficulties, raw_score, question.points).
+ *
+ * PRECEDENCE — measurement beats prediction ONLY for the categories the elo
+ * re-bander governs (isEloRecalibratable). A row in one of those categories
+ * carrying mature learned evidence (question_elo NOT NULL and elo_games >=
+ * MATURE_ELO_GAMES) was re-banded from real play by
+ * scripts/recalibrate-question-elo-bands.ts and is skipped here: re-scoring
+ * would revert the measured band to the predicted one, and the next recalibrate
+ * run would move it straight back — the two writers flip-flopping over the same
+ * rows forever.
+ *
+ * Rows the recalibrator refuses (LOGO_QUIZ, NEWS/MAYHEM, the
+ * CATEGORY_FIXED_DIFFICULTY categories) keep being re-scored here no matter how
+ * mature their elo is. They accumulate question_elo all the same — PLAYER_ID and
+ * HIGHER_OR_LOWER are drawn by solo hardcore and duel — so treating that elo as
+ * "already re-banded" would leave them with no maintainer at all: this pass is
+ * the only writer their labels have.
+ */
 @Injectable()
 export class MigratePoolDifficultyService {
   private readonly logger = new Logger(MigratePoolDifficultyService.name);
@@ -185,7 +212,7 @@ export class MigratePoolDifficultyService {
     const rowRange = parseRowRange(range);
 
     const rows = await this.fetchRows(slotFilter, rowRange);
-    const { rejectedIds, updates } = this.collectUpdates(rows);
+    const { rejectedIds, eloCalibratedIds, updates } = this.collectUpdates(rows);
 
     if (apply && updates.length > 0) {
       await this.applyUpdates(updates);
@@ -206,8 +233,14 @@ export class MigratePoolDifficultyService {
     const seeded = updates.filter((u) => u.question_elo != null).length;
 
     this.logger.debug(
-      `[migrate-pool-difficulty] scanned=${rows.length} updates=${updates.length} rejected=${rejectedIds.length} seeded=${seeded} apply=${apply}`,
+      `[migrate-pool-difficulty] scanned=${rows.length} updates=${updates.length} rejected=${rejectedIds.length} seeded=${seeded} elo_calibrated=${eloCalibratedIds.length} apply=${apply}`,
     );
+    if (eloCalibratedIds.length > 0) {
+      this.logger.log(
+        `[migrate-pool-difficulty] ${eloCalibratedIds.length} rows skipped: elo-calibrated ` +
+          `(elo_games >= ${MATURE_ELO_GAMES} in a re-bandable category — measurement beats prediction)`,
+      );
+    }
 
     return {
       scanned: rows.length,
@@ -215,6 +248,7 @@ export class MigratePoolDifficultyService {
       wouldUpdate: updates.length,
       rejected: rejectedIds.length,
       seeded,
+      eloCalibrated: eloCalibratedIds.length,
       changes,
       generationVersion: GENERATION_VERSION,
       thresholds: this.thresholdConfig.getThresholds(),
@@ -225,7 +259,7 @@ export class MigratePoolDifficultyService {
     let query = this.supabase.client
       .from('question_pool')
       .select(
-        'id, category, difficulty, raw_score, allowed_difficulties, generation_version, question_elo, question',
+        'id, category, difficulty, raw_score, allowed_difficulties, generation_version, question_elo, elo_games, question',
       )
       .order('id', { ascending: true });
 
@@ -277,6 +311,7 @@ export class MigratePoolDifficultyService {
 
   private collectUpdates(rows: PoolRow[]): {
     rejectedIds: string[];
+    eloCalibratedIds: string[];
     updates: Array<{
       id: string;
       difficulty: string;
@@ -292,6 +327,7 @@ export class MigratePoolDifficultyService {
     }>;
   } {
     const rejectedIds: string[] = [];
+    const eloCalibratedIds: string[] = [];
     const updates: Array<{
       id: string;
       difficulty: string;
@@ -307,6 +343,20 @@ export class MigratePoolDifficultyService {
     }> = [];
 
     for (const row of rows) {
+      // Measurement beats prediction, but only where a measurement is actually
+      // written back to the label: a mature learned Elo in a recalibrator-owned
+      // category means the band came from real play, not from these frozen
+      // factors, and re-scoring would revert that write for the recalibrator to
+      // re-apply next run. Categories it refuses stay with this pass (class doc).
+      if (
+        isEloRecalibratable(row.category) &&
+        row.question_elo != null &&
+        (row.elo_games ?? 0) >= MATURE_ELO_GAMES
+      ) {
+        eloCalibratedIds.push(row.id);
+        continue;
+      }
+
       const { scored, rejectReason } =
         this.questionsService.scoreQuestionWithDetails(row.question, {
           categoryOverride: row.category as QuestionCategory,
@@ -350,7 +400,7 @@ export class MigratePoolDifficultyService {
       });
     }
 
-    return { rejectedIds, updates };
+    return { rejectedIds, eloCalibratedIds, updates };
   }
 
   private async applyUpdates(
