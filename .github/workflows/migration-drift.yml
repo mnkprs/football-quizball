@@ -1,0 +1,58 @@
+name: Migration drift
+
+# Reconciles supabase/migrations/ against what is actually applied to the
+# database, by name.
+#
+# Why this is scheduled and NOT a pull_request gate:
+#   A PR that adds a migration legitimately has an unapplied migration — it is
+#   not applied until someone deploys. Gating PRs on this would fail every
+#   migration PR by design. Drift is only meaningful AFTER the deploy step, so
+#   this runs on a timer and shouts when reality and the repo disagree.
+#
+# What it would have caught:
+#   20260712000000_leaderboard_consent.sql sat unapplied for 25 days. It broke
+#   all three direct-select leaderboards and left the RPC leaderboards
+#   publishing users who had never consented (App Store guideline 5.1.2).
+#   A daily run would have flagged it the morning after it merged.
+#
+# A failure here means: apply the listed migration, or document it in
+# APPLIED_UNDER / APPLIED_OUT_OF_BAND in the script with evidence.
+
+on:
+  schedule:
+    # 07:00 UTC daily — before the working day, after any overnight deploy.
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Repo vs applied migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+
+      - name: Reconcile migrations
+        # --skip-if-unconfigured keeps a fork or a secret-less environment from
+        # reporting a red X it cannot do anything about. In this repo the
+        # secrets are present, so it really runs.
+        run: npm run db:verify-migrations -- --skip-if-unconfigured
