@@ -29,7 +29,9 @@ export class LogoQuizController {
    */
   @Get('question')
   @UseGuards(AuthGuard)
-  @Throttle({ fetch: { limit: 40, ttl: 60_000 } })
+  // Keyed to 'default' — see solo.controller.ts; an unregistered throttler name
+  // is silently ignored and the route ends up uncapped.
+  @Throttle({ default: { limit: 40, ttl: 60_000 } })
   async getQuestion(
     @Req() req: AuthenticatedRequest,
     @Query('difficulty') difficulty?: string,
@@ -51,7 +53,7 @@ export class LogoQuizController {
    */
   @Post('answer')
   @UseGuards(AuthGuard)
-  @Throttle({ answer: { limit: 60, ttl: 60_000 } })
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async submitAnswer(
     @Req() req: AuthenticatedRequest,
     @Body()

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
 
 /**
  * Periodic refresh of the `records_current` materialized view that backs the
@@ -17,10 +18,20 @@ import { SupabaseService } from '../supabase/supabase.service';
 export class RecordsRefreshService {
   private readonly logger = new Logger(RecordsRefreshService.name);
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly redisService: RedisService,
+  ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
   async refresh(): Promise<void> {
+    // @Cron fires in every cluster worker (and every replica once we scale
+    // out). REFRESH MATERIALIZED VIEW CONCURRENTLY takes an EXCLUSIVE lock on
+    // the matview, so concurrent refreshes serialise against each other and
+    // waste a connection each on a 60-connection instance.
+    const lockKey = 'lock:cron:records-refresh';
+    const acquired = await this.redisService.acquireLock(lockKey, 280);
+    if (!acquired) return;
     try {
       const { error } = await this.supabaseService.client.rpc('refresh_records_current');
       if (error) {
@@ -33,6 +44,10 @@ export class RecordsRefreshService {
       // can still reject. Cron must never throw — log and move on.
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`refresh_records_current threw: ${message}`);
+    } finally {
+      // Runs on the early `return` above too, so a failed refresh does not
+      // hold the lock for the rest of its TTL.
+      await this.redisService.releaseLock(lockKey);
     }
   }
 }

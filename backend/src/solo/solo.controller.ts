@@ -33,14 +33,17 @@ export class SoloController {
 
   @Get('session/:id/next')
   @UseGuards(AuthGuard)
-  @Throttle({ fetch: { limit: 40, ttl: 60_000 } })
+  // Keyed to 'default' — the only registered throttler (app.module.ts). A key
+  // naming an unregistered throttler is silently ignored, leaving the route
+  // with no per-route cap at all.
+  @Throttle({ default: { limit: 40, ttl: 60_000 } })
   getNextQuestion(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.soloService.getNextQuestion(id, req.user.id);
   }
 
   @Post('session/:id/answer')
   @UseGuards(AuthGuard)
-  @Throttle({ answer: { limit: 60, ttl: 60_000 } })
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   submitAnswer(
     @Param('id') id: string,
     @Body() body: SubmitAnswerDto,

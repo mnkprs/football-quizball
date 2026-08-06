@@ -78,7 +78,9 @@ export class BattleRoyaleController {
   /** Submit an answer for the current question */
   @Post(':id/answer')
   @UseGuards(AuthGuard)
-  @Throttle({ answer: { limit: 60, ttl: 60_000 } })
+  // Keyed to 'default' — see solo.controller.ts; an unregistered throttler name
+  // is silently ignored and the route ends up uncapped.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async submitAnswer(
     @Param('id') id: string,
     @Request() req: AuthRequest,
