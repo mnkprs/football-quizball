@@ -797,7 +797,7 @@ describe('LogoQuizComponent — submit failure recovery (authed)', () => {
 // unranked session of exactly those logos. The player IS logged in, so the
 // critical guarantee is that this session does NOT run the ranked earn pipeline:
 // no checkAchievements() — which would bump the daily streak (auto-claiming +10
-// StepOvr Points), award XP/achievements, and insert a logo_solo summary off a
+// Stepover Points), award XP/achievements, and insert a logo_solo summary off a
 // freebie reveal.
 // ---------------------------------------------------------------------------
 

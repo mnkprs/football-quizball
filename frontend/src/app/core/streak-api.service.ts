@@ -16,7 +16,7 @@ export class StreakApiService {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
 
-  /** Collect today's streak StepOvr Points. Rejects (409) if not yet playable
+  /** Collect today's streak Stepover Points. Rejects (409) if not yet playable
    *  or already claimed — the server is authoritative on both. */
   claimDaily(): Promise<StreakClaimResult> {
     const token = this.auth.accessToken();

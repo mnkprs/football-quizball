@@ -53,8 +53,8 @@
       @if (showRewardsChip()) {
         <button type="button" class="top-nav__points pressable"
                 (click)="openStreak()"
-                [attr.aria-label]="stepOvrPoints() + ' StepOvr Points, streak and rewards' + (rewardClaimable() ? ', daily reward ready to claim' : '')"
-                [title]="'StepOvr Points — streak &amp; rewards'">
+                [attr.aria-label]="stepOvrPoints() + ' Stepover Points, streak and rewards' + (rewardClaimable() ? ', daily reward ready to claim' : '')"
+                [title]="'Stepover Points — streak &amp; rewards'">
           <span class="so-points-icon" aria-hidden="true"></span>
           <span class="top-nav__points-num">{{ stepOvrPoints() }}</span>
           @if (rewardClaimable()) {
@@ -85,9 +85,9 @@
     <!-- Logged out: Logo + Brand + primary Sign In CTA -->
     <div class="top-nav__left">
       <a routerLink="/" class="top-nav__logo-icon" aria-label="Home">
-        <img ngSrc="/stepover-logo-master.png" alt="StepOver" class="top-nav__logo-img" width="28" height="28" priority />
+        <img ngSrc="/stepover-logo-master.png" alt="Stepover" class="top-nav__logo-img" width="28" height="28" priority />
       </a>
-      <a routerLink="/" class="brand-text top-nav__brand">STEPOVR.</a>
+      <a routerLink="/" class="brand-text top-nav__brand">STEPOVER.</a>
     </div>
 
     <div class="top-nav__right">

@@ -18,9 +18,9 @@ export class SoModeCardComponent {
   accent   = input<string>('var(--color-accent)');
   height   = input<number>(180);
   /** Show a locked affordance (lock chip + dim). Card still emits `pressed` so the
-   *  parent decides what to do — e.g. open the StepOvr Points unlock modal. */
+   *  parent decides what to do — e.g. open the Stepover Points unlock modal. */
   locked   = input<boolean>(false);
-  /** StepOvr Points cost shown on the lock chip when `locked`. Null hides the number. */
+  /** Stepover Points cost shown on the lock chip when `locked`. Null hides the number. */
   cost     = input<number | null>(null);
   pressed  = output<void>();
 }

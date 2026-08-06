@@ -1,4 +1,4 @@
-# StepOvr Launch & Monetization Strategy
+# Stepover Launch & Monetization Strategy
 
 **Date:** 2026-03-31
 **Author:** ManosKprs + Claude
@@ -9,7 +9,7 @@
 
 ## 1. Product Overview
 
-StepOvr is a football trivia and logo quiz app targeting casual football fans and competitive quiz players. Built with Angular 20 + NestJS + Supabase, shipping as a native iOS/Android app via Capacitor.
+Stepover is a football trivia and logo quiz app targeting casual football fans and competitive quiz players. Built with Angular 20 + NestJS + Supabase, shipping as a native iOS/Android app via Capacitor.
 
 **Core value proposition:** Guess football club logos, challenge friends to duels, climb the ELO rankings.
 
@@ -125,7 +125,7 @@ Show the upgrade screen at high-intent moments:
 
 #### Share Result Cards
 After a duel win, logo quiz session, or Daily Challenge score, generate a shareable image:
-- StepOvr branding + score + "Can you beat me?"
+- Stepover branding + score + "Can you beat me?"
 - Native share sheet (Instagram Stories, WhatsApp, iMessage)
 - Deep link back to the app (or App Store if not installed)
 - This is free organic marketing with every share.
@@ -277,7 +277,7 @@ Already verified for 400 concurrent players (per pre-production.md). The Instagr
 ## 9. App Store Optimization (ASO)
 
 ### App Name
-**StepOvr - Football Quiz & Trivia**
+**Stepover - Football Quiz & Trivia**
 
 ### Keywords (iOS)
 `football quiz, logo quiz, football trivia, soccer quiz, football game, club logos, football challenge, sports quiz, duel, football ELO`
@@ -359,4 +359,4 @@ Already verified for 400 concurrent players (per pre-production.md). The Instagr
 
 ---
 
-*This spec covers the complete launch and monetization strategy for StepOvr. Implementation begins with the writing-plans skill to create a detailed technical plan.*
+*This spec covers the complete launch and monetization strategy for Stepover. Implementation begins with the writing-plans skill to create a detailed technical plan.*

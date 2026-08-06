@@ -535,11 +535,11 @@ export class IapService {
       });
     };
 
-    push(PRODUCT_LIFETIME, 'non-consumable', 'STEPOVR Pro Lifetime');
-    push(PRODUCT_PRO_MONTHLY, 'subscription', 'STEPOVR Pro Monthly');
-    push(PRODUCT_PRO_YEARLY, 'subscription', 'STEPOVR Pro Yearly');
+    push(PRODUCT_LIFETIME, 'non-consumable', 'STEPOVER Pro Lifetime');
+    push(PRODUCT_PRO_MONTHLY, 'subscription', 'STEPOVER Pro Monthly');
+    push(PRODUCT_PRO_YEARLY, 'subscription', 'STEPOVER Pro Yearly');
     for (const id of POINTS_PACK_PRODUCTS) {
-      push(id, 'consumable', `StepOvr Points (${id.split('_').pop()})`);
+      push(id, 'consumable', `Stepover Points (${id.split('_').pop()})`);
     }
 
     this.products.set(mapped);

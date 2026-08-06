@@ -1,4 +1,4 @@
-# CLAUDE.md — football-quizball (StepOvr)
+# CLAUDE.md — football-quizball (Stepover)
 
 Football trivia + logo-quiz app. **Angular 20** (`frontend/`, Capacitor native iOS/Android, Vitest) + **NestJS** (`backend/`, Jest) + **Supabase** (Postgres, `supabase/migrations/`). Backend deploys on Railway; frontend on Vercel + the native shells.
 
@@ -8,7 +8,7 @@ Football trivia + logo-quiz app. **Angular 20** (`frontend/`, Capacitor native i
 
 Canonical spec: **`docs/MONETIZATION_PLAN.md`** + build order in `docs/plans/2026-07-30-monetization-v2-phases.md`. Implemented across migrations `20260703000000`–`20260706000000`.
 
-- **StepOvr Points** is the central soft currency (1pt ≈ 1¢ anchor). ALL movement goes through the append-only `points_ledger` via idempotent `grant_points`/`spend_points` RPCs (`PointsService`, `GET /api/points/ledger`). Never mutate `profiles.stepovr_points` any other way; `backend/scripts/verify-points-ledger.ts` audits drift.
+- **Stepover Points** is the central soft currency (1pt ≈ 1¢ anchor). ALL movement goes through the append-only `points_ledger` via idempotent `grant_points`/`spend_points` RPCs (`PointsService`, `GET /api/points/ledger`). Never mutate `profiles.stepovr_points` any other way; `backend/scripts/verify-points-ledger.ts` audits drift.
 - **Faucets**: streak claim (`POST /api/streak/claim`), rewarded ads (+20, 5/day, SSV-verified → `GET /api/ads/ssv/points`), quiz-completion drip (+5, 3/day, ≥5 answered; doubled by the 2x power).
 - **Sinks**: power recharges, +10 logos (`POST /api/logo-quiz/unlock-bonus-logos`, idempotent per-tap `requestId`), +1 duel today (`POST /api/duel/bonus/purchase`, once/day), quiz unlocks.
 - **Powers** (`backend/src/powers/`, `shared/power-bar/`): charge-based; server-side application (50/50 removes options server-picked, letter reveal, 2x doubles the drip only — **ELO is never touched by any power**); per-answer audit in `elo_history.power_used`; the anomaly flagger excludes assisted answers. **Hardcore rejects all power use server-side** (incl. the served-hardcore laundering guard). Rollout via feature flags `powers.normal`/`powers.ranked` (`app_settings`; ranked defaults OFF).
@@ -52,3 +52,13 @@ Limited-time trivia modes riding a just-finished tournament. **The questions liv
 **Teardown** = `DELETE FROM question_pool WHERE generation_version = '<marker>';` + delete the registry entry + `seed-data/event-quiz/<key>.json` + the wrapper folder + hero image + route + its `themed-quizzes.ts` catalog entry. The shared engine + endpoint stay.
 
 > The Vertex web-search generator (`backend/scripts/generate-event-quiz.ts` + `event-quiz.config.ts` `EVENTS`) and the `verify-event-quiz` workflow remain as an OPTIONAL way to draft/verify a question set, but the runtime source of truth is now the DB, not a static JSON.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).

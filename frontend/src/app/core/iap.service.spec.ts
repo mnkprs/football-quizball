@@ -44,7 +44,7 @@ function buildCdvPurchaseMock(opts: {
 
   const mockProduct: any = {
     id: 'stepovr_pro_lifetime_v2',
-    title: 'STEPOVR Pro Lifetime',
+    title: 'STEPOVER Pro Lifetime',
     description: 'One-time purchase',
     pricing: productPrice !== null
       ? { price: productPrice, priceMicros: productPriceMicros, currency: productCurrency }

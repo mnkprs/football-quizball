@@ -89,7 +89,7 @@ export class TopNavComponent implements OnInit {
   /** Daily-login streak surfaced from ProfileStore. Hidden when 0. */
   streak = computed(() => this.store.dailyStreak());
 
-  // ── StepOvr Points ──────────────────────────────────────
+  // ── Stepover Points ──────────────────────────────────────
   /** Soft-currency balance surfaced from ProfileStore. The chip taps through to
    *  the streak & rewards sheet (claim + spend live there). */
   stepOvrPoints = computed(() => this.store.stepOvrPoints());

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship StepOvr to iOS App Store and Google Play Store simultaneously with push notifications, crash reporting, offline handling, and full compliance.
+**Goal:** Ship Stepover to iOS App Store and Google Play Store simultaneously with push notifications, crash reporting, offline handling, and full compliance.
 
 **Architecture:** Capacitor 7 wraps the Angular 20 frontend into native iOS/Android apps. Firebase provides FCM (push) and Crashlytics. AdMob replaces AdSense on native. Backend gains a NotificationModule and account deletion endpoint. Deep linking via Universal Links (iOS) and App Links (Android).
 
@@ -48,7 +48,7 @@
 | `frontend/src/app/app.html` | Add offline-banner component |
 | `frontend/src/app/core/auth.service.ts` | Add deleteAccount method, register/unregister push token on login/logout |
 | `frontend/src/app/core/google-ads.service.ts` | Add platform check — skip on native (AdMob handles it) |
-| `frontend/public/manifest.webmanifest` | Update name to "StepOvr", update icon references |
+| `frontend/public/manifest.webmanifest` | Update name to "Stepover", update icon references |
 | `frontend/src/app/features/profile/profile.ts` | Add "Delete Account" button |
 
 ### Modified files (backend)
@@ -232,7 +232,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.stepovr.app',
-  appName: 'StepOvr',
+  appName: 'Stepover',
   webDir: 'dist/football-quizball-frontend/browser',
   server: {
     allowNavigation: [
@@ -284,8 +284,8 @@ Replace the full contents of `frontend/public/manifest.webmanifest`:
 
 ```json
 {
-  "name": "StepOvr",
-  "short_name": "StepOvr",
+  "name": "Stepover",
+  "short_name": "Stepover",
   "description": "Football trivia quiz — duels, battle royale, logo quiz, and ELO ranking!",
   "display": "standalone",
   "orientation": "portrait",
@@ -355,7 +355,7 @@ admobBannerIdAndroid: '',
 
 ```bash
 git add frontend/public/manifest.webmanifest frontend/src/environments/
-git commit -m "feat: update app name to StepOvr, set version 1.0.0, add AdMob env fields"
+git commit -m "feat: update app name to Stepover, set version 1.0.0, add AdMob env fields"
 ```
 
 ---
@@ -425,7 +425,7 @@ Supabase Dashboard → Authentication → URL Configuration:
 
 - [ ] **Step 1: Create Firebase project**
 
-Go to Firebase Console → Create project "StepOvr" → Disable Google Analytics (we use PostHog)
+Go to Firebase Console → Create project "Stepover" → Disable Google Analytics (we use PostHog)
 
 - [ ] **Step 2: Add iOS app**
 
@@ -468,7 +468,7 @@ Firebase Console → Project settings → Cloud Messaging → iOS app → Upload
 
 Google Cloud Console → APIs & Services → Credentials → Create OAuth Client ID:
 - Type: Web application
-- Name: "StepOvr Web"
+- Name: "Stepover Web"
 - Authorized redirect URI: `https://npwneqworgyclzaofuln.supabase.co/auth/v1/callback`
 - Save the Client ID and Client Secret
 
@@ -534,7 +534,7 @@ Identifiers → Services IDs → Register:
 - [ ] **Step 3: Create Sign In with Apple Key**
 
 Keys → Create Key:
-- Name: "StepOvr Sign In with Apple"
+- Name: "Stepover Sign In with Apple"
 - Enable "Sign In with Apple"
 - Download the .p8 key file
 - Note the Key ID
@@ -564,14 +564,14 @@ This automatically creates/updates `App.entitlements`.
 
 App Store Connect → My Apps → New App:
 - Platform: iOS
-- Name: StepOvr
+- Name: Stepover
 - Bundle ID: `com.stepovr.app`
 - SKU: `stepovr`
 - Primary language: English
 
 - [ ] **Step 2: Create IAP products in App Store Connect**
 
-Subscriptions → Create Subscription Group: "StepOvr Pro"
+Subscriptions → Create Subscription Group: "Stepover Pro"
 - Add `stepovr_pro_monthly` (Auto-Renewable Subscription) — set pricing when ready
 - Add display name, description, review screenshot
 
@@ -592,7 +592,7 @@ App Store Connect → Users and Access → Keys → In-App Purchase → Generate
 - [ ] **Step 5: Create app in Google Play Console**
 
 Play Console → Create app:
-- App name: StepOvr
+- App name: Stepover
 - Default language: English
 - App type: Game
 - Free or paid: Free (with IAP)
@@ -1636,7 +1636,7 @@ Play Console → App → Release → Setup → App signing → Enroll
 From existing `frontend/public/icons/stepovr-logo.png`:
 - Create a 1024×1024 PNG with NO transparency (solid background)
 - NO rounded corners (Apple adds them automatically)
-- Use the StepOvr logo centered on dark background (#000000)
+- Use the Stepover logo centered on dark background (#000000)
 
 - [ ] **Step 2: iOS — Add to asset catalog**
 
@@ -1665,7 +1665,7 @@ Play Console → Store listing → App icon: Upload 512×512 PNG
 - [ ] **Step 1: iOS App Store listing**
 
 App Store Connect → App → App Information:
-- Name: StepOvr
+- Name: Stepover
 - Subtitle: Football Trivia & Quiz Game
 - Category: Games > Trivia (primary), Sports (secondary)
 - Content Rights: Does not contain third-party content
@@ -1681,7 +1681,7 @@ App Store Connect → App → Version:
 - [ ] **Step 2: Google Play Store listing**
 
 Play Console → Store listing:
-- App name: StepOvr
+- App name: Stepover
 - Short description (80 chars): "Football trivia duels, logo quizzes & battle royale — climb the ELO ranks"
 - Full description: (use the description from the spec, Section 4.1)
 - App category: Game > Trivia
@@ -1736,7 +1736,7 @@ Same 6 screens on a Pixel device or emulator at 1080×1920+.
 
 - [ ] **Step 4: Create Play Store feature graphic**
 
-1024×500 PNG: StepOvr logo + tagline + gameplay montage
+1024×500 PNG: Stepover logo + tagline + gameplay montage
 
 - [ ] **Step 5: Upload to both stores**
 

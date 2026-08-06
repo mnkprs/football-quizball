@@ -159,7 +159,7 @@ export class ResultsComponent implements OnInit {
   async shareMatch(): Promise<void> {
     const ps = this.store.players();
     if (!ps || ps.length < 2) return;
-    const text = `${ps[0].name} ${ps[0].score}–${ps[1].score} ${ps[1].name} · StepOver 2-Player`;
+    const text = `${ps[0].name} ${ps[0].score}–${ps[1].score} ${ps[1].name} · Stepover 2-Player`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

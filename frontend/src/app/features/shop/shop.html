@@ -4,14 +4,14 @@
   <header class="shop-hero">
     <div class="shop-hero__content">
       @if (auth.isLoggedIn()) {
-        <span class="shop-hero__eyebrow">Your StepOvr Points</span>
-        <div class="shop-balance" role="status" aria-label="StepOvr Points balance">
+        <span class="shop-hero__eyebrow">Your Stepover Points</span>
+        <div class="shop-balance" role="status" aria-label="Stepover Points balance">
           <span class="shop-balance__amount">{{ balanceText() }}</span>
           <span class="shop-balance__unit">pts</span>
         </div>
         <p class="shop-hero__tagline">Packs buy Points. Points buy powers.</p>
       } @else {
-        <span class="shop-hero__eyebrow">StepOvr Points</span>
+        <span class="shop-hero__eyebrow">Stepover Points</span>
         <h1 class="shop-hero__headline">Packs buy Points.<br />Points buy powers.</h1>
         <button type="button" class="shop-hero__signin pressable" (click)="signIn()">
           Sign in to start
@@ -22,7 +22,7 @@
 
   <div class="shop-body">
     <!-- ① MEMBERSHIP -->
-    <section class="shop-section shop-section--pro" aria-label="StepOvr Pro">
+    <section class="shop-section shop-section--pro" aria-label="Stepover Pro">
       <div class="shop-section__head">
         <span class="shop-section__label">Membership</span>
       </div>
@@ -33,7 +33,7 @@
             PRO ACTIVE
           </span>
           <h2 class="shop-pro__title">You're Pro</h2>
-          <p class="shop-pro__copy">Every mode, every logo, no limits — thanks for backing StepOvr.</p>
+          <p class="shop-pro__copy">Every mode, every logo, no limits — thanks for backing Stepover.</p>
         </div>
       } @else {
         <button type="button" class="shop-pro pressable" (click)="openPro()">
@@ -41,7 +41,7 @@
             <span class="shop-pro__badge-dot" aria-hidden="true"></span>
             FOUNDERS PRICE
           </span>
-          <h2 class="shop-pro__title">StepOvr<br />Pro</h2>
+          <h2 class="shop-pro__title">Stepover<br />Pro</h2>
           <p class="shop-pro__copy">
             All 1,000+ club logos, unlimited duels, full match history &amp; analytics.
             Monthly, yearly, or once forever — the price rises after launch.
@@ -124,7 +124,7 @@
         <!-- Web / no store metadata: a hint, never dead purchase buttons. -->
         <div class="shop-hint shop-hint--store">
           <span class="material-icons" aria-hidden="true">smartphone</span>
-          <p>Points packs are available in the StepOvr app on iOS and Android.</p>
+          <p>Points packs are available in the Stepover app on iOS and Android.</p>
         </div>
       }
     </section>

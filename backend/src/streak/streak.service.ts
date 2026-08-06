@@ -26,7 +26,7 @@ export class StreakService {
   constructor(private readonly supabaseService: SupabaseService) {}
 
   /**
-   * Claim today's streak StepOvr Points. The grant is atomic, once-per-day, and
+   * Claim today's streak Stepover Points. The grant is atomic, once-per-day, and
    * play-gated inside claim_daily_streak_reward; here we just map the verdict to
    * HTTP. Claiming before playing today, or re-tapping after claiming, is a 409 —
    * a normal "not available" state, not a server error.

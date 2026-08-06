@@ -22,7 +22,7 @@ interface StreakMilestone {
 /**
  * Streak & rewards sheet — opened by tapping the top-nav streak chip (instead of
  * navigating straight to the daily). Surfaces the streak itself, what each day
- * earns (XP + StepOvr Points), the current points balance, and the consistency
+ * earns (XP + Stepover Points), the current points balance, and the consistency
  * milestones. Read-only: everything comes from ProfileStore signals the user
  * already has, so there's no new endpoint and nothing to "claim" — rewards are
  * auto-granted on play.
@@ -52,7 +52,7 @@ export class StreakRewardsModalComponent {
   readonly justClaimed = signal(false);
   readonly claimError = signal<string | null>(null);
 
-  /** Claim today's StepOvr Points. Server is authoritative (once/day + play-gated);
+  /** Claim today's Stepover Points. Server is authoritative (once/day + play-gated);
    *  on success we refresh so the balance + claimed state update everywhere. */
   async claim(): Promise<void> {
     if (this.claiming() || !this.claimable()) return;

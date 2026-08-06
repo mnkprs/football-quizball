@@ -1,4 +1,4 @@
-# Testing — StepOver
+# Testing — Stepover
 
 How we test on this codebase. Read this once when you start writing tests; reference the cheatsheet when you forget the invocation.
 

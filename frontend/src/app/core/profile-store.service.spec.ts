@@ -480,10 +480,10 @@ describe('ProfileStore — identity change resets and refetches', () => {
 });
 
 // ---------------------------------------------------------------------------
-// StepOvr Points + quiz unlocks
+// Stepover Points + quiz unlocks
 // ---------------------------------------------------------------------------
 
-describe('ProfileStore — StepOvr Points + quiz unlocks', () => {
+describe('ProfileStore — Stepover Points + quiz unlocks', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('stepOvrPoints defaults to 0 before load', () => {

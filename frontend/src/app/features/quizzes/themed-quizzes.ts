@@ -29,7 +29,7 @@ export interface ThemedQuiz {
    */
   readonly quizKey: string;
   /**
-   * StepOvr Points needed to unlock this quiz. DISPLAY ONLY — the spend endpoint
+   * Stepover Points needed to unlock this quiz. DISPLAY ONLY — the spend endpoint
    * reads the authoritative cost from the backend registry; a parity test asserts
    * this matches `EVENT_QUIZZES[quizKey].pointsCost`.
    */

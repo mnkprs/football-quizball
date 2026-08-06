@@ -420,7 +420,7 @@ export class NotificationsService {
    * rolls over at UTC midnight — last_active_date is a UTC YYYY-MM-DD compared
    * against `new Date().toISOString().slice(0,10)` (see SupabaseService.updateDailyStreak).
    * We fire ~3h before that rollover (21:00 UTC) to nudge at-risk users to play
-   * (any mode credits the streak + auto-claims the daily +10 StepOvr Points).
+   * (any mode credits the streak + auto-claims the daily +10 Stepover Points).
    *
    * Targeting (the critical part): we push to users whose last_active_date is
    * EXACTLY yesterday AND who still hold a live streak (>= 1). We deliberately
@@ -481,7 +481,7 @@ export class NotificationsService {
       await this.broadcastToUsers(userIds, {
         type: 'streak_reminder',
         title: 'Keep your streak alive 🔥',
-        body: `Your daily streak resets soon — play today to keep it and earn ${POINTS_VALUES.DAILY_LOGIN} StepOvr Points.`,
+        body: `Your daily streak resets soon — play today to keep it and earn ${POINTS_VALUES.DAILY_LOGIN} Stepover Points.`,
         icon: '🔥',
         route: '/today',
         metadata: { kind: 'streak_reminder' },

@@ -1,6 +1,6 @@
 /**
  * Powers catalog (Monetization v2 Phase 4 — docs/MONETIZATION_PLAN.md §2).
- * Charge bundle prices in StepOvr Points (anchor: 1 Point ≈ 1¢), ~15% off at
+ * Charge bundle prices in Stepover Points (anchor: 1 Point ≈ 1¢), ~15% off at
  * ×5 and ~30% off at ×15. `available:false` powers are visible in the catalog
  * (UI shows them as coming soon) but cannot be recharged or used yet — never
  * sell what isn't wired server-side.

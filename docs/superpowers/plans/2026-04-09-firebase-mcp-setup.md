@@ -54,7 +54,7 @@ Run MCP tool: `firebase_create_app` with:
 ```json
 {
   "platform": "ios",
-  "display_name": "StepOvr iOS",
+  "display_name": "Stepover iOS",
   "ios_config": {
     "bundle_id": "com.stepovr.app"
   }

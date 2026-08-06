@@ -82,7 +82,7 @@ describe('QuizUnlockService.confirm()', () => {
       .flush('insufficient', { status: 409, statusText: 'Conflict' });
     await p;
 
-    expect(service.error()).toBe('Not enough StepOvr Points yet.');
+    expect(service.error()).toBe('Not enough Stepover Points yet.');
     expect(service.state()).toBe('error');
     expect(navigate).not.toHaveBeenCalled();
     expect(service.pending()).not.toBeNull(); // stays open so the user sees the error

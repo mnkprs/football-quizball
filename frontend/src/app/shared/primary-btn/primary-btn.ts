@@ -12,7 +12,7 @@ export type PrimaryBtnVariant = 'accent' | 'purple' | 'ghost';
 export type PrimaryBtnSize = 'md' | 'lg';
 
 /**
- * Canonical StepOver CTA button.
+ * Canonical Stepover CTA button.
  *
  * Replaces the duplicated `lobby-start-btn`, `solo-start-btn`, `blitz-start-btn`,
  * `mayhem-start-btn`, `daily-start-btn` family.

@@ -32,7 +32,7 @@
   </div>
 
   <button type="button" class="srm__balance" (click)="goQuizzes()">
-    <span class="srm__balance-text">You have <strong>{{ points() }}</strong> StepOvr Points</span>
+    <span class="srm__balance-text">You have <strong>{{ points() }}</strong> Stepover Points</span>
     <span class="srm__balance-cta">
       Spend on quizzes
       <span class="material-icons" aria-hidden="true">chevron_right</span>
@@ -74,7 +74,7 @@
       @if (claiming()) { Claiming… } @else { Claim +{{ dailyPoints }} Points }
     </button>
   } @else {
-    <p class="srm__claim-hint">Play today to unlock your +{{ dailyPoints }} StepOvr Points.</p>
+    <p class="srm__claim-hint">Play today to unlock your +{{ dailyPoints }} Stepover Points.</p>
     <button type="button" class="srm__cta" (click)="goDaily()">Play today's daily</button>
   }
 </div>

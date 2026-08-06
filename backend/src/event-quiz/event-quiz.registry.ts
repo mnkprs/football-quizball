@@ -36,7 +36,7 @@ export interface EventQuizDbConfig {
   /** generation_version marker — idempotent re-seed + precise dedicated-mode filtering. */
   readonly generationVersion: string;
   /**
-   * StepOvr Points required to permanently unlock this quiz. Server-authoritative —
+   * Stepover Points required to permanently unlock this quiz. Server-authoritative —
    * the spend endpoint reads cost from here, never from the request. The client
    * catalog (themed-quizzes.ts) carries a display copy that must match (guarded
    * by a parity test).

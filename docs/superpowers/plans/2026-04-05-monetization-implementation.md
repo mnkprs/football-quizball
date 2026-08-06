@@ -524,7 +524,7 @@ if (yearly) {
   const pricing = yearly.pricing;
   mapped.push({
     id: PRODUCT_YEARLY,
-    title: yearly.title || 'STEPOVR Pro Yearly',
+    title: yearly.title || 'STEPOVER Pro Yearly',
     description: yearly.description || 'Annual subscription',
     price: pricing?.price || '$14.99',
     priceMicros: pricing?.priceMicros || 14990000,
@@ -740,7 +740,7 @@ This is a manual task — no code changes, but critical for IAP to work.
 - [ ] **Step 1: Apple App Store Connect**
 
 1. Go to App Store Connect → Your App → Subscriptions
-2. Create subscription group "STEPOVR Pro" if not exists
+2. Create subscription group "STEPOVER Pro" if not exists
 3. Add product `stepovr_pro_yearly` as auto-renewable subscription at $14.99/year
 4. Update `stepovr_pro_monthly` price to $3.99/month
 5. Update `stepovr_pro_lifetime` (non-consumable) price to $19.99

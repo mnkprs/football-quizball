@@ -158,7 +158,7 @@ export class DuelApiService {
   }
 
   /**
-   * Spend StepOvr Points for +1 duel today (Monetization v2 Phase 3).
+   * Spend Stepover Points for +1 duel today (Monetization v2 Phase 3).
    * Server-atomic and once/day idempotent; 409 = insufficient_points or
    * bonus_already_active (normal buy-flow states, not errors).
    */

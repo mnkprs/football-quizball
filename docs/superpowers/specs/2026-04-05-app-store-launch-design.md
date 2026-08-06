@@ -10,7 +10,7 @@
 
 ## Context
 
-StepOvr is a football trivia quiz app (Angular 20 frontend + NestJS backend + Supabase) currently deployed as a web app on Vercel/Railway. The app has Capacitor v7.6.0 configured but native projects have not been generated yet. Social auth stubs (Google, Apple), IAP code (`cordova-plugin-purchase`), legal pages, and a comprehensive `pre-production.md` checklist already exist.
+Stepover is a football trivia quiz app (Angular 20 frontend + NestJS backend + Supabase) currently deployed as a web app on Vercel/Railway. The app has Capacitor v7.6.0 configured but native projects have not been generated yet. Social auth stubs (Google, Apple), IAP code (`cordova-plugin-purchase`), legal pages, and a comprehensive `pre-production.md` checklist already exist.
 
 ### What exists
 - Capacitor config (`com.stepovr.app`, webDir matches Angular output)
@@ -46,7 +46,7 @@ StepOvr is a football trivia quiz app (Angular 20 frontend + NestJS backend + Su
 - **Push notifications:** Full suite (gameplay + engagement + marketing)
 - **Crash reporting:** Firebase Crashlytics (frontend/native), Railway logs (backend)
 - **IAP pricing:** TBD (to be set in store consoles when ready)
-- **App name:** StepOvr (standardize everywhere)
+- **App name:** Stepover (standardize everywhere)
 
 ---
 
@@ -69,7 +69,7 @@ This creates `ios/` and `android/` directories. Verify:
 
 ### 1.2 Firebase project setup
 
-Create a Firebase project named "StepOvr" in the Firebase Console.
+Create a Firebase project named "Stepover" in the Firebase Console.
 
 **iOS app:**
 - Bundle ID: `com.stepovr.app`
@@ -173,7 +173,7 @@ Supabase Dashboard → Authentication → URL Configuration:
 
 **Apple App Store Connect:**
 1. Create app record with bundle ID `com.stepovr.app`
-2. Create subscription group "STEPOVR Pro"
+2. Create subscription group "STEPOVER Pro"
 3. Add `stepovr_pro_monthly` (auto-renewable subscription) — pricing TBD
 4. Add `stepovr_pro_lifetime` (non-consumable) — pricing TBD
 5. Enable App Store Server Notifications v2:
@@ -204,7 +204,7 @@ Supabase Dashboard → Authentication → URL Configuration:
 
 ### 2.5 App name standardization
 
-Standardize on **StepOvr** in all locations:
+Standardize on **Stepover** in all locations:
 - `frontend/capacitor.config.ts` → `appName`
 - `frontend/public/manifest.webmanifest` → `name` and `short_name`
 - `android/app/src/main/res/values/strings.xml` → `app_name`
@@ -222,7 +222,7 @@ Standardize on **StepOvr** in all locations:
 
 **Splash screen:**
 - Install `@capacitor/splash-screen`
-- Configure branded splash: dark background (#000000) with StepOvr logo centered
+- Configure branded splash: dark background (#000000) with Stepover logo centered
 - Set `launchShowDuration: 2000`, `launchAutoHide: true`
 - Replace the manual splash fade in `app.ts` with Capacitor splash screen plugin
 
@@ -273,7 +273,7 @@ CREATE TABLE device_tokens (
 | Gameplay | Duel invite received | "{username} challenged you to a duel!" |
 | Engagement | Daily challenge available | "Today's daily challenge is live. Can you beat your streak?" |
 | Engagement | Streak at risk | "Your 7-day streak ends today — play now to keep it!" |
-| Engagement | Friend joined | "{username} just joined StepOvr!" |
+| Engagement | Friend joined | "{username} just joined Stepover!" |
 | Marketing | New feature | "Logo Quiz mode is here! Test your badge knowledge." |
 | Marketing | Leaderboard milestone | "You're now in the top 100! Keep climbing." |
 | Marketing | Promotional | "Pro is 50% off this weekend — unlock all modes." |
@@ -385,13 +385,13 @@ Per `pre-production.md` item #5: switch Battle Royale from `postgres_changes` to
 ### 4.1 App Store listing content
 
 **Both platforms:**
-- **App name:** StepOvr
+- **App name:** Stepover
 - **Subtitle/short description:** Football Trivia & Quiz Game
 - **Keywords:** football, trivia, quiz, soccer, ELO, ranked, duel, logo, battle royale
 
 **Full description (adapt per platform):**
 
-> Test your football knowledge in StepOvr — the ultimate football trivia app.
+> Test your football knowledge in Stepover — the ultimate football trivia app.
 >
 > **Game Modes:**
 > - **Solo** — Climb the ELO ranks with AI-generated questions matched to your skill level
@@ -408,7 +408,7 @@ Per `pre-production.md` item #5: switch Battle Royale from `postgres_changes` to
 > - Daily challenges and streak tracking
 > - Global leaderboard
 >
-> **StepOvr Pro** unlocks unlimited duels, ad-free experience, and exclusive modes.
+> **Stepover Pro** unlocks unlimited duels, ad-free experience, and exclusive modes.
 
 ### 4.2 Screenshots & marketing assets
 
@@ -427,7 +427,7 @@ Per `pre-production.md` item #5: switch Battle Royale from `postgres_changes` to
 5. ELO profile / stats screen
 6. Pro upgrade modal showing benefits
 
-**Play Store feature graphic:** 1024×500 PNG — hero image with StepOvr logo + gameplay montage
+**Play Store feature graphic:** 1024×500 PNG — hero image with Stepover logo + gameplay montage
 
 **Optional:** 15-30s app preview video showing a duel round + battle royale.
 
@@ -455,7 +455,7 @@ Per `pre-production.md` item #5: switch Battle Royale from `postgres_changes` to
 - State users can request deletion (account deletion feature)
 
 **iOS ATT prompt:**
-- `NSUserTrackingUsageDescription`: "StepOvr uses this to show you relevant ads and improve your experience."
+- `NSUserTrackingUsageDescription`: "Stepover uses this to show you relevant ads and improve your experience."
 - Show after first game, not on launch
 
 **Play Console ads declaration:**

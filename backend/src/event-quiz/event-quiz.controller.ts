@@ -13,7 +13,7 @@ import {
  * Question feed + unlock endpoint for the dedicated temporary event modes
  * (e.g. /api/event-quiz/ucl2026). The GET feed is public and read-only (serves
  * the curated themed set from question_pool without consuming pool slots — see
- * EventQuizService). The unlock POST spends StepOvr Points and is auth-gated.
+ * EventQuizService). The unlock POST spends Stepover Points and is auth-gated.
  */
 @Controller('api/event-quiz')
 export class EventQuizController {
@@ -26,7 +26,7 @@ export class EventQuizController {
 
   /**
    * POST /api/event-quiz/:key/unlock
-   * Spends the quiz's StepOvr Points cost (server-authoritative) to permanently
+   * Spends the quiz's Stepover Points cost (server-authoritative) to permanently
    * unlock it for the caller. Idempotent — already-owned is a success no-op.
    * Auth + light rate-limit; the spend itself is atomic in the DB.
    */

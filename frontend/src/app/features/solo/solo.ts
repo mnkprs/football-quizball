@@ -661,8 +661,8 @@ export class SoloComponent implements OnDestroy {
 
   async shareResult(): Promise<void> {
     const text = this.sessionHardcore()
-      ? `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo Hardcore`
-      : `+${this.sessionScore()} Score · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Solo`;
+      ? `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · Stepover Solo Hardcore`
+      : `+${this.sessionScore()} Score · ${this.correctAnswers()}/${this.questionsAnswered()} · Stepover Solo`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

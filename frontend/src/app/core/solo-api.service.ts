@@ -106,7 +106,7 @@ export interface LeaderboardEntry {
   xp?: number;
   level?: number;
   current_daily_streak?: number;
-  /** StepOvr Points balance — soft currency earned by streaking, spent to unlock themed quizzes. */
+  /** Stepover Points balance — soft currency earned by streaking, spent to unlock themed quizzes. */
   stepovr_points?: number;
 }
 
@@ -162,9 +162,9 @@ export class SoloApiService {
     duel_stats: { wins: number; losses: number; rank: number | null };
     logo_duel_stats: { wins: number; losses: number; rank: number | null };
     history: any[];
-    /** Keys of themed quizzes this user has unlocked with StepOvr Points (e.g. ['ucl2026']). */
+    /** Keys of themed quizzes this user has unlocked with Stepover Points (e.g. ['ucl2026']). */
     unlocked_quiz_keys?: string[];
-    /** Whether the daily streak StepOvr Points reward can be claimed right now. */
+    /** Whether the daily streak Stepover Points reward can be claimed right now. */
     streak_reward_claimable?: boolean;
     /** Whether the daily streak reward has already been claimed today. */
     streak_reward_claimed_today?: boolean;

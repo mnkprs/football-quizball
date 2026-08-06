@@ -1,6 +1,6 @@
 # Age Rating — Store Submission Answers
 
-StepOver is taking **Path A**: rate the app 13+ on both stores, disclose "must be 13+" in ToS (already done in `terms.html` section 3), show it during signup (added to auth modal), and let device-level parental controls do the enforcement. No in-app age gate needed.
+Stepover is taking **Path A**: rate the app 13+ on both stores, disclose "must be 13+" in ToS (already done in `terms.html` section 3), show it during signup (added to auth modal), and let device-level parental controls do the enforcement. No in-app age gate needed.
 
 This doc has the exact answers to give during App Store Connect and Play Console submission questionnaires so you land at a Teen / 13+ rating without over- or under-disclosing.
 
@@ -10,7 +10,7 @@ This doc has the exact answers to give during App Store Connect and Play Console
 
 App Store Connect → Your app → App Information → Age Rating → **Edit**.
 
-Apple asks ~20 yes/no questions. Answer honestly based on StepOver's content:
+Apple asks ~20 yes/no questions. Answer honestly based on Stepover's content:
 
 | Question | Answer | Why |
 |---|---|---|

@@ -16,22 +16,36 @@
 
 ## 0. Mental model — the three version fields
 
-This repo has **three separate version surfaces** that you sync **by hand**.
-They are not auto-bumped by `cap:sync`. Knowing what each one is for prevents
-the "iOS and Android show different versions in the store" trap.
+This repo has **five version surfaces**, driven from **two canonical files**
+(`/MARKETING_VERSION` and `/VERSION`). They are not auto-bumped by `cap:sync`.
+Knowing what each one is for prevents the "iOS and Android show different
+versions in the store" trap.
 
-| Surface | File | Current value | What it controls |
+> **Never read current values out of this table — run the lane.**
+> `cd frontend && fastlane verify_versions` prints the live state and fails
+> loudly on any mismatch. A hardcoded value column in a runbook goes stale the
+> first time someone bumps without editing the doc, and then it *invents* drift
+> that isn't there. (That happened: this table sat at `2.2.2`/`2.3.2` long after
+> the project had been re-versioned.) The **Expected relationship** column below
+> is the durable part.
+
+| Surface | File | Expected relationship | What it controls |
 |---|---|---|---|
-| Internal build number | `/VERSION` | `0.10.1.1` | Surfaced inside the app via `BUILD_INFO.buildNumber` (settings sheet footer). Read by `frontend/scripts/sync-build-info.js` during `prebuild`/`cap:sync`. |
-| Android marketing version | `frontend/android/app/build.gradle` → `versionName` | `2.2.2` | Shown in Play Store listing and "About" screens. Should match iOS `MARKETING_VERSION`. |
-| Android build number | `frontend/android/app/build.gradle` → `versionCode` | `33` | Integer Play Console uses to order builds. **Must strictly increase** for every upload. |
-| iOS marketing version | `frontend/ios/App/App.xcodeproj/project.pbxproj` → `MARKETING_VERSION` | `2.3.2` | Shown in App Store listing. Should match Android `versionName`. |
-| iOS build number | `frontend/ios/App/App.xcodeproj/project.pbxproj` → `CURRENT_PROJECT_VERSION` | `29` | Integer TestFlight uses to order builds. **Must strictly increase** per `MARKETING_VERSION`. |
+| **Marketing version (canonical)** | `/MARKETING_VERSION` | source of truth for both stores | The single dotted-digit string `fastlane bump` / `verify_versions` propagate everywhere. |
+| Internal build number | `/VERSION` | independent 4-segment counter; last segment bumped per build | Surfaced inside the app via `BUILD_INFO.buildNumber` (settings sheet footer). Read by `frontend/scripts/sync-build-info.js` during `prebuild`/`cap:sync`. |
+| Android marketing version | `frontend/android/app/build.gradle` → `versionName` | **must equal** `/MARKETING_VERSION` | Shown in Play Store listing and "About" screens. |
+| Android build number | `frontend/android/app/build.gradle` → `versionCode` | shared build number; **must strictly increase** per upload | Integer Play Console uses to order builds. |
+| iOS marketing version | `project.pbxproj` → `MARKETING_VERSION` | **must equal** `/MARKETING_VERSION`, in *both* Debug + Release blocks | Shown in App Store listing. |
+| iOS build number | `project.pbxproj` → `CURRENT_PROJECT_VERSION` | **must equal** Android `versionCode`, identical across configs | ⚠️ **Vestigial for TestFlight**: Xcode Cloud overrides it with its own run counter at archive time (which is why ASC shows 3xx while this file says something else). Kept in sync by `fastlane bump` for repo consistency only. |
 
-> ⚠️ **Drift right now:** Android is on `2.2.2` and iOS is on `2.3.2`. The
-> next test build is the **re-sync release** — bump **both** stores to a
-> fresh shared marketing version (e.g. `2.3.3`) so the realignment is
-> explicit, not silent.
+`fastlane verify_versions` asserts every relationship in that column and runs
+first on store uploads. `fastlane bump [marketing:X.Y.Z] [build:N]` is the only
+supported way to change them — it validates the whole tree *before* mutating
+anything, so a rejected bump never leaves a half-edited repo.
+
+**State as of 2026-08-06** (illustrative — re-run the lane, don't trust this
+line): marketing `1.0`, shared build number `320`, internal `/VERSION`
+`0.10.1.3`, all surfaces in sync.
 
 `frontend/package.json` also has a `version` field — that's an npm
 artifact, not a store-facing number. Don't bother bumping it for releases.
@@ -153,15 +167,20 @@ The Mac runner reproduces the local `npm run cap:sync` pipeline via
 > is in `android/app/src/main/assets/public` *as-is*, so for Android you do
 > need a fresh local sync).
 
-### 3a. Trigger a build (manual only)
+### 3a. Trigger a build (auto on push to `main`)
 
-This workflow is configured as **manual trigger only** — pushing to `main`
-does **not** automatically start a TestFlight build. You must explicitly
-click **Start Build** in App Store Connect every time you want one.
+> ✏️ **Corrected 2026-08:** the "manual trigger only" claim that used to live
+> here is stale. The Xcode Cloud **TestFlight** workflow has a Branch Changes
+> start condition on `main` — every push auto-builds and uploads. A second
+> **App Store** workflow also auto-builds (consider setting that one to
+> manual: two workflows archiving every push doubles Xcode Cloud usage).
+> **Start Build** in App Store Connect remains available for manual runs.
 
-Why this matters: nothing happens between your `git push` and a TestFlight
-build appearing. If you forget Step 3, you'll wait days wondering where the
-build is.
+Also note: **Xcode Cloud stamps its own build number** (its run counter)
+onto the archive — the `CURRENT_PROJECT_VERSION` you bump in Step 2b never
+reaches TestFlight. Keep bumping it anyway (fastlane `verify_versions`
+keeps the repo internally consistent), but when hunting a build in
+TestFlight, go by the Cloud build number shown in the Xcode Cloud tab.
 
 To kick off a build:
 

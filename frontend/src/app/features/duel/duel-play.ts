@@ -359,7 +359,7 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     const me = this.store.myScore();
     const opp = this.store.opponentScore();
     const opponent = this.store.opponentUsername() ?? 'Opponent';
-    const text = `YOU ${me}–${opp} ${opponent} · StepOver Duel`;
+    const text = `YOU ${me}–${opp} ${opponent} · Stepover Duel`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

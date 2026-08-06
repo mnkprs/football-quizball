@@ -50,7 +50,7 @@ export class DuelController {
   }
 
   /**
-   * POST /api/duel/bonus/purchase — Spend StepOvr Points for +1 duel today
+   * POST /api/duel/bonus/purchase — Spend Stepover Points for +1 duel today
    * (Monetization v2 Phase 3; complements the SSV rewarded path). The
    * purchase_duel_bonus RPC is once-per-day idempotent (calendar-day key) and
    * refuses to charge when today's bonus is already active. 409 = normal

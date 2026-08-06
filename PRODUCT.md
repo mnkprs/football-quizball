@@ -10,7 +10,7 @@ Obsessive football fans aged 18-35. Competitive, WhatsApp-native, mobile-first. 
 
 ## Product Purpose
 
-StepOver turns football knowledge into a sport. ELO-rated solo grinding, head-to-head duels, daily challenges, and logo quizzes give every quiz session real competitive stakes. Native iOS/Android via Capacitor; the Vercel companion site exists for marketing/companion surfaces only — every product feature ships native (IAP + AdMob, never Stripe or AdSense, never web-app monetization).
+Stepover turns football knowledge into a sport. ELO-rated solo grinding, head-to-head duels, daily challenges, and logo quizzes give every quiz session real competitive stakes. Native iOS/Android via Capacitor; the Vercel companion site exists for marketing/companion surfaces only — every product feature ships native (IAP + AdMob, never Stripe or AdSense, never web-app monetization).
 
 Success looks like:
 
@@ -35,10 +35,10 @@ Voice and tone:
 
 ## Anti-references
 
-What StepOver must not look or feel like:
+What Stepover must not look or feel like:
 
-- **Kahoot, Sporcle, classroom-quiz tools.** Primary-colored cartoony palettes, school-trivia energy, "fun for kids" framing. StepOver is for adult fans taking the sport seriously.
-- **Esports / Twitch / RGB-gamer dashboards.** Neon-everything, "epic" overuse, dark UIs that wear gaming-cliché on their sleeve. StepOver borrows nothing from competitive PC gaming aesthetics.
+- **Kahoot, Sporcle, classroom-quiz tools.** Primary-colored cartoony palettes, school-trivia energy, "fun for kids" framing. Stepover is for adult fans taking the sport seriously.
+- **Esports / Twitch / RGB-gamer dashboards.** Neon-everything, "epic" overuse, dark UIs that wear gaming-cliché on their sleeve. Stepover borrows nothing from competitive PC gaming aesthetics.
 
 ## Design Principles
 

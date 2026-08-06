@@ -1,4 +1,4 @@
-# STEPOVR Development Workflow
+# STEPOVER Development Workflow
 
 ## Full Workflow (gstack skills)
 

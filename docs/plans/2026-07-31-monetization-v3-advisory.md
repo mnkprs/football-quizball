@@ -8,7 +8,7 @@
 
 ## TL;DR — the decisions
 
-1. **"Points instead of ELO" must be a non-spendable Score, never wallet StepOvr Points.** Correct answers must never touch `points_ledger`. Normal mode = weekly Score ladder; hardcore keeps ELO.
+1. **"Points instead of ELO" must be a non-spendable Score, never wallet Stepover Points.** Correct answers must never touch `points_ledger`. Normal mode = weekly Score ladder; hardcore keeps ELO.
 2. **Hardcore's money question is answered by selling AT hardcore players, never IN hardcore**: mode-agnostic sinks (gated cosmetics, content bundles, streak freeze), Pro perks purists value (stats, seasons, extra duels), and their rewarded-ad watches (~$0.65–1.60/user/mo). The hardcore-only-never-pays segment is ~2–4% of MAU — a rounding error, and hardcore's purity is what makes powers sellable everywhere else.
 3. **Duel powers: yes** — symmetric access, capped per duel (skip ×1, 2x ×1, letter-reveal ×2 logo-duels only), with "duels never move ELO" promoted to a hard invariant. Expected to become the top recharge driver.
 4. **Ad-for-charge: yes, via a new dedicated SSV reward type** (`/api/ads/ssv/power`) with an intent-token binding, a shared daily ad cap, cheap powers only, and honest "next question" copy — never "instantly."
@@ -20,7 +20,7 @@
 
 ## 1. Solo split: Score mode + ELO mode (the critical design catch)
 
-### Why correct answers can never mint StepOvr Points
+### Why correct answers can never mint Stepover Points
 
 A solo answer takes 12–20s. Even at 1 pt/correct, a decent player mints 150–200 pts/hour — one hour of play exceeds the entire engineered daily faucet ceiling (~125–140/day ≈ $1.25). Every sink becomes self-funded, pack conversion dies, 2x becomes a money printer (buy charges with Points → mint more Points), and MCQ with random picking is trivially LLM-bottable — the anomaly flagger protects ELO, not the wallet. **Hard rule: gameplay's only wallet faucet stays the capped quiz drip.** The founder's "points per question" is a *score*, not the currency — and must never share the word "Points" in the UI. Call it **Score**, distinct icon/color.
 

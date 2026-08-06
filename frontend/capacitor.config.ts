@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.stepovr.app',
-  appName: 'StepOvr',
+  appName: 'Stepover',
   webDir: 'dist/football-quizball-frontend/browser',
   server: {
     allowNavigation: [

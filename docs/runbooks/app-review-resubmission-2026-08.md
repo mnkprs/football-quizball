@@ -103,7 +103,7 @@ the landing footer.
    and **Email** to `admin@stepover.xyz`. Play requires a working support email;
    a dead website URL will get flagged there too.
 
-**Also worth doing:** decide whether to buy `stepovr.xyz`. Your app is "StepOvr",
+**Also worth doing:** decide whether to buy `stepovr.xyz`. Your app is "Stepover",
 your bundle is `com.stepovr.app`, but your domain is `stepover.xyz`. That
 mismatch is what caused this rejection and it will keep causing confusion.
 
@@ -231,7 +231,7 @@ products simply were never attached to the build for review.
 
 ### App Store Connect
 
-1. **Monetization → Subscriptions**: create a Subscription Group (e.g. "StepOvr
+1. **Monetization → Subscriptions**: create a Subscription Group (e.g. "Stepover
    Pro"), then add `stepovr_pro_monthly` ($2.99) and `stepovr_pro_yearly`
    ($14.99) inside it. Both must be in the **same** group so users can upgrade
    between them.

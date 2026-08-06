@@ -255,7 +255,7 @@ export class LogoQuizComponent implements OnDestroy {
   // session of exactly those logos (play once → finished). It behaves like the
   // anon flow (local pool, local validation, no network) BUT the player IS logged
   // in — so auth-gated logic must NOT treat it as a ranked session. No ELO, no
-  // streak/StepOvr-points/XP, no achievements, no logo_solo summary (see the
+  // streak/Stepover-points/XP, no achievements, no logo_solo summary (see the
   // endSession guard + the flat endConfig below). The +N logos still widen the
   // ranked pool via logo_bonus_count (handled server-side) — the showcase is an
   // additive reveal, not a replacement for ranked play.
@@ -697,7 +697,7 @@ export class LogoQuizComponent implements OnDestroy {
 
   /**
    * Launch a one-shot, UNRANKED showcase of the just-unlocked bonus logos.
-   * Plays each logo once (no recycle), tracks NO ELO / streak / StepOvr-points /
+   * Plays each logo once (no recycle), tracks NO ELO / streak / Stepover-points /
    * XP / achievements (see the endSession + endConfig guards), then ends. Reuses
    * the anon validation slot (anonCurrent + applyAnonAnswer) since the gameplay is
    * identical — only the session bookkeeping differs.
@@ -1093,7 +1093,7 @@ export class LogoQuizComponent implements OnDestroy {
       this.anonSessionsCompleted.update(v => v + 1);
     }
     // Showcase is UNRANKED: skip the entire end-of-session earn pipeline.
-    // checkAchievements() → updateDailyStreak() auto-claims +10 StepOvr Points
+    // checkAchievements() → updateDailyStreak() auto-claims +10 Stepover Points
     // (and awards XP / achievements / inserts a logo_solo summary) — none of
     // which a freebie bonus-logo reveal should ever trigger.
     if (this.auth.user() && !this.showcaseMode()) {
@@ -1156,7 +1156,7 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   async shareResult(): Promise<void> {
-    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · StepOver Logo Quiz`;
+    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · Stepover Logo Quiz`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

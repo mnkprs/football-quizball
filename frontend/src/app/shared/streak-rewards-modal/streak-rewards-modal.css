@@ -98,7 +98,7 @@
   background: var(--color-accent); color: var(--color-on-accent, #0b1020);
 }
 .srm__cta:disabled { opacity: 0.6; cursor: not-allowed; }
-/* Claim is the hero action — indigo to match the StepOvr Points identity. */
+/* Claim is the hero action — indigo to match the Stepover Points identity. */
 .srm__cta--claim { background: var(--color-points); color: #fff; margin-top: 14px; }
 .srm__cta--ghost {
   margin-top: 10px;

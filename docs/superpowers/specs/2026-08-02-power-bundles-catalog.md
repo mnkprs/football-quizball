@@ -7,7 +7,7 @@
 
 ## Context a fresh session needs
 
-- **StepOvr Points** is the app's soft currency (1 pt ≈ 1¢, disclosed in the
+- **Stepover Points** is the app's soft currency (1 pt ≈ 1¢, disclosed in the
   shop as "approximate value at the 100 pts = $1 base rate"). Players buy
   Points with real money (packs: 100/$0.99 · 210/$1.99 · 550/$4.99 ·
   1200/$9.99 · 2800/$19.99) and spend Points on power charges.

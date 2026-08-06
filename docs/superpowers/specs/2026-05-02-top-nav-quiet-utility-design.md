@@ -12,7 +12,7 @@
 Refactor the persistent top navigation chrome to "Quiet Utility" — a calmer, DESIGN.md-aligned shape that:
 
 1. Collapses the three-target identity cluster (avatar + username + Lv) into one tap target: an **avatar pill** (avatar + `LV N` + Pro dot, all inside a 44px-tall tonal pill).
-2. Restores brand presence across auth states via a centered `STEPOVR.` watermark.
+2. Restores brand presence across auth states via a centered `STEPOVER.` watermark.
 3. Keeps the right side as bell + cog (no overflow menu).
 4. Aligns with DESIGN.md tokens: 56px height, Pro gold `#e6a800`, real material icon for Pro marker.
 5. Inverts the `showBar` default — chrome shows on every route except an explicit gameplay hide-list.
@@ -42,7 +42,7 @@ The Edit Profile and Settings sheets continue to render from top-nav as global m
 | Glass tokens | `frontend/src/styles/*.css` (`--glass-bg-default`, `--glass-blur-lg`, `--glass-border`) | Chrome surface |
 | Tier color signal | `ProfileStore.tier()` returning `{color, glow}` | Avatar ring + LV color |
 | Pro role tokens | `--color-pro` (#e6a800), `--color-pro-bg` | Pro dot fill + ambient glow |
-| `.brand-text` shared class | `frontend/src/styles/styles.scss` | `STEPOVR.` watermark |
+| `.brand-text` shared class | `frontend/src/styles/styles.scss` | `STEPOVER.` watermark |
 | `.pressable` utility | global | Tap feedback on avatar pill |
 | `SettingsSheetService` | `frontend/src/app/core/settings-sheet.service.ts` | Cog → opens settings |
 | `NotificationsApiService.unreadCount()` | `frontend/src/app/core/notifications-api.service.ts` | Bell red-dot trigger |
@@ -57,7 +57,7 @@ The Edit Profile and Settings sheets continue to render from top-nav as global m
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  [avatar  LV 24  •]      STEPOVR.       [bell] [cog]  │  ← 56px chrome
+│  [avatar  LV 24  •]      STEPOVER.       [bell] [cog]  │  ← 56px chrome
 └────────────────────────────────────────────────────────┘
    ─────────                ────────       ─────────
    left slot                center         right slot
@@ -69,7 +69,7 @@ The Edit Profile and Settings sheets continue to render from top-nav as global m
   - Pill height: 44px (tap-target compliant). Background: `rgba(255,255,255,0.04)`. Border: `1px solid rgba(255,255,255,0.06)`. Border-radius: `9999px` (full pill).
   - Inside: 36px circular avatar with 2px tier-color ring + tier-color glow (`box-shadow: 0 0 8px var(--tier-glow)`); 8px gap; `LV {N}` text in Lexend 11px/700 caps, `LV` label in tier color above the number; 8px gap; 12x12 Pro dot (gold `#e6a800`, hidden if not Pro).
   - Single `<a routerLink="/profile">` wraps the entire pill. `aria-label` aggregates: `"Profile, {tier} {sub-tier}, level {N}, Pro member"` (Pro clause only when applicable).
-- **Center — `STEPOVR.` watermark**
+- **Center — `STEPOVER.` watermark**
   - Always rendered, every route. `position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%)`.
   - Tappable: `<a routerLink="/">` for the click target.
   - Font: Alfa Slab One 13px, letter-spacing 0.05em. Color `--color-fg-muted` so it sits behind the active-affordance hierarchy.
@@ -82,7 +82,7 @@ The Edit Profile and Settings sheets continue to render from top-nav as global m
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  [logo] STEPOVR.                            [Sign In] │
+│  [logo] STEPOVER.                            [Sign In] │
 └────────────────────────────────────────────────────────┘
 ```
 
