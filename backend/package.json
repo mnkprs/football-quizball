@@ -11,6 +11,7 @@
   "scripts": {
     "social:batch": "ts-node -r tsconfig-paths/register scripts/social/batch.ts",
     "social:upload": "ts-node -r tsconfig-paths/register scripts/social/upload.ts",
+    "social:queue": "ts-node -r tsconfig-paths/register scripts/social/queue.ts",
     "pool:seed": "ts-node -r tsconfig-paths/register scripts/seed-pool.ts",
     "event-quiz:generate": "ts-node -r tsconfig-paths/register scripts/generate-event-quiz.ts",
     "event-quiz:gen-migration": "ts-node -r tsconfig-paths/register scripts/gen-event-pool-migration.ts",

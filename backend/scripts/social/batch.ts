@@ -12,7 +12,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { logoCaptions, questionCaptions, type Captions } from './captions';
-import { appendLedger, OUT_ROOT, pickLogos, pickQuestions } from './pick';
+import { OUT_ROOT, pickLogos, pickQuestions } from './pick';
+import { appendLedger, loadLedger, supabaseClient } from './storage';
 import { createRenderContext, SlideRenderer } from './render';
 import { logoSlides, questionSlides, type Format } from './templates';
 
@@ -80,6 +81,12 @@ async function main(): Promise<void> {
   const batchDir = path.join(OUT_ROOT, batchId);
 
   process.stdout.write(`Batch ${batchId} → ${batchDir}\n`);
+
+  const db = supabaseClient();
+  const ledger = await loadLedger(db);
+  process.stdout.write(
+    `Ledger: ${ledger.logos.length} crests, ${ledger.questions.length} questions already used\n`,
+  );
   process.stdout.write('Preparing fonts…\n');
 
   const ctx = await createRenderContext(args.format);
@@ -92,7 +99,7 @@ async function main(): Promise<void> {
 
   try {
     if (args.logos > 0) {
-      const logos = pickLogos(args.logos, args.tier);
+      const logos = pickLogos(args.logos, ledger, args.tier);
       process.stdout.write(`Rendering ${logos.length} logo carousels…\n`);
 
       for (const [i, logo] of logos.entries()) {
@@ -118,7 +125,7 @@ async function main(): Promise<void> {
     }
 
     if (args.questions > 0) {
-      const questions = await pickQuestions(args.questions);
+      const questions = await pickQuestions(args.questions, ledger);
       process.stdout.write(`Rendering ${questions.length} question carousels…\n`);
 
       for (const [i, q] of questions.entries()) {
@@ -157,7 +164,7 @@ async function main(): Promise<void> {
   if (args.dry) {
     process.stdout.write('\n--dry: ledger not updated, these items can be picked again.\n');
   } else {
-    appendLedger(usedQuestionIds, usedLogoSlugs);
+    await appendLedger(db, usedQuestionIds, usedLogoSlugs);
   }
 
   process.stdout.write(`\nDone — ${items.length} carousels in ${batchDir}\n`);

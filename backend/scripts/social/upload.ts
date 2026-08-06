@@ -13,10 +13,8 @@
 import 'dotenv/config';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { OUT_ROOT } from './pick';
-
-const BUCKET = 'social';
+import { BUCKET, ensureBucket, supabaseClient } from './storage';
 
 interface ManifestItem {
   kind: 'logo' | 'question';
@@ -45,27 +43,8 @@ function newestBatch(): string {
   return batches[batches.length - 1];
 }
 
-async function ensureBucket(db: SupabaseClient): Promise<void> {
-  const { data, error } = await db.storage.listBuckets();
-  if (error) throw new Error(`listBuckets failed: ${error.message}`);
-  if (data.some((b) => b.name === BUCKET)) return;
-
-  process.stdout.write(`Creating public bucket '${BUCKET}'…\n`);
-  const { error: createError } = await db.storage.createBucket(BUCKET, {
-    public: true,
-    fileSizeLimit: '10MB',
-    allowedMimeTypes: ['image/png', 'image/jpeg', 'video/mp4'],
-  });
-  if (createError) throw new Error(`createBucket failed: ${createError.message}`);
-}
-
 async function main(): Promise<void> {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set (backend/.env)');
-  }
-  const db = createClient(url, key, { auth: { persistSession: false } });
+  const db = supabaseClient();
 
   const batchId = process.argv[2] ?? newestBatch();
   const batchDir = path.join(OUT_ROOT, batchId);

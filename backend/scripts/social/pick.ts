@@ -2,17 +2,17 @@
  * Content selection for social batches.
  *
  * Questions come from `question_pool`, crests from the vendored footy-logos.json.
- * A local ledger records what has already been rendered so a batch never repeats
- * itself. (Promote the ledger to a Supabase table once rendering moves to cron.)
+ * The caller supplies the posted-ledger (see storage.ts) so nothing is ever
+ * rendered twice; it lives in Supabase Storage rather than on disk because
+ * scheduled runs start from a fresh checkout.
  */
 import 'dotenv/config';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createClient } from '@supabase/supabase-js';
+import { supabaseClient, type Ledger } from './storage';
 import type { LogoCard, QuestionCard } from './templates';
 
 export const OUT_ROOT = path.join(__dirname, '..', '..', 'social-out');
-const LEDGER_PATH = path.join(OUT_ROOT, '.posted.json');
 
 /**
  * Below this many plays a solve rate is noise, not a stat worth putting on a
@@ -23,41 +23,8 @@ const MIN_PLAYS_FOR_SOLVE_RATE = 25;
 /** Categories whose `question` jsonb is a plain MCQ the card template can show. */
 const MCQ_CATEGORIES = ['HISTORY', 'GEOGRAPHY', 'PLAYER_ID', 'GOSSIP', 'GUESS_SCORE'];
 
-interface Ledger {
-  questions: string[];
-  logos: string[];
-}
-
-export function readLedger(): Ledger {
-  if (!fs.existsSync(LEDGER_PATH)) return { questions: [], logos: [] };
-  try {
-    const parsed = JSON.parse(fs.readFileSync(LEDGER_PATH, 'utf8'));
-    return { questions: parsed.questions ?? [], logos: parsed.logos ?? [] };
-  } catch {
-    return { questions: [], logos: [] };
-  }
-}
-
-export function appendLedger(questionIds: string[], logoSlugs: string[]): void {
-  const ledger = readLedger();
-  ledger.questions = Array.from(new Set([...ledger.questions, ...questionIds]));
-  ledger.logos = Array.from(new Set([...ledger.logos, ...logoSlugs]));
-  fs.mkdirSync(OUT_ROOT, { recursive: true });
-  fs.writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 2));
-}
-
-function supabase() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) {
-    throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set (backend/.env)');
-  }
-  return createClient(url, key, { auth: { persistSession: false } });
-}
-
-export async function pickQuestions(count: number): Promise<QuestionCard[]> {
-  const ledger = readLedger();
-  const db = supabase();
+export async function pickQuestions(count: number, ledger: Ledger): Promise<QuestionCard[]> {
+  const db = supabaseClient();
 
   // Over-fetch: popularity ordering is coarse and the ledger prunes as we go.
   const { data, error } = await db
@@ -168,8 +135,11 @@ function isClub(logo: RawLogo): boolean {
  * `tier` chooses which erasure to show: 'easy' is the lightly-obscured crest
  * (best for a cold audience), 'hard' the heavily-eroded one.
  */
-export function pickLogos(count: number, tier: 'easy' | 'hard' = 'easy'): LogoCard[] {
-  const ledger = readLedger();
+export function pickLogos(
+  count: number,
+  ledger: Ledger,
+  tier: 'easy' | 'hard' = 'easy',
+): LogoCard[] {
   const jsonPath = path.join(__dirname, '..', '..', '..', 'footy-logos.json');
   const byCompetition = JSON.parse(fs.readFileSync(jsonPath, 'utf8')).by_competition as Record<
     string,
