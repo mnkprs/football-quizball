@@ -45,6 +45,13 @@ backend/scripts/_splash-output/
 # Crawled football-logos.cc images (reviewed locally, not tracked)
 backend/scripts/_flcc-downloads/*/
 
+# Rendered social carousels — regenerable from question_pool.
+# The posted-ledger IS tracked so batches never repeat across machines.
+backend/social-out/*
+!backend/social-out/.posted.json
+# Google Fonts woff2 cache, re-downloaded on first render.
+backend/assets/social-fonts/
+
 
 #Ignore vscode AI rules
 .github/instructions/codacy.instructions.md
