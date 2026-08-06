@@ -25,16 +25,22 @@ export const environment = {
   admobInterstitialIos: 'ca-app-pub-7781323448253047/9397669011',
   /** AdMob interstitial ad unit ID for Android. Get from AdMob console → Ad units. */
   admobInterstitialAndroid: 'ca-app-pub-7781323448253047/4423313001',
-  /** AdMob rewarded video ad unit ID for iOS. Get from AdMob console → Ad units. */
-  admobRewardedIos: 'ca-app-pub-7781323448253047/8084587342',
-  // Dedicated power-charge rewarded unit (SSV → /api/ads/ssv/power). EMPTY
-  // until ops creates it in AdMob — the ad-for-charge row stays hidden until
-  // then, because one unit has one SSV URL and sharing the Points unit would
-  // mint +20 Points instead of the charge.
-  admobPowerRewardedIos: '',
+  /**
+   * AdMob rewarded video ad unit ID for iOS (SSV → /api/ads/ssv/points).
+   * MUST be an ad unit of format "Rewarded" — the app requests rewarded VIDEO
+   * (AdMob.prepareRewardVideoAd). This previously pointed at .../8084587342,
+   * which is a "Rewarded interstitial" unit: a different format with a
+   * different SDK class, so it never loaded and the iOS Points faucet never
+   * paid out. Do not point this at a rewarded-interstitial unit again.
+   */
+  admobRewardedIos: 'ca-app-pub-7781323448253047/7055853732',
+  // Dedicated power-charge rewarded unit (SSV → /api/ads/ssv/power). One unit
+  // has one SSV URL, so sharing the Points unit would mint +20 Points instead
+  // of the charge. Empty disables the ad-for-charge row rather than breaking it.
+  admobPowerRewardedIos: 'ca-app-pub-7781323448253047/3388071460',
   /** AdMob rewarded video ad unit ID for Android. Get from AdMob console → Ad units. */
   admobRewardedAndroid: 'ca-app-pub-7781323448253047/7729899558',
-  admobPowerRewardedAndroid: '',
+  admobPowerRewardedAndroid: 'ca-app-pub-7781323448253047/7999455655',
   /** AdMob App ID for iOS. Format: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX. */
   admobAppIdIos: 'ca-app-pub-7781323448253047~5298641906',
   /** AdMob App ID for Android. Format: ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX. */
