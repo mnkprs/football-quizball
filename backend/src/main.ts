@@ -25,6 +25,21 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '64kb' });
   app.useBodyParser('urlencoded', { extended: true, limit: '64kb' });
 
+  // Trust exactly one proxy hop — Railway's edge (`server: railway-hikari`),
+  // which terminates TLS and appends the real client to X-Forwarded-For.
+  //
+  // Without this, Express reports `req.ip` as the edge proxy's address for
+  // EVERY caller, so the throttler's IP fallback collapsed the entire platform
+  // into a handful of shared buckets. `1` (not `true`) is deliberate: it reads
+  // the hop the proxy itself appended, so a client-supplied X-Forwarded-For
+  // cannot spoof its way into a fresh rate-limit bucket.
+  //
+  // No response compression is registered here on purpose — Railway's edge
+  // already gzips responses above its size threshold (verified against
+  // /api/leaderboard: `content-encoding: gzip`). Adding `compression()` would
+  // duplicate that work on our own CPU.
+  app.set('trust proxy', 1);
+
   // helmet defaults already emit a restrictive Content-Security-Policy; additionally
   // deny framing outright since this is a JSON API that is never legitimately embedded.
   app.use(helmet({ frameguard: { action: 'deny' } }));

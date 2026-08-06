@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { RecordsRefreshService } from './records-refresh.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
 
 /**
  * RecordsRefreshService runs every 5 minutes and must NEVER throw —
@@ -23,6 +24,15 @@ describe('RecordsRefreshService', () => {
       providers: [
         RecordsRefreshService,
         { provide: SupabaseService, useValue: supabaseStub },
+        {
+          // The cron takes a distributed lock so it runs once per tick across
+          // all workers/replicas, not once per process.
+          provide: RedisService,
+          useValue: {
+            acquireLock: jest.fn().mockResolvedValue(true),
+            releaseLock: jest.fn().mockResolvedValue(undefined),
+          },
+        },
       ],
     }).compile();
     service = module.get<RecordsRefreshService>(RecordsRefreshService);
