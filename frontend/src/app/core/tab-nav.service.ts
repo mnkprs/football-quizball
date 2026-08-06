@@ -13,6 +13,11 @@ const TAB_ORDER = ['/', '/today', '/shop', '/leaderboard', '/profile'] as const;
 
 export type TabPath = (typeof TAB_ORDER)[number];
 
+/** How long the View Transition update callback waits for the router to settle
+ *  before finishing anyway. Comfortably under the UA's own watchdog (~4s in
+ *  Safari), which rejects the transition instead of completing it. */
+const NAV_SETTLE_TIMEOUT_MS = 1500;
+
 @Injectable({ providedIn: 'root' })
 export class TabNavService {
   private router = inject(Router);
@@ -60,7 +65,11 @@ export class TabNavService {
 
   private runWithTransition(direction: 'forward' | 'back', nav: () => void): void {
     const doc = document as Document & {
-      startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<void> };
+      startViewTransition?: (cb: () => void | Promise<void>) => {
+        finished: Promise<void>;
+        ready?: Promise<void>;
+        updateCallbackDone?: Promise<void>;
+      };
     };
     if (!doc.startViewTransition || prefersReducedMotion()) {
       nav();
@@ -72,28 +81,50 @@ export class TabNavService {
       nav();
       await this.afterNextNavigation();
     });
-    tx.finished.finally(() => {
+    const cleanup = () => {
       this.inFlight = false;
       delete document.documentElement.dataset['swipeDir'];
-    });
+    };
+    // All three promises reject when a transition is skipped or its update
+    // callback overruns the UA watchdog (Safari: TimeoutError, DOMException 23).
+    // Nothing here awaits them for their value, so every one needs a rejection
+    // handler — otherwise the rejection escapes as an unhandled promise
+    // rejection and lands in Sentry, even though the navigation itself
+    // succeeded (`nav()` runs synchronously at the top of the callback).
+    tx.finished.then(cleanup, cleanup);
+    tx.ready?.catch(() => {});
+    tx.updateCallbackDone?.catch(() => {});
   }
 
   /** Resolves on the next terminal router event (success, cancel, or error)
    *  so the View Transition snapshot doesn't hang if a guard rejects the
    *  navigation. The extra rAF lets Angular paint the new view before the
-   *  pseudo-elements are captured. */
+   *  pseudo-elements are captured.
+   *
+   *  Also gives up after NAV_SETTLE_TIMEOUT_MS: a tab route whose lazy chunk
+   *  is still in flight emits no terminal event, and rendering stays
+   *  suppressed for the whole update callback — so an unbounded wait freezes
+   *  the screen until the UA kills the transition. Bailing early costs at
+   *  worst a mistimed slide. */
   private afterNextNavigation(): Promise<void> {
     return new Promise<void>(resolve => {
+      let settled = false;
+      let timer = 0;
+      const settle = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        sub.unsubscribe();
+        resolve();
+      };
       const sub = this.router.events
         .pipe(filter(e =>
           e instanceof NavigationEnd ||
           e instanceof NavigationCancel ||
           e instanceof NavigationError
         ))
-        .subscribe(() => {
-          sub.unsubscribe();
-          requestAnimationFrame(() => resolve());
-        });
+        .subscribe(() => requestAnimationFrame(settle));
+      timer = window.setTimeout(settle, NAV_SETTLE_TIMEOUT_MS);
     });
   }
 }
