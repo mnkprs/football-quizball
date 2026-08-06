@@ -65,6 +65,64 @@ describe('UserThrottlerGuard.getTracker', () => {
     expect(tracker).toBe('ip:198.51.100.4');
   });
 
+  /**
+   * Builds a structurally-valid unsigned JWT. The guard never verifies the
+   * signature, so the third segment is irrelevant to these tests.
+   */
+  const bearerFor = (payload: Record<string, unknown>) => {
+    const b64 = (o: unknown) =>
+      Buffer.from(JSON.stringify(o)).toString('base64url');
+    return `Bearer ${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(payload)}.sig`;
+  };
+
+  // ── JWT fallback ────────────────────────────────────────────────────────
+  // This guard is an APP_GUARD, so it runs BEFORE the route-scoped AuthGuard
+  // and `req.user` is always undefined in production. Without reading the
+  // token here every request fell to `ip:`, collapsing the whole platform
+  // into one bucket per proxy IP. These tests pin that fix.
+
+  it('keys off the JWT sub when req.user is absent (the real prod path)', async () => {
+    const tracker = await getGuard().getTracker({
+      headers: { authorization: bearerFor({ sub: 'jwt-user-1' }) },
+      ip: '203.0.113.7',
+    });
+    expect(tracker).toBe('user:jwt-user-1');
+  });
+
+  it('gives two different users different buckets from their tokens alone', async () => {
+    const a = await getGuard().getTracker({
+      headers: { authorization: bearerFor({ sub: 'user-a' }) },
+      ip: '203.0.113.7',
+    });
+    const b = await getGuard().getTracker({
+      headers: { authorization: bearerFor({ sub: 'user-b' }) },
+      ip: '203.0.113.7',
+    });
+    // Same IP (a shared Railway edge) must not mean a shared bucket.
+    expect(a).not.toBe(b);
+  });
+
+  it('prefers a verified req.user over the unverified token claim', async () => {
+    const tracker = await getGuard().getTracker({
+      user: { id: 'verified' },
+      headers: { authorization: bearerFor({ sub: 'from-token' }) },
+    });
+    expect(tracker).toBe('user:verified');
+  });
+
+  it.each([
+    ['malformed token', 'Bearer not-a-jwt'],
+    ['wrong scheme', 'Basic abc123'],
+    ['payload without sub', `Bearer ${Buffer.from('{}').toString('base64url')}.x.y`],
+  ])('falls back to ip on %s', async (_label, authorization) => {
+    const tracker = await getGuard().getTracker({
+      headers: { authorization },
+      ip: '198.51.100.9',
+    });
+    // Must not throw, and must not silently skip rate limiting.
+    expect(tracker).toBe('ip:198.51.100.9');
+  });
+
   it('namespaces user vs ip buckets so they never collide', async () => {
     // If a legitimate user has id "203.0.113.7" (unlikely but adversarial)
     // and another request comes from ip 203.0.113.7, the buckets must differ.

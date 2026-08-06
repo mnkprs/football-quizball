@@ -724,6 +724,22 @@ export class DuelService {
    */
   @Cron(CronExpression.EVERY_30_SECONDS)
   async cleanupStaleReservations(): Promise<void> {
+    // @Cron fires inside EVERY cluster worker and, once we scale out, inside
+    // every replica — so without this lock the sweep ran MAX_WORKERS times per
+    // tick already. Duplicate sweeps race to forfeit the same reservations.
+    // TTL is below the 30s interval so a crashed holder cannot wedge the sweep
+    // for longer than one tick.
+    const lockKey = 'lock:cron:duel-reservation-cleanup';
+    const acquired = await this.redisService.acquireLock(lockKey, 25);
+    if (!acquired) return;
+    try {
+      await this.sweepStaleReservations();
+    } finally {
+      await this.redisService.releaseLock(lockKey);
+    }
+  }
+
+  private async sweepStaleReservations(): Promise<void> {
     const cutoff = new Date(Date.now() - RESERVATION_WINDOW_MS).toISOString();
     const { data, error } = await this.supabaseService.client
       .from('duel_games')

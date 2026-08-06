@@ -472,12 +472,20 @@ export class SupabaseService {
     const cols =
       'id, username, elo, games_played, questions_answered, correct_answers';
     // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data } = await this.client
+    const { data, error } = await this.client
       .from('profiles')
       .select(cols)
       .not('leaderboard_consent_at', 'is', null)
       .order('elo', { ascending: false })
       .limit(limit);
+
+    // Never swallow the error into an empty list: `data ?? []` would cache a
+    // bogus empty leaderboard for LEADERBOARD_TTL and hide the real cause.
+    // A missing `leaderboard_consent_at` column (migration 20260712000000 not
+    // applied) makes PostgREST 400 here — that shipped to prod silently once.
+    if (error) {
+      throw new Error(`getLeaderboard failed: ${error.message}`);
+    }
 
     const result = (data ?? []) as SoloLeaderboardEntry[];
     await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
@@ -507,13 +515,18 @@ export class SupabaseService {
 
     const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
     // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data } = await this.client
+    const { data, error } = await this.client
       .from('profiles')
       .select(cols)
       .gt('logo_quiz_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_elo', { ascending: false })
       .limit(limit);
+
+    // See getLeaderboard — do not cache an error as an empty leaderboard.
+    if (error) {
+      throw new Error(`getLogoQuizLeaderboard failed: ${error.message}`);
+    }
 
     const result = (data ?? []) as LogoQuizLeaderboardEntry[];
     await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
@@ -563,13 +576,18 @@ export class SupabaseService {
     const cols =
       'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
     // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data } = await this.client
+    const { data, error } = await this.client
       .from('profiles')
       .select(cols)
       .gt('logo_quiz_hardcore_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_hardcore_elo', { ascending: false })
       .limit(limit);
+
+    // See getLeaderboard — do not cache an error as an empty leaderboard.
+    if (error) {
+      throw new Error(`getLogoQuizHardcoreLeaderboard failed: ${error.message}`);
+    }
 
     const result = (data ?? []) as LogoQuizHardcoreLeaderboardEntry[];
     await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
