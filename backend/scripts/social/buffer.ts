@@ -20,6 +20,20 @@ export interface CreatedPost {
   dueAt: string | null;
 }
 
+/** Discriminated union returned by createPost — success or one of six errors. */
+type PostActionPayload =
+  | { __typename: 'PostActionSuccess'; post: CreatedPost }
+  | {
+      __typename:
+        | 'NotFoundError'
+        | 'UnauthorizedError'
+        | 'UnexpectedError'
+        | 'RestProxyError'
+        | 'LimitReachedError'
+        | 'InvalidInputError';
+      message: string;
+    };
+
 /** One image slide of a carousel. */
 export interface ImageAsset {
   url: string;
@@ -120,9 +134,22 @@ export class BufferClient {
 
     if (!images.length) throw new Error('Instagram posts require at least one image');
 
-    const data = await this.gql<{ createPost: CreatedPost }>(
+    // createPost returns a union: one success member plus six error members,
+    // all of which carry `message`. Errors come back as HTTP 200 with a typed
+    // payload rather than in the top-level `errors` array, so they have to be
+    // unwrapped here or every failure would look like a success.
+    const data = await this.gql<{ createPost: PostActionPayload }>(
       `mutation($input: CreatePostInput!) {
-         createPost(input: $input) { id status dueAt }
+         createPost(input: $input) {
+           __typename
+           ... on PostActionSuccess { post { id status dueAt } }
+           ... on NotFoundError { message }
+           ... on UnauthorizedError { message }
+           ... on UnexpectedError { message }
+           ... on RestProxyError { message }
+           ... on LimitReachedError { message }
+           ... on InvalidInputError { message }
+         }
        }`,
       {
         input: {
@@ -146,6 +173,11 @@ export class BufferClient {
         },
       },
     );
-    return data.createPost;
+
+    const result = data.createPost;
+    if (result.__typename !== 'PostActionSuccess') {
+      throw new Error(`${result.__typename}: ${result.message}`);
+    }
+    return result.post;
   }
 }

@@ -123,6 +123,7 @@ async function main(): Promise<void> {
   );
 
   let sent = 0;
+  let firstCommentUnavailable = false;
   for (const item of pending) {
     const [alt1, alt2] = altTexts(item);
     const images: ImageAsset[] = item.slideUrls!.map((url, i) => ({
@@ -131,16 +132,26 @@ async function main(): Promise<void> {
     }));
     const { text, firstComment } = splitHashtags(item.captions.instagram);
 
+    const base = {
+      channelId: channel.id,
+      images,
+      saveToDraft,
+      mode: 'addToQueue' as const,
+      schedulingType: args.auto ? ('automatic' as const) : ('notification' as const),
+    };
+
     try {
-      const post = await client.createPost({
-        channelId: channel.id,
-        text,
-        images,
-        firstComment,
-        saveToDraft,
-        mode: 'addToQueue',
-        schedulingType: args.auto ? 'automatic' : 'notification',
-      });
+      let post;
+      try {
+        post = await client.createPost({ ...base, text, firstComment });
+      } catch (err) {
+        // First comments are a paid Buffer feature. On the free plan, fold the
+        // hashtags back into the caption rather than dropping the post.
+        const message = err instanceof Error ? err.message : String(err);
+        if (!firstComment || !/first comment/i.test(message)) throw err;
+        firstCommentUnavailable = true;
+        post = await client.createPost({ ...base, text: `${text}\n\n${firstComment}` });
+      }
       item.bufferPostId = post.id;
       sent++;
       process.stdout.write(`  ✓ ${item.label.slice(0, 58)} → ${post.status}\n`);
@@ -156,6 +167,11 @@ async function main(): Promise<void> {
   }
 
   process.stdout.write(`\nDone — ${sent}/${pending.length} pushed to Buffer.\n`);
+  if (firstCommentUnavailable) {
+    process.stdout.write(
+      'Note: first comments need a paid Buffer plan, so hashtags went into the caption instead.\n',
+    );
+  }
 }
 
 main().catch((err) => {
