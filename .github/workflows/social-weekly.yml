@@ -1,0 +1,81 @@
+name: Social weekly batch
+
+# Renders a fresh set of question/crest carousels, hosts them on Supabase
+# Storage and tops up Buffer. Posts land as DRAFTS by default — nothing reaches
+# Instagram until a human publishes it from Buffer.
+#
+# The posted-ledger lives in Supabase Storage (social/ledger.json), not the
+# repo, so each run knows what previous runs already used despite starting from
+# a clean checkout.
+
+on:
+  schedule:
+    # Mondays 06:00 UTC — a week of content queued before the working day.
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      logos:
+        description: 'Number of crest carousels to render'
+        default: '4'
+      questions:
+        description: 'Number of question carousels to render'
+        default: '3'
+      queue_limit:
+        description: 'How many of them to push to Buffer'
+        default: '7'
+
+# Nothing here writes to the repo.
+permissions:
+  contents: read
+
+concurrency:
+  # Two batches running at once would race the ledger and burn content.
+  group: social-weekly
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    name: Render, upload and queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      LOGOS: ${{ github.event.inputs.logos || '4' }}
+      QUESTIONS: ${{ github.event.inputs.questions || '3' }}
+      QUEUE_LIMIT: ${{ github.event.inputs.queue_limit || '7' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+
+      - name: Install Playwright browser
+        # Cards render in headless Chromium only — installing the other engines
+        # would add minutes per run for nothing.
+        run: npx playwright install --with-deps chromium
+
+      - name: Render carousels
+        run: npm run social:batch -- --logos "$LOGOS" --questions "$QUESTIONS"
+
+      - name: Upload slides to Supabase Storage
+        run: npm run social:upload
+
+      - name: Queue to Buffer as drafts
+        run: npm run social:queue -- --limit "$QUEUE_LIMIT"
+
+      - name: Upload rendered cards for review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-cards
+          path: backend/social-out
+          if-no-files-found: warn
+          retention-days: 30
