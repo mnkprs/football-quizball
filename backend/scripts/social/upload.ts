@@ -67,6 +67,9 @@ async function main(): Promise<void> {
         .upload(objectPath, fs.readFileSync(localPath), {
           contentType: 'image/png',
           upsert: true, // re-running a batch should refresh, not fail
+          // Short TTL: re-rendering a batch reuses the same object path, and a
+          // long cache would hand Buffer the previous version of the card.
+          cacheControl: '60',
         });
       if (error) throw new Error(`upload ${objectPath} failed: ${error.message}`);
 

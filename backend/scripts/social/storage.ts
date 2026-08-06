@@ -52,12 +52,20 @@ export interface Ledger {
 
 const EMPTY: Ledger = { questions: [], logos: [] };
 
-/** Missing ledger (first ever run) is normal and yields an empty one. */
+/**
+ * Missing ledger (first ever run) is normal and yields an empty one.
+ *
+ * Deliberately NOT using storage.download(): that reads through Supabase's CDN
+ * cache, so a ledger written moments earlier still reads back stale — which
+ * would silently reissue content the previous run just used. Fetching the
+ * public URL with a cache-buster is the only reliably fresh read.
+ */
 export async function loadLedger(db: SupabaseClient): Promise<Ledger> {
-  const { data, error } = await db.storage.from(BUCKET).download(LEDGER_OBJECT);
-  if (error || !data) return { ...EMPTY };
+  const { publicUrl } = db.storage.from(BUCKET).getPublicUrl(LEDGER_OBJECT).data;
   try {
-    const parsed = JSON.parse(await data.text());
+    const res = await fetch(`${publicUrl}?cb=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return { ...EMPTY };
+    const parsed = (await res.json()) as Partial<Ledger>;
     return { questions: parsed.questions ?? [], logos: parsed.logos ?? [] };
   } catch {
     return { ...EMPTY };
@@ -82,6 +90,8 @@ export async function appendLedger(
     .upload(LEDGER_OBJECT, Buffer.from(JSON.stringify(merged, null, 2)), {
       contentType: 'application/json',
       upsert: true,
+      // The ledger is mutable state, never a cacheable asset.
+      cacheControl: '0',
     });
   if (error) throw new Error(`ledger upload failed: ${error.message}`);
 }
