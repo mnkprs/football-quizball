@@ -50,6 +50,8 @@ export interface LogoCard {
   obscuredUrl: string;
   /** True crest shown on slide 2. */
   realUrl: string;
+  /** Which erasure level was chosen — for logging, not rendering. */
+  tierUsed: 'easy' | 'hard';
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -62,6 +64,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   TOP_5: 'Top 5',
   LOGO_QUIZ: 'Name the Club',
 };
+
+/** Stable index into a variant list, keyed on an item's id — same id, same pick. */
+export function variantIndex(key: string, length: number): number {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % length;
+}
 
 function escapeHtml(s: string): string {
   return s
@@ -201,6 +210,29 @@ body {
   color: ${T.muted};
 }
 
+/* Explanations vary a lot in length; centring the block stops short ones from
+   leaving a dead zone between the text and the footer. */
+.answer-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* Slide 3 leads with the answer itself, so it gets display type. */
+.answer-name {
+  font-family: 'Alfa Slab One', serif;
+  font-size: 78px;
+  line-height: 1.06;
+  letter-spacing: 0.005em;
+  margin-top: 48px;
+  color: ${T.win};
+}
+.explain--lead {
+  margin-top: 40px;
+  font-size: 34px;
+  color: ${T.fg};
+}
+
 .stat {
   display: inline-flex; align-items: baseline; gap: 12px;
   margin-top: 40px;
@@ -326,10 +358,20 @@ export interface RenderContext {
 }
 
 /**
- * Slide 1: question + 4 options. Slide 2: answer highlighted + explanation.
+ * Three slides: question → answer → why.
+ *
+ * Slides 1 and 2 are deliberately identical in layout — same question size,
+ * same option rows, nothing added or removed. Only the highlight changes, so
+ * swiping reads as the answer lighting up in place rather than the card
+ * reflowing under you. That's why the explanation lives on slide 3 instead of
+ * being appended to slide 2.
+ *
  * Option order is deterministic per question id so a re-render is identical.
  */
-export function questionSlides(card: QuestionCard, ctx: RenderContext): [string, string] {
+export function questionSlides(
+  card: QuestionCard,
+  ctx: RenderContext,
+): [string, string, string] {
   const options = orderedOptions(card);
   const qSize = questionFontSize(card.questionText);
   const oSize = optionFontSize(options);
@@ -367,7 +409,18 @@ export function questionSlides(card: QuestionCard, ctx: RenderContext): [string,
     `<div class="card">
   ${head}
   <div class="options">${optionRows(false)}</div>
-  ${brandFooter('Drop your answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
+  ${brandFooter('Answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
+</div>`,
+  );
+
+  // Same head, same question size, same rows — only the highlight differs.
+  const slide2 = shell(
+    ctx.format,
+    ctx.fontFaceCss,
+    `<div class="card">
+  ${head}
+  <div class="options">${optionRows(true)}</div>
+  ${brandFooter('Swipe for<br><strong>why →</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
@@ -380,10 +433,10 @@ export function questionSlides(card: QuestionCard, ctx: RenderContext): [string,
       : '';
 
   const explainHtml = card.explanation
-    ? `<div class="explain">${escapeHtml(card.explanation)}</div>`
+    ? `<div class="explain explain--lead">${escapeHtml(card.explanation)}</div>`
     : '';
 
-  const slide2 = shell(
+  const slide3 = shell(
     ctx.format,
     ctx.fontFaceCss,
     `<div class="card">
@@ -391,17 +444,16 @@ export function questionSlides(card: QuestionCard, ctx: RenderContext): [string,
     <span class="chip chip--easy">Answer</span>
     <span class="${difficultyChipClass(card.difficulty)}">${escapeHtml(card.difficulty)}</span>
   </div>
-  <div class="question" style="font-size:${Math.round(qSize * 0.82)}px">${escapeHtml(
-    card.questionText,
-  )}</div>
-  <div class="options">${optionRows(true)}</div>
-  ${explainHtml}
-  ${statHtml}
-  ${brandFooter('Think you can beat it?<br><strong>Play Stepover</strong>', ctx.emblemDataUri)}
+  <div class="answer-body">
+    <div class="answer-name">${escapeHtml(card.correctAnswer)}</div>
+    ${explainHtml}
+    ${statHtml}
+  </div>
+  ${brandFooter('2,500+ more questions<br><strong>in Stepover</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
-  return [slide1, slide2];
+  return [slide1, slide2, slide3];
 }
 
 /**
@@ -422,11 +474,39 @@ function orderedOptions(card: QuestionCard): string[] {
   return out;
 }
 
+/**
+ * `league` is sometimes a comma-joined list like "Champions League, Bundesliga".
+ * The continental competition is noise as a hint — nearly every big club is in
+ * one — so prefer the domestic league, which is what actually narrows a guess.
+ */
+function leagueLabel(league: string): string {
+  const parts = league
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const domestic = parts.filter((p) => !/champions league|europa|conference/i.test(p));
+  return (domestic[0] ?? parts[0]) ?? '';
+}
+
+/**
+ * The chip already says "Name the club" and a stripped crest makes the task
+ * obvious, so the headline carries the stake rather than repeating the
+ * instruction. Variants rotate per slug so a feed of these doesn't read as one
+ * template. Voice per PRODUCT.md: confident, concise, never cute.
+ */
+const LOGO_HEADLINES = [
+  'NO<br>GOOGLING.',
+  'NAME IT IN<br>THREE SECONDS.',
+  'THE BADGE<br>IS ENOUGH.',
+  'YOU EITHER<br>KNOW IT<br>OR YOU DON’T.',
+  'HALF THE<br>CREST. THAT’S<br>ALL YOU GET.',
+];
+
 /** Slide 1: obscured crest. Slide 2: the real badge + club name. */
 export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string] {
-  const leagueChip = card.league
-    ? `<span class="chip chip--ghost">${escapeHtml(card.league)}</span>`
-    : '';
+  const label = leagueLabel(card.league);
+  const leagueChip = label ? `<span class="chip chip--ghost">${escapeHtml(label)}</span>` : '';
+  const headline = LOGO_HEADLINES[variantIndex(card.slug, LOGO_HEADLINES.length)];
 
   const slide1 = shell(
     ctx.format,
@@ -436,16 +516,16 @@ export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string]
     <span class="chip">Name the Club</span>
     ${leagueChip}
   </div>
-  <div class="headline">WHICH CLUB<br>IS THIS?</div>
+  <div class="headline">${headline}</div>
   <div class="crest-stage">
     <div class="crest-plinth"><img class="crest" src="${escapeHtml(card.obscuredUrl)}" alt=""></div>
   </div>
-  <div class="swipe">Guess first — then swipe →</div>
-  ${brandFooter('Drop your answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
+  <div class="swipe">Guess, then swipe →</div>
+  ${brandFooter('Answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
-  const meta = [card.league, card.country].filter(Boolean).join(' · ');
+  const meta = [label, card.country].filter(Boolean).join(' · ');
 
   const slide2 = shell(
     ctx.format,

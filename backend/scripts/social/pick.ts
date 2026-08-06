@@ -132,14 +132,29 @@ function isClub(logo: RawLogo): boolean {
 }
 
 /**
- * `tier` chooses which erasure to show: 'easy' is the lightly-obscured crest
- * (best for a cold audience), 'hard' the heavily-eroded one.
+ * Crests below this popularity rank (0 = most recognisable) are household
+ * names. Roughly the top 80 of ~1,600 clubs.
  */
-export function pickLogos(
-  count: number,
-  ledger: Ledger,
-  tier: 'easy' | 'hard' = 'easy',
-): LogoCard[] {
+const HOUSEHOLD_NAME_RANK = 0.05;
+
+export type LogoTier = 'easy' | 'hard' | 'auto';
+
+/**
+ * Difficulty has two independent axes: how eroded the crest is, and how obscure
+ * the club is. The ledger already walks down the popularity list, so obscurity
+ * rises on its own — fixing the erasure to 'hard' as well would compound them
+ * and make later batches unguessable.
+ *
+ * 'auto' trades them off instead: household names get the heavy erasure, the
+ * long tail gets the light one. Perceived difficulty stays roughly flat per
+ * post while the overall set still trends harder as the famous clubs run out.
+ */
+function resolveTier(logo: RawLogo, tier: LogoTier): 'easy' | 'hard' {
+  if (tier !== 'auto') return tier;
+  const rank = logo.team_popularity ?? 1;
+  return rank <= HOUSEHOLD_NAME_RANK && logo.hard_image_url ? 'hard' : 'easy';
+}
+export function pickLogos(count: number, ledger: Ledger, tier: LogoTier = 'auto'): LogoCard[] {
   const jsonPath = path.join(__dirname, '..', '..', '..', 'footy-logos.json');
   const byCompetition = JSON.parse(fs.readFileSync(jsonPath, 'utf8')).by_competition as Record<
     string,
@@ -170,12 +185,16 @@ export function pickLogos(
         (a.league_popularity ?? 1) - (b.league_popularity ?? 1),
     );
 
-  return ranked.slice(0, count).map((l) => ({
-    slug: l.slug,
-    teamName: l.team_name,
-    league: l.league ?? '',
-    country: l.country,
-    obscuredUrl: tier === 'hard' ? l.hard_image_url : l.image_url,
-    realUrl: l.real_image_url,
-  }));
+  return ranked.slice(0, count).map((l) => {
+    const tierUsed = resolveTier(l, tier);
+    return {
+      slug: l.slug,
+      teamName: l.team_name,
+      league: l.league ?? '',
+      country: l.country,
+      obscuredUrl: tierUsed === 'hard' ? l.hard_image_url : l.image_url,
+      realUrl: l.real_image_url,
+      tierUsed,
+    };
+  });
 }

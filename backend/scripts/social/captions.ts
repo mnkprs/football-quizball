@@ -5,7 +5,7 @@
  * is short and 3–5 tags is the norm. Hook variants rotate deterministically off
  * the item id so consecutive posts don't read as the same template.
  */
-import type { LogoCard, QuestionCard } from './templates';
+import { variantIndex, type LogoCard, type QuestionCard } from './templates';
 
 export interface Captions {
   instagram: string;
@@ -35,13 +35,6 @@ const LOGO_HOOKS = [
   'This one splits the comments every time.',
   'Too easy? Prove it.',
 ];
-
-/** Stable index into a variant list, keyed on the item's id. */
-function variantIndex(key: string, length: number): number {
-  let h = 0;
-  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return h % length;
-}
 
 export function questionCaptions(card: QuestionCard): Captions {
   const hook = QUESTION_HOOKS[variantIndex(card.id, QUESTION_HOOKS.length)];

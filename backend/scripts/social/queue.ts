@@ -77,16 +77,17 @@ function splitHashtags(caption: string): { text: string; firstComment?: string }
 }
 
 /** Alt text matters for reach and accessibility; Buffer requires it per image. */
-function altTexts(item: ManifestItem): [string, string] {
+function altTexts(item: ManifestItem): string[] {
   if (item.kind === 'logo') {
     return [
-      'A football club crest with its name erased, captioned "Which club is this?"',
+      'A football club crest with its name and detail erased, posed as a quiz.',
       `The revealed crest of ${item.label}.`,
     ];
   }
   return [
     `Football quiz question: ${item.label}`,
-    `The answer to: ${item.label}`,
+    `The same question with the correct answer highlighted.`,
+    `An explanation of the answer to: ${item.label}`,
   ];
 }
 
@@ -125,10 +126,10 @@ async function main(): Promise<void> {
   let sent = 0;
   let firstCommentUnavailable = false;
   for (const item of pending) {
-    const [alt1, alt2] = altTexts(item);
+    const alts = altTexts(item);
     const images: ImageAsset[] = item.slideUrls!.map((url, i) => ({
       url,
-      altText: i === 0 ? alt1 : alt2,
+      altText: alts[i] ?? alts[alts.length - 1],
     }));
     const { text, firstComment } = splitHashtags(item.captions.instagram);
 

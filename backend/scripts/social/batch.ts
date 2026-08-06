@@ -6,13 +6,16 @@
  *   npm run social:batch -- --logos 10 --tier hard --format story
  *   npm run social:batch -- --questions 3 --dry            # render, don't record
  *
+ * --tier controls crest erasure: 'auto' (default) gives household names the
+ * heavy erasure and the long tail the light one; 'easy'/'hard' force one level.
+ *
  * Each item gets its own folder with slide-1.png, slide-2.png and caption.txt.
  * manifest.json describes the batch for the publishing step.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { logoCaptions, questionCaptions, type Captions } from './captions';
-import { OUT_ROOT, pickLogos, pickQuestions } from './pick';
+import { OUT_ROOT, pickLogos, pickQuestions, type LogoTier } from './pick';
 import { appendLedger, loadLedger, supabaseClient } from './storage';
 import { createRenderContext, SlideRenderer } from './render';
 import { logoSlides, questionSlides, type Format } from './templates';
@@ -21,7 +24,7 @@ interface Args {
   logos: number;
   questions: number;
   format: Format;
-  tier: 'easy' | 'hard';
+  tier: LogoTier;
   dry: boolean;
 }
 
@@ -31,13 +34,13 @@ function parseArgs(argv: string[]): Args {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const format = (get('--format') ?? 'feed') as Format;
-  const tier = (get('--tier') ?? 'easy') as 'easy' | 'hard';
+  const tier = (get('--tier') ?? 'auto') as LogoTier;
 
   if (format !== 'feed' && format !== 'story') {
     throw new Error(`--format must be 'feed' or 'story' (got '${format}')`);
   }
-  if (tier !== 'easy' && tier !== 'hard') {
-    throw new Error(`--tier must be 'easy' or 'hard' (got '${tier}')`);
+  if (tier !== 'easy' && tier !== 'hard' && tier !== 'auto') {
+    throw new Error(`--tier must be 'easy', 'hard' or 'auto' (got '${tier}')`);
   }
 
   return {
@@ -120,7 +123,7 @@ async function main(): Promise<void> {
           label: logo.teamName,
         });
         usedLogoSlugs.push(logo.slug);
-        process.stdout.write(`  ✓ ${logo.teamName}\n`);
+        process.stdout.write(`  ✓ ${logo.teamName} (${logo.tierUsed} erasure)\n`);
       }
     }
 
@@ -133,9 +136,11 @@ async function main(): Promise<void> {
           batchDir,
           `question-${String(i + 1).padStart(2, '0')}-${slugify(q.correctAnswer)}`,
         );
-        const [s1, s2] = questionSlides(q, ctx);
-        await renderer.render(s1, path.join(dir, 'slide-1.png'));
-        await renderer.render(s2, path.join(dir, 'slide-2.png'));
+        const slides = questionSlides(q, ctx);
+        const slideNames = slides.map((_, n) => `slide-${n + 1}.png`);
+        for (const [n, html] of slides.entries()) {
+          await renderer.render(html, path.join(dir, slideNames[n]));
+        }
 
         const captions = questionCaptions(q);
         fs.writeFileSync(path.join(dir, 'caption.txt'), captionFile(captions));
@@ -144,7 +149,7 @@ async function main(): Promise<void> {
           kind: 'question',
           sourceId: q.id,
           dir: path.relative(batchDir, dir),
-          slides: ['slide-1.png', 'slide-2.png'],
+          slides: slideNames,
           captions,
           label: q.questionText.slice(0, 60),
         });
