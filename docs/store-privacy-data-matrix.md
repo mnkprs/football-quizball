@@ -14,8 +14,8 @@
 ## App context (affects every row)
 
 - **Account-based app** (Google OAuth, Apple Sign-In, or email/password via Supabase Auth). Therefore data tied to the account is **Linked to the user's identity = Yes** on Apple, and **collected** (tied to a user) on Google — unless noted.
-- **Pro is a one-time $4.99 unlock** (`stepovr_pro_lifetime_v2`, non-consumable). **Pro users see no ads and no advertising data is collected for them** — but the store labels must reflect the worst case (free users see ads), so AdMob rows are declared.
-- **No financial information is collected.** Card number, billing address, and payment processing are handled **entirely by Apple / Google**. The app stores only the entitlement flag + store transaction identifiers → declare **Purchase History only**, not Financial Info / Payment Info.
+- **IAP catalog (Monetization v2/v3):** `stepovr_pro_lifetime_v2` (one-time unlock, $29.99 anchor), `stepovr_pro_monthly_v2` / `stepovr_pro_yearly` auto-renewing subscriptions, and 5 consumable Stepover Points packs (`stepovr_points_100`–`_2800`). **Ads are rewarded-video only and user-initiated — available to ALL users, including Pro** (Pro removes forced formats only, and none exist anymore). The AdMob rows still apply to every user who chooses to watch one, so they stay declared.
+- **No financial information is collected.** Card number, billing address, and payment processing are handled **entirely by Apple / Google**. The app stores the entitlement/subscription state, store transaction identifiers, consumable credit records (`iap_consumptions`), and the Points ledger → declare **Purchase History only**, not Financial Info / Payment Info.
 
 ---
 
