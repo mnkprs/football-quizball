@@ -2,7 +2,7 @@
   <app-lobby-header title="Privacy Policy" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <p class="legal-page__updated">Last updated: 2026-06-28</p>
+    <p class="legal-page__updated">Last updated: 2026-08-07</p>
 
     <h2>1. Introduction</h2>
     <p>
@@ -28,7 +28,7 @@
     <ul>
       <li>Email address</li>
       <li>Display name / username (chosen by you)</li>
-      <li>Profile avatar (if provided by Google at sign-in)</li>
+      <li>Profile avatar (if provided by Google at sign-in, or an image you choose to upload)</li>
       <li>Country / region (if you set one on your profile)</li>
       <li>Account creation date and last login date</li>
     </ul>
@@ -48,8 +48,20 @@
       <li>Number of games played, questions answered, and correct answers</li>
       <li>Game mode participation and results</li>
       <li>Match outcomes in multiplayer and duel modes</li>
-      <li>Daily challenge completion status</li>
+      <li>Daily challenge completion status and daily streaks</li>
+      <li>
+        Your Stepover Points balance and a transaction history (ledger) of every time Points are earned or
+        spent, kept so your balance can be audited and corrected
+      </li>
+      <li>
+        Which in-game powers (e.g. 50/50, letter reveal) you used on an answer, kept for fairness and
+        anti-cheat auditing
+      </li>
     </ul>
+    <p>
+      Your username, avatar, country flag, and scores appear on public leaderboards only if you have agreed to
+      appear on them. You can play without joining the leaderboards.
+    </p>
 
     <h3>Usage and Analytics Data</h3>
     <p>
@@ -84,7 +96,9 @@
 
     <h3>Advertising Data</h3>
     <p>
-      The App displays ads via Google AdMob. AdMob and its ad network partners may automatically collect:
+      The App contains no banner or interstitial ads. The only ad format is a rewarded video via Google
+      AdMob, shown exclusively when you actively choose to watch one in exchange for an in-app reward
+      (e.g. Stepover Points). When an ad is shown, AdMob and its ad network partners may automatically collect:
     </p>
     <ul>
       <li>Advertising identifier (IDFA on iOS, GAID on Android)</li>
@@ -93,10 +107,17 @@
       <li>Approximate location (derived from IP address)</li>
     </ul>
     <p>
+      When you choose to watch a rewarded ad, we also pass your account ID to Google so that its
+      server-to-server callback can confirm you finished the ad and we can credit the reward to the right
+      account. Rewards are granted only through that verified callback.
+    </p>
+    <p>
       This data is used by Google to serve and measure ads. You can opt out of personalised ads via your device
       settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Users in the EEA
       and UK can also review or change ad-personalisation consent at any time in the App via Settings → Manage
-      ad consent. Pro users do not see ads and no advertising data is collected for them.
+      ad consent. Because ads are never forced, if you do not choose to watch a rewarded video, no ad is shown
+      and no advertising data is collected in that session. Rewarded videos are available to all users,
+      including Pro subscribers, as an optional way to earn rewards.
     </p>
 
     <h3>Push Notification Data</h3>
@@ -112,16 +133,22 @@
       You can revoke notification permissions at any time via your device settings.
     </p>
 
-    <h3>Payment Data</h3>
+    <h3>Payment and Purchase Data</h3>
     <p>
-      The Pro Unlock is a one-time purchase processed through the Apple App Store or Google Play Store. We do
-      not collect or store your payment card details, billing address, or any financial information. All payment
-      processing is handled entirely by Apple or Google.
+      The App offers a one-time Pro Unlock, auto-renewing Pro subscriptions (monthly and yearly), and
+      consumable Stepover Points packs. All purchases are processed through the Apple App Store or Google Play
+      Store. We do not collect or store your payment card details, billing address, or any financial
+      information. All payment processing is handled entirely by Apple or Google.
     </p>
     <p>We store only:</p>
     <ul>
-      <li>Your Pro entitlement (whether you own the one-time Pro Unlock)</li>
-      <li>Store transaction identifiers (used to validate and restore your purchase with Apple/Google)</li>
+      <li>Your Pro entitlement (lifetime unlock or active subscription, and its expiry where applicable)</li>
+      <li>Store transaction identifiers (used to validate and restore your purchases with Apple/Google)</li>
+      <li>
+        A record of each Points pack you buy, so the Points are credited exactly once. If a purchase is
+        refunded by Apple or Google, the corresponding Points are removed again via a reversing entry in your
+        Points ledger.
+      </li>
     </ul>
 
     <h3>Device and Technical Data</h3>
@@ -142,7 +169,10 @@
       <li>Create and manage your account</li>
       <li>Deliver the game service, including matchmaking, question generation, and leaderboards</li>
       <li>Track and display your quiz statistics and ELO progress</li>
-      <li>Process the one-time Pro Unlock purchase via Apple App Store and Google Play Store</li>
+      <li>
+        Process purchases (the Pro Unlock, Pro subscriptions, and Stepover Points packs) via the Apple App
+        Store and Google Play Store, and maintain your Stepover Points balance through its transaction ledger
+      </li>
       <li>Send transactional emails (account confirmation, password reset, purchase receipts)</li>
       <li>Improve the App based on aggregated usage analytics</li>
       <li>Detect and prevent fraud, cheating, or abuse</li>
@@ -175,9 +205,10 @@
 
     <h3>Advertising</h3>
     <p>
-      The App uses Google AdMob to display ads. You can opt out of personalised advertising via your device
-      settings, and EEA/UK users can manage ad-personalisation consent in the App via Settings → Manage ad
-      consent. Pro users do not see ads.
+      The App uses Google AdMob for optional rewarded video ads only — an ad plays solely when you choose to
+      watch one in exchange for an in-app reward; there are no forced ads of any kind. You can opt out of
+      personalised advertising via your device settings, and EEA/UK users can manage ad-personalisation consent
+      in the App via Settings → Manage ad consent.
     </p>
 
     <h2>5. Data Storage</h2>
@@ -195,7 +226,7 @@
     <ul>
       <li>
         <strong>Google LLC</strong> — Sign In with Google (OAuth identity provider), Google Play Billing
-        (one-time Pro Unlock purchase), Firebase Analytics (product analytics), Firebase Crashlytics (crash
+        (Pro Unlock, Pro subscriptions, and Points pack purchases), Firebase Analytics (product analytics), Firebase Crashlytics (crash
         reporting), Firebase Cloud Messaging (push notifications), Google AdMob (advertising), and
         Google Gemini (AI-assisted quiz question generation, used server-side).
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
@@ -235,6 +266,10 @@
     <ul>
       <li>Account and game data: retained until you delete your account</li>
       <li>ELO history: retained as part of your account record; deleted on account deletion</li>
+      <li>
+        Stepover Points ledger and purchase-credit records: retained as part of your account record;
+        deleted on account deletion
+      </li>
       <li>Analytics data: retained per Google's Firebase data retention policy (typically up to 14 months)</li>
       <li>Payment records: Apple and Google retain transaction records per their own retention policies</li>
     </ul>
