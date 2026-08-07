@@ -62,9 +62,14 @@ Draft-only fields (dropped at insert): `verification_note`, `answer_type_column`
 
 ```
 cd backend
-npx ts-node scripts/validate-pool-refresh.ts seed-data/pool-refresh-2026-08/*.json
+npx ts-node scripts/validate-pool-refresh.ts seed-data/pool-refresh-2026-08/{history,geography,guess-score,player-id,higher-or-lower,top5}.json
 npx ts-node scripts/validate-pool-refresh.ts --tune <file>   # auto-nudge factors back into band
 ```
+
+Don't use a bare `*.json` glob here — this directory also contains `rows.built.json`
+(a built DB-row artifact, nested under `question`, not a flat draft file), which the
+validator will misread and report as ~100 false errors against. Name the draft files
+explicitly, as above.
 
 Structural checks + the real `DifficultyScorer` (boot-free, playbook Step 4).
 `--tune` only ever adjusts the three judgement factors (fame/specificity/

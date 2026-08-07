@@ -133,7 +133,12 @@ function main(): void {
   let competitionNulls = 0;
 
   for (const file of files) {
-    const drafts = JSON.parse(fs.readFileSync(path.join(DRAFT_DIR, file), 'utf-8'));
+    const filePath = path.join(DRAFT_DIR, file);
+    if (!fs.existsSync(filePath)) {
+      console.log(`skipping ${file} (not present in ${BATCH_DIR})`);
+      continue;
+    }
+    const drafts = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     for (const q of drafts) {
       const result = scorer.score(q.difficulty_factors);
       if ((result as { rejected?: boolean }).rejected) {
