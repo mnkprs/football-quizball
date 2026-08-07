@@ -250,7 +250,7 @@ body {
   margin-top: auto;
   padding-top: 32px;
   border-top: 1px solid rgba(255,255,255,0.09);
-  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
 }
 .brand { display: flex; align-items: center; gap: 16px; }
 .brand__mark { width: 56px; height: 56px; object-fit: contain; }
@@ -262,20 +262,42 @@ body {
 }
 .cta {
   font-family: 'Lexend', sans-serif; font-weight: 600;
-  font-size: 26px; color: ${T.muted};
-  text-align: right; line-height: 1.3;
+  font-size: 28px; color: ${T.muted};
+  text-align: center; line-height: 1.3;
+  white-space: nowrap;
 }
 .cta strong { color: ${T.accentLight}; font-weight: 800; }
 
-/* ---- Logo-reveal specifics ---- */
+/* ---- Logo-reveal specifics ----
+   Both slides share one skeleton: eyebrow, a fixed-height headline slot, the
+   crest, a fixed-height caption slot, footer. The slots are fixed so the badge
+   lands on exactly the same pixels on slide 1 and slide 2 — otherwise a
+   two-line headline shunts the crest down and the reveal appears to jump. */
+/* Title, crest and caption all centre on the same axis. */
+.headline-slot {
+  height: 176px;
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 .headline {
   font-family: 'Alfa Slab One', serif;
-  font-size: 82px;
-  line-height: 1.02;
+  font-size: 78px;
+  line-height: 1.06;
   letter-spacing: 0.005em;
-  margin-top: 40px;
+  text-align: center;
 }
-.headline--reveal { font-size: 64px; color: ${T.win}; }
+.headline--reveal { color: ${T.win}; }
+.caption-slot {
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
 .crest-stage {
   flex: 1 1 auto;
   display: grid; place-items: center;
@@ -305,19 +327,12 @@ body {
   width: 520px; height: 520px;
   object-fit: contain;
 }
-.team-name {
-  font-family: 'Lexend', sans-serif; font-weight: 800;
-  font-size: 66px; line-height: 1.1; letter-spacing: -0.02em;
-  text-align: center;
-}
 .team-meta {
-  margin-top: 18px;
   font-family: 'Lexend', sans-serif; font-weight: 600;
-  font-size: 30px; color: ${T.muted};
-  text-align: center; letter-spacing: 0.04em;
+  font-size: 32px; color: ${T.muted};
+  letter-spacing: 0.04em;
 }
 .swipe {
-  margin-top: 36px;
   font-family: 'Lexend', sans-serif; font-weight: 800;
   font-size: 34px; color: ${T.accentLight};
   letter-spacing: 0.02em;
@@ -343,11 +358,11 @@ function difficultyChipClass(difficulty: string): string {
 function brandFooter(ctaHtml: string, emblemDataUri: string): string {
   return `
 <div class="footer">
+  <div class="cta">${ctaHtml}</div>
   <div class="brand">
     <img class="brand__mark" src="${emblemDataUri}" alt="">
     <span class="brand__name">Stepover</span>
   </div>
-  <div class="cta">${ctaHtml}</div>
 </div>`;
 }
 
@@ -409,7 +424,7 @@ export function questionSlides(
     `<div class="card">
   ${head}
   <div class="options">${optionRows(false)}</div>
-  ${brandFooter('Answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
+  ${brandFooter('Answer <strong>in the comments 👇</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
@@ -420,7 +435,7 @@ export function questionSlides(
     `<div class="card">
   ${head}
   <div class="options">${optionRows(true)}</div>
-  ${brandFooter('Swipe for<br><strong>why →</strong>', ctx.emblemDataUri)}
+  ${brandFooter('Swipe for <strong>why →</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
@@ -449,7 +464,7 @@ export function questionSlides(
     ${explainHtml}
     ${statHtml}
   </div>
-  ${brandFooter('2,500+ more questions<br><strong>in Stepover</strong>', ctx.emblemDataUri)}
+  ${brandFooter('2,500+ more questions <strong>in Stepover</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
@@ -488,25 +503,22 @@ function leagueLabel(league: string): string {
   return (domestic[0] ?? parts[0]) ?? '';
 }
 
-/**
- * The chip already says "Name the club" and a stripped crest makes the task
- * obvious, so the headline carries the stake rather than repeating the
- * instruction. Variants rotate per slug so a feed of these doesn't read as one
- * template. Voice per PRODUCT.md: confident, concise, never cute.
- */
-const LOGO_HEADLINES = [
-  'NO<br>GOOGLING.',
-  'NAME IT IN<br>THREE SECONDS.',
-  'THE BADGE<br>IS ENOUGH.',
-  'YOU EITHER<br>KNOW IT<br>OR YOU DON’T.',
-  'HALF THE<br>CREST. THAT’S<br>ALL YOU GET.',
-];
+/** Voice per PRODUCT.md: confident, concise, never cute. */
+const LOGO_HEADLINE = 'KNOW THE CLUB?';
+
+/** Club names vary a lot in length but must stay inside the two-line slot. */
+function teamNameSize(name: string): number {
+  if (name.length > 22) return 46;
+  if (name.length > 16) return 56;
+  if (name.length > 11) return 66;
+  return 78;
+}
 
 /** Slide 1: obscured crest. Slide 2: the real badge + club name. */
 export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string] {
   const label = leagueLabel(card.league);
   const leagueChip = label ? `<span class="chip chip--ghost">${escapeHtml(label)}</span>` : '';
-  const headline = LOGO_HEADLINES[variantIndex(card.slug, LOGO_HEADLINES.length)];
+  const headline = LOGO_HEADLINE;
 
   const slide1 = shell(
     ctx.format,
@@ -516,12 +528,12 @@ export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string]
     <span class="chip">Name the Club</span>
     ${leagueChip}
   </div>
-  <div class="headline">${headline}</div>
+  <div class="headline-slot"><div class="headline">${headline}</div></div>
   <div class="crest-stage">
     <div class="crest-plinth"><img class="crest" src="${escapeHtml(card.obscuredUrl)}" alt=""></div>
   </div>
-  <div class="swipe">Guess, then swipe →</div>
-  ${brandFooter('Answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
+  <div class="caption-slot"><div class="swipe">Guess, then swipe →</div></div>
+  ${brandFooter('Answer <strong>in the comments 👇</strong>', ctx.emblemDataUri)}
 </div>`,
   );
 
@@ -535,13 +547,17 @@ export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string]
     <span class="chip chip--easy">Answer</span>
     ${leagueChip}
   </div>
+  <div class="headline-slot">
+    <div class="headline headline--reveal" style="font-size:${teamNameSize(
+      card.teamName,
+    )}px">${escapeHtml(card.teamName)}</div>
+  </div>
   <div class="crest-stage">
     <div class="crest-plinth"><img class="crest" src="${escapeHtml(card.realUrl)}" alt=""></div>
   </div>
-  <div class="team-name">${escapeHtml(card.teamName)}</div>
-  ${meta ? `<div class="team-meta">${escapeHtml(meta)}</div>` : ''}
+  <div class="caption-slot">${meta ? `<div class="team-meta">${escapeHtml(meta)}</div>` : ''}</div>
   ${brandFooter(
-    '1,600+ more badges<br><strong>in Stepover</strong>',
+    '1,600+ more badges <strong>in Stepover</strong>',
     ctx.emblemDataUri,
   )}
 </div>`,
