@@ -9,8 +9,6 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
-import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
-import { LogoShowcaseService } from '../../core/logo-showcase.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { DuelApiService } from '../../features/duel/duel-api.service';
 
@@ -21,7 +19,7 @@ import { DuelApiService } from '../../features/duel/duel-api.service';
  * ad (+POINTS_PER_AD via the server-verified SSV callback).
  */
 interface PointsOffer {
-  kind: 'duel' | 'logo';
+  kind: 'duel';
   label: string;
   cost: number;
   grantedLabel: string;
@@ -56,8 +54,6 @@ export class UpgradeModalComponent implements OnInit {
   private auth = inject(AuthService);
   private authModal = inject(AuthModalService);
   private ad = inject(AdService);
-  private logoApi = inject(LogoQuizApiService);
-  private showcase = inject(LogoShowcaseService);
   private profileStore = inject(ProfileStore);
   private duelApi = inject(DuelApiService);
 
@@ -88,7 +84,8 @@ export class UpgradeModalComponent implements OnInit {
    * EARNING via rewarded ads is native-only — the template gates the watch CTA
    * on canWatchForPoints).
    *   • duel context → "+1 duel today" (purchase_duel_bonus, once/day)
-   *   • logo context → "+10 logos" (purchase_bonus_logos + showcase)
+   * The logo context deliberately has NO Points offer: the "+10 logos" unlock
+   * was removed (2026-08) — in logo context the modal is a pure Pro pitch.
    */
   readonly rewardedOffer = computed<PointsOffer | null>(() => {
     if (this.pro.isPro()) return null;
@@ -99,13 +96,6 @@ export class UpgradeModalComponent implements OnInit {
           label: '+1 duel today',
           cost: 20,
           grantedLabel: '+1 duel added — go play!',
-        };
-      case 'logo':
-        return {
-          kind: 'logo',
-          label: 'Unlock 10 more logos',
-          cost: 20,
-          grantedLabel: '10 more logos unlocked!',
         };
       default:
         return null;
@@ -360,7 +350,6 @@ export class UpgradeModalComponent implements OnInit {
   /**
    * Spend Points on the context's reward (Monetization v2 Phase 3):
    *   • duel → purchase_duel_bonus (server-atomic, once/day)
-   *   • logo → purchase_bonus_logos → auto-launch the one-shot showcase
    * 409s (insufficient_points / bonus_already_active) surface as normal
    * buy-flow messages, not errors.
    */
@@ -377,34 +366,12 @@ export class UpgradeModalComponent implements OnInit {
     this.rewardedState.set('spending');
     this.rewardedError.set('');
     try {
-      if (offer.kind === 'duel') {
-        await firstValueFrom(this.duelApi.purchaseBonus());
-        this.analytics.track('points_spent', { sink: 'duel_bonus', amount: offer.cost });
-        // Reflect the new quota + balance immediately (spend is synchronous).
-        await Promise.all([this.pro.refreshStatus(), this.profileStore.refresh()]);
-        this.rewardedResultLabel.set(offer.grantedLabel);
-        this.rewardedState.set('granted');
-      } else {
-        const requestId = this.newRequestId();
-        const grant = await firstValueFrom(this.logoApi.unlockBonusLogos(requestId));
-        this.analytics.track('points_spent', {
-          sink: 'logo_unlock',
-          amount: offer.cost,
-          unlocked: grant.unlocked_logos.length,
-        });
-        void this.profileStore.refresh();
-        if (grant.unlocked_logos.length > 0) {
-          // Auto-launch a one-shot unranked showcase of the just-unlocked logos.
-          // LogoQuizComponent watches this signal; close() tears down the modal
-          // so the showcase takes over the screen.
-          this.showcase.pendingShowcasePool.set(grant.unlocked_logos);
-          this.close();
-          return;
-        }
-        // Nothing new to reveal (every logo already unlocked / at the cap).
-        this.rewardedResultLabel.set(offer.grantedLabel);
-        this.rewardedState.set('granted');
-      }
+      await firstValueFrom(this.duelApi.purchaseBonus());
+      this.analytics.track('points_spent', { sink: 'duel_bonus', amount: offer.cost });
+      // Reflect the new quota + balance immediately (spend is synchronous).
+      await Promise.all([this.pro.refreshStatus(), this.profileStore.refresh()]);
+      this.rewardedResultLabel.set(offer.grantedLabel);
+      this.rewardedState.set('granted');
     } catch (err) {
       this.rewardedState.set('idle');
       this.rewardedError.set(this.spendErrorMessage(err, offer));
@@ -464,15 +431,6 @@ export class UpgradeModalComponent implements OnInit {
       return "Today's bonus duel is already active — go play it!";
     }
     return `Couldn't complete the unlock (${offer.label}). Please try again.`;
-  }
-
-  /** URL-safe per-tap id so a retried purchase replays idempotently. */
-  private newRequestId(): string {
-    try {
-      return crypto.randomUUID();
-    } catch {
-      return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    }
   }
 
   /**

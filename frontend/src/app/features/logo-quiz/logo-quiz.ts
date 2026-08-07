@@ -28,7 +28,6 @@ import {
   SoToggleComponent,
 } from '../../shared/ui';
 import { LogoQuizApiService, type LogoQuestionResponse, type LogoAnonPoolEntry } from '../../core/logo-quiz-api.service';
-import { LogoShowcaseService } from '../../core/logo-showcase.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AuthService } from '../../core/auth.service';
@@ -84,7 +83,6 @@ const QUESTION_TIME_SECONDS = 30;
 })
 export class LogoQuizComponent implements OnDestroy {
   private api = inject(LogoQuizApiService);
-  private showcase = inject(LogoShowcaseService);
   private leaderboardApi = inject(LeaderboardApiService);
   private achievementUnlock = inject(AchievementUnlockService);
   protected auth = inject(AuthService);
@@ -250,21 +248,6 @@ export class LogoQuizComponent implements OnDestroy {
   anonSessionsCompleted = signal(0);
   isAnon = computed(() => !this.auth.isLoggedIn());
 
-  // ─── Bonus-logo showcase (one-shot, UNRANKED, logged-in) ──────────────
-  // After a rewarded ad unlocks +N logos, the user is auto-dropped into a finite
-  // session of exactly those logos (play once → finished). It behaves like the
-  // anon flow (local pool, local validation, no network) BUT the player IS logged
-  // in — so auth-gated logic must NOT treat it as a ranked session. No ELO, no
-  // streak/Stepover-points/XP, no achievements, no logo_solo summary (see the
-  // endSession guard + the flat endConfig below). The +N logos still widen the
-  // ranked pool via logo_bonus_count (handled server-side) — the showcase is an
-  // additive reveal, not a replacement for ranked play.
-  showcaseMode = signal(false);
-  private showcasePool: LogoAnonPoolEntry[] = [];
-  private showcaseIndex = 0;
-  /** True for any locally-served, unranked session (anon OR bonus showcase). */
-  isLocalSession = computed(() => this.isAnon() || this.showcaseMode());
-
   // Hero emblem PNG per sub-mode. Hardcore solo gets the desaturated variant.
   // (Filenames: emblem_blue/red/gold use underscore; emblem-hardcore uses dash —
   // matches the actual files in /public.)
@@ -406,12 +389,11 @@ export class LogoQuizComponent implements OnDestroy {
   justDemotedTo = signal<EloTierId | null>(null);
 
   endConfig = computed<EndscreenConfig>(() => {
-    const showcase = this.showcaseMode();
-    // "ranked" = a real, ELO-bearing session. Both anon (signed-out) and the
-    // bonus showcase (signed-in but UNRANKED) render the flat, no-ELO endscreen:
-    // forcing 'flat' avoids camera flashes / win-confetti driven by a delta that
-    // isn't real, and the copy override below sets context-appropriate messaging.
-    const ranked = this.auth.isLoggedIn() && !showcase;
+    // "ranked" = a real, ELO-bearing session. Anon (signed-out) renders the
+    // flat, no-ELO endscreen: forcing 'flat' avoids camera flashes /
+    // win-confetti driven by a delta that isn't real, and the copy override
+    // below sets context-appropriate messaging.
+    const ranked = this.auth.isLoggedIn();
     return {
       mode: 'logo-solo',
       outcome: ranked
@@ -430,18 +412,13 @@ export class LogoQuizComponent implements OnDestroy {
       total: this.questionsAnswered(),
       timeLabel: this.formatTime(this.finalElapsedSec()),
       feature: { kind: 'none' },
-      contextLabel: showcase ? 'Logo Quiz · Bonus' : 'Logo Quiz · Solo',
+      contextLabel: 'Logo Quiz · Solo',
       ...(ranked
         ? {}
-        : showcase
-          ? {
-              headline: 'Bonus logos unlocked!',
-              subline: "They're now in your pool — play Solo to climb the ladder.",
-            }
-          : {
-              headline: 'Match complete.',
-              subline: 'Sign up to track ELO and climb the ladder.',
-            }),
+        : {
+            headline: 'Match complete.',
+            subline: 'Sign up to track ELO and climb the ladder.',
+          }),
     };
   });
 
@@ -505,19 +482,6 @@ export class LogoQuizComponent implements OnDestroy {
       }
     });
 
-    // Auto-launch the bonus-logo showcase when the upgrade modal hands off a
-    // freshly-unlocked pool. The consume/start writes run in a microtask so we
-    // never mutate signals inside the reactive read (and the null reset makes the
-    // effect idempotent — it won't relaunch the same pool).
-    effect(() => {
-      const pool = this.showcase.pendingShowcasePool();
-      if (!pool || pool.length === 0) return;
-      queueMicrotask(() => {
-        if (this.showcase.pendingShowcasePool() !== pool) return;
-        this.showcase.pendingShowcasePool.set(null);
-        void this.startShowcaseSession(pool);
-      });
-    });
   }
 
   private async reloadIdleData(): Promise<void> {
@@ -696,64 +660,6 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   /**
-   * Launch a one-shot, UNRANKED showcase of the just-unlocked bonus logos.
-   * Plays each logo once (no recycle), tracks NO ELO / streak / Stepover-points /
-   * XP / achievements (see the endSession + endConfig guards), then ends. Reuses
-   * the anon validation slot (anonCurrent + applyAnonAnswer) since the gameplay is
-   * identical — only the session bookkeeping differs.
-   */
-  private async startShowcaseSession(pool: LogoAnonPoolEntry[]): Promise<void> {
-    if (pool.length === 0) return;
-    this.error.set(null);
-    this.showcaseMode.set(true);
-    this.showcasePool = pool;
-    this.showcaseIndex = 0;
-    // Clear the ranked mastery upsell so its "you've outgrown the free pool"
-    // copy can't leak onto a showcase reveal (its Upgrade button would otherwise
-    // re-trigger this very flow). Do NOT mutate hardcoreMode here: the band
-    // always carries the easy crest (entry.image_url), so the showcase renders
-    // correctly regardless — and writing the shared lobby toggle would silently
-    // corrupt the user's ranked ELO track when the showcase exits.
-    this.showMasteryUpsell.set(false);
-    this.questionsAnswered.set(0);
-    this.correctAnswers.set(0);
-    this.currentStreak.set(0);
-    this.sessionStartedAt.set(Date.now());
-    this.justPromotedTo.set(null);
-    this.justDemotedTo.set(null);
-    this.analytics.track('game_mode_started', {
-      mode: 'logo_quiz',
-      showcase: true,
-      count: pool.length,
-    });
-    this.serveNextShowcaseQuestion();
-  }
-
-  /**
-   * Serve the next showcase logo. Finite: once the pool is exhausted the session
-   * ends (→ finished endscreen) instead of recycling like the anon pool.
-   */
-  private serveNextShowcaseQuestion(): void {
-    if (this.showcaseIndex >= this.showcasePool.length) {
-      void this.endSession();
-      return;
-    }
-    const entry = this.showcasePool[this.showcaseIndex++];
-    this.anonCurrent = entry; // reuse the local-validation slot (applyAnonAnswer)
-    this.powerRevealed.set(null);
-    this.currentQuestion.set({
-      id: entry.id,
-      difficulty: entry.difficulty,
-      image_url: entry.image_url,
-    });
-    this.revealing.set(false);
-    this.revealResultData.set(null);
-    this.typedAnswer.set('');
-    this.phase.set('question');
-    this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
-  }
-
-  /**
    * Server-side fuzzyMatch parity (LogoQuizService.fuzzyMatch): normalize both
    * sides (lowercase, NFD, strip diacritics, drop non-alphanumerics, trim) then
    * exact-match. Kept identical so anon validation matches authed validation.
@@ -851,7 +757,7 @@ export class LogoQuizComponent implements OnDestroy {
     if (!q || this.revealing() || this.loading()) return;
     this.timer.stop();
 
-    if (this.isLocalSession()) {
+    if (this.isAnon()) {
       this.applyAnonAnswer(answer, false);
       return;
     }
@@ -881,7 +787,7 @@ export class LogoQuizComponent implements OnDestroy {
     const hasTyped = typed.length > 0;
     const payload = hasTyped ? typed : 'TIMEOUT';
 
-    if (this.isLocalSession()) {
+    if (this.isAnon()) {
       this.applyAnonAnswer(hasTyped ? typed : undefined, true);
       return;
     }
@@ -1036,18 +942,12 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   openProUpgrade(): void {
-    // 'logo' context surfaces the "watch an ad for +10 logos" rewarded CTA in
-    // the upgrade modal alongside the Pro pitch.
+    // 'logo' context tailors the upgrade modal's title/pitch to the logo quiz.
     this.proService.triggerContext.set('logo');
     this.proService.showUpgradeModal.set(true);
   }
 
   async nextQuestion(): Promise<void> {
-    // Showcase: finite local pool — advance to the next bonus logo or finish.
-    if (this.showcaseMode()) {
-      this.serveNextShowcaseQuestion();
-      return;
-    }
     // Anon: serve from local pool, instant.
     if (this.isAnon()) {
       this.serveNextAnonQuestion();
@@ -1087,16 +987,11 @@ export class LogoQuizComponent implements OnDestroy {
       accuracy: this.accuracy(),
       elo_delta: this.eloDelta(),
       anon: this.isAnon(),
-      showcase: this.showcaseMode(),
     });
     if (this.isAnon()) {
       this.anonSessionsCompleted.update(v => v + 1);
     }
-    // Showcase is UNRANKED: skip the entire end-of-session earn pipeline.
-    // checkAchievements() → updateDailyStreak() auto-claims +10 Stepover Points
-    // (and awards XP / achievements / inserts a logo_solo summary) — none of
-    // which a freebie bonus-logo reveal should ever trigger.
-    if (this.auth.user() && !this.showcaseMode()) {
+    if (this.auth.user()) {
       this.api.checkAchievements(
         this.correctAnswers(),
         this.questionsAnswered(),
@@ -1145,10 +1040,6 @@ export class LogoQuizComponent implements OnDestroy {
     this.finalElapsedSec.set(0);
     this.justPromotedTo.set(null);
     this.justDemotedTo.set(null);
-    // Clear any bonus-showcase state so the next session is a normal ranked run.
-    this.showcaseMode.set(false);
-    this.showcasePool = [];
-    this.showcaseIndex = 0;
   }
 
   formatTime(s: number): string {

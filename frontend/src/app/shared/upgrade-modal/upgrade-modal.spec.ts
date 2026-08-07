@@ -43,16 +43,11 @@ import { AnalyticsService } from '../../core/analytics.service';
 import { AuthService } from '../../core/auth.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
-import {
-  LogoQuizApiService,
-  type LogoAnonPoolEntry,
-} from '../../core/logo-quiz-api.service';
-import { LogoShowcaseService } from '../../core/logo-showcase.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { DuelApiService } from '../../features/duel/duel-api.service';
 
-// The logo rewarded CTA is native-only — rewardedOffer() returns null on web.
-// Force native so the showcase flow is reachable under jsdom.
+// The rewarded earn CTA is native-only — canWatchForPoints() is false on web.
+// Force native so the Points-offer flow is reachable under jsdom.
 // Cross-file mock-registry bleed (#275): @capacitor/core is force-inlined
 // (vitest.config server.deps.inline), so when several spec files share a
 // worker (CI low-core / --no-file-parallelism) whichever file's vi.mock
@@ -624,55 +619,40 @@ describe('UpgradeModalComponent — close()', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Logo Points unlock + rewarded earn ('logo' context, Monetization v2 Phase 3)
+// Points offer + rewarded earn ('duel' context, Monetization v2 Phase 3)
 //
-// spendForOffer spends Points on +N logos AND hands the just-unlocked pool to
-// the showcase service so LogoQuizComponent auto-launches a one-shot unranked
-// session. watchRewarded EARNS Points (async SSV credit, observed by polling).
-// These pin: unlock-on-spend, auto-launch+close on a non-empty band,
-// granted-state (no launch) at the cap, insufficient-balance affordance, the
-// earn flow, and no-earn when the ad is skipped.
+// spendForOffer spends Points on the context reward (+1 duel today).
+// watchRewarded EARNS Points (async SSV credit, observed by polling). These
+// pin: spend-on-offer, insufficient-balance affordance, the earn flow, no-earn
+// when the ad is skipped — and that the 'logo' context surfaces NO Points
+// offer at all (the "+10 logos" unlock was removed 2026-08).
 // ---------------------------------------------------------------------------
 
-describe('UpgradeModalComponent — logo Points unlock + earn', () => {
+describe('UpgradeModalComponent — Points offer + earn', () => {
   afterEach(() => {
     vi.clearAllMocks();
     TestBed.resetTestingModule();
   });
 
-  function buildLogoComponent(
+  function buildOfferComponent(
     opts: {
       watched?: boolean;
-      unlocked?: LogoAnonPoolEntry[];
       points?: number;
+      context?: string;
     } = {},
   ) {
     const watched = opts.watched ?? true;
-    const unlocked = opts.unlocked ?? [];
 
     const proStub = {
       isPro: signal(false),
       showUpgradeModal: signal(true),
-      triggerContext: signal<string>('logo'),
+      triggerContext: signal<string>(opts.context ?? 'duel'),
       statusLoading: signal(false),
       loadStatus: vi.fn().mockResolvedValue(undefined),
       refreshStatus: vi.fn().mockResolvedValue(undefined),
     };
     const iapStub = buildIapStub([]);
     const adStub = { showRewardedAd: vi.fn().mockResolvedValue(watched) };
-    const logoApiStub = {
-      unlockBonusLogos: vi.fn().mockReturnValue(
-        of({
-          bonus_logos: 100 + unlocked.length,
-          pool_size: 100 + unlocked.length,
-          remaining_points: 5,
-          unlocked_logos: unlocked,
-        }),
-      ),
-    };
-    const showcaseStub = {
-      pendingShowcasePool: signal<LogoAnonPoolEntry[] | null>(null),
-    };
     const profileStoreStub = {
       stepOvrPoints: signal(opts.points ?? 25),
       awaitPointsIncrease: vi.fn().mockResolvedValue(true),
@@ -701,8 +681,6 @@ describe('UpgradeModalComponent — logo Points unlock + earn', () => {
         { provide: AuthService, useValue: authStub },
         { provide: AuthModalService, useValue: authModalStub },
         { provide: AdService, useValue: adStub },
-        { provide: LogoQuizApiService, useValue: logoApiStub },
-        { provide: LogoShowcaseService, useValue: showcaseStub },
         { provide: ProfileStore, useValue: profileStoreStub },
         { provide: DuelApiService, useValue: duelApiStub },
       ],
@@ -714,56 +692,34 @@ describe('UpgradeModalComponent — logo Points unlock + earn', () => {
       component,
       proStub,
       adStub,
-      logoApiStub,
-      showcaseStub,
+      duelApiStub,
       profileStoreStub,
     };
   }
 
-  const entry = (id: string): LogoAnonPoolEntry => ({
-    id,
-    difficulty: 'EASY',
-    correct_answer: 'X',
-    image_url: `/${id}.png`,
-    hard_image_url: `/${id}-h.png`,
-    original_image_url: `/${id}-o.png`,
-    league: '',
-    country: '',
-    slug: id,
+  it('the logo context surfaces NO Points offer (the +10 logos unlock was removed)', () => {
+    const { component } = buildOfferComponent({ context: 'logo' });
+
+    expect(component.rewardedOffer()).toBeNull();
   });
 
-  it('spendForOffer auto-launches the showcase (sets pendingShowcasePool + closes) on new logos', async () => {
-    const unlocked = [entry('b1'), entry('b2')];
-    const { component, proStub, logoApiStub, showcaseStub } =
-      buildLogoComponent({ unlocked, points: 25 });
-
-    await component.spendForOffer();
-
-    expect(logoApiStub.unlockBonusLogos).toHaveBeenCalledTimes(1);
-    // A per-tap url-safe request id makes retried purchases idempotent.
-    expect(logoApiStub.unlockBonusLogos.mock.calls[0][0]).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
-    expect(showcaseStub.pendingShowcasePool()).toEqual(unlocked);
-    // Modal closes so the showcase session takes over the screen.
-    expect(proStub.showUpgradeModal()).toBe(false);
-  });
-
-  it('spendForOffer shows the granted state (no showcase) when nothing new unlocks (cap reached)', async () => {
-    const { component, showcaseStub } = buildLogoComponent({
-      unlocked: [],
+  it('spendForOffer purchases the duel bonus and shows the granted state', async () => {
+    const { component, duelApiStub, profileStoreStub } = buildOfferComponent({
       points: 25,
     });
 
     await component.spendForOffer();
 
-    expect(showcaseStub.pendingShowcasePool()).toBeNull();
+    expect(duelApiStub.purchaseBonus).toHaveBeenCalledTimes(1);
+    expect(profileStoreStub.refresh).toHaveBeenCalledTimes(1);
     expect(component.rewardedState()).toBe('granted');
   });
 
   it('reports unaffordable offers via canAffordOffer and surfaces an insufficient_points 409 as buy-flow copy', async () => {
-    const { component, logoApiStub } = buildLogoComponent({ points: 5 });
+    const { component, duelApiStub } = buildOfferComponent({ points: 5 });
     expect(component.canAffordOffer()).toBe(false);
 
-    logoApiStub.unlockBonusLogos.mockReturnValue(
+    duelApiStub.purchaseBonus.mockReturnValue(
       throwError(() => ({ error: { error: 'insufficient_points' } })),
     );
     await component.spendForOffer();
@@ -773,7 +729,7 @@ describe('UpgradeModalComponent — logo Points unlock + earn', () => {
   });
 
   it('watchRewarded earns Points: ad watched → SSV credit observed → earned state', async () => {
-    const { component, adStub, profileStoreStub } = buildLogoComponent({
+    const { component, adStub, profileStoreStub } = buildOfferComponent({
       watched: true,
       points: 0,
     });
@@ -786,22 +742,20 @@ describe('UpgradeModalComponent — logo Points unlock + earn', () => {
   });
 
   it('watchRewarded does not poll or credit when the ad is not fully watched', async () => {
-    const { component, profileStoreStub, logoApiStub } = buildLogoComponent({
+    const { component, profileStoreStub, duelApiStub } = buildOfferComponent({
       watched: false,
     });
 
     await component.watchRewarded();
 
     expect(profileStoreStub.awaitPointsIncrease).not.toHaveBeenCalled();
-    expect(logoApiStub.unlockBonusLogos).not.toHaveBeenCalled();
+    expect(duelApiStub.purchaseBonus).not.toHaveBeenCalled();
     expect(component.rewardedState()).toBe('idle');
   });
 
-  it('spendForOffer resets to idle with a user-facing error when the unlock fails', async () => {
-    const { component, logoApiStub, showcaseStub } = buildLogoComponent({
-      points: 25,
-    });
-    logoApiStub.unlockBonusLogos.mockReturnValue(
+  it('spendForOffer resets to idle with a user-facing error when the purchase fails', async () => {
+    const { component, duelApiStub } = buildOfferComponent({ points: 25 });
+    duelApiStub.purchaseBonus.mockReturnValue(
       throwError(() => new Error('boom')),
     );
 
@@ -809,6 +763,5 @@ describe('UpgradeModalComponent — logo Points unlock + earn', () => {
 
     expect(component.rewardedState()).toBe('idle');
     expect(component.rewardedError()).not.toBe('');
-    expect(showcaseStub.pendingShowcasePool()).toBeNull();
   });
 });

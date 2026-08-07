@@ -12,8 +12,7 @@ import { environment } from '../../environments/environment';
 export interface LogoQuestionResponse {
   id: string;
   // MEDIUM is a real question_pool.difficulty value (≈1100 LOGO_QUIZ rows); a
-  // bonus-showcase band or a high-ELO draw can surface it. chromeDifficulty()
-  // normalizes it for display.
+  // high-ELO draw can surface it. chromeDifficulty() normalizes it for display.
   difficulty: 'EASY' | 'MEDIUM' | 'HARD';
   image_url: string;
   question_elo?: number;
@@ -38,19 +37,6 @@ export interface LogoAnswerResponse {
 export interface TeamLogoEntry {
   name: string;
   image_url: string;
-}
-
-/**
- * Response of POST /api/logo-quiz/unlock-bonus-logos. `unlocked_logos` is the
- * band of logos this Points purchase newly exposed — the client plays them as
- * a one-shot unranked showcase. Empty on an idempotent replay or once
- * everything is unlocked / at the cap.
- */
-export interface LogoBonusGrantResponse {
-  bonus_logos: number;
-  pool_size: number;
-  remaining_points: number;
-  unlocked_logos: LogoAnonPoolEntry[];
 }
 
 /**
@@ -130,21 +116,6 @@ export class LogoQuizApiService {
         // Enables the server-side Points drip (idempotent per session).
         session_id: sessionId,
       },
-      { headers: this.headers() },
-    );
-  }
-
-  /**
-   * Spend Stepover Points to unlock +N free logos and return the newly-unlocked
-   * band for the one-shot unranked showcase (Monetization v2 Phase 3 — Points
-   * replace the old rewarded-ad grant; earn Points via the rewarded faucet).
-   * `requestId` is generated per tap so a network retry replays the purchase
-   * idempotently instead of double-charging. 409 = insufficient_points.
-   */
-  unlockBonusLogos(requestId: string): Observable<LogoBonusGrantResponse> {
-    return this.http.post<LogoBonusGrantResponse>(
-      `${this.base}/unlock-bonus-logos`,
-      { requestId },
       { headers: this.headers() },
     );
   }

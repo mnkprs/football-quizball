@@ -249,18 +249,16 @@
           [tone]="currentStreak() >= 3 ? 'warn' : 'fg'" />
 
         <!-- Powers (Monetization v2 Phase 5) — flag-gated inside the bar;
-             hardcore renders the powers-free badge, showcase renders nothing -->
-        @if (!showcaseMode()) {
-          <so-power-bar
-            footerLeft
-            mode="logo_quiz"
-            [hardcoreBadge]="hardcoreMode()"
-            [questionId]="currentQuestion()?.id ?? null"
-            [disabled]="revealing() || loading()"
-            (revealed)="onPowerRevealed($event)"
-            (armed)="onPowerDoubleArmed()"
-          />
-        }
+             hardcore renders the powers-free badge -->
+        <so-power-bar
+          footerLeft
+          mode="logo_quiz"
+          [hardcoreBadge]="hardcoreMode()"
+          [questionId]="currentQuestion()?.id ?? null"
+          [disabled]="revealing() || loading()"
+          (revealed)="onPowerRevealed($event)"
+          (armed)="onPowerDoubleArmed()"
+        />
 
         @if (powerHint(); as hint) {
           <p class="lq-power-hint" aria-label="Letter hint">{{ hint }}</p>
@@ -287,7 +285,7 @@
         />
 
         @if (revealing()) {
-          @if (showMasteryUpsell() && !showcaseMode()) {
+          @if (showMasteryUpsell()) {
             <div class="lq-mastery-upsell">
               <p class="lq-mastery-upsell__copy">
                 You've outgrown the free pool. Unlock 1,000+ more logos with Pro.

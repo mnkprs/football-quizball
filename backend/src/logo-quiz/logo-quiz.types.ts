@@ -32,25 +32,6 @@ export interface LogoQuestionPublic {
   question_elo?: number;
 }
 
-/**
- * A single logo unlocked by a rewarded-ad grant, returned by
- * grant_bonus_logos so the client can play a one-shot UNRANKED showcase of the
- * just-unlocked logos. Same shape as the frontend LogoAnonPoolEntry / the
- * anon-pool entry: answers + image URLs are baked in because an unranked reveal
- * has no ELO/leaderboard/achievement to cheat (client-trust, like getAnonPool).
- */
-export interface LogoShowcaseEntry {
-  id: string;
-  difficulty: Difficulty;
-  correct_answer: string;
-  image_url: string;
-  hard_image_url: string;
-  original_image_url: string;
-  league: string;
-  country: string;
-  slug: string;
-}
-
 export interface LogoQuizAnswerResult {
   correct: boolean;
   timed_out: boolean;

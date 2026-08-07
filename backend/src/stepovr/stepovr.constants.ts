@@ -29,7 +29,6 @@ export const POINTS_VALUES = {
    */
   POWER_AD_DAILY_CAP: 2,
   /** Points cost of the "+10 free logos" unlock (was: one rewarded ad). */
-  LOGO_UNLOCK_COST: 20,
   /** Points cost of "+1 duel today" (was: one SSV-verified rewarded ad). */
   DUEL_BONUS_COST: 20,
 } as const;

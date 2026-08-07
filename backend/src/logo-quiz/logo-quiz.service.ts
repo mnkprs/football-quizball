@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   ForbiddenException,
   Logger,
@@ -8,7 +7,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
-import { POINTS_VALUES } from '../stepovr/stepovr.constants';
 import { EloService } from '../solo/elo.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { CacheService } from '../cache/cache.service';
@@ -20,7 +18,6 @@ import type {
   LogoQuestion,
   LogoQuestionPublic,
   LogoQuizAnswerResult,
-  LogoShowcaseEntry,
 } from './logo-quiz.types';
 
 /**
@@ -36,8 +33,6 @@ import type {
 export class LogoQuizService {
   private readonly logger = new Logger(LogoQuizService.name);
   private static readonly FREE_LOGO_POOL_SIZE = 100;
-  /** Free logos unlocked per Points purchase (see purchaseBonusLogos). */
-  private static readonly BONUS_LOGOS_PER_AD = 10;
   private static readonly CUTOFF_CACHE_KEY = 'logo:free_pool_cutoff';
   private static readonly CUTOFF_CACHE_TTL = 3600; // 1 hour
 
@@ -108,7 +103,7 @@ export class LogoQuizService {
     poolSize: number = LogoQuizService.FREE_LOGO_POOL_SIZE,
   ): Promise<number | null> {
     // Cache per pool size. The cutoff is deterministic for a given size, so the
-    // base 100 stays a single shared entry while rewarded-ad bonus users
+    // base 100 stays a single shared entry while grandfathered bonus users
     // (100 + logo_bonus_count) resolve and cache their own widened cutoff.
     const cacheKey = `${LogoQuizService.CUTOFF_CACHE_KEY}:${poolSize}`;
     const cached = await this.cacheService.get<number>(cacheKey);
@@ -129,67 +124,6 @@ export class LogoQuizService {
       LogoQuizService.CUTOFF_CACHE_TTL,
     );
     return cutoff;
-  }
-
-  /**
-   * Spend Points to unlock +N free logos (Monetization v2 Phase 3 — this
-   * replaced the client-trust rewarded-ad grant; Points themselves are earned
-   * via the SSV-verified /api/ads/ssv/points faucet, so ad trust now lives
-   * there). The purchase_bonus_logos RPC is atomic (spend + band grant in one
-   * tx) and idempotent on the client-supplied requestId: a network retry of
-   * the same tap never double-charges (the replay returns bonus state with an
-   * empty showcase band).
-   */
-  async purchaseBonusLogos(
-    userId: string,
-    requestId: string,
-  ): Promise<{
-    bonus_logos: number;
-    pool_size: number;
-    remaining_points: number;
-    unlocked_logos: LogoShowcaseEntry[];
-  }> {
-    const { data, error } = await this.supabaseService.client.rpc(
-      'purchase_bonus_logos',
-      {
-        p_user_id: userId,
-        p_request_id: requestId,
-        p_points_cost: POINTS_VALUES.LOGO_UNLOCK_COST,
-        p_amount: LogoQuizService.BONUS_LOGOS_PER_AD,
-        p_base_pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE,
-      },
-    );
-    if (error) {
-      this.logger.error(`purchaseBonusLogos RPC failed: ${error.message}`);
-      throw new ServiceUnavailableException('Could not unlock bonus logos');
-    }
-    const result = (data ?? {}) as {
-      success?: boolean;
-      error?: string;
-      available?: number;
-      required?: number;
-      bonus_logos?: number;
-      remaining_points?: number;
-      unlocked?: LogoShowcaseEntry[];
-    };
-    if (!result.success) {
-      // insufficient_points is a normal buy-flow state, not a server error.
-      throw new ConflictException({
-        error: result.error ?? 'purchase_failed',
-        available: result.available ?? 0,
-        required: result.required ?? POINTS_VALUES.LOGO_UNLOCK_COST,
-      });
-    }
-    // `unlocked` is the band of logos this purchase newly exposed (empty on an
-    // idempotent replay, near the cap, or once everything is unlocked) — the
-    // client plays them as a one-shot unranked showcase.
-    const bonus = result.bonus_logos ?? 0;
-    return {
-      bonus_logos: bonus,
-      pool_size: LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
-      remaining_points: result.remaining_points ?? 0,
-      unlocked_logos: Array.isArray(result.unlocked) ? result.unlocked : [],
-    };
   }
 
   /** Session-end Points drip passthrough (see PowersService.grantSessionDrip). */
@@ -213,7 +147,8 @@ export class LogoQuizService {
     // Determine if user is pro — if not, restrict to free pool
     const proStatus = await this.supabaseService.getProStatus(userId);
     const isPro = proStatus?.is_pro ?? false;
-    // Free pool widened by any rewarded-ad logo bonus this user has earned.
+    // Free pool widened by any logo bonus this user earned before the +10
+    // logos unlock was removed (2026-08) — grandfathered, never revoked.
     const bonus = Math.max(0, profile.logo_bonus_count ?? 0);
     let maxElo: number | null = null;
     if (!isPro) {
