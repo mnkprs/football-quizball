@@ -1,0 +1,520 @@
+[
+  {
+    "id": "top5-r26b-001",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 all-time goalscorers in UEFA Champions League history.",
+    "correct_answer": "Cristiano Ronaldo, Lionel Messi, Robert Lewandowski, Karim Benzema, Raul",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Cristiano Ronaldo leads the competition's all-time scoring chart with 140 goals, eleven clear of Lionel Messi, with Robert Lewandowski the only other player past the century mark.",
+    "source_url": "https://en.wikipedia.org/wiki/List_of_European_Cup_and_UEFA_Champions_League_top_scorers",
+    "event_year": 2026,
+    "competition": "UEFA Champions League",
+    "meta": {
+      "top5": [
+        {"name": "Cristiano Ronaldo", "stat": "140 goals"},
+        {"name": "Lionel Messi", "stat": "129 goals"},
+        {"name": "Robert Lewandowski", "stat": "109 goals"},
+        {"name": "Karim Benzema", "stat": "90 goals"},
+        {"name": "Raul", "stat": "71 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2026,
+      "competition": "UEFA Champions League",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 90,
+    "nationality": null,
+    "concept_id": "ucl-alltime-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'List of European Cup and UEFA Champions League top scorers' career-totals table (cross-checked against UEFA.com's all-time top scorers article): Ronaldo 140, Messi 129, Lewandowski 109, Benzema 90, Raul 71; 6th-placed active player Mbappe on 70, so the top 5 boundary is clean."
+  },
+  {
+    "id": "top5-r26b-002",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2023-24 La Liga season.",
+    "correct_answer": "Artem Dovbyk, Alexander Sorloth, Jude Bellingham, Ante Budimir, Youssef En-Nesyri",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Girona's Artem Dovbyk won the Pichichi with 24 goals in a breakout season, one ahead of Villarreal's Alexander Sorloth, with Real Madrid's Jude Bellingham the leading midfielder on 19.",
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_La_Liga",
+    "event_year": 2024,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        {"name": "Artem Dovbyk", "stat": "24 goals"},
+        {"name": "Alexander Sorloth", "stat": "23 goals"},
+        {"name": "Jude Bellingham", "stat": "19 goals"},
+        {"name": "Ante Budimir", "stat": "17 goals"},
+        {"name": "Youssef En-Nesyri", "stat": "16 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "La Liga",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 76,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023-24 La Liga' top scorers table: Dovbyk 24, Sorloth 23, Bellingham 19, Budimir 17, En-Nesyri 16; 6th Borja Mayoral on 15, so the top 5 boundary is clean with no ties."
+  },
+  {
+    "id": "top5-r26b-003",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 all-time goalscorers in La Liga history.",
+    "correct_answer": "Lionel Messi, Cristiano Ronaldo, Telmo Zarra, Karim Benzema, Hugo Sanchez",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Lionel Messi is La Liga's all-time top scorer with 474 goals for Barcelona, well clear of Cristiano Ronaldo's 311 for Real Madrid, with 1940s-50s Athletic Bilbao great Telmo Zarra third.",
+    "source_url": "https://en.wikipedia.org/wiki/List_of_La_Liga_top_scorers",
+    "event_year": 2026,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        {"name": "Lionel Messi", "stat": "474 goals"},
+        {"name": "Cristiano Ronaldo", "stat": "311 goals"},
+        {"name": "Telmo Zarra", "stat": "251 goals"},
+        {"name": "Karim Benzema", "stat": "238 goals"},
+        {"name": "Hugo Sanchez", "stat": "234 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2026,
+      "competition": "La Liga",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 90,
+    "nationality": null,
+    "concept_id": "laliga-alltime-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'List of La Liga top scorers' career-totals table: Messi 474, Ronaldo 311, Zarra 251, Benzema 238, Hugo Sanchez 234; 6th Raul on 228, clean boundary."
+  },
+  {
+    "id": "top5-r26b-004",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 all-time goalscorers in Bundesliga history.",
+    "correct_answer": "Gerd Muller, Robert Lewandowski, Klaus Fischer, Jupp Heynckes, Manfred Burgsmuller",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Gerd Muller's 365 goals for Bayern Munich has stood as the Bundesliga record since the 1970s; Robert Lewandowski is the closest challenger with 312 across spells at Dortmund and Bayern.",
+    "source_url": "https://www.bundesliga.com/en/faq/10-things-on-the-bundesliga/the-bundesligas-all-time-top-scorers-10552",
+    "event_year": 2026,
+    "competition": "Bundesliga",
+    "meta": {
+      "top5": [
+        {"name": "Gerd Muller", "stat": "365 goals"},
+        {"name": "Robert Lewandowski", "stat": "312 goals"},
+        {"name": "Klaus Fischer", "stat": "268 goals"},
+        {"name": "Jupp Heynckes", "stat": "220 goals"},
+        {"name": "Manfred Burgsmuller", "stat": "213 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2026,
+      "competition": "Bundesliga",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 85,
+    "nationality": null,
+    "concept_id": "bundesliga-alltime-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Bundesliga.com's official all-time scorers article (cross-checked against multiple outlets reporting the same figures): Muller 365, Lewandowski 312, Fischer 268, Heynckes 220, Burgsmuller 213; 6th Claudio Pizarro on 197, clean boundary."
+  },
+  {
+    "id": "top5-r26b-005",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 all-time goalscorers in Ligue 1 history.",
+    "correct_answer": "Delio Onnis, Bernard Lacombe, Herve Revelli, Roger Courtois, Thadee Cisowski",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Argentine-born forward Delio Onnis has held the Ligue 1 scoring record since the 1980-81 season with 299 goals, well ahead of former Lyon and France striker Bernard Lacombe.",
+    "source_url": "https://en.wikipedia.org/wiki/List_of_Ligue_1_top_scorers",
+    "event_year": 2026,
+    "competition": "Ligue 1",
+    "meta": {
+      "top5": [
+        {"name": "Delio Onnis", "stat": "299 goals"},
+        {"name": "Bernard Lacombe", "stat": "255 goals"},
+        {"name": "Herve Revelli", "stat": "216 goals"},
+        {"name": "Roger Courtois", "stat": "210 goals"},
+        {"name": "Thadee Cisowski", "stat": "206 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2026,
+      "competition": "Ligue 1",
+      "fame_score": 3,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 55,
+    "nationality": null,
+    "concept_id": "ligue1-alltime-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'List of Ligue 1 top scorers' all-time career-totals table: Onnis 299, Lacombe 255, Revelli 216, Courtois 210, Cisowski 206; 6th Roger Piantoni on 203, clean boundary."
+  },
+  {
+    "id": "top5-r26b-006",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 finishers in the final ranking of the 2024 Ballon d'Or Feminin.",
+    "correct_answer": "Aitana Bonmati, Caroline Graham Hansen, Salma Paralluelo, Sophia Smith, Lindsey Horan",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Aitana Bonmati won her second straight Ballon d'Or Feminin in 2024 with Barcelona teammate Caroline Graham Hansen runner-up, ahead of a third Barcelona player, Salma Paralluelo.",
+    "source_url": "https://www.goal.com/en-us/lists/womens-ballon-dor-2024-official-rankings/blt157a3dec23d356f6",
+    "event_year": 2024,
+    "competition": "Ballon d'Or Feminin",
+    "meta": {
+      "top5": [
+        {"name": "Aitana Bonmati", "stat": "1st place"},
+        {"name": "Caroline Graham Hansen", "stat": "2nd place"},
+        {"name": "Salma Paralluelo", "stat": "3rd place"},
+        {"name": "Sophia Smith", "stat": "4th place"},
+        {"name": "Lindsey Horan", "stat": "5th place"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Ballon d'Or Feminin",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 68,
+    "nationality": null,
+    "concept_id": "ballon-dor-feminin-final-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Goal.com's official 2024 Ballon d'Or Feminin rankings, cross-checked against a separate points breakdown (Bonmati 675, Hansen 392, Paralluelo 246, Smith 228): order is Bonmati, Hansen, Paralluelo, Smith, Horan with no ties in the top 5."
+  },
+  {
+    "id": "top5-r26b-007",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2022-23 Serie A season.",
+    "correct_answer": "Victor Osimhen, Lautaro Martinez, Boulaye Dia, Rafael Leao, Olivier Giroud",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Victor Osimhen's 26 goals fired Napoli to a first Scudetto in 33 years and won him the Capocannoniere, five clear of Inter's Lautaro Martinez.",
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A",
+    "event_year": 2023,
+    "competition": "Serie A",
+    "meta": {
+      "top5": [
+        {"name": "Victor Osimhen", "stat": "26 goals"},
+        {"name": "Lautaro Martinez", "stat": "21 goals"},
+        {"name": "Boulaye Dia", "stat": "16 goals"},
+        {"name": "Rafael Leao", "stat": "15 goals"},
+        {"name": "Olivier Giroud", "stat": "13 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2023,
+      "competition": "Serie A",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 80,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2022-23 Serie A' top scorers table: Osimhen 26, Martinez 21, Dia 16, Leao 15, Giroud 13; 6th Domenico Berardi on 12, clean boundary."
+  },
+  {
+    "id": "top5-r26b-008",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2021-22 La Liga season.",
+    "correct_answer": "Karim Benzema, Iago Aspas, Raul de Tomas, Juanmi, Joselu",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Karim Benzema won the Pichichi and the Champions League in the same season with 27 La Liga goals, nine clear of Celta Vigo's Iago Aspas.",
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_La_Liga",
+    "event_year": 2022,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        {"name": "Karim Benzema", "stat": "27 goals"},
+        {"name": "Iago Aspas", "stat": "18 goals"},
+        {"name": "Raul de Tomas", "stat": "17 goals"},
+        {"name": "Juanmi", "stat": "16 goals"},
+        {"name": "Joselu", "stat": "14 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2022,
+      "competition": "La Liga",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 74,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2021-22 La Liga' top scorers table: Benzema 27, Aspas 18, de Tomas 17, Juanmi 16, Joselu 14; 6th Jose Luis Morales on 13, clean boundary."
+  },
+  {
+    "id": "top5-r26b-009",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2021-22 Serie A season.",
+    "correct_answer": "Ciro Immobile, Dusan Vlahovic, Lautaro Martinez, Tammy Abraham, Gianluca Scamacca",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Ciro Immobile won his third Capocannoniere with 27 goals for Lazio, three ahead of Dusan Vlahovic, who scored across a mid-season move from Fiorentina to Juventus.",
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_Serie_A",
+    "event_year": 2022,
+    "competition": "Serie A",
+    "meta": {
+      "top5": [
+        {"name": "Ciro Immobile", "stat": "27 goals"},
+        {"name": "Dusan Vlahovic", "stat": "24 goals"},
+        {"name": "Lautaro Martinez", "stat": "21 goals"},
+        {"name": "Tammy Abraham", "stat": "17 goals"},
+        {"name": "Gianluca Scamacca", "stat": "16 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2022,
+      "competition": "Serie A",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 70,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2021-22 Serie A' top scorers table: Immobile 27, Vlahovic 24, Martinez 21, Abraham 17, Scamacca 16; 6th Domenico Berardi on 15, clean boundary."
+  },
+  {
+    "id": "top5-r26b-010",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2023-24 Ligue 1 season.",
+    "correct_answer": "Kylian Mbappe, Jonathan David, Pierre-Emerick Aubameyang, Wissam Ben Yedder, Thijs Dallinga",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Kylian Mbappe won his sixth Ligue 1 Golden Boot with 27 goals in his final PSG season, eight clear of Lille's Jonathan David.",
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Ligue_1",
+    "event_year": 2024,
+    "competition": "Ligue 1",
+    "meta": {
+      "top5": [
+        {"name": "Kylian Mbappe", "stat": "27 goals"},
+        {"name": "Jonathan David", "stat": "19 goals"},
+        {"name": "Pierre-Emerick Aubameyang", "stat": "17 goals"},
+        {"name": "Wissam Ben Yedder", "stat": "16 goals"},
+        {"name": "Thijs Dallinga", "stat": "14 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Ligue 1",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 82,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023-24 Ligue 1' top scorers table: Mbappe 27, David 19, Aubameyang 17, Ben Yedder 16, Dallinga 14; 6th Georges Mikautadze on 13, clean boundary."
+  },
+  {
+    "id": "top5-r26b-011",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2020-21 Serie A season.",
+    "correct_answer": "Cristiano Ronaldo, Romelu Lukaku, Luis Muriel, Dusan Vlahovic, Ciro Immobile",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Cristiano Ronaldo topped Serie A's scoring charts with 29 goals in his final season at Juventus, five clear of Inter's Scudetto-winning striker Romelu Lukaku.",
+    "source_url": "https://en.wikipedia.org/wiki/2020%E2%80%9321_Serie_A",
+    "event_year": 2021,
+    "competition": "Serie A",
+    "meta": {
+      "top5": [
+        {"name": "Cristiano Ronaldo", "stat": "29 goals"},
+        {"name": "Romelu Lukaku", "stat": "24 goals"},
+        {"name": "Luis Muriel", "stat": "22 goals"},
+        {"name": "Dusan Vlahovic", "stat": "21 goals"},
+        {"name": "Ciro Immobile", "stat": "20 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2021,
+      "competition": "Serie A",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 84,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2020-21 Serie A' top scorers table: Ronaldo 29, Lukaku 24, Muriel 22, Vlahovic 21, Immobile 20; 6th Lorenzo Insigne on 19, clean boundary."
+  },
+  {
+    "id": "top5-r26b-012",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 finishers in the final ranking of the 2025 Ballon d'Or Feminin.",
+    "correct_answer": "Aitana Bonmati, Mariona Caldentey, Alessia Russo, Alexia Putellas, Chloe Kelly",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Aitana Bonmati won a record third consecutive Ballon d'Or Feminin in 2025 after a Barcelona treble and being named Euro 2025 Player of the Tournament, beating new Arsenal team-mate Mariona Caldentey into second.",
+    "source_url": "https://www.goal.com/en/lists/ballon-dor-feminin-2025-official-rankings/blt9de2ca4481ef1dfb",
+    "event_year": 2025,
+    "competition": "Ballon d'Or Feminin",
+    "meta": {
+      "top5": [
+        {"name": "Aitana Bonmati", "stat": "1st place"},
+        {"name": "Mariona Caldentey", "stat": "2nd place"},
+        {"name": "Alessia Russo", "stat": "3rd place"},
+        {"name": "Alexia Putellas", "stat": "4th place"},
+        {"name": "Chloe Kelly", "stat": "5th place"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Ballon d'Or Feminin",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 70,
+    "nationality": null,
+    "concept_id": "ballon-dor-feminin-final-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Goal.com's official 2025 Ballon d'Or Feminin rankings, cross-checked against wesportfr.com's published top-10 order: Bonmati, Caldentey, Russo, Putellas, Kelly, then Patricia Guijarro 6th, so the top 5 boundary is unambiguous."
+  },
+  {
+    "id": "top5-r26b-013",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2024-25 Premier League season.",
+    "correct_answer": "Mohamed Salah, Alexander Isak, Erling Haaland, Bryan Mbeumo, Yoane Wissa",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Mohamed Salah won his fourth Golden Boot with 29 goals as Liverpool won the title, six clear of Newcastle's Alexander Isak.",
+    "source_url": "https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        {"name": "Mohamed Salah", "stat": "29 goals"},
+        {"name": "Alexander Isak", "stat": "23 goals"},
+        {"name": "Erling Haaland", "stat": "22 goals"},
+        {"name": "Bryan Mbeumo", "stat": "20 goals"},
+        {"name": "Yoane Wissa", "stat": "19 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Premier League",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 88,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2024-25 Premier League' top scorers table: Salah 29, Isak 23, Haaland 22, Mbeumo 20, Wissa 19; 6th Ollie Watkins on 16, clean boundary."
+  },
+  {
+    "id": "top5-r26b-014",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2020-21 La Liga season.",
+    "correct_answer": "Lionel Messi, Karim Benzema, Luis Suarez, Youssef En-Nesyri, Alexander Isak",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Lionel Messi won a record eighth Pichichi with 30 goals in what proved to be his final season at Barcelona, seven clear of Real Madrid's Karim Benzema.",
+    "source_url": "https://en.wikipedia.org/wiki/2020%E2%80%9321_La_Liga",
+    "event_year": 2021,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        {"name": "Lionel Messi", "stat": "30 goals"},
+        {"name": "Karim Benzema", "stat": "23 goals"},
+        {"name": "Luis Suarez", "stat": "21 goals"},
+        {"name": "Youssef En-Nesyri", "stat": "18 goals"},
+        {"name": "Alexander Isak", "stat": "17 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2021,
+      "competition": "La Liga",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 92,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2020-21 La Liga' top scorers table: Messi 30, Benzema 23, Suarez 21, En-Nesyri 18, Isak 17; 6th Iago Aspas on 14, clean boundary."
+  }
+]

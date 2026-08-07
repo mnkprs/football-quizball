@@ -8,16 +8,18 @@
  *
  * Safety:
  * - Idempotent: aborts if rows with this generation_version already exist.
- * - Exact-text duplicate scan vs the live pool; exact dupes are skipped
- *   (reported), the rest inserted.
+ * - Exact-content duplicate scan vs the live pool (question_text + correct_answer, since
+ *   templated categories like PLAYER_ID share one question_text across many rows); exact
+ *   dupes are skipped (reported), the rest inserted.
  * - Dry-run by default; pass --apply to write.
  * - Post-insert parity audit (playbook Step 8).
  *
  * Rollback: DELETE FROM question_pool WHERE generation_version = '<marker>';
  *
  * Usage:
- *   npx ts-node scripts/seed-pool-refresh.ts           # dry run
+ *   npx ts-node scripts/seed-pool-refresh.ts [--dir <seed-data-subdir>] [--version <generation_version>]  # dry run
  *   npx ts-node scripts/seed-pool-refresh.ts --apply
+ *   defaults: --dir pool-refresh-2026-08 --version pool-refresh-2026-08-v1
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -26,18 +28,32 @@ import * as dotenv from 'dotenv';
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
-const GENERATION_VERSION = 'pool-refresh-2026-08-v1';
+function argValue(flag: string, fallback: string): string {
+  const i = process.argv.indexOf(flag);
+  return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+const GENERATION_VERSION = argValue('--version', 'pool-refresh-2026-08-v1');
 const ROWS_PATH = path.join(
   __dirname,
   '..',
   'seed-data',
-  'pool-refresh-2026-08',
+  argValue('--dir', 'pool-refresh-2026-08'),
   'rows.built.json',
 );
 const BATCH_SIZE = 50;
 
 function normText(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * question_text alone collides for templated categories (e.g. every PLAYER_ID row shares the
+ * literal stem "Identify the player from their career path:") — pairing it with correct_answer
+ * disambiguates those while still catching genuine exact-text duplicates.
+ */
+function dedupeKey(questionText: string, correctAnswer: string): string {
+  return `${normText(questionText)}|${normText(correctAnswer)}`;
 }
 
 async function main(): Promise<void> {
@@ -51,7 +67,10 @@ async function main(): Promise<void> {
   const supabase = createClient(url, key, { auth: { persistSession: false } });
 
   const rows = JSON.parse(fs.readFileSync(ROWS_PATH, 'utf-8')) as Array<
-    Record<string, unknown> & { draft_id: string; question: { question_text: string } }
+    Record<string, unknown> & {
+      draft_id: string;
+      question: { question_text: string; correct_answer: string };
+    }
   >;
   console.log(`${rows.length} built rows loaded (${GENERATION_VERSION})`);
 
@@ -66,9 +85,12 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // Exact-text duplicate scan vs live pool (embedding near-dup runs later, after backfill)
-  console.log('Scanning live pool for exact question_text duplicates...');
-  const liveTexts = new Set<string>();
+  // Exact-content duplicate scan vs live pool (question_text + correct_answer; embedding
+  // near-dup runs later, after backfill). Templated categories (PLAYER_ID's fixed
+  // "Identify the player from their career path:" stem) share question_text across many
+  // distinct rows, so question_text alone would false-positive — pair it with correct_answer.
+  console.log('Scanning live pool for exact question_text+correct_answer duplicates...');
+  const liveKeys = new Set<string>();
   const PAGE = 1000;
   for (let offset = 0; ; offset += PAGE) {
     const { data, error } = await supabase
@@ -78,15 +100,15 @@ async function main(): Promise<void> {
       .range(offset, offset + PAGE - 1);
     if (error) throw error;
     for (const r of data ?? []) {
-      const t = (r as { question?: { question_text?: string } }).question?.question_text;
-      if (t) liveTexts.add(normText(t));
+      const q = (r as { question?: { question_text?: string; correct_answer?: string } }).question;
+      if (q?.question_text && q?.correct_answer) liveKeys.add(dedupeKey(q.question_text, q.correct_answer));
     }
     if (!data || data.length < PAGE) break;
   }
-  console.log(`${liveTexts.size} distinct live question texts scanned`);
+  console.log(`${liveKeys.size} distinct live question keys scanned`);
 
-  const dupes = rows.filter((r) => liveTexts.has(normText(r.question.question_text)));
-  const inserts = rows.filter((r) => !liveTexts.has(normText(r.question.question_text)));
+  const dupes = rows.filter((r) => liveKeys.has(dedupeKey(r.question.question_text, r.question.correct_answer)));
+  const inserts = rows.filter((r) => !liveKeys.has(dedupeKey(r.question.question_text, r.question.correct_answer)));
   if (dupes.length) {
     console.log(`SKIPPING ${dupes.length} exact-text duplicates: ${dupes.map((d) => d.draft_id).join(', ')}`);
   }

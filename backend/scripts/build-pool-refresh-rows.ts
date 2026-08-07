@@ -8,15 +8,22 @@
  * - Canonical taxonomy pass against classifiers/canonical-entities.cleaned.json:
  *   subject_type/subject_id/subject_name, competition_id, tags — accent-normalized
  *   lookup, nulls when no canonical match (never invents slugs).
- * - Emits seed-data/pool-refresh-2026-08/rows.built.json for seed-pool-refresh.ts.
+ * - Emits seed-data/<batch>/rows.built.json for seed-pool-refresh.ts.
  *
- * Usage: npx ts-node scripts/build-pool-refresh-rows.ts
+ * Usage: npx ts-node scripts/build-pool-refresh-rows.ts [--dir <seed-data-subdir>] [--version <generation_version>]
+ *   defaults: --dir pool-refresh-2026-08 --version pool-refresh-2026-08-v1
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { DifficultyScorer } from '../src/questions/difficulty-scorer.service';
 
-const DRAFT_DIR = path.join(__dirname, '..', 'seed-data', 'pool-refresh-2026-08');
+function argValue(flag: string, fallback: string): string {
+  const i = process.argv.indexOf(flag);
+  return i !== -1 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+const BATCH_DIR = argValue('--dir', 'pool-refresh-2026-08');
+const DRAFT_DIR = path.join(__dirname, '..', 'seed-data', BATCH_DIR);
 const ENTITIES_PATH = path.join(
   __dirname,
   '..',
@@ -25,7 +32,7 @@ const ENTITIES_PATH = path.join(
   'classifiers',
   'canonical-entities.cleaned.json',
 );
-export const GENERATION_VERSION = 'pool-refresh-2026-08-v1';
+export const GENERATION_VERSION = argValue('--version', 'pool-refresh-2026-08-v1');
 
 const MODIFIER_SNAPSHOT: Record<string, number> = {
   country: -0.05,
