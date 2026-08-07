@@ -267,15 +267,31 @@ body {
 }
 .cta strong { color: ${T.accentLight}; font-weight: 800; }
 
-/* ---- Logo-reveal specifics ---- */
+/* ---- Logo-reveal specifics ----
+   Both slides share one skeleton: eyebrow, a fixed-height headline slot, the
+   crest, a fixed-height caption slot, footer. The slots are fixed so the badge
+   lands on exactly the same pixels on slide 1 and slide 2 — otherwise a
+   two-line headline shunts the crest down and the reveal appears to jump. */
+.headline-slot {
+  height: 176px;
+  margin-top: 36px;
+  display: flex;
+  align-items: flex-start;
+  overflow: hidden;
+}
 .headline {
   font-family: 'Alfa Slab One', serif;
-  font-size: 82px;
-  line-height: 1.02;
+  font-size: 78px;
+  line-height: 1.06;
   letter-spacing: 0.005em;
-  margin-top: 40px;
 }
-.headline--reveal { font-size: 64px; color: ${T.win}; }
+.headline--reveal { color: ${T.win}; }
+.caption-slot {
+  height: 150px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 .crest-stage {
   flex: 1 1 auto;
   display: grid; place-items: center;
@@ -305,19 +321,12 @@ body {
   width: 520px; height: 520px;
   object-fit: contain;
 }
-.team-name {
-  font-family: 'Lexend', sans-serif; font-weight: 800;
-  font-size: 66px; line-height: 1.1; letter-spacing: -0.02em;
-  text-align: center;
-}
 .team-meta {
-  margin-top: 18px;
   font-family: 'Lexend', sans-serif; font-weight: 600;
-  font-size: 30px; color: ${T.muted};
-  text-align: center; letter-spacing: 0.04em;
+  font-size: 32px; color: ${T.muted};
+  letter-spacing: 0.04em;
 }
 .swipe {
-  margin-top: 36px;
   font-family: 'Lexend', sans-serif; font-weight: 800;
   font-size: 34px; color: ${T.accentLight};
   letter-spacing: 0.02em;
@@ -496,11 +505,19 @@ function leagueLabel(league: string): string {
  */
 const LOGO_HEADLINES = [
   'NO<br>GOOGLING.',
-  'NAME IT IN<br>THREE SECONDS.',
   'THE BADGE<br>IS ENOUGH.',
-  'YOU EITHER<br>KNOW IT<br>OR YOU DON’T.',
-  'HALF THE<br>CREST. THAT’S<br>ALL YOU GET.',
+  'KNOW IT<br>OR DON’T.',
+  'ONE LOOK.<br>THAT’S ALL.',
+  'HALF A CREST.<br>GO ON.',
 ];
+
+/** Club names vary a lot in length but must stay inside the two-line slot. */
+function teamNameSize(name: string): number {
+  if (name.length > 22) return 46;
+  if (name.length > 16) return 56;
+  if (name.length > 11) return 66;
+  return 78;
+}
 
 /** Slide 1: obscured crest. Slide 2: the real badge + club name. */
 export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string] {
@@ -516,11 +533,11 @@ export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string]
     <span class="chip">Name the Club</span>
     ${leagueChip}
   </div>
-  <div class="headline">${headline}</div>
+  <div class="headline-slot"><div class="headline">${headline}</div></div>
   <div class="crest-stage">
     <div class="crest-plinth"><img class="crest" src="${escapeHtml(card.obscuredUrl)}" alt=""></div>
   </div>
-  <div class="swipe">Guess, then swipe →</div>
+  <div class="caption-slot"><div class="swipe">Guess, then swipe →</div></div>
   ${brandFooter('Answer<br><strong>in the comments 👇</strong>', ctx.emblemDataUri)}
 </div>`,
   );
@@ -535,11 +552,15 @@ export function logoSlides(card: LogoCard, ctx: RenderContext): [string, string]
     <span class="chip chip--easy">Answer</span>
     ${leagueChip}
   </div>
+  <div class="headline-slot">
+    <div class="headline headline--reveal" style="font-size:${teamNameSize(
+      card.teamName,
+    )}px">${escapeHtml(card.teamName)}</div>
+  </div>
   <div class="crest-stage">
     <div class="crest-plinth"><img class="crest" src="${escapeHtml(card.realUrl)}" alt=""></div>
   </div>
-  <div class="team-name">${escapeHtml(card.teamName)}</div>
-  ${meta ? `<div class="team-meta">${escapeHtml(meta)}</div>` : ''}
+  <div class="caption-slot">${meta ? `<div class="team-meta">${escapeHtml(meta)}</div>` : ''}</div>
   ${brandFooter(
     '1,600+ more badges<br><strong>in Stepover</strong>',
     ctx.emblemDataUri,
