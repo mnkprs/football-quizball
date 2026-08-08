@@ -15,7 +15,11 @@ type SendCommand = (...args: unknown[]) => unknown;
  * command.
  */
 export function instrumentRedisSendCommand(client: object): void {
-  const target = client as { sendCommand: SendCommand };
+  const target = client as { sendCommand?: SendCommand };
+  // Fail open all the way down: test doubles (and, in principle, a future
+  // ioredis major) may not expose sendCommand — instrumentation silently
+  // standing down beats crashing RedisService's constructor.
+  if (typeof target.sendCommand !== 'function') return;
   const original = target.sendCommand.bind(client);
   target.sendCommand = (...args: unknown[]): unknown => {
     try {
