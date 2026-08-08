@@ -20,9 +20,15 @@ android {
     signingConfigs {
         release {
             storeFile file(System.getProperty("user.home") + "/keystore.jks")
-            storePassword System.getenv("STEPOVR_KEYSTORE_PASSWORD") ?: ""
+            // STEPOVER_*, not STEPOVR_* — this is the env contract documented in
+            // fastlane/.env.default and asserted by the Fastfile's
+            // ensure_android_signing! guard. They disagreed until 2026-08: the
+            // guard checked STEPOVER_* while gradle read STEPOVR_*, so a
+            // correctly-configured machine passed the guard and then failed
+            // signing with an empty password.
+            storePassword System.getenv("STEPOVER_KEYSTORE_PASSWORD") ?: ""
             keyAlias "upload"
-            keyPassword System.getenv("STEPOVR_KEY_PASSWORD") ?: ""
+            keyPassword System.getenv("STEPOVER_KEY_PASSWORD") ?: ""
         }
     }
     buildTypes {
