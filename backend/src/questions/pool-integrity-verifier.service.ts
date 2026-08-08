@@ -211,8 +211,9 @@ export class PoolIntegrityVerifierService {
     if (this.configService.get<string>('DISABLE_POOL_CRON') === '1') return;
     if (!this.questionIntegrity.isEnabled) return;
 
-    const acquired = await this.redisService.acquireLock('lock:cron:reverify-careers', 1800);
-    if (!acquired) return;
+    const lockKey = 'lock:cron:reverify-careers';
+    const token = await this.redisService.acquireLockToken(lockKey, 1800);
+    if (!token) return;
     try {
       this.logger.debug('[cron] Re-verifying active-career PLAYER_ID questions');
 
@@ -244,7 +245,7 @@ export class PoolIntegrityVerifierService {
         `[cron] reverifyActiveCareer done — scanned: ${result.scanned}, fixed: ${result.fixed}, deleted: ${result.deleted}`,
       );
     } finally {
-      await this.redisService.releaseLock('lock:cron:reverify-careers');
+      await this.redisService.releaseLockToken(lockKey, token);
     }
   }
 

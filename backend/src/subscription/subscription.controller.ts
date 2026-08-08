@@ -195,7 +195,10 @@ export class SubscriptionController {
       ? `iap:validate:${platform}:${req.user.id}:${claimId}`
       : null;
     if (lockKey) {
-      const acquired = await this.redisService.acquireLock(lockKey, 60);
+      // Never released — the 60s TTL is the debounce window, so the unfenced
+      // token is only dedup state, not a lock that needs an owner.
+      const acquired =
+        (await this.redisService.acquireLockToken(lockKey, 60)) !== null;
       if (!acquired) {
         this.logger.debug(
           `validate-receipt lock held — concurrent duplicate suppressed: correlation_id=${correlationId} key=${lockKey}`,

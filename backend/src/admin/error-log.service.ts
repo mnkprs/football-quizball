@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
 
 export interface ErrorLogEntry {
   id: string;
@@ -42,7 +43,10 @@ export class ErrorLogService implements OnModuleInit, OnModuleDestroy {
   private readonly BUFFER_FLUSH_THRESHOLD = 100;
   private readonly FLUSH_INTERVAL_MS = 5_000;
 
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly supabaseService: SupabaseService,
+    private readonly redisService: RedisService,
+  ) {}
 
   onModuleInit(): void {
     this.flushTimer = setInterval(() => {
@@ -249,10 +253,21 @@ export class ErrorLogService implements OnModuleInit, OnModuleDestroy {
    */
   @Cron('0 3 * * *')
   async purgeOldLogs(): Promise<void> {
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    this.logger.debug(`[purgeOldLogs] Deleting entries older than ${thirtyDaysAgo}`);
-    await this.clearErrors(thirtyDaysAgo);
-    this.logger.debug('[purgeOldLogs] Complete');
+    // @Cron fires in every cluster worker (and every replica once we scale
+    // out); concurrent purges race the same select-then-delete batches. TTL
+    // is generous because the batched delete can crawl on a large backlog —
+    // and daily cadence means a wedged lock only costs one skipped night.
+    const lockKey = 'lock:cron:error-log-purge';
+    const token = await this.redisService.acquireLockToken(lockKey, 900);
+    if (!token) return;
+    try {
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      this.logger.debug(`[purgeOldLogs] Deleting entries older than ${thirtyDaysAgo}`);
+      await this.clearErrors(thirtyDaysAgo);
+      this.logger.debug('[purgeOldLogs] Complete');
+    } finally {
+      await this.redisService.releaseLockToken(lockKey, token);
+    }
   }
 
   /**

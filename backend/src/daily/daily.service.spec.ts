@@ -139,8 +139,8 @@ function makeTodayGenerator(questions = makeStoredQuestions()) {
 
 function makeRedisService() {
   return {
-    acquireLock: jest.fn().mockResolvedValue(true),
-    releaseLock: jest.fn().mockResolvedValue(undefined),
+    acquireLockToken: jest.fn().mockResolvedValue('test-token'),
+    releaseLockToken: jest.fn().mockResolvedValue(true),
   };
 }
 
@@ -521,10 +521,14 @@ describe('DailyService -- same-day idempotency (no duplicate DB row)', () => {
     jest.useRealTimers();
   });
   it('calls saveForDate (upsert) exactly once when getTodaysQuestions is called twice on the same day', async () => {
-    // First call: DB has no row -> generates and saves.
+    // First call: DB has no row -> generates and saves. The generating call
+    // reads twice (once before taking the generation lock, once inside it —
+    // the re-check that stops a second worker regenerating), so TWO empty
+    // reads precede the generate.
     // Second call: DB now has a row -> served from cache, no second save.
     const maybeSingle = jest
       .fn()
+      .mockResolvedValueOnce({ data: null, error: null })
       .mockResolvedValueOnce({ data: null, error: null })
       .mockResolvedValue({
         data: {
@@ -718,5 +722,99 @@ describe('DailyService -- pregenerateToday does not save on LLM failure', () => 
     ).upsert as jest.Mock;
     expect(dailyQuestionsUpsert).not.toHaveBeenCalled();
     expect(generator.generateForDate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── W0.6/W0.7 — every generation path shares ONE distributed lock ───────────
+// Boot, cron and the lazy request fallback each fire per worker per replica;
+// only the lock holder may spend LLM tokens.
+
+describe('DailyService -- generation lock (boot + lazy fallback)', () => {
+  function makeLockableRedis(token: string | null) {
+    return {
+      acquireLockToken: jest.fn().mockResolvedValue(token),
+      releaseLockToken: jest.fn().mockResolvedValue(true),
+    };
+  }
+
+  async function buildWithRedis(
+    supabase: object,
+    generator: object,
+    redis: object,
+  ) {
+    const module = await Test.createTestingModule({
+      providers: [
+        DailyService,
+        { provide: SupabaseService, useValue: supabase },
+        { provide: TodayGenerator, useValue: generator },
+        { provide: RedisService, useValue: redis },
+        { provide: XpService, useValue: makeXpService() },
+        { provide: QuestionIntegrityService, useValue: { isEnabled: false } },
+      ],
+    }).compile();
+    return module.get<DailyService>(DailyService);
+  }
+
+  /** onModuleInit fires the pre-generate as a void promise — flush it. */
+  async function flushAsync() {
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  it('boot pre-generate is SKIPPED when another worker holds the lock', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const redis = makeLockableRedis(null); // lock held elsewhere
+    const service = await buildWithRedis(supabase, generator, redis);
+
+    service.onModuleInit();
+    await flushAsync();
+
+    expect(generator.generateForDate).not.toHaveBeenCalled();
+    expect(redis.releaseLockToken).not.toHaveBeenCalled();
+  });
+
+  it('boot pre-generate runs and releases with its own token when the lock is won', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const redis = makeLockableRedis('boot-token');
+    const service = await buildWithRedis(supabase, generator, redis);
+
+    service.onModuleInit();
+    await flushAsync();
+
+    expect(generator.generateForDate).toHaveBeenCalledTimes(1);
+    expect(redis.releaseLockToken).toHaveBeenCalledWith(
+      'lock:cron:daily-pregenerate',
+      'boot-token',
+    );
+  });
+
+  it('lazy fallback does NOT generate when the lock is held — re-reads instead', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const redis = makeLockableRedis(null);
+    const service = await buildWithRedis(supabase, generator, redis);
+
+    const result = await service.getTodaysQuestions();
+
+    expect(result).toEqual([]); // holder hasn't saved yet — empty until next poll
+    expect(generator.generateForDate).not.toHaveBeenCalled();
+  });
+
+  it('lazy fallback generates under the lock and releases it', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    const redis = makeLockableRedis('lazy-token');
+    const service = await buildWithRedis(supabase, generator, redis);
+
+    const result = await service.getTodaysQuestions();
+
+    expect(result.length).toBeGreaterThan(0);
+    expect(generator.generateForDate).toHaveBeenCalledTimes(1);
+    expect(redis.releaseLockToken).toHaveBeenCalledWith(
+      'lock:cron:daily-pregenerate',
+      'lazy-token',
+    );
   });
 });

@@ -31,6 +31,16 @@ export interface DailyAnswerResult {
 export class DailyService implements OnModuleInit {
   private readonly logger = new Logger(DailyService.name);
 
+  /**
+   * ONE lock guards every generation path — boot pre-generate, the 1AM cron,
+   * and the lazy request-time fallback. Each of them fires in every cluster
+   * worker (and every replica once we scale out), and generation is real LLM
+   * spend, so without a shared lock a deploy on an empty day runs the
+   * generator `workers × replicas` times.
+   */
+  private static readonly PREGEN_LOCK_KEY = 'lock:cron:daily-pregenerate';
+  private static readonly PREGEN_LOCK_TTL_SEC = 600;
+
   constructor(
     private readonly supabaseService: SupabaseService,
     private readonly todayGenerator: TodayGenerator,
@@ -50,7 +60,7 @@ export class DailyService implements OnModuleInit {
         '[INIT] Daily: ENABLE_INTEGRITY_VERIFICATION is NOT set — today-in-football questions will ship UNVERIFIED. Set it in Railway to gate them.',
       );
     }
-    void this.pregenerateToday().catch((err) =>
+    void this.pregenerateTodayLocked('[INIT]').catch((err) =>
       this.logger.error(
         `[INIT] Daily pre-generate failed: ${(err as Error).message}`,
       ),
@@ -69,33 +79,71 @@ export class DailyService implements OnModuleInit {
       return existing;
     }
 
-    this.logger.debug(
-      `[getTodaysQuestions] No questions for ${today}, generating...`,
+    const token = await this.redisService.acquireLockToken(
+      DailyService.PREGEN_LOCK_KEY,
+      DailyService.PREGEN_LOCK_TTL_SEC,
     );
-    const { day, month } = this.getTodayUtcParts();
-    const { headline, questions: generated } =
-      await this.todayGenerator.generateForDate(day, month);
-
-    if (generated.length === 0) {
-      return [];
+    if (!token) {
+      // Another worker is generating right now — don't stack a second LLM
+      // run. One immediate re-read catches an almost-finished save; otherwise
+      // the client's next request finds the stored set.
+      return this.fetchForDate(today);
     }
+    try {
+      // Re-check inside the lock: the previous holder may have saved between
+      // our first read and the acquire.
+      const raced = await this.fetchForDate(today);
+      if (raced.length > 0) {
+        return raced;
+      }
 
-    await this.saveForDate(today, generated, headline);
-    return this.buildQuestionRefs(generated);
+      this.logger.debug(
+        `[getTodaysQuestions] No questions for ${today}, generating...`,
+      );
+      const { day, month } = this.getTodayUtcParts();
+      const { headline, questions: generated } =
+        await this.todayGenerator.generateForDate(day, month);
+
+      if (generated.length === 0) {
+        return [];
+      }
+
+      await this.saveForDate(today, generated, headline);
+      return this.buildQuestionRefs(generated);
+    } finally {
+      await this.redisService.releaseLockToken(
+        DailyService.PREGEN_LOCK_KEY,
+        token,
+      );
+    }
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_1AM)
   async pregenerateTodayCron() {
-    const acquired = await this.redisService.acquireLock(
-      'lock:cron:daily-pregenerate',
-      600,
+    return this.pregenerateTodayLocked('[CRON]');
+  }
+
+  /** Runs pregenerateToday under the shared generation lock; skips silently
+   *  when another worker/replica already holds it (it's doing the same work). */
+  private async pregenerateTodayLocked(label: string): Promise<void> {
+    const token = await this.redisService.acquireLockToken(
+      DailyService.PREGEN_LOCK_KEY,
+      DailyService.PREGEN_LOCK_TTL_SEC,
     );
-    if (!acquired) return;
+    if (!token) {
+      this.logger.debug(
+        `${label} Daily pre-generate: generation lock held elsewhere, skipping`,
+      );
+      return;
+    }
     try {
-      this.logger.debug('[CRON] Daily pre-generate (1AM): running...');
-      return this.pregenerateToday();
+      this.logger.debug(`${label} Daily pre-generate: running...`);
+      await this.pregenerateToday();
     } finally {
-      await this.redisService.releaseLock('lock:cron:daily-pregenerate');
+      await this.redisService.releaseLockToken(
+        DailyService.PREGEN_LOCK_KEY,
+        token,
+      );
     }
   }
 
