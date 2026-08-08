@@ -7,6 +7,7 @@ import { ProService } from './pro.service';
 import { DuelQuotaService } from './duel-quota.service';
 import { ToastService } from './toast.service';
 import { DuelApiService, DuelGameType, DuelPublicView } from '../features/duel/duel-api.service';
+import { jitteredDelay } from './poll-timing';
 
 export type QueueWidgetState = 'searching' | 'reserved' | 'hidden';
 
@@ -16,7 +17,20 @@ export interface ActiveQueue {
   joinedAt: number; // ms epoch
 }
 
+/** Searching-state poll base. Every tick is jittered ±20% (see poll-timing.ts)
+ *  and the base backs off toward POLL_INTERVAL_MAX_MS on quiet ticks — the 2s
+ *  matchmaking poll is the dominant projected load source at launch (W2-B). */
 const POLL_INTERVAL_MS = 2_000;
+/** Ceiling for the backed-off searching poll. A long-waiting queue user still
+ *  learns about a match within ~6s — the 10s reservation window absorbs it. */
+const POLL_INTERVAL_MAX_MS = 6_000;
+/** Growth factor applied to the searching base on each quiet (no state
+ *  change) tick. Any transition — reserved!, or re-entering the queue —
+ *  resets the base to POLL_INTERVAL_MS instantly. */
+const POLL_BACKOFF_FACTOR = 1.25;
+/** Reserved-state poll — the 10s tap-to-enter window is gameplay-critical,
+ *  so poll fast (jittered, never backed off). */
+const RESERVED_POLL_INTERVAL_MS = 1_500;
 /** Server clamps secondsRemaining to [0, 10] for reserved state. */
 const RESERVATION_WINDOW_S = 10;
 /** When elapsed reaches this many seconds, fire the lonely-hours upsell. Plan D4=A. */
@@ -83,7 +97,13 @@ export class QueueStateService {
     return `${m}:${s.toString().padStart(2, '0')}`;
   });
 
-  private pollInterval?: ReturnType<typeof setInterval>;
+  private pollTimer?: ReturnType<typeof setTimeout>;
+  /** Current searching-state poll base; grows on quiet ticks, resets on any
+   *  transition. Reserved state ignores it (fixed fast cadence). */
+  private pollBaseMs = POLL_INTERVAL_MS;
+  /** Bumped by stopPolling so an in-flight poll from a previous queue session
+   *  can never re-arm the loop after leave/clear (double-loop guard). */
+  private pollGeneration = 0;
   private elapsedInterval?: ReturnType<typeof setInterval>;
   private routeSub?: Subscription;
   private initialized = false;
@@ -312,14 +332,26 @@ export class QueueStateService {
 
   private startPolling(): void {
     this.stopPolling();
-    this.pollInterval = setInterval(() => void this.poll(), POLL_INTERVAL_MS);
+    // (Re)entering the queue always restarts at the fast base.
+    this.pollBaseMs = POLL_INTERVAL_MS;
+    this.scheduleNextPoll();
   }
 
   private stopPolling(): void {
-    if (this.pollInterval) {
-      clearInterval(this.pollInterval);
-      this.pollInterval = undefined;
+    this.pollGeneration++;
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = undefined;
     }
+  }
+
+  /** Self-scheduling setTimeout loop — replaces setInterval so each tick gets
+   *  fresh ±20% jitter (de-synchronizing clients is the point, W2-B) and the
+   *  searching cadence can back off while nothing is happening. */
+  private scheduleNextPoll(): void {
+    const base =
+      this.widgetState() === 'reserved' ? RESERVED_POLL_INTERVAL_MS : this.pollBaseMs;
+    this.pollTimer = setTimeout(() => void this.poll(), jitteredDelay(base));
   }
 
   private async poll(): Promise<void> {
@@ -328,12 +360,32 @@ export class QueueStateService {
       this.stopPolling();
       return;
     }
+    const generation = this.pollGeneration;
+    const prevState = this.widgetState();
     try {
-      const game = await firstValueFrom(this.api.getGame(queue.gameId));
+      // Slim read (omit_deck): this poll only consumes status / reservation /
+      // usernames — never the question payload — so don't re-ship the deck
+      // 30x/min per searching user.
+      const game = await firstValueFrom(this.api.getGame(queue.gameId, { omitDeck: true }));
       await this.applyServerState(game);
     } catch {
       // Network blip — keep polling.
     }
+    // applyServerState may have cleared the queue (active/finished/abandoned)
+    // or a leaveQueue/startQueue interleaved with this tick — never re-arm
+    // for a session that ended or was superseded.
+    if (generation !== this.pollGeneration || !this.activeQueue()) return;
+    if (this.widgetState() !== prevState) {
+      // Any transition (searching→reserved above all) snaps back to fast.
+      this.pollBaseMs = POLL_INTERVAL_MS;
+    } else if (this.widgetState() === 'searching') {
+      // Quiet tick — relax toward the cap. Reserved never backs off.
+      this.pollBaseMs = Math.min(
+        Math.round(this.pollBaseMs * POLL_BACKOFF_FACTOR),
+        POLL_INTERVAL_MAX_MS,
+      );
+    }
+    this.scheduleNextPoll();
   }
 
   private startElapsedTicker(): void {
