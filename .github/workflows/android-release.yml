@@ -1,0 +1,110 @@
+name: Android release
+
+# Automated equivalent of the local `fastlane android beta` step in
+# frontend/fastlane/SETUP.md § Typical release loop. The lane itself does all
+# the work (verify_versions -> versionCode guard -> Angular build -> cap sync
+# -> signed AAB -> supply upload); this workflow only recreates the two
+# credential files the lane expects on disk and runs it on ubuntu-latest.
+#
+# iOS stays on Xcode Cloud (needs macOS + Xcode); Android needs neither.
+#
+# Trigger: push a `test-*` tag (the release loop already creates one), or run
+# it by hand from the Actions tab.
+
+on:
+  push:
+    tags: ['test-*']
+  workflow_dispatch:
+    inputs:
+      release_status:
+        description: >-
+          Play release status. Use "draft" for a first-ever rollout on an app
+          that has never been published — Play rejects "completed" until then.
+        type: choice
+        options: [completed, draft]
+        default: completed
+
+concurrency:
+  # Never let two uploads race: the second would burn ~10 min only to be
+  # rejected for a duplicate versionCode.
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    name: Build + upload to Play Internal testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: android-release
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # Read by android/app/build.gradle's signingConfigs.release and asserted
+      # by the Fastfile's ensure_android_signing! guard — same spelling in both
+      # as of the commit that added this workflow.
+      STEPOVER_KEYSTORE_PASSWORD: ${{ secrets.STEPOVER_KEYSTORE_PASSWORD }}
+      STEPOVER_KEY_PASSWORD: ${{ secrets.STEPOVER_KEY_PASSWORD }}
+      STEPOVER_PLAY_RELEASE_STATUS: ${{ inputs.release_status || 'completed' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          # AGP 9.1.0 (android/build.gradle) needs JDK 17+; 21 is the tested pair.
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Install fastlane
+        run: gem install fastlane --no-document
+
+      - name: Restore signing + Play credentials
+        # build.gradle hardcodes ~/keystore.jks (alias "upload") — the path is
+        # not configurable, so the decoded keystore must land exactly there.
+        # Both files live outside the workspace so a later step can't archive
+        # them into a build artifact.
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          printenv ANDROID_KEYSTORE_BASE64 | base64 -d > "$HOME/keystore.jks"
+          printenv PLAY_SERVICE_ACCOUNT_JSON > "$HOME/play-service-account.json"
+          chmod 600 "$HOME/keystore.jks" "$HOME/play-service-account.json"
+          # Fail here rather than 10 minutes later inside supply.
+          test -s "$HOME/keystore.jks"
+          python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$HOME/play-service-account.json"
+          echo "SUPPLY_JSON_KEY=$HOME/play-service-account.json" >> "$GITHUB_ENV"
+
+      - name: Install npm dependencies
+        # The lane runs `npm run build` and `npx cap sync android` but never
+        # installs — it assumes a developer machine with node_modules present.
+        run: npm ci
+
+      - run: chmod +x android/gradlew
+
+      - name: fastlane android beta
+        run: fastlane android beta
+
+      - name: Upload AAB artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: frontend/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
