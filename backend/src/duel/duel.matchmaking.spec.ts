@@ -98,8 +98,14 @@ function buildMocks() {
   };
   const notifications: any = { create: jest.fn().mockResolvedValue(undefined) };
   const redis: any = {
+    // acquireLock/releaseLock remain for the cron sweep; joinQueue now uses
+    // the fenced token lock on the raw client (SET NX + Lua compare-and-del).
     acquireLock: jest.fn().mockResolvedValue(true),
     releaseLock: jest.fn().mockResolvedValue(undefined),
+    client: {
+      set: jest.fn().mockResolvedValue('OK'),
+      eval: jest.fn().mockResolvedValue(1),
+    },
   };
   const logoQuiz: any = {
     getFreePoolCutoff: jest.fn().mockResolvedValue(null),
@@ -179,7 +185,7 @@ describe('DuelService.joinQueue', () => {
     expect(result.status).toBe('waiting');
     // Should not proceed to lock/insert — only one from() call needed
     expect(mocks.supabase.client.from).toHaveBeenCalledTimes(1);
-    expect(mocks.redis.acquireLock).not.toHaveBeenCalled();
+    expect(mocks.redis.client.set).not.toHaveBeenCalled();
 
     // S0b predicate shape: .or(host/guest) .in(['waiting','reserved','active'])
     expect(singletonChain.or).toHaveBeenCalledWith(
@@ -224,7 +230,7 @@ describe('DuelService.joinQueue', () => {
     // Got past singleton and created own waiting row
     expect(result.id).toBe('new-queue');
     expect(result.status).toBe('waiting');
-    expect(mocks.redis.acquireLock).toHaveBeenCalled();
+    expect(mocks.redis.client.set).toHaveBeenCalled();
   });
 
   it('creates a new waiting row with non-empty pool_question_ids when queue is empty', async () => {
@@ -403,26 +409,127 @@ describe('DuelService.joinQueue', () => {
     ).rejects.toThrow('Question pool is empty');
   });
 
-  it('releases Redis lock in finally even when an inner await throws', async () => {
-    mocks.questionPool.drawForDuel.mockRejectedValueOnce(
-      new Error('pool boom'),
-    );
+  it('draws the deck BEFORE acquiring the lock (W0.3 — lock covers only scan + insert)', async () => {
+    const insertedRow = makeRow({
+      id: 'new-q',
+      host_id: 'u1',
+      status: 'waiting',
+      invite_code: null,
+    });
 
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
       if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
-      return makeChainable({ data: [], error: null }); // candidates
+      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
+      return makeChainable({ data: insertedRow, error: null }); // insert
     });
+
+    await service.joinQueue('u1', { gameType: 'standard' });
+
+    expect(mocks.questionPool.drawForDuel).toHaveBeenCalled();
+    expect(mocks.redis.client.set).toHaveBeenCalled();
+    // The slow draw must complete before the lock is ever taken.
+    expect(mocks.questionPool.drawForDuel.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.redis.client.set.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('returns the pre-drawn deck to the pool when claiming an existing waiting game as guest', async () => {
+    const candidateRow = makeRow({
+      id: 'cand1',
+      host_id: 'host',
+      status: 'waiting',
+      invite_code: null,
+      pool_question_ids: ['h1', 'h2'],
+    });
+    const reservedRow = makeRow({
+      id: 'cand1',
+      host_id: 'host',
+      guest_id: 'guest',
+      status: 'reserved',
+      reserved_at: new Date().toISOString(),
+    });
+
+    jest
+      .spyOn(service as any, 'scheduleReservationTimeout')
+      .mockImplementation(() => undefined);
+    jest
+      .spyOn(service as any, 'sendReservationPush')
+      .mockResolvedValue(undefined);
+
+    let callCount = 0;
+    mocks.supabase.client.from = jest.fn().mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
+      if (callCount === 2)
+        return makeChainable({ data: [candidateRow], error: null }); // candidates
+      return makeChainable({ data: reservedRow, error: null }); // CAS update
+    });
+
+    await service.joinQueue('guest', { gameType: 'standard' });
+
+    // The deck drawn before the lock is unused (host's board wins) — it must
+    // go back to the pool. Ids come from the drawForDuel mock (q1/q2).
+    expect(mocks.questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
+      'q1',
+      'q2',
+    ]);
+  });
+
+  it('does not acquire the lock at all when the pre-lock draw throws', async () => {
+    mocks.questionPool.drawForDuel.mockRejectedValueOnce(
+      new Error('pool boom'),
+    );
+
+    mocks.supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: null, error: null })); // singleton
 
     await expect(
       service.joinQueue('u1', { gameType: 'standard' }),
     ).rejects.toThrow('pool boom');
-    expect(mocks.redis.releaseLock).toHaveBeenCalledWith('duel:queue:standard');
+    // Draw failed before the critical section — no lock taken, none released.
+    expect(mocks.redis.client.set).not.toHaveBeenCalled();
+    expect(mocks.redis.client.eval).not.toHaveBeenCalled();
+  });
+
+  it('releases the lock with ITS OWN token via compare-and-delete, even when the insert fails', async () => {
+    let callCount = 0;
+    mocks.supabase.client.from = jest.fn().mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
+      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
+      return makeChainable({ data: null, error: { message: 'boom' } }); // insert fails
+    });
+
+    await expect(
+      service.joinQueue('u1', { gameType: 'standard' }),
+    ).rejects.toThrow('Failed to join queue.');
+
+    // SET carried a random token (NOT the old constant '1') under NX+EX…
+    expect(mocks.redis.client.set).toHaveBeenCalledWith(
+      'duel:queue:standard',
+      expect.any(String),
+      'EX',
+      expect.any(Number),
+      'NX',
+    );
+    const token = mocks.redis.client.set.mock.calls[0][1];
+    expect(token).not.toBe('1');
+    // …and release is a Lua compare-and-delete keyed on that same token, so an
+    // expired holder can never delete a successor's lock.
+    expect(mocks.redis.client.eval).toHaveBeenCalledTimes(1);
+    const [script, numKeys, key, releaseToken] =
+      mocks.redis.client.eval.mock.calls[0];
+    expect(script).toContain("redis.call('GET', KEYS[1]) == ARGV[1]");
+    expect(numKeys).toBe(1);
+    expect(key).toBe('duel:queue:standard');
+    expect(releaseToken).toBe(token);
   });
 
   it('proceeds without crashing when Redis lock acquire fails', async () => {
-    mocks.redis.acquireLock.mockRejectedValueOnce(new Error('redis down'));
+    mocks.redis.client.set.mockRejectedValueOnce(new Error('redis down'));
 
     const insertedRow = makeRow({
       id: 'fallback-nolock',
@@ -442,8 +549,8 @@ describe('DuelService.joinQueue', () => {
     // Should not throw — the catch logs and falls through
     const result = await service.joinQueue('u1', { gameType: 'standard' });
     expect(result.id).toBe('fallback-nolock');
-    // Lock was never acquired so releaseLock must NOT be called
-    expect(mocks.redis.releaseLock).not.toHaveBeenCalled();
+    // Lock was never acquired so the compare-and-delete must NOT run
+    expect(mocks.redis.client.eval).not.toHaveBeenCalled();
   });
 });
 
