@@ -67,8 +67,21 @@ export class PowersService {
     private readonly redis: RedisService,
   ) {}
 
+  /**
+   * Per-question power marker — a Redis HASH (v2; the v1 JSON-blob format
+   * forced read-modify-write, letting concurrent 50/50 + letter_reveal clobber
+   * each other's audit entry). Fields:
+   *   • `p:<power>`  — power used on this answer (audit trail; popped by
+   *     takeAnswerPowers into elo_history.power_used)
+   *   • `fx:fifty_fifty` / `fx:letter_reveal` — the stored effect payload;
+   *     written with HSETNX so it doubles as the first-writer-wins claim that
+   *     makes a double-tap consume exactly one charge.
+   * The `:v2:` segment keeps the hash commands off any still-live v1 string
+   * keys during the deploy window (WRONGTYPE); v1 marks expire within
+   * POWER_MARK_TTL_SEC and are simply not migrated.
+   */
   private markKey(userId: string, questionId: string): string {
-    return `power:mark:${userId}:${questionId}`;
+    return `power:mark:v2:${userId}:${questionId}`;
   }
   private doubleKey(userId: string, mode: string): string {
     return `power:2x:${userId}:${mode}`;
@@ -299,19 +312,36 @@ export class PowersService {
     mode: 'solo' | 'logo_quiz',
   ): Promise<UsePowerResult> {
     const key = this.doubleKey(userId, mode);
-    const active = await this.redis.get<boolean>(key);
-    if (active) {
-      // Already armed — don't burn a second charge.
-      return { power: 'double_points', charges: -1, doubleActive: true };
-    }
-    const charges = await this.consume(userId, 'double_points');
-    // Solo (normal): the consume above is a RESERVATION — the arm persists
+    // Solo (normal): the consume below is a RESERVATION — the arm persists
     // (long TTL) until it fires on the next correct answer, whichever session
     // that lands in, so an unfired 2x is never lost to a session ending
     // (founder ruling, advisory §1). Logo keeps the one-game flag semantics.
     const ttl =
       mode === 'solo' ? DOUBLE_ARM_SOLO_TTL_SEC : POWER_MARK_TTL_SEC;
-    await this.redis.set(key, true, ttl);
+    // SET NX is the arm claim: of N concurrent taps exactly one wins and pays;
+    // the rest see already-armed. The old get-then-set let every racer read
+    // "not armed" and each burn a charge for the single resulting arm.
+    const won = await this.redis.setNX(key, true, ttl);
+    if (!won) {
+      // Already armed — don't burn a second charge.
+      return { power: 'double_points', charges: -1, doubleActive: true };
+    }
+    let charges: number;
+    try {
+      charges = await this.consume(userId, 'double_points');
+    } catch (err) {
+      // Arm-then-pay means a failed consume (no charges, SQL down) leaves a
+      // paid-for-by-nobody arm — roll it back. Best-effort: if the DEL also
+      // fails, or a racing fireDoubleIfArmed already popped the arm, the
+      // player may get one free 2x — cheaper than the double-charge this
+      // ordering removes, and bounded by the TTL either way.
+      try {
+        await this.redis.del(key);
+      } catch {
+        /* TTL cleans up */
+      }
+      throw err;
+    }
     return { power: 'double_points', charges, doubleActive: true };
   }
 
@@ -333,18 +363,17 @@ export class PowersService {
     }
 
     const markKey = this.markKey(userId, questionId);
-    const existing = await this.redis.get<{
-      powers: string[];
-      removed?: string[];
-      choices?: string[];
-    }>(markKey);
-    if (existing?.removed) {
+    const stored = await this.redis.hGet<{
+      removed: string[];
+      choices: string[];
+    }>(markKey, 'fx:fifty_fifty');
+    if (stored?.removed) {
       // Idempotent re-fetch for the same question — no extra charge.
       return {
         power: 'fifty_fifty',
         charges: -1,
-        removed: existing.removed,
-        choices: existing.choices,
+        removed: stored.removed,
+        choices: stored.choices,
       };
     }
 
@@ -365,7 +394,6 @@ export class PowersService {
       throw new BadRequestException('power_not_applicable');
     }
 
-    const charges = await this.consume(userId, 'fifty_fifty');
     // Remove 2 of the 3 wrong options at random; the survivor keeps the
     // question honest (correct + one wrong remain). MC hosts hide `removed`;
     // typed-answer hosts (solo has NO on-screen options) render `choices` —
@@ -373,15 +401,53 @@ export class PowersService {
     const shuffled = [...wrong].sort(() => Math.random() - 0.5);
     const removed = shuffled.slice(0, 2);
     const choices = [correct, shuffled[2]].sort(() => Math.random() - 0.5);
-    await this.redis.set(
+
+    // HSETNX is the charge claim: exactly one of N concurrent taps stores its
+    // effect and pays; losers return the winner's stored effect — same result
+    // as the idempotent re-fetch, one charge total (the old read-then-SET let
+    // every racer pay).
+    const won = await this.redis.hSetNX(
       markKey,
-      {
-        powers: [...(existing?.powers ?? []), 'fifty_fifty'],
-        removed,
-        choices,
-      },
+      'fx:fifty_fifty',
+      { removed, choices },
       POWER_MARK_TTL_SEC,
     );
+    if (!won) {
+      const winner = await this.redis.hGet<{
+        removed: string[];
+        choices: string[];
+      }>(markKey, 'fx:fifty_fifty');
+      if (winner?.removed) {
+        return {
+          power: 'fifty_fifty',
+          charges: -1,
+          removed: winner.removed,
+          choices: winner.choices,
+        };
+      }
+      // Vanishingly narrow: the concurrent winner rolled its claim back (its
+      // consume failed) between our HSETNX loss and this read. Let the client
+      // retry cleanly rather than double-pay here.
+      throw new ConflictException({ error: 'power_conflict_retry' });
+    }
+
+    let charges: number;
+    try {
+      charges = await this.consume(userId, 'fifty_fifty');
+    } catch (err) {
+      // Claim-then-pay: a failed consume must free the claim or the user is
+      // locked out of a power they never paid for. Best-effort — an unfreed
+      // claim expires with the mark TTL.
+      try {
+        await this.redis.hDel(markKey, 'fx:fifty_fifty');
+      } catch {
+        /* TTL cleans up */
+      }
+      throw err;
+    }
+    // Audit flag for takeAnswerPowers — field-granular, so a concurrent
+    // letter_reveal on the same question can't clobber it.
+    await this.redis.hSetNX(markKey, 'p:fifty_fifty', true, POWER_MARK_TTL_SEC);
     return { power: 'fifty_fifty', charges, removed, choices };
   }
 
@@ -404,15 +470,14 @@ export class PowersService {
     }
 
     const markKey = this.markKey(userId, questionId);
-    const existing = await this.redis.get<{
-      powers: string[];
-      revealed?: Array<{ index: number; char: string }>;
-    }>(markKey);
-    if (existing?.revealed) {
+    const stored = await this.redis.hGet<{
+      revealed: Array<{ index: number; char: string }>;
+    }>(markKey, 'fx:letter_reveal');
+    if (stored?.revealed) {
       return {
         power: 'letter_reveal',
         charges: -1,
-        revealed: existing.revealed,
+        revealed: stored.revealed,
       };
     }
 
@@ -426,7 +491,6 @@ export class PowersService {
       ?.correct_answer ?? '') as string;
     if (answer.length < 2) throw new BadRequestException('power_not_applicable');
 
-    const charges = await this.consume(userId, 'letter_reveal');
     // Reveal the first letter plus one random non-space inner letter.
     const revealed: Array<{ index: number; char: string }> = [
       { index: 0, char: answer[0] },
@@ -438,9 +502,43 @@ export class PowersService {
       const pick = innerIdxs[Math.floor(Math.random() * innerIdxs.length)];
       revealed.push({ index: pick, char: answer[pick] });
     }
-    await this.redis.set(
+
+    // Same claim-then-pay dance as fifty_fifty (see there for the why).
+    const won = await this.redis.hSetNX(
       markKey,
-      { powers: [...(existing?.powers ?? []), 'letter_reveal'], revealed },
+      'fx:letter_reveal',
+      { revealed },
+      POWER_MARK_TTL_SEC,
+    );
+    if (!won) {
+      const winner = await this.redis.hGet<{
+        revealed: Array<{ index: number; char: string }>;
+      }>(markKey, 'fx:letter_reveal');
+      if (winner?.revealed) {
+        return {
+          power: 'letter_reveal',
+          charges: -1,
+          revealed: winner.revealed,
+        };
+      }
+      throw new ConflictException({ error: 'power_conflict_retry' });
+    }
+
+    let charges: number;
+    try {
+      charges = await this.consume(userId, 'letter_reveal');
+    } catch (err) {
+      try {
+        await this.redis.hDel(markKey, 'fx:letter_reveal');
+      } catch {
+        /* TTL cleans up */
+      }
+      throw err;
+    }
+    await this.redis.hSetNX(
+      markKey,
+      'p:letter_reveal',
+      true,
       POWER_MARK_TTL_SEC,
     );
     return { power: 'letter_reveal', charges, revealed };
@@ -458,11 +556,16 @@ export class PowersService {
     questionId: string,
     power: PowerKey,
   ): Promise<void> {
-    const key = this.markKey(userId, questionId);
-    const existing = await this.redis.get<{ powers?: string[] }>(key);
-    const powers = [...(existing?.powers ?? [])];
-    if (!powers.includes(power)) powers.push(power);
-    await this.redis.set(key, { ...(existing ?? {}), powers }, POWER_MARK_TTL_SEC);
+    // One field per power: HSETNX both dedups (the old includes() check) and
+    // stays atomic under concurrent markers for the same question — the old
+    // whole-blob read-modify-write let two racers each write a one-power blob,
+    // silently dropping the other's entry from the audit trail.
+    await this.redis.hSetNX(
+      this.markKey(userId, questionId),
+      `p:${power}`,
+      true,
+      POWER_MARK_TTL_SEC,
+    );
   }
 
   /**
@@ -477,11 +580,12 @@ export class PowersService {
     if (!questionId) return null;
     // Atomic claim — a get-then-del would let two concurrent commits for the
     // same question both record the marker (audited twice, on two answers).
-    const mark = await this.redis.getDel<{ powers: string[] }>(
-      this.markKey(userId, questionId),
-    );
-    if (!mark?.powers?.length) return null;
-    return mark.powers;
+    const mark = await this.redis.hGetAllDel(this.markKey(userId, questionId));
+    if (!mark) return null;
+    const powers = Object.keys(mark)
+      .filter((field) => field.startsWith('p:'))
+      .map((field) => field.slice(2));
+    return powers.length > 0 ? powers : null;
   }
 
   /**

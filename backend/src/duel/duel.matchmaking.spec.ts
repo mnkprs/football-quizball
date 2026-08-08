@@ -98,10 +98,13 @@ function buildMocks() {
   };
   const notifications: any = { create: jest.fn().mockResolvedValue(undefined) };
   const redis: any = {
-    // acquireLock/releaseLock remain for the cron sweep; joinQueue now uses
-    // the fenced token lock on the raw client (SET NX + Lua compare-and-del).
+    // joinQueue uses its own fenced lock on the raw client (SET NX + Lua
+    // compare-and-del); the cron sweep uses the shared token helpers. The
+    // legacy pair stays only until its last callers are deleted.
     acquireLock: jest.fn().mockResolvedValue(true),
     releaseLock: jest.fn().mockResolvedValue(undefined),
+    acquireLockToken: jest.fn().mockResolvedValue('test-token'),
+    releaseLockToken: jest.fn().mockResolvedValue(true),
     client: {
       set: jest.fn().mockResolvedValue('OK'),
       eval: jest.fn().mockResolvedValue(1),
@@ -686,6 +689,31 @@ describe('DuelService.cleanupStaleReservations', () => {
     await service.cleanupStaleReservations();
 
     expect(forfeitSpy).not.toHaveBeenCalled();
+  });
+
+  it('skips the sweep entirely when another worker holds the cron lock', async () => {
+    mocks.redis.acquireLockToken.mockResolvedValue(null);
+    const fromSpy = jest.fn();
+    mocks.supabase.client.from = fromSpy;
+
+    await service.cleanupStaleReservations();
+
+    expect(fromSpy).not.toHaveBeenCalled();
+    expect(mocks.redis.releaseLockToken).not.toHaveBeenCalled();
+  });
+
+  it('releases the lock with its own token after the sweep', async () => {
+    mocks.supabase.client.from = jest
+      .fn()
+      .mockReturnValue(makeChainable({ data: [], error: null }));
+    mocks.redis.acquireLockToken.mockResolvedValue('sweep-token');
+
+    await service.cleanupStaleReservations();
+
+    expect(mocks.redis.releaseLockToken).toHaveBeenCalledWith(
+      'lock:cron:duel-reservation-cleanup',
+      'sweep-token',
+    );
   });
 });
 

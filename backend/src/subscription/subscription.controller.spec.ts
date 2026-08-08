@@ -89,7 +89,7 @@ function buildStubDeps(
     setProStatus?: jest.Mock;
     getProStatus?: jest.Mock;
     findUserByTransactionId?: jest.Mock;
-    acquireLock?: jest.Mock;
+    acquireLockToken?: jest.Mock;
     subscriptionService?: any;
   } = {},
 ) {
@@ -135,8 +135,9 @@ function buildStubDeps(
   };
 
   const mockRedisService = {
-    acquireLock: overrides.acquireLock ?? jest.fn().mockResolvedValue(true),
-    releaseLock: jest.fn().mockResolvedValue(undefined),
+    acquireLockToken:
+      overrides.acquireLockToken ?? jest.fn().mockResolvedValue('test-token'),
+    releaseLockToken: jest.fn().mockResolvedValue(true),
   };
 
   return {

@@ -30,8 +30,8 @@ export class RecordsRefreshService {
     // the matview, so concurrent refreshes serialise against each other and
     // waste a connection each on a 60-connection instance.
     const lockKey = 'lock:cron:records-refresh';
-    const acquired = await this.redisService.acquireLock(lockKey, 280);
-    if (!acquired) return;
+    const token = await this.redisService.acquireLockToken(lockKey, 280);
+    if (!token) return;
     try {
       const { error } = await this.supabaseService.client.rpc('refresh_records_current');
       if (error) {
@@ -47,7 +47,7 @@ export class RecordsRefreshService {
     } finally {
       // Runs on the early `return` above too, so a failed refresh does not
       // hold the lock for the rest of its TTL.
-      await this.redisService.releaseLock(lockKey);
+      await this.redisService.releaseLockToken(lockKey, token);
     }
   }
 }

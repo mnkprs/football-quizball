@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { RedisService } from '../redis/redis.service';
+import { createInstrumentedFetch } from '../common/observability/instrumented-fetch';
 import type {
   Profile,
   ProStatus,
@@ -59,6 +60,10 @@ export class SupabaseService {
     const key = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY')!;
     this.client = createClient(url, key, {
       auth: { persistSession: false },
+      // W1.1 — every PostgREST/Storage round trip goes through the
+      // instrumented fetch, so per-request call/byte/latency counters land
+      // on the request context and /api/metrics.
+      global: { fetch: createInstrumentedFetch() },
     });
   }
 

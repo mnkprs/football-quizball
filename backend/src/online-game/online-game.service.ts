@@ -1342,15 +1342,15 @@ export class OnlineGameService {
     }
 
     // Cache miss — only one request computes; others return safe fallback.
-    let gotLock = false;
+    let lockToken: string | null = null;
     try {
-      gotLock = await this.redisService.acquireLock(lockKey, 10);
+      lockToken = await this.redisService.acquireLockToken(lockKey, 10);
     } catch (e) {
       this.logger.warn(
         `getOnlineCount lock acquire failed: ${(e as Error).message}`,
       );
     }
-    if (!gotLock) return { count: 0 };
+    if (!lockToken) return { count: 0 };
 
     let count = 0;
     try {
@@ -1389,7 +1389,7 @@ export class OnlineGameService {
       );
     }
     try {
-      await this.redisService.releaseLock(lockKey);
+      await this.redisService.releaseLockToken(lockKey, lockToken);
     } catch {
       /* lock will expire on its own via TTL */
     }
@@ -1529,11 +1529,9 @@ export class OnlineGameService {
 
   @Cron('*/5 * * * *') // every 5 minutes
   async processExpiredTurns(): Promise<void> {
-    const acquired = await this.redisService.acquireLock(
-      'lock:cron:online-expired-turns',
-      240,
-    );
-    if (!acquired) return;
+    const lockKey = 'lock:cron:online-expired-turns';
+    const token = await this.redisService.acquireLockToken(lockKey, 240);
+    if (!token) return;
 
     try {
       const cutoff = new Date(
@@ -1562,7 +1560,7 @@ export class OnlineGameService {
         );
       }
     } finally {
-      await this.redisService.releaseLock('lock:cron:online-expired-turns');
+      await this.redisService.releaseLockToken(lockKey, token);
     }
   }
 

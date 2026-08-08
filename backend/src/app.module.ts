@@ -48,6 +48,7 @@ import { PushModule } from './push/push.module';
 import { RecordsModule } from './records/records.module';
 import { AdsModule } from './ads/ads.module';
 import { CosmeticsModule } from './cosmetics/cosmetics.module';
+import { ObservabilityModule } from './common/observability/observability.module';
 
 @Module({
   imports: [
@@ -147,6 +148,7 @@ import { CosmeticsModule } from './cosmetics/cosmetics.module';
     RecordsModule,
     AdsModule,
     CosmeticsModule,
+    ObservabilityModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

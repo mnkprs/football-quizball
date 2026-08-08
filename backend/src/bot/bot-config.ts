@@ -19,6 +19,20 @@ export const BOT_ONLINE_RUNNER_INTERVAL_MS = envInt('BOT_ONLINE_RUNNER_INTERVAL_
 /** Stale BR room cleanup interval (fixed 60s). */
 export const BOT_STALE_CLEANUP_INTERVAL_MS = 60_000;
 
+// ── Cross-process lock TTLs ─────────────────────────────────────────────────
+// @Interval fires in every cluster worker (and every replica once we scale
+// out), so each bot loop takes a Redis token lock per tick. TTLs sit at ~80%
+// of the interval: a crashed holder frees the lock before the next tick, so
+// the schedule can never wedge for longer than one cycle.
+
+function lockTtlFor(intervalMs: number): number {
+  return Math.max(2, Math.floor((intervalMs / 1000) * 0.8));
+}
+
+export const BOT_MATCHMAKER_LOCK_TTL_SEC = lockTtlFor(BOT_MATCHMAKER_INTERVAL_MS);
+export const BOT_ONLINE_RUNNER_LOCK_TTL_SEC = lockTtlFor(BOT_ONLINE_RUNNER_INTERVAL_MS);
+export const BOT_STALE_CLEANUP_LOCK_TTL_SEC = lockTtlFor(BOT_STALE_CLEANUP_INTERVAL_MS);
+
 // ── Timeouts ────────────────────────────────────────────────────────────────
 
 /** Seconds a game must be waiting before a bot is injected. */

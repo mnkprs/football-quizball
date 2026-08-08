@@ -796,12 +796,12 @@ export class DuelService {
     // TTL is below the 30s interval so a crashed holder cannot wedge the sweep
     // for longer than one tick.
     const lockKey = 'lock:cron:duel-reservation-cleanup';
-    const acquired = await this.redisService.acquireLock(lockKey, 25);
-    if (!acquired) return;
+    const token = await this.redisService.acquireLockToken(lockKey, 25);
+    if (!token) return;
     try {
       await this.sweepStaleReservations();
     } finally {
-      await this.redisService.releaseLock(lockKey);
+      await this.redisService.releaseLockToken(lockKey, token);
     }
   }
 

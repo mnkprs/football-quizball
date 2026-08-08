@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
+import { RedisService } from '../redis/redis.service';
 import { BotService } from './bot.service';
 import { BotDuelRunner } from './bot-duel-runner.service';
 import { BotBattleRoyaleRunner } from './bot-battle-royale-runner.service';
@@ -8,7 +9,9 @@ import { BattleRoyaleService } from '../battle-royale/battle-royale.service';
 import { BotLogger } from './bot-logger';
 import {
   BOT_MATCHMAKER_INTERVAL_MS,
+  BOT_MATCHMAKER_LOCK_TTL_SEC,
   BOT_STALE_CLEANUP_INTERVAL_MS,
+  BOT_STALE_CLEANUP_LOCK_TTL_SEC,
   QUEUE_TIMEOUT_SECONDS,
   BR_BOT_MIN,
   BR_BOT_MAX,
@@ -41,6 +44,7 @@ export class BotMatchmakerService implements OnModuleInit {
 
   constructor(
     private readonly supabaseService: SupabaseService,
+    private readonly redisService: RedisService,
     private readonly botService: BotService,
     private readonly duelRunner: BotDuelRunner,
     private readonly brRunner: BotBattleRoyaleRunner,
@@ -60,19 +64,34 @@ export class BotMatchmakerService implements OnModuleInit {
     if (this._paused || this.checkQueuesRunning) return;
     this.checkQueuesRunning = true;
     try {
-      // Lightweight idle check — skip cycle if nothing is waiting
-      const hasWork = await this.hasQueuedWork();
-      if (!hasWork) {
-        this.logger.debug('No queued work — skipping cycle');
-        return;
-      }
+      // The in-process flag above only guards THIS worker; the token lock
+      // serialises across cluster workers/replicas. Duel and online injection
+      // survive a double-run via their conditional UPDATEs, but the BR paths
+      // don't: two concurrent cycles overfill rooms and overshoot the
+      // waiting-room floor with duplicate bot-hosted rooms.
+      const lockKey = 'lock:interval:bot-matchmaker';
+      const token = await this.redisService.acquireLockToken(
+        lockKey,
+        BOT_MATCHMAKER_LOCK_TTL_SEC,
+      );
+      if (!token) return;
+      try {
+        // Lightweight idle check — skip cycle if nothing is waiting
+        const hasWork = await this.hasQueuedWork();
+        if (!hasWork) {
+          this.logger.debug('No queued work — skipping cycle');
+          return;
+        }
 
-      await Promise.allSettled([
-        this.injectBotsIntoOnlineQueues(),
-        this.injectBotsIntoDuelQueues(),
-        this.injectBotsIntoBattleRoyaleRooms(),
-        this.createBotBRRooms(),
-      ]);
+        await Promise.allSettled([
+          this.injectBotsIntoOnlineQueues(),
+          this.injectBotsIntoDuelQueues(),
+          this.injectBotsIntoBattleRoyaleRooms(),
+          this.createBotBRRooms(),
+        ]);
+      } finally {
+        await this.redisService.releaseLockToken(lockKey, token);
+      }
     } finally {
       this.checkQueuesRunning = false;
     }
@@ -84,7 +103,19 @@ export class BotMatchmakerService implements OnModuleInit {
   @Interval(BOT_STALE_CLEANUP_INTERVAL_MS)
   async cleanupStaleRooms(): Promise<void> {
     if (this._paused) return;
-    await this.cleanStaleBRRooms();
+    // The DELETE is idempotent, but N workers running it per tick just burn
+    // N-1 wasted connections — one runner per tick is enough.
+    const lockKey = 'lock:interval:bot-stale-rooms';
+    const token = await this.redisService.acquireLockToken(
+      lockKey,
+      BOT_STALE_CLEANUP_LOCK_TTL_SEC,
+    );
+    if (!token) return;
+    try {
+      await this.cleanStaleBRRooms();
+    } finally {
+      await this.redisService.releaseLockToken(lockKey, token);
+    }
   }
 
   /**

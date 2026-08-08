@@ -29,8 +29,8 @@ describe('RecordsRefreshService', () => {
           // all workers/replicas, not once per process.
           provide: RedisService,
           useValue: {
-            acquireLock: jest.fn().mockResolvedValue(true),
-            releaseLock: jest.fn().mockResolvedValue(undefined),
+            acquireLockToken: jest.fn().mockResolvedValue('test-token'),
+            releaseLockToken: jest.fn().mockResolvedValue(true),
           },
         },
       ],

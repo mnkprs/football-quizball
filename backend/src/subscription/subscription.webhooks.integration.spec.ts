@@ -188,7 +188,11 @@ function buildSupabaseService(
 }
 
 function buildRedisService(acquireResult = true) {
-  return { acquireLock: jest.fn().mockResolvedValue(acquireResult) };
+  return {
+    acquireLockToken: jest
+      .fn()
+      .mockResolvedValue(acquireResult ? 'test-token' : null),
+  };
 }
 
 function buildIapStatsService() {
@@ -436,9 +440,9 @@ describe('Apple notification — replay idempotency', () => {
   it('is idempotent: second notification with same UUID does not trigger another DB write', async () => {
     // Arrange — first call acquires lock (true), second call cannot (false)
     const redis = buildRedisService();
-    redis.acquireLock
-      .mockResolvedValueOnce(true) // first call: lock acquired
-      .mockResolvedValueOnce(false); // second call: lock already held = replay
+    redis.acquireLockToken
+      .mockResolvedValueOnce('test-token') // first call: lock acquired
+      .mockResolvedValueOnce(null); // second call: lock already held = replay
 
     const supabase = buildSupabaseService({ profileId: 'u-replay' });
     const iapStats = buildIapStatsService();
@@ -491,8 +495,8 @@ describe('Apple notification — replay idempotency', () => {
     expect(supabase.setProStatus).toHaveBeenCalledTimes(1);
 
     // Redis lock was attempted for both calls
-    expect(redis.acquireLock).toHaveBeenCalledTimes(2);
-    expect(redis.acquireLock).toHaveBeenCalledWith(
+    expect(redis.acquireLockToken).toHaveBeenCalledTimes(2);
+    expect(redis.acquireLockToken).toHaveBeenCalledWith(
       'apple:notification:replay-uuid-001',
       86400,
     );
@@ -872,9 +876,9 @@ describe('Google notification — missing / invalid data rejection', () => {
 describe('Google notification — replay idempotency', () => {
   it('is idempotent: second identical RENEWED notification does not write DB twice', async () => {
     const redis = buildRedisService();
-    redis.acquireLock
-      .mockResolvedValueOnce(true) // first call: lock acquired
-      .mockResolvedValueOnce(false); // second call: replay — lock held
+    redis.acquireLockToken
+      .mockResolvedValueOnce('test-token') // first call: lock acquired
+      .mockResolvedValueOnce(null); // second call: replay — lock held
 
     const supabase = buildSupabaseService({ profileId: 'u-google-replay' });
     const iapStats = buildIapStatsService();
@@ -914,8 +918,8 @@ describe('Google notification — replay idempotency', () => {
 
     // Exactly one DB write despite two calls
     expect(supabase.setProStatus).toHaveBeenCalledTimes(1);
-    expect(redis.acquireLock).toHaveBeenCalledTimes(2);
-    expect(redis.acquireLock).toHaveBeenCalledWith(
+    expect(redis.acquireLockToken).toHaveBeenCalledTimes(2);
+    expect(redis.acquireLockToken).toHaveBeenCalledWith(
       'google:sub:2:token-google-replay',
       86400,
     );

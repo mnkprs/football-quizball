@@ -294,6 +294,14 @@ export class NotificationsService {
   @Cron('0 3 * * *') // 3am UTC daily — also handles retention cleanup
   async cleanupOldNotifications(): Promise<void> {
     try {
+      // Same at-most-once-per-day claim as the two fan-out crons below —
+      // @Cron fires in every worker/replica, and N concurrent DELETEs of the
+      // same rows just contend for locks. Missing a day (claimer crashed) is
+      // harmless: tomorrow's run deletes the same >30d backlog.
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const claimed = await this.claimJobRun('notifications_cleanup', dayKey);
+      if (!claimed) return;
+
       const { error } = await this.supabaseService.client
         .from('notifications')
         .delete()
