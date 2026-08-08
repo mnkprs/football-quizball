@@ -147,11 +147,90 @@ export class QuestionDrawService {
   /**
    * Draws N free-form questions for Duel mode from DUEL_CATEGORIES.
    * Distributes evenly across categories and difficulties (EASY/MEDIUM/HARD).
+   *
+   * One RPC (W0.3): the slot plan and the exclude list travel ONCE instead of
+   * 30 round trips each re-uploading the full (uncompressed, potentially-MBs)
+   * exclude array. Slots that come up short return fewer rows — callers
+   * already tolerate results < n.
    * @param n Total number of questions to draw (default 30 for a buffer)
    */
   async drawForDuel(
     n: number = 30,
     excludeIds: string[] = [],
+  ): Promise<GeneratedQuestion[]> {
+    const rpcParams: Record<string, unknown> = {
+      p_slots: this.buildDuelSlotPlan(n),
+      p_exclude_ids: excludeIds.length > 0 ? excludeIds : null,
+    };
+    const { data, error } = await this.supabaseService.client.rpc(
+      'draw_duel_board',
+      rpcParams,
+    );
+
+    if (error) {
+      if (this.isUndefinedFunctionError(error)) {
+        // Deploy-order safety: backend shipped before migration
+        // 20260808000000_draw_duel_board.sql — degrade to the legacy per-slot
+        // loop instead of breaking duel creation.
+        this.logger.warn(
+          `[drawForDuel] draw_duel_board RPC missing (${error.code}) — ` +
+            'falling back to legacy 30-call draw. Apply migration ' +
+            '20260808000000_draw_duel_board.sql.',
+        );
+        return this.drawForDuelLegacy(n, excludeIds);
+      }
+      this.logger.error(`[drawForDuel] RPC error: ${error.message}`);
+      return [];
+    }
+
+    const rows = (data ?? []) as Array<
+      DrawQuestionsRow & { question_elo?: number | null }
+    >;
+    return rows.map((row) => this.mapDrawnRow(row));
+  }
+
+  /**
+   * The duel board plan — single source of truth for the category rotation.
+   * The RPC loops whatever it is handed, so changing this never needs a
+   * migration. count stays 1 per entry (not aggregated per pair) because the
+   * RPC draws slots in array order and that order IS the gameplay sequence.
+   */
+  private buildDuelSlotPlan(
+    n: number,
+  ): Array<{ category: QuestionCategory; difficulty: Difficulty; count: number }> {
+    const difficulties: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
+    const slots: Array<{
+      category: QuestionCategory;
+      difficulty: Difficulty;
+      count: number;
+    }> = [];
+    for (let i = 0; i < n; i++) {
+      slots.push({
+        category: DUEL_CATEGORIES[i % DUEL_CATEGORIES.length],
+        difficulty:
+          difficulties[
+            Math.floor(i / DUEL_CATEGORIES.length) % difficulties.length
+          ],
+        count: 1,
+      });
+    }
+    return slots;
+  }
+
+  /** PostgREST reports a missing function as PGRST202; raw Postgres as 42883. */
+  private isUndefinedFunctionError(error: { code?: string }): boolean {
+    return error.code === 'PGRST202' || error.code === '42883';
+  }
+
+  /**
+   * Pre-W0.3 duel draw: 30 drawSlot calls in 6 batches of 5, each re-sending
+   * the whole growing exclude array. Kept ONLY as the deploy-order fallback
+   * while old backends may run against a DB without draw_duel_board.
+   * TODO(w0.3-followup): delete once the migration is confirmed applied in prod.
+   */
+  private async drawForDuelLegacy(
+    n: number,
+    excludeIds: string[],
   ): Promise<GeneratedQuestion[]> {
     const difficulties: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
     const results: GeneratedQuestion[] = [];
@@ -384,41 +463,46 @@ export class QuestionDrawService {
       DrawQuestionsRow & { question_elo?: number | null }
     >;
 
-    return rows.map((row) => {
-      // Phase 2A + 2D: same pattern as drawBoard loader.
-      const {
-        _embedding,
-        id: _jsonbId,
-        category: _jsonbCategory,
-        difficulty: _jsonbDifficulty,
-        points: _jsonbPoints,
-        image_url: _jsonbImageUrl,
-        source_url: _jsonbSourceUrl,
-        ...q
-      } = row.question as GeneratedQuestion & { _embedding?: unknown };
-      void _embedding;
-      void _jsonbId;
-      void _jsonbCategory;
-      void _jsonbDifficulty;
-      void _jsonbPoints;
-      void _jsonbImageUrl;
-      void _jsonbSourceUrl;
-      return {
-        ...q,
-        id: row.id,
-        category: row.category as QuestionCategory,
-        difficulty: row.difficulty as Difficulty,
-        points: resolveQuestionPoints(
-          row.category as QuestionCategory,
-          row.difficulty as Difficulty,
-        ),
-        question_elo: row.question_elo,
-        image_url: row.image_url,
-        source_url: row.source_url,
-        source_question_text: q.question_text,
-        source_explanation: q.explanation,
-      } as GeneratedQuestion;
-    });
+    return rows.map((row) => this.mapDrawnRow(row));
+  }
+
+  /** Row → GeneratedQuestion hydration shared by drawSlot and drawForDuel. */
+  private mapDrawnRow(
+    row: DrawQuestionsRow & { question_elo?: number | null },
+  ): GeneratedQuestion {
+    // Phase 2A + 2D: same pattern as drawBoard loader.
+    const {
+      _embedding,
+      id: _jsonbId,
+      category: _jsonbCategory,
+      difficulty: _jsonbDifficulty,
+      points: _jsonbPoints,
+      image_url: _jsonbImageUrl,
+      source_url: _jsonbSourceUrl,
+      ...q
+    } = row.question as GeneratedQuestion & { _embedding?: unknown };
+    void _embedding;
+    void _jsonbId;
+    void _jsonbCategory;
+    void _jsonbDifficulty;
+    void _jsonbPoints;
+    void _jsonbImageUrl;
+    void _jsonbSourceUrl;
+    return {
+      ...q,
+      id: row.id,
+      category: row.category as QuestionCategory,
+      difficulty: row.difficulty as Difficulty,
+      points: resolveQuestionPoints(
+        row.category as QuestionCategory,
+        row.difficulty as Difficulty,
+      ),
+      question_elo: row.question_elo,
+      image_url: row.image_url,
+      source_url: row.source_url,
+      source_question_text: q.question_text,
+      source_explanation: q.explanation,
+    } as GeneratedQuestion;
   }
 
   private async generateCategoryFallback(
