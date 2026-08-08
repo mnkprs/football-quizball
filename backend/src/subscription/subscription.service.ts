@@ -83,7 +83,8 @@ export class SubscriptionService {
       notificationData.notificationUUID ??
       `${notificationType}:${originalTransactionId}`;
     const eventKey = `apple:notification:${notificationUUID}`;
-    const acquired = await this.redisService.acquireLock(eventKey, 86400);
+    const acquired =
+      (await this.redisService.acquireLockToken(eventKey, 86400)) !== null;
     if (!acquired) {
       this.iapStatsService.incrementNotification('apple_rejected');
       this.logger.debug(`Apple notification already processed: ${eventKey}`);
@@ -285,7 +286,8 @@ export class SubscriptionService {
 
     // Idempotency
     const eventKey = `google:sub:${notificationType}:${purchaseToken}`;
-    const acquired = await this.redisService.acquireLock(eventKey, 86400);
+    const acquired =
+      (await this.redisService.acquireLockToken(eventKey, 86400)) !== null;
     if (!acquired) {
       this.iapStatsService.incrementNotification('google_rejected');
       this.logger.debug(
@@ -375,7 +377,8 @@ export class SubscriptionService {
     const { notificationType, purchaseToken, sku } = notification;
 
     const eventKey = `google:otp:${notificationType}:${purchaseToken}`;
-    const acquired = await this.redisService.acquireLock(eventKey, 86400);
+    const acquired =
+      (await this.redisService.acquireLockToken(eventKey, 86400)) !== null;
     if (!acquired) {
       this.iapStatsService.incrementNotification('google_rejected');
       return;

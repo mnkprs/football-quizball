@@ -211,11 +211,9 @@ export class NewsService {
 
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async scheduledIngest() {
-    const acquired = await this.redisService.acquireLock(
-      'lock:cron:news-ingest',
-      600,
-    );
-    if (!acquired) return;
+    const lockKey = 'lock:cron:news-ingest';
+    const token = await this.redisService.acquireLockToken(lockKey, 600);
+    if (!token) return;
     try {
       this.logger.debug(
         '[CRON] Daily news ingest: expiring old, then ingesting...',
@@ -223,7 +221,7 @@ export class NewsService {
       await this.expireOldNews();
       await this.ingestNews();
     } finally {
-      await this.redisService.releaseLock('lock:cron:news-ingest');
+      await this.redisService.releaseLockToken(lockKey, token);
     }
   }
 

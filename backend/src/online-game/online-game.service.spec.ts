@@ -1221,8 +1221,8 @@ describe('OnlineGameService', () => {
     let redisMock: {
       get: jest.Mock;
       set: jest.Mock;
-      acquireLock: jest.Mock;
-      releaseLock: jest.Mock;
+      acquireLockToken: jest.Mock;
+      releaseLockToken: jest.Mock;
     };
 
     /**
@@ -1233,8 +1233,8 @@ describe('OnlineGameService', () => {
       redisMock = {
         get: jest.fn().mockResolvedValue(undefined), // cache miss by default
         set: jest.fn().mockResolvedValue(undefined),
-        acquireLock: jest.fn().mockResolvedValue(true),
-        releaseLock: jest.fn().mockResolvedValue(undefined),
+        acquireLockToken: jest.fn().mockResolvedValue('test-token'),
+        releaseLockToken: jest.fn().mockResolvedValue(true),
       };
 
       const localChain = mockSupabaseChain(null);
@@ -1284,12 +1284,12 @@ describe('OnlineGameService', () => {
       const result = await localService.getOnlineCount();
 
       expect(result).toEqual({ count: 42 });
-      expect(redisMock.acquireLock).not.toHaveBeenCalled();
+      expect(redisMock.acquireLockToken).not.toHaveBeenCalled();
     });
 
     it('returns { count: 0 } when lock cannot be acquired (stampede protection)', async () => {
       const { localService } = await buildServiceWithRedisMock();
-      redisMock.acquireLock.mockResolvedValue(false);
+      redisMock.acquireLockToken.mockResolvedValue(null);
 
       const result = await localService.getOnlineCount();
 

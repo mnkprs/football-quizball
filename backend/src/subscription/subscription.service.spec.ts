@@ -75,7 +75,11 @@ function buildMockSupabaseService(
 
 function buildMockRedisService(acquireResult = true) {
   return {
-    acquireLock: jest.fn().mockResolvedValue(acquireResult),
+    // Webhook dedup keys are never released, so the token value itself is
+    // unused — any non-null string means "first time seen".
+    acquireLockToken: jest
+      .fn()
+      .mockResolvedValue(acquireResult ? 'test-token' : null),
   };
 }
 
@@ -307,7 +311,7 @@ describe('SubscriptionService — Apple: handleAppleNotification', () => {
     await service.handleAppleNotification(buildAppleWebhookPayload());
 
     // Assert
-    expect(redisService.acquireLock).toHaveBeenCalledWith(
+    expect(redisService.acquireLockToken).toHaveBeenCalledWith(
       'apple:notification:uuid-xyz',
       86400,
     );
@@ -530,7 +534,7 @@ describe('SubscriptionService — Google: handleGoogleNotification', () => {
     await service.handleGoogleNotification(payload);
 
     // Assert
-    expect(redisService.acquireLock).toHaveBeenCalledWith(
+    expect(redisService.acquireLockToken).toHaveBeenCalledWith(
       'google:sub:12:token-revoke',
       86400,
     );
