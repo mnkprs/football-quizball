@@ -103,7 +103,11 @@ export interface DuelPublicView {
   hostUsername: string;
   guestUsername: string | null;
   scores: { host: number; guest: number };
-  currentQuestion: DuelPublicQuestion | null;
+  /** The live question. OMITTED (key absent, not null) on `?omit_deck=1` slim
+   *  reads — opted-in clients cache it from a full fetch and re-request full
+   *  on any currentQuestionIndex change. Always present (object or null) for
+   *  clients that don't send the param. */
+  currentQuestion?: DuelPublicQuestion | null;
   currentQuestionIndex: number;
   questionResults: DuelQuestionResult[];
   hostReady: boolean;

@@ -85,14 +85,21 @@ export class DuelController {
     return this.service.joinByCode(req.user.id, dto);
   }
 
-  /** GET /api/duel/:id — Get full duel view for the current user */
+  /**
+   * GET /api/duel/:id — Get full duel view for the current user.
+   * `?omit_deck=1` (W2-B slim polling, strictly opt-in) drops the immutable
+   * question payload so poll ticks don't re-ship it; without the param the
+   * payload is byte-identical to the legacy one — native clients in the wild
+   * depend on that.
+   */
   @UseGuards(AuthGuard)
   @Get(':id')
   getGame(
     @Request() req: { user: { id: string } },
     @Param('id') id: string,
+    @Query('omit_deck') omitDeck?: string,
   ) {
-    return this.service.getGame(req.user.id, id);
+    return this.service.getGame(req.user.id, id, omitDeck === '1');
   }
 
   /** POST /api/duel/:id/ready — Mark self as ready to start */

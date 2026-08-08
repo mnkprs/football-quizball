@@ -216,11 +216,27 @@ describe('DuelController — joinByCode', () => {
 });
 
 describe('DuelController — getGame', () => {
-  it('delegates to service.getGame with userId and gameId', async () => {
+  it('delegates to service.getGame with userId, gameId and omitDeck=false when the param is absent', async () => {
     const { controller, service } = await buildController();
     const result = await controller.getGame(FAKE_REQ as any, 'duel-1');
-    expect(service.getGame).toHaveBeenCalledWith('user-host', 'duel-1');
+    expect(service.getGame).toHaveBeenCalledWith('user-host', 'duel-1', false);
     expect(result).toBe(STUB_VIEW);
+  });
+
+  it('passes omitDeck=true only for the exact opt-in value omit_deck=1', async () => {
+    const { controller, service } = await buildController();
+    await controller.getGame(FAKE_REQ as any, 'duel-1', '1');
+    expect(service.getGame).toHaveBeenCalledWith('user-host', 'duel-1', true);
+  });
+
+  it('treats any other omit_deck value as the legacy full payload', async () => {
+    const { controller, service } = await buildController();
+    // Old clients never send the param; anything but '1' must not slim.
+    await controller.getGame(FAKE_REQ as any, 'duel-1', '0');
+    await controller.getGame(FAKE_REQ as any, 'duel-1', 'true');
+    for (const call of service.getGame.mock.calls) {
+      expect(call[2]).toBe(false);
+    }
   });
 });
 
