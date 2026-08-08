@@ -20,7 +20,16 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     // No lazyConnect — eager connect at startup so TLS handshake (Upstash) happens once,
     // not on the first real request. maxRetriesPerRequest: null lets ioredis retry indefinitely
     // on connection errors rather than failing commands immediately.
-    this.client = new Redis(url, { maxRetriesPerRequest: null });
+    // family: 0 = dual-stack DNS lookup (passed through to Node's net/tls
+    // connect, where 0 means "resolve A and AAAA and take what exists").
+    // Railway's private network is IPv6-only — *.railway.internal hostnames
+    // publish AAAA records ONLY, so an IPv4 (family: 4) lookup dies with
+    // ENOTFOUND before a single packet is sent. Safe for Upstash/localhost:
+    // IPv4-only hosts still resolve fine under dual-stack. Pinned explicitly
+    // (instead of trusting the ioredis default, which is 0 as of v5.10 but
+    // was 4 for years) so a dependency downgrade can never silently break
+    // private-network connectivity.
+    this.client = new Redis(url, { maxRetriesPerRequest: null, family: 0 });
     // W1.2 — count every command. Patched before any consumer grabs
     // `client`, so the throttler storage (which reuses this instance) is
     // counted too.

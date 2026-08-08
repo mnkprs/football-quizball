@@ -103,7 +103,24 @@ jest.mock('ioredis', () => ({
   default: jest.fn().mockImplementation(() => new FakeRedis()),
 }));
 
+import Redis from 'ioredis';
 import { RedisService } from './redis.service';
+
+describe('RedisService — connection options', () => {
+  it('pins dual-stack DNS lookup and unbounded command retries', () => {
+    (Redis as unknown as jest.Mock).mockClear();
+    new RedisService({ get: jest.fn() } as any);
+
+    const [, options] = (Redis as unknown as jest.Mock).mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    // family: 0 — Railway's private network is IPv6-only (AAAA records only);
+    // an IPv4 lookup ENOTFOUNDs. maxRetriesPerRequest: null — commands wait
+    // out reconnects instead of failing immediately.
+    expect(options).toMatchObject({ family: 0, maxRetriesPerRequest: null });
+  });
+});
 
 describe('RedisService — fenced locks', () => {
   let service: RedisService;
