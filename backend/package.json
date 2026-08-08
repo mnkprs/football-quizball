@@ -25,6 +25,7 @@
     "db:cleanup-pools": "ts-node -r tsconfig-paths/register scripts/run-cleanup.ts",
     "db:stats": "ts-node -r tsconfig-paths/register scripts/db-stats.ts",
     "db:verify-migrations": "ts-node -r tsconfig-paths/register scripts/verify-migrations-applied.ts",
+    "redis:verify": "ts-node -r tsconfig-paths/register scripts/verify-redis.ts",
     "db:verify-draw-board": "ts-node -r tsconfig-paths/register scripts/verify-draw-board-concurrency.ts",
     "db:heatmap": "ts-node -r tsconfig-paths/register scripts/raw-score-heatmap-data.ts",
     "pool:migrate-difficulty": "ts-node -r tsconfig-paths/register scripts/migrate-question-pool-difficulty.ts",
