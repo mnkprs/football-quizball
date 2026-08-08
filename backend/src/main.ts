@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { requestContextMiddleware } from './common/observability/request-context';
 import helmet from 'helmet';
 import cluster from 'cluster';
 import os from 'os';
@@ -16,6 +17,12 @@ async function bootstrap() {
     bufferLogs: true,
   });
   app.useLogger(app.get(Logger));
+
+  // Enter the per-request AsyncLocalStorage counter context before anything
+  // else so ALL downstream work — guards, pino-http, handlers, and routes
+  // registered directly on the http adapter (/api/health below) — attributes
+  // its Supabase/Redis activity to the request. See common/observability/.
+  app.use(requestContextMiddleware);
 
   // Cap request body size to bound payload-based abuse. 64kb keeps ~5x headroom
   // over the largest legitimate payload — Apple App Store Server Notifications V2
