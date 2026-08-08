@@ -13,6 +13,7 @@ describe('PowersService', () => {
   let rpc: jest.Mock;
   let maybeSingle: jest.Mock;
   let redisStore: Map<string, unknown>;
+  let hashStore: Map<string, Map<string, string>>;
   let service: PowersService;
 
   const redis = {
@@ -32,10 +33,39 @@ describe('PowersService', () => {
       redisStore.delete(key);
       return Promise.resolve(value);
     }),
+    // Atomic like the real SET NX: the synchronous has()+set() pair models
+    // exactly-one-winner under Promise.all racing.
+    setNX: jest.fn((key: string, value: unknown) => {
+      if (redisStore.has(key)) return Promise.resolve(false);
+      redisStore.set(key, value);
+      return Promise.resolve(true);
+    }),
+    hGet: jest.fn((key: string, field: string) => {
+      const raw = hashStore.get(key)?.get(field);
+      return Promise.resolve(raw === undefined ? undefined : JSON.parse(raw));
+    }),
+    hSetNX: jest.fn((key: string, field: string, value: unknown) => {
+      const map = hashStore.get(key) ?? new Map<string, string>();
+      if (map.has(field)) return Promise.resolve(false);
+      map.set(field, JSON.stringify(value));
+      hashStore.set(key, map);
+      return Promise.resolve(true);
+    }),
+    hDel: jest.fn((key: string, field: string) => {
+      hashStore.get(key)?.delete(field);
+      return Promise.resolve();
+    }),
+    hGetAllDel: jest.fn((key: string) => {
+      const map = hashStore.get(key);
+      if (!map || map.size === 0) return Promise.resolve(undefined);
+      hashStore.delete(key);
+      return Promise.resolve(Object.fromEntries(map));
+    }),
   };
 
   beforeEach(() => {
     redisStore = new Map();
+    hashStore = new Map();
     maybeSingle = jest.fn();
     rpc = jest.fn();
     const client = {
@@ -171,7 +201,10 @@ describe('PowersService', () => {
   });
 
   it('takeAnswerPowers pops the marker so it lands on at most one answer', async () => {
-    redisStore.set('power:mark:u1:q9', { powers: ['fifty_fifty'] });
+    hashStore.set(
+      'power:mark:v2:u1:q9',
+      new Map([['p:fifty_fifty', 'true']]),
+    );
 
     expect(await service.takeAnswerPowers('u1', 'q9')).toEqual(['fifty_fifty']);
     expect(await service.takeAnswerPowers('u1', 'q9')).toBeNull();
@@ -244,7 +277,10 @@ describe('PowersService', () => {
   });
 
   it('takeAnswerPowers records the marker on exactly one of two concurrent commits', async () => {
-    redisStore.set('power:mark:u1:q9', { powers: ['fifty_fifty'] });
+    hashStore.set(
+      'power:mark:v2:u1:q9',
+      new Map([['p:fifty_fifty', 'true']]),
+    );
 
     const results = await Promise.all([
       service.takeAnswerPowers('u1', 'q9'),
@@ -252,6 +288,117 @@ describe('PowersService', () => {
     ]);
 
     expect(results.filter(Boolean)).toHaveLength(1);
+  });
+
+  // ── W0.7 — money-path races (double-tap / concurrent-power atomicity) ──────
+
+  it('a double-tapped 2x arm consumes exactly ONE charge (SET NX claim)', async () => {
+    rpc.mockResolvedValue({ data: { success: true, charges: 1 }, error: null });
+
+    const [a, b] = await Promise.all([
+      service.usePower('u1', 'double_points', 'solo'),
+      service.usePower('u1', 'double_points', 'solo'),
+    ]);
+
+    // Both taps land armed, but only the NX winner paid.
+    expect(a.doubleActive).toBe(true);
+    expect(b.doubleActive).toBe(true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed consume rolls the 2x arm back so the player is not armed for free', async () => {
+    rpc.mockResolvedValue({
+      data: { success: false, error: 'no_charges' },
+      error: null,
+    });
+
+    await expect(
+      service.usePower('u1', 'double_points', 'solo'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(false);
+
+    // The freed claim lets a later (recharged) tap try again.
+    rpc.mockResolvedValue({ data: { success: true, charges: 0 }, error: null });
+    const retry = await service.usePower('u1', 'double_points', 'solo');
+    expect(retry.doubleActive).toBe(true);
+  });
+
+  it('a double-tapped fifty_fifty consumes ONE charge and both taps see the same effect', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'X' } },
+      error: null,
+    });
+    rpc.mockResolvedValue({ data: { success: true, charges: 4 }, error: null });
+
+    const [a, b] = await Promise.all([
+      service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
+      service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
+    ]);
+
+    expect(rpc).toHaveBeenCalledTimes(1); // exactly one payer
+    expect(a.removed).toEqual(b.removed); // loser got the winner's effect
+    expect(a.choices).toEqual(b.choices);
+  });
+
+  it('a failed fifty_fifty consume frees the claim for a clean retry', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'X' } },
+      error: null,
+    });
+    rpc.mockResolvedValue({
+      data: { success: false, error: 'no_charges' },
+      error: null,
+    });
+
+    await expect(
+      service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    rpc.mockResolvedValue({ data: { success: true, charges: 3 }, error: null });
+    const retry = await service.usePower('u1', 'fifty_fifty', 'solo', 'q9');
+    expect(retry.removed).toHaveLength(2); // paid this time, not stuck idempotent
+    expect(retry.charges).toBe(3);
+  });
+
+  it('CONCURRENT fifty_fifty + letter_reveal on one question are BOTH audited', async () => {
+    // The v1 JSON-blob marker made this a read-modify-write: each power read
+    // powers:[] and wrote back only itself, so one audit entry vanished.
+    maybeSingle.mockResolvedValue({
+      data: {
+        question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'Arsenal' },
+      },
+      error: null,
+    });
+    rpc.mockResolvedValue({ data: { success: true, charges: 2 }, error: null });
+
+    await Promise.all([
+      service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
+      service.usePower('u1', 'letter_reveal', 'logo_quiz', 'q9'),
+    ]);
+
+    const audited = await service.takeAnswerPowers('u1', 'q9');
+    expect(audited).toHaveLength(2);
+    expect(audited).toEqual(
+      expect.arrayContaining(['fifty_fifty', 'letter_reveal']),
+    );
+  });
+
+  it('markAnswerPower + concurrent effect write cannot clobber each other', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { question: { correct_answer: 'Arsenal' } },
+      error: null,
+    });
+    rpc.mockResolvedValue({ data: { success: true, charges: 1 }, error: null });
+
+    await Promise.all([
+      service.markAnswerPower('u1', 'q5', 'double_points'),
+      service.usePower('u1', 'letter_reveal', 'logo_quiz', 'q5'),
+    ]);
+
+    const audited = await service.takeAnswerPowers('u1', 'q5');
+    expect(audited).toEqual(
+      expect.arrayContaining(['double_points', 'letter_reveal']),
+    );
   });
 
   it('grantSessionDrip with explicit doubled flag never touches the solo arm key', async () => {
