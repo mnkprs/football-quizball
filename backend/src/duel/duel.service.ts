@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
@@ -360,29 +361,39 @@ export class DuelService {
       }
     }
 
+    // Draw the question deck BEFORE taking the queue lock (W0.3). The draw is
+    // the slow part of this method; holding the lock across it is what let the
+    // 5s TTL expire mid-draw under load and reopen the double-match race. If
+    // we end up claiming an existing waiting game instead of creating one, the
+    // pre-drawn deck goes back to the pool below. An empty draw is NOT fatal
+    // yet — a guest can still claim a waiting host's game (which already has
+    // its deck); only the create-own path needs questions.
+    const questions = await this.drawQuestionsForType(gameType, userId);
+
     // Serialise the search-then-create critical section per game-type. Without
     // this, two players hitting "Random Opponent" within ~50ms both saw an
     // empty queue, both inserted waiting rows, and both got stuck on the
     // searching-for-opponent screen because nothing pairs two waiting hosts.
-    // Redis lock holds only for the candidate scan + insert, not the slow
-    // question-draw or push-notification fan-out — so steady-state throughput
-    // is unaffected.
+    // The lock holds ONLY for the candidate scan + claim/insert (the draw
+    // already happened above), and it is fenced: release is a compare-and-
+    // delete on a per-acquire token, so a holder whose TTL expired can no
+    // longer delete the next holder's lock.
     const lockKey = `duel:queue:${gameType}`;
     const lockTtlSeconds = 5;
     const lockWaitMaxMs = 3000;
     const lockPollIntervalMs = 50;
-    let gotLock = false;
+    let lockToken: string | null = null;
     const lockDeadline = Date.now() + lockWaitMaxMs;
     while (Date.now() < lockDeadline) {
       try {
-        gotLock = await this.redisService.acquireLock(lockKey, lockTtlSeconds);
+        lockToken = await this.acquireFencedLock(lockKey, lockTtlSeconds);
       } catch (e) {
         this.logger.warn(
           `[joinQueue] lock acquire failed: ${(e as Error).message}`,
         );
         break;
       }
-      if (gotLock) break;
+      if (lockToken) break;
       await new Promise((r) => setTimeout(r, lockPollIntervalMs));
     }
 
@@ -422,6 +433,18 @@ export class DuelService {
 
         if (!error && joined) {
           const joinedRow = joined as DuelGameRow;
+          // We claimed the host's game, so the deck we pre-drew above is
+          // unused — hand it back to the pool for future draws.
+          const preDrawnIds = questions.map((q) => q.id).filter(Boolean);
+          if (preDrawnIds.length > 0) {
+            void this.questionPoolService
+              .returnUnansweredToPool(preDrawnIds)
+              .catch((err: Error) =>
+                this.logger.warn(
+                  `[joinQueue] returnUnansweredToPool failed for pre-drawn deck: ${err?.message}`,
+                ),
+              );
+          }
           // Record questions in guest's history (board was drawn by host)
           if (gameType === 'standard') {
             const joinedPoolIds = candidate.pool_question_ids ?? [];
@@ -462,8 +485,8 @@ export class DuelService {
         // Race condition — someone else grabbed it; fall through to create own
       }
 
-      // No open games — create one without an invite code (queue marker)
-      const questions = await this.drawQuestionsForType(gameType, userId);
+      // No open games — create one without an invite code (queue marker),
+      // using the deck pre-drawn before the lock.
       if (questions.length === 0) {
         throw new BadRequestException(
           'Question pool is empty. Please try again later.',
@@ -507,9 +530,9 @@ export class DuelService {
         freePoolCutoff,
       );
     } finally {
-      if (gotLock) {
+      if (lockToken) {
         try {
-          await this.redisService.releaseLock(lockKey);
+          await this.releaseFencedLock(lockKey, lockToken);
         } catch (e) {
           this.logger.warn(
             `[joinQueue] lock release failed: ${(e as Error).message}`,
@@ -517,6 +540,49 @@ export class DuelService {
         }
       }
     }
+  }
+
+  // ── Fenced queue lock ──────────────────────────────────────────────────────
+  //
+  // Local to DuelService for now: a parallel branch is adding shared token
+  // helpers to RedisService, and touching redis.service.ts here would
+  // conflict. TODO(w0.3-followup): dedupe onto the shared helpers once merged.
+
+  /**
+   * Compare-and-delete release. A bare DEL let a holder whose TTL expired
+   * mid-section delete the NEXT holder's lock — exactly the double-match race
+   * the lock exists to prevent. Same single-round-trip Lua pattern as
+   * RedisService.getDel.
+   */
+  private static readonly RELEASE_IF_TOKEN_MATCHES_LUA =
+    "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end";
+
+  /** SET NX with a per-acquire token; the token is the proof of ownership. */
+  private async acquireFencedLock(
+    lockKey: string,
+    ttlSeconds: number,
+  ): Promise<string | null> {
+    const token = randomUUID();
+    const result = await this.redisService.client.set(
+      lockKey,
+      token,
+      'EX',
+      ttlSeconds,
+      'NX',
+    );
+    return result === 'OK' ? token : null;
+  }
+
+  private async releaseFencedLock(
+    lockKey: string,
+    token: string,
+  ): Promise<void> {
+    await this.redisService.client.eval(
+      DuelService.RELEASE_IF_TOKEN_MATCHES_LUA,
+      1,
+      lockKey,
+      token,
+    );
   }
 
   // ── Reservation acceptance (10s tap-to-enter window) ──────────────────────
