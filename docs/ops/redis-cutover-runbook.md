@@ -48,13 +48,16 @@ command before cutover.
 On the **backend** service → Variables, set:
 
 ```
-REDIS_URL=${{Redis.REDIS_PRIVATE_URL}}
+REDIS_URL=${{Redis.REDIS_URL}}
 ```
 
-(`Redis` = the database service's name from step 1. The service exposes both
-`REDIS_URL` — a public/proxy URL — and `REDIS_PRIVATE_URL` —
-`redis://default:<password>@<name>.railway.internal:6379`. Reference the
-**private** one.)
+(`Redis` = the database service's name from step 1. Verified against the
+actual provisioned service (2026-08-09): it exposes `REDIS_URL` — the
+PRIVATE url, `redis://default:<password>@<name>.railway.internal:6379` —
+and `REDIS_PUBLIC_URL` — the TCP-proxy url. Reference `REDIS_URL`, the
+private one. There is no `REDIS_PRIVATE_URL` variable on this template;
+older Railway templates named them differently, so re-check the service's
+Variables tab rather than trusting any doc, including this one.)
 
 A reference variable, not a pasted literal: if the Redis password or hostname
 ever changes, the backend picks it up on the next deploy instead of silently
