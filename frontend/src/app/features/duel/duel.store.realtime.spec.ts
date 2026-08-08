@@ -110,15 +110,24 @@ function buildStore(apiMock: ReturnType<typeof makeApiMock>, authMock: object) {
 describe('DuelStore — Realtime lifecycle', () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     TestBed.resetTestingModule();
   });
 
-  it('subscribeRealtime creates a Supabase channel and starts a 15s poll interval', async () => {
-    // Arrange
+  it('subscribeRealtime creates a Supabase channel and starts a jittered ~15s fallback poll', async () => {
+    // Arrange — pin jitter: random=0.5 → jitteredDelay(base) === base.
     vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const channelMock = makeChannelMock();
     const { authMock, supabaseClient } = makeAuthMock(channelMock);
-    const activeView = makeView({ id: 'rt-game', status: 'active' });
+    // Give the cached view a question so the slim poll merges instead of
+    // triggering the deckless-guard full refetch (covered in
+    // duel.store.slim-poll.spec.ts).
+    const activeView = makeView({
+      id: 'rt-game',
+      status: 'active',
+      currentQuestion: { index: 0, question_text: 'Q', explanation: '', category: 'HISTORY', difficulty: 'EASY' },
+    });
     const api = makeApiMock(activeView);
     const store = buildStore(api, authMock);
 
@@ -134,12 +143,60 @@ describe('DuelStore — Realtime lifecycle', () => {
     expect(channelMock.on).toHaveBeenCalled();
     expect(channelMock.subscribe).toHaveBeenCalled();
 
-    // Advance 15s — poll fires refreshGame (setInterval callback).
-    // The callback calls firstValueFrom() which resolves as a microtask;
-    // flush the microtask queue before asserting so the call is registered.
+    // Advance 15s — the self-scheduling timeout fires refreshGame as a slim
+    // (omit_deck) fetch. firstValueFrom() resolves as a microtask; flush the
+    // queue before asserting so the call is registered.
     vi.advanceTimersByTime(15_000);
     await Promise.resolve();
-    expect(api.getGame).toHaveBeenCalledWith('rt-game');
+    expect(api.getGame).toHaveBeenCalledWith('rt-game', { omitDeck: true });
+    expect(api.getGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('fallback poll respects the ±20% jitter bounds', async () => {
+    // Arrange — random=1 → upper bound: 15s × 1.2 = 18s.
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const { authMock } = makeAuthMock();
+    const activeView = makeView({
+      id: 'rt-game',
+      status: 'active',
+      currentQuestion: { index: 0, question_text: 'Q', explanation: '', category: 'HISTORY', difficulty: 'EASY' },
+    });
+    const api = makeApiMock(activeView);
+    const store = buildStore(api, authMock);
+    await store.loadGame('rt-game');
+    api.getGame.mockClear();
+
+    // Act
+    store.subscribeRealtime('rt-game');
+
+    // Assert — nothing before 18s, one poll at 18s.
+    await vi.advanceTimersByTimeAsync(17_999);
+    expect(api.getGame).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.getGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('relaxes the fallback poll to a 30s base once the duel is finished', async () => {
+    // Arrange
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const { authMock } = makeAuthMock();
+    const finishedView = makeView({ id: 'rt-game', status: 'finished' });
+    const api = makeApiMock(finishedView);
+    const store = buildStore(api, authMock);
+    await store.loadGame('rt-game'); // phase → finished
+    api.getGame.mockClear();
+
+    // Act
+    store.subscribeRealtime('rt-game');
+
+    // Assert — the endscreen only needs eventual consistency: no tick at the
+    // in-game 15s cadence, one at 30s.
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(api.getGame).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.getGame).toHaveBeenCalledTimes(1);
   });
 
   it('unsubscribeRealtime removes the channel and clears the poll interval', async () => {

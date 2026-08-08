@@ -3,10 +3,17 @@ import { inject, computed } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../../core/auth.service';
+import { jitteredDelay } from '../../core/poll-timing';
 import { DuelApiService, DuelPublicView, DuelAnswerResult, DuelQuestionResult, DuelGameType, DuelPowerKey, DuelPowerResult } from './duel-api.service';
 
-/** Safety-net polling cadence — Realtime handles fast updates, this fills any gap. */
+/** Safety-net polling cadence — Realtime handles fast updates, this fills any
+ *  gap. Jittered ±20% per tick so clients' fallback polls don't align (W2-B).
+ *  Do NOT raise it for live games: the reveal flow is answer-driven, but this
+ *  is the ceiling on how stale a dropped-Realtime client can get. */
 const REALTIME_FALLBACK_POLL_MS = 15_000;
+/** Relaxed cadence once the duel is finished — the endscreen is static and
+ *  only needs eventual consistency, so poll at half the in-game rate. */
+const FINISHED_FALLBACK_POLL_MS = 30_000;
 
 export type DuelPhase =
   | 'lobby'       // before joining / creating
@@ -65,6 +72,27 @@ function derivePhase(view: DuelPublicView): DuelPhase {
   return 'active';
 }
 
+/**
+ * Fold a slim (omit_deck) poll response into the cached full view (W2-B).
+ * The slim payload carries every mutable field; the cached view supplies the
+ * static question and the deck-derived `is_pro_logo` enrichment the server
+ * skips when it doesn't load the deck. Only valid when no transition happened
+ * — refreshGame refetches full on any status/index change instead.
+ */
+function mergeSlimView(cached: DuelPublicView, slim: DuelPublicView): DuelPublicView {
+  const cachedResults = new Map(cached.questionResults.map(r => [r.index, r]));
+  return {
+    ...slim,
+    currentQuestion: cached.currentQuestion ?? null,
+    questionResults: slim.questionResults.map(r => {
+      const enriched = cachedResults.get(r.index)?.is_pro_logo;
+      return r.is_pro_logo === undefined && enriched !== undefined
+        ? { ...r, is_pro_logo: enriched }
+        : r;
+    }),
+  };
+}
+
 export const DuelStore = signalStore(
   // Component-scoped: provided by DuelPlayComponent so each /duel/:id mount
   // gets a fresh store. Do NOT add { providedIn: 'root' } — it would shadow
@@ -118,7 +146,10 @@ export const DuelStore = signalStore(
   })),
   withMethods((store, api = inject(DuelApiService), auth = inject(AuthService)) => {
     let channel: RealtimeChannel | null = null;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    // Bumped on unsubscribe/reset so an in-flight refresh from a previous
+    // subscription can never re-arm the fallback loop after cleanup.
+    let pollGeneration = 0;
 
     return {
       async loadGame(gameId: string): Promise<void> {
@@ -136,7 +167,25 @@ export const DuelStore = signalStore(
         const gameId = store.gameId();
         if (!gameId) return;
         try {
-          const view = await firstValueFrom(api.getGame(gameId));
+          const cached = store.gameView();
+          // Slim poll (omit_deck) once we hold a cached view; plain full
+          // fetch if a refresh somehow raced ahead of loadGame.
+          let view = cached
+            ? await firstValueFrom(api.getGame(gameId, { omitDeck: true }))
+            : await firstValueFrom(api.getGame(gameId));
+          if (cached) {
+            // Slim responses omit currentQuestion. Any transition (status
+            // flip, question advance) invalidates the cached static payload,
+            // and a deckless cache on an active game must never be rendered
+            // (resumed-session edge) — refetch full ONCE in those cases.
+            const needFull =
+              view.status !== cached.status ||
+              view.currentQuestionIndex !== cached.currentQuestionIndex ||
+              (view.status === 'active' && cached.currentQuestion == null);
+            view = needFull
+              ? await firstValueFrom(api.getGame(gameId))
+              : mergeSlimView(cached, view);
+          }
           const currentPhase = store.phase();
           // Stay in 'answered' / 'opponent-answered' phases until cleared by component
           const keepPhase: DuelPhase[] = ['answered', 'opponent-answered'];
@@ -157,8 +206,22 @@ export const DuelStore = signalStore(
             () => { this.refreshGame(); },
           )
           .subscribe();
-        // Fallback polling — Realtime handles fast updates, this is just a safety net
-        pollTimer = setInterval(() => { this.refreshGame(); }, REALTIME_FALLBACK_POLL_MS);
+        // Fallback polling — Realtime handles fast updates, this is just a
+        // safety net. Self-scheduling setTimeout instead of setInterval so
+        // every tick gets fresh ±20% jitter and the cadence relaxes once the
+        // duel is finished (W2-B).
+        const generation = pollGeneration;
+        const scheduleNext = (): void => {
+          const base = store.phase() === 'finished'
+            ? FINISHED_FALLBACK_POLL_MS
+            : REALTIME_FALLBACK_POLL_MS;
+          pollTimer = setTimeout(() => {
+            void this.refreshGame().then(() => {
+              if (generation === pollGeneration) scheduleNext();
+            });
+          }, jitteredDelay(base));
+        };
+        scheduleNext();
       },
 
       unsubscribeRealtime(): void {
@@ -166,8 +229,9 @@ export const DuelStore = signalStore(
           auth.supabaseClient.removeChannel(channel);
           channel = null;
         }
+        pollGeneration++;
         if (pollTimer) {
-          clearInterval(pollTimer);
+          clearTimeout(pollTimer);
           pollTimer = null;
         }
       },
@@ -327,8 +391,9 @@ export const DuelStore = signalStore(
           auth.supabaseClient.removeChannel(channel);
           channel = null;
         }
+        pollGeneration++;
         if (pollTimer) {
-          clearInterval(pollTimer);
+          clearTimeout(pollTimer);
           pollTimer = null;
         }
         patchState(store, initialState);
