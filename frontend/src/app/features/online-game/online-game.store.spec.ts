@@ -768,6 +768,84 @@ describe('OnlineGameStore', () => {
     });
   });
 
+  // ── Fallback poll cadence (W2-B jitter) ───────────────────────────────────
+
+  describe('fallback poll cadence (W2-B)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('polls at the 15s base with pinned jitter while the game is live', async () => {
+      vi.useFakeTimers();
+      // random=0.5 → jitteredDelay(base) === base.
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      apiMock.getGame.mockReturnValue(of(makeView()));
+      await store.loadGame('game-1');
+      apiMock.getGame.mockClear();
+
+      store.subscribeRealtime('game-1');
+
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(apiMock.getGame).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(apiMock.getGame).toHaveBeenCalledTimes(1);
+
+      store.unsubscribeRealtime();
+    });
+
+    it('respects the ±20% jitter upper bound (random=1 → 18s)', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(Math, 'random').mockReturnValue(1);
+      apiMock.getGame.mockReturnValue(of(makeView()));
+      await store.loadGame('game-1');
+      apiMock.getGame.mockClear();
+
+      store.subscribeRealtime('game-1');
+
+      await vi.advanceTimersByTimeAsync(17_999);
+      expect(apiMock.getGame).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(apiMock.getGame).toHaveBeenCalledTimes(1);
+
+      store.unsubscribeRealtime();
+    });
+
+    it('relaxes to a 30s base once the game is finished', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      apiMock.getGame.mockReturnValue(of(makeView({ status: 'finished' })));
+      await store.loadGame('game-1'); // phase → finished
+      apiMock.getGame.mockClear();
+
+      store.subscribeRealtime('game-1');
+
+      // The endscreen only needs eventual consistency — no 15s tick.
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(apiMock.getGame).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(apiMock.getGame).toHaveBeenCalledTimes(1);
+
+      store.unsubscribeRealtime();
+    });
+
+    it('stops re-arming after unsubscribeRealtime, even mid-flight', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
+      apiMock.getGame.mockReturnValue(of(makeView()));
+      await store.loadGame('game-1');
+      apiMock.getGame.mockClear();
+
+      store.subscribeRealtime('game-1');
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(apiMock.getGame).toHaveBeenCalledTimes(1);
+
+      store.unsubscribeRealtime();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(apiMock.getGame).toHaveBeenCalledTimes(1);
+    });
+  });
+
   // ── Computed signals ──────────────────────────────────────────────────────
 
   describe('computed signals', () => {

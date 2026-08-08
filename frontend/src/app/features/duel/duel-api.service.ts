@@ -75,7 +75,10 @@ export interface DuelPublicView {
   hostUsername: string;
   guestUsername: string | null;
   scores: { host: number; guest: number };
-  currentQuestion: DuelPublicQuestion | null;
+  /** The live question. OMITTED (key absent, not null) on slim polls
+   *  (`getGame(..., { omitDeck: true })`) — the store caches it from its
+   *  initial full fetch and refetches full on any index change. */
+  currentQuestion?: DuelPublicQuestion | null;
   currentQuestionIndex: number;
   questionResults: DuelQuestionResult[];
   hostReady: boolean;
@@ -184,8 +187,15 @@ export class DuelApiService {
     return this.http.post<DuelPublicView>(`${this.base}/join`, { inviteCode, gameType }, { headers: this.headers() });
   }
 
-  getGame(gameId: string): Observable<DuelPublicView> {
-    return this.http.get<DuelPublicView>(`${this.base}/${gameId}`, { headers: this.headers() });
+  /** `omitDeck` (W2-B slim polling) sends `?omit_deck=1` so the server leaves
+   *  out the immutable question payload — poll ticks fetch only mutable state
+   *  while callers re-use the question they cached from a full fetch. */
+  getGame(gameId: string, opts?: { omitDeck?: boolean }): Observable<DuelPublicView> {
+    const options: { headers: HttpHeaders; params?: { omit_deck: string } } = {
+      headers: this.headers(),
+    };
+    if (opts?.omitDeck) options.params = { omit_deck: '1' };
+    return this.http.get<DuelPublicView>(`${this.base}/${gameId}`, options);
   }
 
   markReady(gameId: string): Observable<DuelPublicView> {

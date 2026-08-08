@@ -13,6 +13,14 @@
  *  - iAccepted toggle via acceptMatch
  *  - leaveQueue → clearAll, stops polling
  *  - startQueue 429 error → rethrows, clears state, calls applyDuelQueueBlockFromError, no toast
+ *  - Poll cadence (W2-B): ±20% jitter bounds, quiet-tick backoff toward the
+ *    6s cap, instant reset on transitions, fixed fast reserved cadence, and
+ *    the slim (omit_deck) poll contract
+ *
+ * Timing note: buildService pins Math.random to 0.5, which makes
+ * jitteredDelay return the exact base — so every pre-jitter advance
+ * (2001ms per tick, etc.) in the older specs stays valid. Jitter-bound
+ * tests override the pin per-tick.
  */
 
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
@@ -148,6 +156,8 @@ function buildProviders(initialUrl: string, mocks: Mocks) {
 }
 
 function buildService(initialUrl = '/'): SetupResult {
+  // Deterministic poll jitter: random=0.5 → jitteredDelay(base) === base.
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
   const mocks: Mocks = {
     routerEvents$: new Subject<unknown>(),
     routerNavigate: vi.fn().mockResolvedValue(true),
@@ -728,5 +738,136 @@ describe('QueueStateService — countdownSeconds boundary clamping', () => {
     apiJoinQueue.mockReturnValue(of(makeReservedGame(0)));
     await svc.startQueue('logo');
     expect(svc.countdownSeconds()).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Poll cadence — jitter, adaptive backoff, reserved fast-path (W2-B)
+// ---------------------------------------------------------------------------
+
+describe('QueueStateService — poll cadence (W2-B)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  it('jitters every tick within ±20% of the base', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+
+    // random=0 → lower bound for tick 1: 2000 × 0.8 = 1600ms.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await svc.startQueue('logo');
+
+    // The NEXT tick's delay is drawn when tick 1 reschedules — set the upper
+    // bound now so tick 2 lands at base × 1.2.
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+
+    await vi.advanceTimersByTimeAsync(1599);
+    expect(apiGetGame).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(apiGetGame).toHaveBeenCalledTimes(1);
+
+    // Tick 1 was quiet, so the base grew 2000 → 2500; random=1 → 3000ms.
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(apiGetGame).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(apiGetGame).toHaveBeenCalledTimes(2);
+  });
+
+  it('backs off quiet searching ticks ×1.25 toward the 6s cap and stays there', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    await svc.startQueue('logo');
+
+    // Deterministic (random=0.5 → jitter ×1.0) quiet-tick ladder:
+    // 2000 → ×1.25 each tick → capped at 6000, then flat.
+    for (const delay of [2000, 2500, 3125, 3906, 4883, 6000, 6000]) {
+      const before = apiGetGame.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(apiGetGame.mock.calls.length).toBe(before);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(apiGetGame.mock.calls.length).toBe(before + 1);
+    }
+  });
+
+  it('resets to the fast base on a transition and polls reserved at a fixed ~1.5s', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    await svc.startQueue('logo');
+
+    // Two quiet ticks grow the base: 2000 → 2500 → 3125.
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(apiGetGame).toHaveBeenCalledTimes(2);
+
+    // Third tick sees 'reserved' → transition resets the base and the loop
+    // switches to the reserved fast cadence.
+    apiGetGame.mockReturnValue(of(makeReservedGame(9)));
+    await vi.advanceTimersByTimeAsync(3125);
+    expect(apiGetGame).toHaveBeenCalledTimes(3);
+    expect(svc.widgetState()).toBe('reserved');
+
+    // Reserved: fixed 1500ms base, jittered but NEVER backed off — the 10s
+    // tap-to-enter window is gameplay-critical.
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(apiGetGame).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(apiGetGame).toHaveBeenCalledTimes(5);
+  });
+
+  it('re-entering the queue restarts at the fast 2s base', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame, apiAbandonGame } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    await svc.startQueue('logo');
+
+    // Grow the base with quiet ticks, then leave.
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(2500);
+    apiAbandonGame.mockReturnValue(of({ ok: true }));
+    await svc.leaveQueue();
+    apiGetGame.mockClear();
+
+    // Fresh queue session — first tick back at the 2000ms base.
+    await svc.startQueue('logo');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(apiGetGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('lonely-hours hint still fires at 60s elapsed despite the backed-off poll', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame, toastSpy } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    await svc.startQueue('logo');
+
+    // The hint keys off wall-clock elapsed (1s ticker), not poll ticks — a
+    // relaxed poll cadence must not delay it.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Quiet hours'),
+      'info',
+      6000,
+    );
+  });
+
+  it('polls slim (omit_deck) — the widget never consumes the question payload', async () => {
+    vi.useFakeTimers({ now: 1767225600000 });
+    const { svc, apiJoinQueue, apiGetGame } = buildService();
+    apiJoinQueue.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    apiGetGame.mockReturnValue(of(makeGame({ status: 'waiting' })));
+    await svc.startQueue('logo');
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(apiGetGame).toHaveBeenCalledWith(GAME_ID, { omitDeck: true });
   });
 });

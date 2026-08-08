@@ -95,6 +95,42 @@ const FORFEIT_ELO_PENALTY = 5;
 export const QUESTION_TIME_MS = 30_000;
 
 /**
+ * Columns fetched for slim (`?omit_deck=1`) reads — everything toPublicView
+ * needs EXCEPT the PREFETCH_COUNT-question `questions` deck and the
+ * `pool_question_ids` draw bookkeeping. Both are immutable after creation and
+ * dominate the row's bytes (W1 measured the full row at ~16 KB plain per poll
+ * tick), so re-downloading them from Supabase on every duel poll is pure
+ * waste. Slim rows therefore lack `row.questions`; toPublicView must never
+ * read it when omitDeck is set.
+ */
+const SLIM_GAME_COLUMNS = [
+  'id',
+  'invite_code',
+  'host_id',
+  'guest_id',
+  'status',
+  'current_question_index',
+  'current_question_answered_by',
+  'host_ready',
+  'guest_ready',
+  'scores',
+  'question_results',
+  'question_started_at',
+  'game_type',
+  'power_state',
+  'reserved_at',
+  'host_accepted_at',
+  'guest_accepted_at',
+  'abandoned_by',
+  'host_elo_before',
+  'host_elo_after',
+  'guest_elo_before',
+  'guest_elo_after',
+  'created_at',
+  'updated_at',
+].join(', ');
+
+/**
  * TTL of the once-guard key that reserves a player's question-ELO evidence
  * slot. It is a backstop against key accumulation in Redis, NOT the
  * correctness boundary: nothing sweeps status='active' duels, so a key can
@@ -989,20 +1025,38 @@ export class DuelService {
 
   // ── Read ──────────────────────────────────────────────────────────────────
 
-  async getGame(userId: string, gameId: string): Promise<DuelPublicView> {
-    const row = await this.fetchGame(gameId, userId);
+  /**
+   * `omitDeck` (W2-B slim polling, `?omit_deck=1`) skips the deck jsonb on
+   * the Supabase read and drops `currentQuestion` + the deck-derived
+   * `is_pro_logo` enrichment from the response — opted-in clients cache both
+   * from their initial full fetch and refetch full on any index change.
+   * Without the flag this is byte-for-byte the legacy payload, which native
+   * clients in the wild depend on.
+   */
+  async getGame(
+    userId: string,
+    gameId: string,
+    omitDeck = false,
+  ): Promise<DuelPublicView> {
+    const row = await this.fetchGame(gameId, userId, omitDeck);
     const [hostUsername, guestUsername] = await Promise.all([
       this.getUsername(row.host_id),
       row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
     ]);
+    // The logo pool cutoff exists only to enrich question_results with
+    // is_pro_logo, which needs the deck's per-question elo — slim reads have
+    // neither the deck nor the need, so skip the extra round trip.
     const freePoolCutoff =
-      row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+      !omitDeck && row.game_type === 'logo'
+        ? await this.getLogoPoolCutoff()
+        : null;
     return this.toPublicView(
       row,
       userId,
       hostUsername,
       guestUsername,
       freePoolCutoff,
+      omitDeck,
     );
   }
 
@@ -2258,15 +2312,22 @@ export class DuelService {
   private async fetchGame(
     gameId: string,
     userId: string,
+    omitDeck = false,
   ): Promise<DuelGameRow> {
     const { data, error } = await this.supabaseService.client
       .from('duel_games')
-      .select('*')
+      // Slim reads exclude the immutable deck columns — by far the row's
+      // heaviest bytes — so poll ticks stop re-downloading them (W2-B).
+      .select(omitDeck ? SLIM_GAME_COLUMNS : '*')
       .eq('id', gameId)
       .single();
 
     if (error || !data) throw new NotFoundException('Duel not found.');
-    const row = data as DuelGameRow;
+    // Slim rows genuinely lack `questions`/`pool_question_ids`; the omitDeck
+    // flag threaded into toPublicView guarantees they're never read. The
+    // double cast is forced by supabase-js: a runtime-selected column string
+    // defeats its literal-type select parser.
+    const row = data as unknown as DuelGameRow;
     if (row.host_id !== userId && row.guest_id !== userId) {
       throw new ForbiddenException('You are not a participant in this duel.');
     }
@@ -2320,15 +2381,18 @@ export class DuelService {
     hostUsername: string,
     guestUsername: string | null,
     freePoolCutoff?: number | null,
+    omitDeck = false,
   ): DuelPublicView {
     const myRole: 'host' | 'guest' =
       row.host_id === myUserId ? 'host' : 'guest';
 
     const isLogo = row.game_type === 'logo';
-    const currentQuestion = this.toPublicQuestion(
-      row.questions,
-      row.current_question_index,
-    );
+    // Slim (omit_deck) rows are fetched without the deck, so the current
+    // question cannot (and must not) be built — the client re-uses the copy
+    // it cached from its initial full fetch.
+    const currentQuestion = omitDeck
+      ? undefined
+      : this.toPublicQuestion(row.questions, row.current_question_index);
 
     // Enrich question results with is_pro_logo for logo duels
     const questionResults =
@@ -2385,7 +2449,9 @@ export class DuelService {
       hostUsername,
       guestUsername,
       scores: row.scores,
-      currentQuestion,
+      // OMIT the key (not null) in slim mode — the client must distinguish
+      // "not shipped, keep your cached question" from "there is no question".
+      ...(omitDeck ? {} : { currentQuestion }),
       currentQuestionIndex: row.current_question_index,
       questionResults,
       hostReady: row.host_ready,

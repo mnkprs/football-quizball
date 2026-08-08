@@ -3,7 +3,15 @@ import { inject, computed } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../../core/auth.service';
+import { jitteredDelay } from '../../core/poll-timing';
 import { OnlineGameApiService, OnlinePublicView } from './online-game-api.service';
+
+/** Fallback polling cadence while the game is live — Realtime handles fast
+ *  updates. Jittered ±20% per tick so clients' polls don't align (W2-B). */
+const REALTIME_FALLBACK_POLL_MS = 15_000;
+/** Relaxed cadence once the game is finished — the endscreen is static and
+ *  only needs eventual consistency. */
+const FINISHED_FALLBACK_POLL_MS = 30_000;
 
 export type OnlineGamePhase =
   | 'lobby'           // no game loaded
@@ -123,7 +131,10 @@ export const OnlineGameStore = signalStore(
   }),
   withMethods((store, api = inject(OnlineGameApiService), auth = inject(AuthService)) => {
     let channel: RealtimeChannel | null = null;
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    // Bumped on unsubscribe/reset so an in-flight refresh from a previous
+    // subscription can never re-arm the fallback loop after cleanup.
+    let pollGeneration = 0;
 
     return {
       async createGame(playerName: string): Promise<string | null> {
@@ -196,8 +207,24 @@ export const OnlineGameStore = signalStore(
             () => { this.refreshGame(); },
           )
           .subscribe();
-        // Fallback polling every 15s — Realtime handles fast updates, this is just a safety net
-        pollTimer = setInterval(() => { this.refreshGame(); }, 15_000);
+        // Fallback polling — Realtime handles fast updates, this is just a
+        // safety net. Self-scheduling setTimeout instead of setInterval so
+        // every tick gets fresh ±20% jitter and the cadence relaxes once the
+        // game is finished (W2-B). No slim mode here: /api/online-games/:id
+        // is a different response shape (board/turnState) with no prefetched
+        // deck blob to omit.
+        const generation = pollGeneration;
+        const scheduleNext = (): void => {
+          const base = store.phase() === 'finished'
+            ? FINISHED_FALLBACK_POLL_MS
+            : REALTIME_FALLBACK_POLL_MS;
+          pollTimer = setTimeout(() => {
+            void this.refreshGame().then(() => {
+              if (generation === pollGeneration) scheduleNext();
+            });
+          }, jitteredDelay(base));
+        };
+        scheduleNext();
       },
 
       unsubscribeRealtime(): void {
@@ -205,8 +232,9 @@ export const OnlineGameStore = signalStore(
           auth.supabaseClient.removeChannel(channel);
           channel = null;
         }
+        pollGeneration++;
         if (pollTimer) {
-          clearInterval(pollTimer);
+          clearTimeout(pollTimer);
           pollTimer = null;
         }
       },
@@ -356,8 +384,9 @@ export const OnlineGameStore = signalStore(
           auth.supabaseClient.removeChannel(channel);
           channel = null;
         }
+        pollGeneration++;
         if (pollTimer) {
-          clearInterval(pollTimer);
+          clearTimeout(pollTimer);
           pollTimer = null;
         }
         patchState(store, initialState);
