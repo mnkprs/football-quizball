@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { randomUUID } from 'crypto';
+import { instrumentRedisSendCommand } from '../common/observability/redis-instrumentation';
 
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
@@ -20,6 +21,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     // not on the first real request. maxRetriesPerRequest: null lets ioredis retry indefinitely
     // on connection errors rather than failing commands immediately.
     this.client = new Redis(url, { maxRetriesPerRequest: null });
+    // W1.2 — count every command. Patched before any consumer grabs
+    // `client`, so the throttler storage (which reuses this instance) is
+    // counted too.
+    instrumentRedisSendCommand(this.client);
     this.client.on('error', (err) =>
       this.logger.error(`Redis error: ${err.message}`),
     );
