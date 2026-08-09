@@ -14,13 +14,23 @@ export const LEAGUE_FAMILIARITY_TIERS: Record<string, number> = {
   'Serie A': 1,
   'Ligue 1': 1,
   'UEFA Europa League': 1,
+  'UEFA European Championship': 1, // The Euros; tier 1 is what unlocks dynamic HARD
+  "Ballon d'Or": 1,                // Used as `competition` on award questions
   // TIER 2: High Familiarity (Global stars & massive reach)
 
   'Copa Libertadores': 2, // NEW: The "CL" of South America
   'MLS': 2,               // Boosted: High visibility in US/Global markets
+  'Major League Soccer': 2, // Alias: full name misses the 'MLS' key in fuzzy match
   'UEFA Conference League': 2,
-  'FA Cup': 2,   
+  'UEFA Europa Conference League': 2, // Alias: official name misses fuzzy match
+  'FA Cup': 2,
   'Greek Cup': 2,
+  'Copa America': 2,
+  'FIFA Club World Cup': 2,          // 32-team format (2025+) raised its mindshare
+  'Africa Cup of Nations': 2,
+  "FIFA Women's World Cup": 2,
+  'Olympic Games': 2,
+  'The Best FIFA Football Awards': 2,
 
   // TIER 3: Established (The "Football Purist" tier)
   'Eredivisie': 3,

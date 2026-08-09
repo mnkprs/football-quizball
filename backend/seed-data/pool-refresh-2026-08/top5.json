@@ -1,0 +1,298 @@
+[
+  {
+    "id": "top5-r26-001",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2022-23 Premier League season.",
+    "correct_answer": "Erling Haaland, Harry Kane, Ivan Toney, Mohamed Salah, Callum Wilson",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Erling Haaland set a Premier League record with 36 goals in his debut English season, ten clear of Harry Kane, with Brentford's Ivan Toney a distant third.",
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Premier_League",
+    "event_year": 2023,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        {"name": "Erling Haaland", "stat": "36 goals"},
+        {"name": "Harry Kane", "stat": "30 goals"},
+        {"name": "Ivan Toney", "stat": "20 goals"},
+        {"name": "Mohamed Salah", "stat": "19 goals"},
+        {"name": "Callum Wilson", "stat": "18 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2023,
+      "competition": "Premier League",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 85,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2022-23 Premier League' top goalscorers table: Haaland 36, Kane 30, Toney 20, Salah 19, Wilson 18; 6th Rashford 17, so the boundary is clean with no ties in the top 5."
+  },
+  {
+    "id": "top5-r26-002",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2025-26 Premier League season.",
+    "correct_answer": "Erling Haaland, Igor Thiago, Antoine Semenyo, Ollie Watkins, Morgan Gibbs-White",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Erling Haaland took his third Golden Boot with 27 goals, five clear of Brentford's Igor Thiago, while Antoine Semenyo's 17 came across spells at Bournemouth and Manchester City.",
+    "source_url": "https://en.wikipedia.org/wiki/2025%E2%80%9326_Premier_League",
+    "event_year": 2026,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        {"name": "Erling Haaland", "stat": "27 goals"},
+        {"name": "Igor Thiago", "stat": "22 goals"},
+        {"name": "Antoine Semenyo", "stat": "17 goals"},
+        {"name": "Ollie Watkins", "stat": "16 goals"},
+        {"name": "Morgan Gibbs-White", "stat": "15 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2026,
+      "competition": "Premier League",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 82,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2025-26 Premier League' (two consistent reads) and corroborated by NBC Sports, Yahoo Sports and premierleague.com Golden Boot reports: Haaland 27, Thiago 22, Semenyo 17, Watkins 16, Gibbs-White 15; 6th Calvert-Lewin 14, boundary clean."
+  },
+  {
+    "id": "top5-r26-003",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2024-25 La Liga season.",
+    "correct_answer": "Kylian Mbappe, Robert Lewandowski, Ante Budimir, Alexander Sorloth, Ayoze Perez",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Kylian Mbappe won the Pichichi with 31 goals in his first La Liga season, four ahead of Robert Lewandowski, with Osasuna's Ante Budimir a surprise third on 21.",
+    "source_url": "https://en.wikipedia.org/wiki/2024%E2%80%9325_La_Liga",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        {"name": "Kylian Mbappe", "stat": "31 goals"},
+        {"name": "Robert Lewandowski", "stat": "27 goals"},
+        {"name": "Ante Budimir", "stat": "21 goals"},
+        {"name": "Alexander Sorloth", "stat": "20 goals"},
+        {"name": "Ayoze Perez", "stat": "19 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "La Liga",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 78,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2024-25 La Liga' top goalscorers table: Mbappe 31, Lewandowski 27, Budimir 21, Sorloth 20, Ayoze Perez 19; 6th Raphinha 18, no ties in the top 5."
+  },
+  {
+    "id": "top5-r26-004",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2023-24 Bundesliga season.",
+    "correct_answer": "Harry Kane, Serhou Guirassy, Lois Openda, Deniz Undav, Maximilian Beier",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Harry Kane hit a record 36 goals in his debut Bundesliga season, eight clear of Stuttgart's Serhou Guirassy, with Leipzig's Lois Openda third on 24.",
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Bundesliga",
+    "event_year": 2024,
+    "competition": "Bundesliga",
+    "meta": {
+      "top5": [
+        {"name": "Harry Kane", "stat": "36 goals"},
+        {"name": "Serhou Guirassy", "stat": "28 goals"},
+        {"name": "Lois Openda", "stat": "24 goals"},
+        {"name": "Deniz Undav", "stat": "18 goals"},
+        {"name": "Maximilian Beier", "stat": "16 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Bundesliga",
+      "fame_score": 4,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 76,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023-24 Bundesliga' top goalscorers table: Kane 36, Guirassy 28, Openda 24, Undav 18, Beier 16; 6th Demirovic/Kramaric 15, so the top 5 is tie-free with a clean boundary."
+  },
+  {
+    "id": "top5-r26-005",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2023-24 EFL Championship season.",
+    "correct_answer": "Sammie Szmodics, Adam Armstrong, Crysencio Summerville, Morgan Whittaker, Jamie Vardy",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Blackburn's Sammie Szmodics won the Championship golden boot with 27 goals, ahead of Southampton's Adam Armstrong on 24 and Leeds winger Crysencio Summerville on 20.",
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_EFL_Championship",
+    "event_year": 2024,
+    "competition": "EFL Championship",
+    "meta": {
+      "top5": [
+        {"name": "Sammie Szmodics", "stat": "27 goals"},
+        {"name": "Adam Armstrong", "stat": "24 goals"},
+        {"name": "Crysencio Summerville", "stat": "20 goals"},
+        {"name": "Morgan Whittaker", "stat": "19 goals"},
+        {"name": "Jamie Vardy", "stat": "18 goals"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "EFL Championship",
+      "fame_score": 3,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 60,
+    "nationality": null,
+    "concept_id": "season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023-24 EFL Championship' top scorers table: Szmodics 27, Armstrong 24, Summerville 20, Whittaker 19, Vardy 18; 6th is a three-way tie on 16, so the top 5 itself is tie-free with a clean boundary."
+  },
+  {
+    "id": "top5-r26-006",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players in the final ranking of the 2024 Ballon d'Or.",
+    "correct_answer": "Rodri, Vinicius Junior, Jude Bellingham, Dani Carvajal, Erling Haaland",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Rodri won the 2024 Ballon d'Or with 1170 points, edging Vinicius Junior by 41, with Real Madrid's Jude Bellingham and Dani Carvajal next and Erling Haaland fifth.",
+    "source_url": "https://en.wikipedia.org/wiki/2024_Ballon_d%27Or",
+    "event_year": 2024,
+    "competition": "Ballon d'Or",
+    "meta": {
+      "top5": [
+        {"name": "Rodri", "stat": "1170 points"},
+        {"name": "Vinicius Junior", "stat": "1129 points"},
+        {"name": "Jude Bellingham", "stat": "917 points"},
+        {"name": "Dani Carvajal", "stat": "550 points"},
+        {"name": "Erling Haaland", "stat": "432 points"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Ballon d'Or",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 88,
+    "nationality": null,
+    "concept_id": "ballon-dor-final-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2024 Ballon d'Or' final ranking: Rodri 1170, Vinicius Junior 1129, Bellingham 917, Carvajal 550, Haaland 432; 6th Mbappe 420, no tied points in the top 5."
+  },
+  {
+    "id": "top5-r26-007",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players in the final ranking of the 2025 Ballon d'Or.",
+    "correct_answer": "Ousmane Dembele, Lamine Yamal, Vitinha, Mohamed Salah, Raphinha",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Ousmane Dembele won the 2025 Ballon d'Or with 1380 points after PSG's treble and first Champions League title, well clear of Barcelona's Lamine Yamal on 1059.",
+    "source_url": "https://en.wikipedia.org/wiki/2025_Ballon_d%27Or",
+    "event_year": 2025,
+    "competition": "Ballon d'Or",
+    "meta": {
+      "top5": [
+        {"name": "Ousmane Dembele", "stat": "1380 points"},
+        {"name": "Lamine Yamal", "stat": "1059 points"},
+        {"name": "Vitinha", "stat": "703 points"},
+        {"name": "Mohamed Salah", "stat": "657 points"},
+        {"name": "Raphinha", "stat": "620 points"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Ballon d'Or",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 88,
+    "nationality": null,
+    "concept_id": "ballon-dor-final-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2025 Ballon d'Or' final ranking: Dembele 1380, Yamal 1059, Vitinha 703, Salah 657, Raphinha 620; 6th Hakimi 484, no tied points in the top 5."
+  },
+  {
+    "id": "top5-r26-008",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players in the final ranking of The Best FIFA Men's Player award for 2024.",
+    "correct_answer": "Vinicius Junior, Rodri, Jude Bellingham, Dani Carvajal, Lamine Yamal",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Vinicius Junior won The Best FIFA Men's Player 2024 with 48 points, five ahead of Rodri, reversing the result of that October's Ballon d'Or vote.",
+    "source_url": "https://en.wikipedia.org/wiki/The_Best_FIFA_Football_Awards_2024",
+    "event_year": 2024,
+    "competition": "The Best FIFA Football Awards",
+    "meta": {
+      "top5": [
+        {"name": "Vinicius Junior", "stat": "48 points"},
+        {"name": "Rodri", "stat": "43 points"},
+        {"name": "Jude Bellingham", "stat": "37 points"},
+        {"name": "Dani Carvajal", "stat": "31 points"},
+        {"name": "Lamine Yamal", "stat": "30 points"}
+      ]
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "The Best FIFA Football Awards",
+      "fame_score": 5,
+      "category": "TOP_5",
+      "answer_type": "list",
+      "specificity_score": 4,
+      "combinational_thinking_score": 5
+    },
+    "answer_type_column": "list",
+    "popularity_score": 75,
+    "nationality": null,
+    "concept_id": "fifa-the-best-final-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'The Best FIFA Football Awards 2024' and corroborated by Goal.com/90min full voting breakdowns: Vinicius Junior 48, Rodri 43, Bellingham 37, Carvajal 31, Yamal 30; 6th Messi 25, no tied points in the top 5."
+  }
+]

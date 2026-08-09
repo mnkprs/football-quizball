@@ -1,0 +1,292 @@
+[
+  {
+    "id": "top5-r26c-001",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players with the most assists in Premier League history.",
+    "correct_answer": "Ryan Giggs, Kevin De Bruyne, Cesc Fàbregas, Wayne Rooney, Frank Lampard",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Giggs' 162 assists across two decades at Manchester United remain the Premier League record. De Bruyne sits second on 119, with Fàbregas, Rooney and Lampard completing the top five ahead of a group tied on 94.",
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics",
+    "event_year": 2026,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        { "name": "Ryan Giggs", "stat": "162 assists" },
+        { "name": "Kevin De Bruyne", "stat": "119 assists" },
+        { "name": "Cesc Fàbregas", "stat": "111 assists" },
+        { "name": "Wayne Rooney", "stat": "103 assists" },
+        { "name": "Frank Lampard", "stat": "102 assists" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "Premier League", "fame_score": 3, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 6 },
+    "answer_type_column": "list",
+    "popularity_score": 75,
+    "nationality": null,
+    "concept_id": "premier-league-all-time-assists",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'Premier League records and statistics' (Assists section): Giggs 162, De Bruyne 119, Fàbregas 111, Rooney 103, Lampard 102, then a clean gap to 6th (Bergkamp/Salah tied on 94) — top-5 boundary confirmed clean, no ties within the five."
+  },
+  {
+    "id": "top5-r26c-002",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalkeepers with the most clean sheets in Premier League history.",
+    "correct_answer": "Petr Čech, David James, Mark Schwarzer, David de Gea, David Seaman",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Petr Čech is the Premier League's all-time clean sheet leader with 202, well clear of David James, Mark Schwarzer, David de Gea and David Seaman, with Nigel Martyn next on 137.",
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics",
+    "event_year": 2026,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        { "name": "Petr Čech", "stat": "202 clean sheets" },
+        { "name": "David James", "stat": "169 clean sheets" },
+        { "name": "Mark Schwarzer", "stat": "152 clean sheets" },
+        { "name": "David de Gea", "stat": "147 clean sheets" },
+        { "name": "David Seaman", "stat": "141 clean sheets" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "Premier League", "fame_score": 2, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 6 },
+    "answer_type_column": "list",
+    "popularity_score": 55,
+    "nationality": null,
+    "concept_id": "premier-league-all-time-clean-sheets",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'Premier League records and statistics' (Goalkeepers section): Čech 202, James 169, Schwarzer 152, de Gea 147, Seaman 141, then Nigel Martyn on 137 — clean boundary at 5th/6th, no internal ties."
+  },
+  {
+    "id": "top5-r26c-003",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players with the most career Premier League appearances.",
+    "correct_answer": "James Milner, Gareth Barry, Ryan Giggs, Frank Lampard, David James",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "James Milner holds the record for most Premier League appearances with 658, just ahead of Gareth Barry, with Ryan Giggs, Frank Lampard and David James completing the top five ahead of Gary Speed on 535.",
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics",
+    "event_year": 2026,
+    "competition": "Premier League",
+    "meta": {
+      "top5": [
+        { "name": "James Milner", "stat": "658 appearances" },
+        { "name": "Gareth Barry", "stat": "653 appearances" },
+        { "name": "Ryan Giggs", "stat": "632 appearances" },
+        { "name": "Frank Lampard", "stat": "609 appearances" },
+        { "name": "David James", "stat": "572 appearances" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "Premier League", "fame_score": 3, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 6 },
+    "answer_type_column": "list",
+    "popularity_score": 60,
+    "nationality": null,
+    "concept_id": "premier-league-all-time-appearances",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'Premier League records and statistics' (Appearances section): Milner 658, Barry 653, Giggs 632, Lampard 609, James 572, then Gary Speed on 535 — clean boundary, all five values distinct."
+  },
+  {
+    "id": "top5-r26c-004",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 players with the most assists in UEFA Champions League history.",
+    "correct_answer": "Ryan Giggs, Cristiano Ronaldo, Lionel Messi, Ángel Di María, David Beckham",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "By Opta's assist criteria, Ryan Giggs' 41 is the all-time Champions League record, just ahead of Cristiano Ronaldo, Lionel Messi, Ángel Di María and David Beckham, with Luís Figo next on 34.",
+    "source_url": "https://en.wikipedia.org/wiki/European_Cup_and_UEFA_Champions_League_records_and_statistics",
+    "event_year": 2026,
+    "competition": "UEFA Champions League",
+    "meta": {
+      "top5": [
+        { "name": "Ryan Giggs", "stat": "41 assists" },
+        { "name": "Cristiano Ronaldo", "stat": "40 assists" },
+        { "name": "Lionel Messi", "stat": "39 assists" },
+        { "name": "Ángel Di María", "stat": "38 assists" },
+        { "name": "David Beckham", "stat": "36 assists" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "UEFA Champions League", "fame_score": 4, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 6 },
+    "answer_type_column": "list",
+    "popularity_score": 80,
+    "nationality": null,
+    "concept_id": "champions-league-all-time-assists",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'European Cup and UEFA Champions League records and statistics' (Assists section, Opta criteria): Giggs 41, Ronaldo 40, Messi 39, Di María 38, Beckham 36, then Figo on 34 — clean boundary, distinct from the already-used all-time UCL GOALSCORERS list."
+  },
+  {
+    "id": "top5-r26c-005",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 finishers in the men's 2021 Ballon d'Or voting.",
+    "correct_answer": "Lionel Messi, Robert Lewandowski, Jorginho, Karim Benzema, N'Golo Kanté",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Messi won a record-extending seventh Ballon d'Or in 2021 after leading Argentina to Copa América glory, finishing ahead of Lewandowski, Jorginho, Benzema and Kanté, with Cristiano Ronaldo sixth on 178 points.",
+    "source_url": "https://en.wikipedia.org/wiki/2021_Ballon_d%27Or",
+    "event_year": 2021,
+    "competition": "Ballon d'Or",
+    "meta": {
+      "top5": [
+        { "name": "Lionel Messi", "stat": "613 points" },
+        { "name": "Robert Lewandowski", "stat": "580 points" },
+        { "name": "Jorginho", "stat": "460 points" },
+        { "name": "Karim Benzema", "stat": "239 points" },
+        { "name": "N'Golo Kanté", "stat": "186 points" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2021, "competition": "Ballon d'Or", "fame_score": 4, "category": "TOP_5", "answer_type": "list", "specificity_score": 5, "combinational_thinking_score": 5 },
+    "answer_type_column": "list",
+    "popularity_score": 85,
+    "nationality": null,
+    "concept_id": "ballon-dor-2021-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2021 Ballon d'Or': Messi 613, Lewandowski 580, Jorginho 460, Benzema 239, Kanté 186, then Ronaldo on 178 — clean boundary, distinct year from the already-used 2024/2025 rankings."
+  },
+  {
+    "id": "top5-r26c-006",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 finishers in the men's 2022 Ballon d'Or voting.",
+    "correct_answer": "Karim Benzema, Sadio Mané, Kevin De Bruyne, Robert Lewandowski, Mohamed Salah",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Karim Benzema's 2022 Ballon d'Or win came by the second-biggest points margin in the award's history (356, behind only Cristiano Ronaldo's record 429-point margin over Messi in 2016), with Sadio Mané, Kevin De Bruyne, Robert Lewandowski and Mohamed Salah completing the top five ahead of Kylian Mbappé on 85.",
+    "source_url": "https://en.wikipedia.org/wiki/2022_Ballon_d%27Or",
+    "event_year": 2022,
+    "competition": "Ballon d'Or",
+    "meta": {
+      "top5": [
+        { "name": "Karim Benzema", "stat": "549 points" },
+        { "name": "Sadio Mané", "stat": "193 points" },
+        { "name": "Kevin De Bruyne", "stat": "175 points" },
+        { "name": "Robert Lewandowski", "stat": "170 points" },
+        { "name": "Mohamed Salah", "stat": "116 points" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2022, "competition": "Ballon d'Or", "fame_score": 4, "category": "TOP_5", "answer_type": "list", "specificity_score": 5, "combinational_thinking_score": 5 },
+    "answer_type_column": "list",
+    "popularity_score": 80,
+    "nationality": null,
+    "concept_id": "ballon-dor-2022-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2022 Ballon d'Or': Benzema 549, Mané 193, De Bruyne 175, Lewandowski 170, Salah 116, then Mbappé on 85 — clean boundary, distinct year from the already-used 2024/2025 rankings. CORRECTED the explanation: the original claimed Benzema's win was by 'a record points margin', but the 2022 Ballon d'Or Wikipedia page makes no such claim, and cross-checking the 2016 Ballon d'Or Wikipedia page shows it explicitly states Cristiano Ronaldo 'won the award by a record margin of 429 points' over Messi that year (745 vs 316) — larger than Benzema's 356-point gap, so Benzema's margin cannot be the record. Multiple independent outlets (Daily Mail, Tribuna, TNT Sports, FirstSportz) corroborate Benzema's 2022 win was the SECOND-biggest margin in Ballon d'Or history, not the record. Explanation reworded accordingly; top5 names/stats/order/boundary were already correct and unchanged."
+  },
+  {
+    "id": "top5-r26c-007",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 finishers in the men's 2023 Ballon d'Or voting.",
+    "correct_answer": "Lionel Messi, Erling Haaland, Kylian Mbappé, Kevin De Bruyne, Rodri",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Messi's eighth Ballon d'Or in 2023 followed Argentina's World Cup win, with Haaland, Mbappé, De Bruyne and Rodri rounding out the top five ahead of Vinícius Júnior on 49 points.",
+    "source_url": "https://en.wikipedia.org/wiki/2023_Ballon_d%27Or",
+    "event_year": 2023,
+    "competition": "Ballon d'Or",
+    "meta": {
+      "top5": [
+        { "name": "Lionel Messi", "stat": "462 points" },
+        { "name": "Erling Haaland", "stat": "357 points" },
+        { "name": "Kylian Mbappé", "stat": "270 points" },
+        { "name": "Kevin De Bruyne", "stat": "100 points" },
+        { "name": "Rodri", "stat": "57 points" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2023, "competition": "Ballon d'Or", "fame_score": 4, "category": "TOP_5", "answer_type": "list", "specificity_score": 5, "combinational_thinking_score": 5 },
+    "answer_type_column": "list",
+    "popularity_score": 85,
+    "nationality": null,
+    "concept_id": "ballon-dor-2023-ranking",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023 Ballon d'Or': Messi 462, Haaland 357, Mbappé 270, De Bruyne 100, Rodri 57, then Vinícius Júnior on 49 — clean boundary, distinct year from the already-used 2024/2025 rankings."
+  },
+  {
+    "id": "top5-r26c-008",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2023-24 Serie A season.",
+    "correct_answer": "Lautaro Martínez, Dušan Vlahović, Olivier Giroud, Albert Guðmundsson, Hakan Çalhanoğlu",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Lautaro Martínez's 24 goals fired Inter to the Scudetto and won him the Capocannoniere, eight clear of Vlahović, with Giroud, Guðmundsson and Çalhanoğlu completing the top five ahead of a trio tied on 12.",
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Serie_A",
+    "event_year": 2024,
+    "competition": "Serie A",
+    "meta": {
+      "top5": [
+        { "name": "Lautaro Martínez", "stat": "24 goals" },
+        { "name": "Dušan Vlahović", "stat": "16 goals" },
+        { "name": "Olivier Giroud", "stat": "15 goals" },
+        { "name": "Albert Guðmundsson", "stat": "14 goals" },
+        { "name": "Hakan Çalhanoğlu", "stat": "13 goals" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2024, "competition": "Serie A", "fame_score": 3, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 5 },
+    "answer_type_column": "list",
+    "popularity_score": 65,
+    "nationality": null,
+    "concept_id": "serie-a-season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2023-24 Serie A' top goalscorers table: Martínez 24, Vlahović 16, Giroud 15, Guðmundsson 14, Çalhanoğlu 13, then Dybala/Lukaku/Thuram tied on 12 — clean boundary at 5th/6th, all five values distinct."
+  },
+  {
+    "id": "top5-r26c-009",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalscorers of the 2021-22 Ligue 1 season.",
+    "correct_answer": "Kylian Mbappé, Wissam Ben Yedder, Moussa Dembélé, Andy Delort, Jonathan David",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Mbappé's 28 goals won the Ligue 1 Golden Boot in his final season before signing a new PSG deal, with Ben Yedder, Dembélé, Delort and David completing a clean top five ahead of Mohamed Bayo on 14.",
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_Ligue_1",
+    "event_year": 2022,
+    "competition": "Ligue 1",
+    "meta": {
+      "top5": [
+        { "name": "Kylian Mbappé", "stat": "28 goals" },
+        { "name": "Wissam Ben Yedder", "stat": "25 goals" },
+        { "name": "Moussa Dembélé", "stat": "21 goals" },
+        { "name": "Andy Delort", "stat": "18 goals" },
+        { "name": "Jonathan David", "stat": "15 goals" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2022, "competition": "Ligue 1", "fame_score": 3, "category": "TOP_5", "answer_type": "list", "specificity_score": 6, "combinational_thinking_score": 5 },
+    "answer_type_column": "list",
+    "popularity_score": 65,
+    "nationality": null,
+    "concept_id": "ligue-1-season-top-scorers",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia '2021-22 Ligue 1' top goalscorers table: Mbappé 28, Ben Yedder 25, Dembélé 21, Delort 18, David 15, then Bayo on 14 — clean boundary, all five values distinct."
+  },
+  {
+    "id": "top5-r26c-010",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "question_text": "Name the top 5 goalkeepers with the longest streaks without conceding a goal in La Liga history, ranked by minutes.",
+    "correct_answer": "Abel Resino, Miguel Reina, Edgardo Madinabeytia, Claudio Bravo, Luis Arconada",
+    "fifty_fifty_hint": null,
+    "fifty_fifty_applicable": false,
+    "explanation": "Abel Resino's 1,275 minutes without conceding for Atlético Madrid in 1990-91 remains La Liga's longest shutout streak, ahead of Miguel Reina, Edgardo Madinabeytia, Claudio Bravo and Luis Arconada.",
+    "source_url": "https://en.wikipedia.org/wiki/La_Liga_records_and_statistics",
+    "event_year": 2026,
+    "competition": "La Liga",
+    "meta": {
+      "top5": [
+        { "name": "Abel Resino", "stat": "1,275 minutes" },
+        { "name": "Miguel Reina", "stat": "824 minutes" },
+        { "name": "Edgardo Madinabeytia", "stat": "793 minutes" },
+        { "name": "Claudio Bravo", "stat": "776 minutes" },
+        { "name": "Luis Arconada", "stat": "753 minutes" }
+      ]
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "La Liga", "fame_score": 2, "category": "TOP_5", "answer_type": "list", "specificity_score": 7, "combinational_thinking_score": 6 },
+    "answer_type_column": "list",
+    "popularity_score": 35,
+    "nationality": null,
+    "concept_id": "la-liga-clean-sheet-streak",
+    "time_sensitive": false,
+    "verification_note": "Verified vs Wikipedia 'La Liga records and statistics' (goalkeeping streaks section): Resino 1,275 min, Reina 824, Madinabeytia 793, Bravo 776, Arconada 753 — exactly five entries given, all distinct, no ties."
+  }
+]

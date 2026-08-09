@@ -1,0 +1,2299 @@
+[
+  {
+    "draft_id": "hist-r26c-001",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Who scored the only goal, in the 59th minute, as Real Madrid beat Liverpool 1-0 in the 2022 Champions League final in Paris?",
+      "correct_answer": "Vinicius Junior",
+      "fifty_fifty_hint": "Karim Benzema",
+      "fifty_fifty_applicable": true,
+      "explanation": "Vinicius Junior scored the only goal of the 2022 Champions League final in the 59th minute, turning in a low Federico Valverde cross, as Real Madrid beat Liverpool 1-0 at the Stade de France. Goalkeeper Thibaut Courtois was named Man of the Match after making nine saves, a record for a final since Opta records began.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "UEFA Champions League",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Karim Benzema",
+        "Federico Valverde",
+        "Rodrygo"
+      ]
+    },
+    "raw_score": 0.48044444444444445,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2022,
+    "subject_type": "player",
+    "subject_id": "vinicius-junior",
+    "subject_name": "Vinicius Junior",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "2022-ucl-final-goal",
+    "popularity_score": 88,
+    "nationality": "br",
+    "time_sensitive": false,
+    "tags": [
+      "br",
+      "es",
+      "fr",
+      "france-national-football-team",
+      "real-madrid",
+      "stade-de-france",
+      "uefa-champions-league",
+      "vinicius-junior"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022_UEFA_Champions_League_Final"
+  },
+  {
+    "draft_id": "hist-r26c-002",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which Real Madrid forward scored twice in the final two minutes of stoppage time to force extra time against Manchester City in the second leg of their 2022 Champions League semi-final?",
+      "correct_answer": "Rodrygo",
+      "fifty_fifty_hint": "Vinicius Junior",
+      "fifty_fifty_applicable": true,
+      "explanation": "Trailing 1-0 on the night deep into stoppage time, Rodrygo scored in the 90th and 90+1st minutes to force extra time, before Karim Benzema won it from the penalty spot to complete a 3-1 win (6-5 on aggregate) as Real Madrid staged a stunning comeback to reach the 2022 final.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "UEFA Champions League",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 7,
+        "combinational_thinking_score": 6
+      },
+      "wrong_choices": [
+        "Vinicius Junior",
+        "Karim Benzema",
+        "Marco Asensio"
+      ]
+    },
+    "raw_score": 0.5048888888888889,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2022,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "2022-ucl-semifinal-comeback",
+    "popularity_score": 75,
+    "nationality": "br",
+    "time_sensitive": false,
+    "tags": [
+      "br",
+      "es",
+      "karim-benzema",
+      "manchester-city",
+      "real-madrid",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_UEFA_Champions_League_knockout_phase"
+  },
+  {
+    "draft_id": "hist-r26c-003",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which midfielder scored the only goal, in the 68th minute, as Manchester City beat Inter Milan 1-0 in the 2023 Champions League final to complete the Treble?",
+      "correct_answer": "Rodri",
+      "fifty_fifty_hint": "Bernardo Silva",
+      "fifty_fifty_applicable": true,
+      "explanation": "Rodri scored the only goal of the 2023 Champions League final in the 68th minute, a side-footed finish from the edge of the box after a pull-back from Bernardo Silva, as Manchester City beat Inter Milan 1-0 in Istanbul to complete the Treble alongside the Premier League and FA Cup.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "UEFA Champions League",
+        "fame_score": 4,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 7,
+        "combinational_thinking_score": 6
+      },
+      "wrong_choices": [
+        "Bernardo Silva",
+        "Kevin De Bruyne",
+        "Ilkay Gundogan"
+      ]
+    },
+    "raw_score": 0.47155555555555556,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2023,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "2023-ucl-final-goal",
+    "popularity_score": 84,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "es",
+      "fa-cup",
+      "inter-milan",
+      "manchester-city",
+      "premier-league",
+      "tr",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023_UEFA_Champions_League_Final"
+  },
+  {
+    "draft_id": "hist-r26c-004",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which Argentina forward scored twice against Croatia in the 2022 World Cup semi-final, becoming the youngest player since Pele in 1958 to score twice in a World Cup semi-final?",
+      "correct_answer": "Julian Alvarez",
+      "fifty_fifty_hint": "Lautaro Martinez",
+      "fifty_fifty_applicable": true,
+      "explanation": "Julian Alvarez scored twice as Argentina beat Croatia 3-0 in the 2022 World Cup semi-final, becoming, at 22 years and 316 days old, the youngest player to score twice in a World Cup semi-final since Pele in 1958.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 6
+      },
+      "wrong_choices": [
+        "Lautaro Martinez",
+        "Angel Di Maria",
+        "Alexis Mac Allister"
+      ]
+    },
+    "raw_score": 0.4915555555555556,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2022,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "2022-world-cup-semifinal-alvarez",
+    "popularity_score": 78,
+    "nationality": "ar",
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "croatia-national-team",
+      "fifa-world-cup",
+      "hr",
+      "pele"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Juli%C3%A1n_%C3%81lvarez"
+  },
+  {
+    "draft_id": "hist-r26c-005",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Whose penalty was saved by Gianluigi Donnarumma to win the Euro 2020 final shootout for Italy against England?",
+      "correct_answer": "Bukayo Saka",
+      "fifty_fifty_hint": "Jadon Sancho",
+      "fifty_fifty_applicable": true,
+      "explanation": "England substitute Bukayo Saka, taking his first senior penalty, had his effort saved by Italy goalkeeper Gianluigi Donnarumma, sealing a 3-2 shootout win (1-1 after extra time) for Italy in the Euro 2020 final at Wembley. Marcus Rashford and Jadon Sancho had also missed earlier in the shootout.",
+      "difficulty_factors": {
+        "event_year": 2021,
+        "competition": "UEFA European Championship",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Marcus Rashford",
+        "Jadon Sancho",
+        "Jordan Pickford"
+      ]
+    },
+    "raw_score": 0.48044444444444445,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2021,
+    "subject_type": "trophy",
+    "subject_id": "uefa-european-championship",
+    "subject_name": "UEFA European Championship",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "euro-2020-final-shootout-saka",
+    "popularity_score": 85,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "england-national-football-team",
+      "gb",
+      "gianluigi-donnarumma",
+      "it",
+      "italy-national-team",
+      "uefa-european-championship",
+      "wembley"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Bukayo_Saka"
+  },
+  {
+    "draft_id": "hist-r26c-006",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which Spain forward scored the 86th-minute winner as Spain beat England 2-1 in the Euro 2024 final?",
+      "correct_answer": "Mikel Oyarzabal",
+      "fifty_fifty_hint": "Nico Williams",
+      "fifty_fifty_applicable": true,
+      "explanation": "Substitute Mikel Oyarzabal scored Spain's winner in the 86th minute, converting a Marc Cucurella cross, after Nico Williams (47') had put Spain ahead and Cole Palmer (73') had equalised for England, as Spain won the Euro 2024 final 2-1 in Berlin.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA European Championship",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Nico Williams",
+        "Lamine Yamal",
+        "Dani Olmo"
+      ]
+    },
+    "raw_score": 0.45944444444444443,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2024,
+    "subject_type": "trophy",
+    "subject_id": "uefa-european-championship",
+    "subject_name": "UEFA European Championship",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "euro-2024-final-winning-goal",
+    "popularity_score": 66,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "england-national-football-team",
+      "es",
+      "spain",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/UEFA_Euro_2024_Final"
+  },
+  {
+    "draft_id": "hist-r26c-007",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which forward scored a hat-trick as Liverpool beat Manchester United 5-0 at Old Trafford in the Premier League in October 2021?",
+      "correct_answer": "Mohamed Salah",
+      "fifty_fifty_hint": "Sadio Mane",
+      "fifty_fifty_applicable": true,
+      "explanation": "Mohamed Salah scored a hat-trick, with Naby Keita and Diogo Jota also on target, as Liverpool thrashed Manchester United 5-0 at Old Trafford in the Premier League on 24 October 2021, United's heaviest home defeat to Liverpool.",
+      "difficulty_factors": {
+        "event_year": 2021,
+        "competition": "Premier League",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Sadio Mane",
+        "Diogo Jota",
+        "Roberto Firmino"
+      ]
+    },
+    "raw_score": 0.48044444444444445,
+    "competition_id": "premier-league",
+    "event_year": 2021,
+    "subject_type": "player",
+    "subject_id": "mohamed-salah",
+    "subject_name": "Mohamed Salah",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "man-utd-liverpool-2021-thrashing",
+    "popularity_score": 90,
+    "nationality": "eg",
+    "time_sensitive": false,
+    "tags": [
+      "manchester-united",
+      "mohamed-salah",
+      "old-trafford",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_Manchester_United_F.C._season"
+  },
+  {
+    "draft_id": "hist-r26c-008",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which Real Madrid midfielder scored a 90+5th-minute winner as Real Madrid came from behind to beat Getafe 2-1 in La Liga on 2 September 2023, continuing a remarkable start to his debut season?",
+      "correct_answer": "Jude Bellingham",
+      "fifty_fifty_hint": "Vinicius Junior",
+      "fifty_fifty_applicable": true,
+      "explanation": "Jude Bellingham scored a 90+5th-minute winner as Real Madrid came from behind to beat Getafe 2-1 on 2 September 2023 (Joselu had equalised), part of a run of late, decisive goals in the opening weeks of his debut La Liga season.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "La Liga",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Vinicius Junior",
+        "Rodrygo",
+        "Federico Valverde"
+      ]
+    },
+    "raw_score": 0.49377777777777776,
+    "competition_id": "la-liga",
+    "event_year": 2023,
+    "subject_type": "player",
+    "subject_id": "jude-bellingham",
+    "subject_name": "Jude Bellingham",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "bellingham-getafe-2023-winner",
+    "popularity_score": 90,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "gb",
+      "getafe",
+      "jude-bellingham",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Real_Madrid_CF_season"
+  },
+  {
+    "draft_id": "hist-r26c-009",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Kylian Mbappe scored a hat-trick as Paris Saint-Germain won 7-1 away in round 3 of the 2022-23 Ligue 1 season, on 21 August 2022 - who were the opponents?",
+      "correct_answer": "Lille",
+      "fifty_fifty_hint": "Lyon",
+      "fifty_fifty_applicable": true,
+      "explanation": "Kylian Mbappe scored a hat-trick (1', 66', 87'), with Neymar also scoring twice, as Paris Saint-Germain thrashed Lille 7-1 away on 21 August 2022 in round 3 of the 2022-23 Ligue 1 season. PSG's actual opening-weekend fixture was a 5-0 away win at Clermont on 6 August 2022.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "Ligue 1",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Lyon",
+        "Monaco",
+        "Nantes"
+      ]
+    },
+    "raw_score": 0.48044444444444445,
+    "competition_id": "ligue-1",
+    "event_year": 2022,
+    "subject_type": "team",
+    "subject_id": "lille-osc",
+    "subject_name": "Lille OSC",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "psg-lille-2022-round3",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "kylian-mbappe",
+      "ligue-1",
+      "lille-osc",
+      "neymar-jr",
+      "paris-saint-germain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Paris_Saint-Germain_FC_season"
+  },
+  {
+    "draft_id": "hist-r26c-010",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Bayern Munich won 4-0 away on the opening day of the 2023-24 Bundesliga season, with Harry Kane marking his debut with a goal and an assist for Leroy Sane's opener - who were the opponents?",
+      "correct_answer": "Werder Bremen",
+      "fifty_fifty_hint": "RB Leipzig",
+      "fifty_fifty_applicable": true,
+      "explanation": "Harry Kane marked his Bundesliga debut with a goal and an assist for Leroy Sane's opener as Bayern Munich won 4-0 away at Werder Bremen on the opening day of the 2023-24 season.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Bundesliga",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 7,
+        "combinational_thinking_score": 6
+      },
+      "wrong_choices": [
+        "RB Leipzig",
+        "Borussia Monchengladbach",
+        "VfL Wolfsburg"
+      ]
+    },
+    "raw_score": 0.5048888888888889,
+    "competition_id": "bundesliga",
+    "event_year": 2023,
+    "subject_type": "team",
+    "subject_id": "werder-bremen",
+    "subject_name": "Werder Bremen",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "kane-bayern-bundesliga-debut",
+    "popularity_score": 50,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayern-munich",
+      "bundesliga",
+      "harry-kane",
+      "werder-bremen"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Harry_Kane"
+  },
+  {
+    "draft_id": "geo-r26c-001",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which stadium hosted Manchester City's 1-0 win over Inter Milan in the 2023 UEFA Champions League final?",
+      "correct_answer": "Atatürk Olympic Stadium",
+      "fifty_fifty_hint": "Wanda Metropolitano",
+      "fifty_fifty_applicable": true,
+      "explanation": "Manchester City beat Inter Milan 1-0 in the 2023 Champions League final at the Atatürk Olympic Stadium in Istanbul on 10 June 2023, Rodri scoring the only goal and being named man of the match.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "UEFA Champions League",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Puskás Aréna",
+        "Wanda Metropolitano",
+        "Stadio Olimpico"
+      ]
+    },
+    "raw_score": 0.4524444444444444,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2023,
+    "subject_type": "stadium",
+    "subject_id": "ataturk-olympic-stadium",
+    "subject_name": "Atatürk Olympic Stadium",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "ucl-final-venues",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "ataturk-olympic-stadium",
+      "inter-milan",
+      "manchester-city",
+      "olympic-stadium",
+      "tr",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023_UEFA_Champions_League_final"
+  },
+  {
+    "draft_id": "geo-r26c-002",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Georgia's 2-0 win over Portugal at Euro 2024 — one of the biggest upsets in European Championship history — was played at which stadium?",
+      "correct_answer": "Veltins-Arena",
+      "fifty_fifty_hint": "Volksparkstadion",
+      "fifty_fifty_applicable": true,
+      "explanation": "Georgia beat Portugal 2-0 in their final Euro 2024 group match at the Veltins-Arena in Gelsenkirchen on 26 June 2024 — with 68 places separating the sides in the FIFA world rankings at the time, one of the largest gaps ever between winner and loser at a European Championship.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA European Championship",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Volksparkstadion",
+        "Deutsche Bank Park",
+        "Red Bull Arena"
+      ]
+    },
+    "raw_score": 0.4419444444444445,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2024,
+    "subject_type": "stadium",
+    "subject_id": "veltins-arena",
+    "subject_name": "Veltins-Arena",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "euro-match-venues",
+    "popularity_score": 68,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "championship",
+      "portugal-national-football-team",
+      "pt",
+      "uefa-european-championship",
+      "veltins-arena"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/UEFA_Euro_2024_Group_F"
+  },
+  {
+    "draft_id": "geo-r26c-003",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which NFL stadium in Kansas City, Missouri, was a host venue at the 2026 FIFA World Cup?",
+      "correct_answer": "Arrowhead Stadium",
+      "fifty_fifty_hint": "Levi's Stadium",
+      "fifty_fifty_applicable": true,
+      "explanation": "Arrowhead Stadium in Kansas City, Missouri — renamed 'Kansas City Stadium' for the tournament under FIFA's sponsor-free naming rule — hosted six matches at the 2026 FIFA World Cup, including a quarter-final.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Lincoln Financial Field",
+        "Lumen Field",
+        "Levi's Stadium"
+      ]
+    },
+    "raw_score": 0.4419444444444445,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "world-cup-2026-venues",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "manchester-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Arrowhead_Stadium"
+  },
+  {
+    "draft_id": "geo-r26c-004",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Which 2026 FIFA World Cup host stadium is located in Philadelphia, Pennsylvania?",
+      "correct_answer": "Lincoln Financial Field",
+      "fifty_fifty_hint": "MetLife Stadium",
+      "fifty_fifty_applicable": true,
+      "explanation": "Lincoln Financial Field, home of the Philadelphia Eagles and temporarily renamed 'Philadelphia Stadium' for the tournament, hosted five group-stage matches and one round of 16 match at the 2026 FIFA World Cup.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Gillette Stadium",
+        "MetLife Stadium",
+        "Arrowhead Stadium"
+      ]
+    },
+    "raw_score": 0.4419444444444445,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "world-cup-2026-venues",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "philadelphia-eagles"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Lincoln_Financial_Field"
+  },
+  {
+    "draft_id": "geo-r26c-005",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Gillette Stadium, the 2026 World Cup's 'Boston' host venue, is actually located in which Massachusetts town?",
+      "correct_answer": "Foxborough",
+      "fifty_fifty_hint": "Quincy",
+      "fifty_fifty_applicable": true,
+      "explanation": "Gillette Stadium, renamed 'Boston Stadium' for the tournament, actually sits about 22 miles (35km) southwest of downtown Boston in the town of Foxborough, Massachusetts, and hosted seven matches at the 2026 FIFA World Cup.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Cambridge",
+        "Quincy",
+        "Worcester"
+      ]
+    },
+    "raw_score": 0.4552777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "world-cup-2026-venues",
+    "popularity_score": 58,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Gillette_Stadium"
+  },
+  {
+    "draft_id": "geo-r26c-006",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Estadio Akron, the 2026 World Cup's 'Guadalajara' host venue, is actually located in which Jalisco municipality?",
+      "correct_answer": "Zapopan",
+      "fifty_fifty_hint": "Tlaquepaque",
+      "fifty_fifty_applicable": true,
+      "explanation": "Estadio Akron, temporarily renamed 'Estadio Guadalajara' for the tournament, is located in Zapopan, a suburb west of Guadalajara, and hosted four group-stage matches at the 2026 FIFA World Cup.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Tlaquepaque",
+        "Tonalá",
+        "Zapotlanejo"
+      ]
+    },
+    "raw_score": 0.4552777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "world-cup-2026-venues",
+    "popularity_score": 52,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Estadio_Akron"
+  },
+  {
+    "draft_id": "geo-r26c-007",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "In which village — roughly midway between Brighton and Lewes — is Brighton & Hove Albion's Premier League home, the Amex Stadium, located?",
+      "correct_answer": "Falmer",
+      "fifty_fifty_hint": "Rottingdean",
+      "fifty_fifty_applicable": true,
+      "explanation": "The Amex Stadium's official name is Falmer Stadium, after the village of Falmer, East Sussex, where it sits — on the railway line roughly midway between Brighton and Lewes.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Premier League",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Woodingdean",
+        "Rottingdean",
+        "Peacehaven"
+      ]
+    },
+    "raw_score": 0.4552777777777778,
+    "competition_id": "premier-league",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "stadium-location-trivia",
+    "popularity_score": 45,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "brighton-hove-albion",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Falmer_Stadium"
+  },
+  {
+    "draft_id": "geo-r26c-008",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Olympique Lyonnais's Ligue 1 home, the Groupama Stadium, is located in which commune of the Lyon metropolitan area, rather than the city of Lyon itself?",
+      "correct_answer": "Décines-Charpieu",
+      "fifty_fifty_hint": "Villeurbanne",
+      "fifty_fifty_applicable": true,
+      "explanation": "Groupama Stadium, home of Olympique Lyonnais since 2016, was built in Décines-Charpieu, a commune in the Lyon Metropolis east of the city, not within Lyon's own boundaries.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Ligue 1",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Villeurbanne",
+        "Vénissieux",
+        "Bron"
+      ]
+    },
+    "raw_score": 0.4552777777777778,
+    "competition_id": "ligue-1",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "stadium-location-trivia",
+    "popularity_score": 42,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ligue-1",
+      "manchester-city",
+      "olympique-lyonnais"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Groupama_Stadium"
+  },
+  {
+    "draft_id": "geo-r26c-009",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Napoli's Serie A home, the Stadio Diego Armando Maradona, is located in which district of Naples?",
+      "correct_answer": "Fuorigrotta",
+      "fifty_fifty_hint": "Vomero",
+      "fifty_fifty_applicable": true,
+      "explanation": "The Stadio Diego Armando Maradona (formerly Stadio San Paolo), home of SSC Napoli, is located in Fuorigrotta, a district on the western side of Naples.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Serie A",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Vomero",
+        "Chiaia",
+        "Posillipo"
+      ]
+    },
+    "raw_score": 0.4419444444444445,
+    "competition_id": "serie-a",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "stadium-location-trivia",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "diego",
+      "serie-a",
+      "ssc-napoli"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Stadio_Diego_Armando_Maradona"
+  },
+  {
+    "draft_id": "geo-r26c-010",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What is the name of Greek Super League club PAOK's home stadium in Thessaloniki, renowned for one of the most intimidating atmospheres in Greek football?",
+      "correct_answer": "Toumba Stadium",
+      "fifty_fifty_hint": "Karaiskakis Stadium",
+      "fifty_fifty_applicable": true,
+      "explanation": "PAOK play their Greek Super League home matches at the Toumba Stadium in Thessaloniki, completed in 1959 and owned by the club, long known for its passionate home crowd.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Greek Super League",
+        "fame_score": 3,
+        "category": "GEOGRAPHY",
+        "answer_type": "string",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Karaiskakis Stadium",
+        "Agia Sofia Stadium",
+        "OAKA Spyros Louis"
+      ]
+    },
+    "raw_score": 0.4419444444444445,
+    "competition_id": "greek-super-league",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "greek-super-league",
+    "subject_name": "Greek Super League",
+    "question_style": "trivia",
+    "answer_type": "string",
+    "concept_id": "stadium-location-trivia",
+    "popularity_score": 38,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "greek-super-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Toumba_Stadium"
+  },
+  {
+    "draft_id": "gsc-r26c-001",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when Real Madrid hosted Champions League debutants Union Berlin in their 2023-24 group-stage meeting at the Bernabéu?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "2-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Jude Bellingham struck in the 90+4th minute to break the deadlock on Union Berlin's first-ever Champions League away trip, sealing a narrow 1-0 win for Real Madrid in front of 65,207 fans.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "UEFA Champions League",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "20 September 2023",
+        "home_team": "Real Madrid",
+        "away_team": "Union Berlin",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "UEFA Champions League"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2023,
+    "subject_type": "team",
+    "subject_id": "real-madrid",
+    "subject_name": "Real Madrid",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ucl-group-stage-scores",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "jude-bellingham",
+      "real-madrid",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_UEFA_Champions_League_group_stage"
+  },
+  {
+    "draft_id": "gsc-r26c-002",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when Real Madrid hosted Shakhtar Donetsk on matchday 3 of the 2022-23 Champions League group stage?",
+      "correct_answer": "2-1",
+      "fifty_fifty_hint": "3-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Goals from Rodrygo and Vinícius Júnior secured a 2-1 home win for Real Madrid over Shakhtar Donetsk, who played their 'home' European fixtures away from Ukraine that season.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "UEFA Champions League",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "5 October 2022",
+        "home_team": "Real Madrid",
+        "away_team": "Shakhtar Donetsk",
+        "home_score": 2,
+        "away_score": 1,
+        "competition": "UEFA Champions League"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2022,
+    "subject_type": "team",
+    "subject_id": "real-madrid",
+    "subject_name": "Real Madrid",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ucl-group-stage-scores",
+    "popularity_score": 52,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "real-madrid",
+      "shakhtar-donetsk",
+      "ua",
+      "uefa-champions-league",
+      "vinicius-junior"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Real_Madrid_CF_season"
+  },
+  {
+    "draft_id": "gsc-r26c-003",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the final score when Girona hosted Real Madrid at Estadi Montilivi in La Liga on 25 April 2023?",
+      "correct_answer": "4-2",
+      "fifty_fifty_hint": "3-2",
+      "fifty_fifty_applicable": true,
+      "explanation": "Valentín 'Taty' Castellanos scored all four Girona goals, becoming the first player in more than 75 years to score four times in a single La Liga match against Real Madrid.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "La Liga",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "25 April 2023",
+        "home_team": "Girona",
+        "away_team": "Real Madrid",
+        "home_score": 4,
+        "away_score": 2,
+        "competition": "La Liga"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "la-liga",
+    "event_year": 2023,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "la-liga-upset-scores",
+    "popularity_score": 68,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_La_Liga"
+  },
+  {
+    "draft_id": "gsc-r26c-004",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when Inter Milan hosted league leaders Napoli at San Siro on 4 January 2023, ending Napoli's long unbeaten Serie A run?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "2-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Edin Dzeko's 56th-minute header gave Inter a 1-0 win over runaway leaders Napoli, snapping the Neapolitans' long unbeaten streak in Serie A that season.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Serie A",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "4 January 2023",
+        "home_team": "Inter Milan",
+        "away_team": "Napoli",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "Serie A"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "serie-a",
+    "event_year": 2023,
+    "subject_type": "team",
+    "subject_id": "inter-milan",
+    "subject_name": "Inter Milan",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "serie-a-title-race-scores",
+    "popularity_score": 62,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "inter-milan",
+      "san-siro",
+      "serie-a",
+      "ssc-napoli"
+    ],
+    "source_url": "https://www.espn.com/soccer/match/_/gameId/644768/napoli-internazionale"
+  },
+  {
+    "draft_id": "gsc-r26c-005",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when RC Lens beat a Paris Saint-Germain side that had been unbeaten all season, on 1 January 2023?",
+      "correct_answer": "3-1",
+      "fifty_fifty_hint": "2-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Lens ended PSG's unbeaten start to the 2022-23 Ligue 1 season with a 3-1 win at Stade Bollaert-Delelis, briefly climbing level on points with the Parisians at the top of the table.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Ligue 1",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "1 January 2023",
+        "home_team": "RC Lens",
+        "away_team": "Paris Saint-Germain",
+        "home_score": 3,
+        "away_score": 1,
+        "competition": "Ligue 1"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "ligue-1",
+    "event_year": 2023,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ligue-1-scores",
+    "popularity_score": 58,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ligue-1",
+      "paris-saint-germain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Ligue_1"
+  },
+  {
+    "draft_id": "gsc-r26c-006",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when 48th-ranked Slovakia met third-ranked Belgium in their Euro 2024 group-stage opener in Frankfurt?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "1-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Ivan Schranz scored inside the first ten minutes as Slovakia beat Belgium 1-0 at the Waldstadion, a result widely cited as one of the biggest ranking-gap upsets in European Championship history.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA European Championship",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "17 June 2024",
+        "home_team": "Slovakia",
+        "away_team": "Belgium",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "UEFA Euro 2024"
+      }
+    },
+    "raw_score": 0.4552777777777777,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2024,
+    "subject_type": "country",
+    "subject_id": "sk",
+    "subject_name": "Slovakia",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "euro-championship-upset-scores",
+    "popularity_score": 65,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "be",
+      "belgium",
+      "championship",
+      "sk",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/UEFA_Euro_2024_Group_E"
+  },
+  {
+    "draft_id": "gsc-r26c-007",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when Cameroon met a much-changed Brazil side in their final Group G match at the 2022 World Cup?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "0-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Vincent Aboubakar scored a 92nd-minute winner for Cameroon, then was sent off for a second yellow card after removing his shirt to celebrate; it stood as Brazil's only defeat of the tournament.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "FIFA World Cup",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "2 December 2022",
+        "home_team": "Cameroon",
+        "away_team": "Brazil",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "2022 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2022,
+    "subject_type": "team",
+    "subject_id": "cameroon-national-football-team",
+    "subject_name": "Cameroon national football team",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-group-stage-scores",
+    "popularity_score": 78,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "br",
+      "brazil-national-football-team",
+      "cameroon-national-football-team",
+      "cm",
+      "fifa-world-cup"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Vincent_Aboubakar"
+  },
+  {
+    "draft_id": "gsc-r26c-008",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when Botafogo faced Paris Saint-Germain in their 2025 FIFA Club World Cup group-stage match in Pasadena?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "0-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Igor Jesus scored in the 36th minute as Botafogo beat PSG 1-0 at the Rose Bowl in the group stage — PSG's only defeat before the final, where they lost 3-0 to Chelsea and finished runners-up.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "FIFA Club World Cup",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "19 June 2025",
+        "home_team": "Botafogo",
+        "away_team": "Paris Saint-Germain",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "2025 FIFA Club World Cup"
+      }
+    },
+    "raw_score": 0.5427777777777778,
+    "competition_id": null,
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "botafogo",
+    "subject_name": "Botafogo",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "club-world-cup-scores",
+    "popularity_score": 72,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "botafogo",
+      "chelsea",
+      "fifa-world-cup",
+      "paris-saint-germain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2025_FIFA_Club_World_Cup_Group_B"
+  },
+  {
+    "draft_id": "gsc-r26c-009",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the score when VfB Stuttgart met Bayer Leverkusen during Leverkusen's unbeaten 2023-24 Bundesliga title run?",
+      "correct_answer": "1-1",
+      "fifty_fifty_hint": "2-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Chris Führich put Stuttgart ahead before Florian Wirtz equalised for Leverkusen — one of the many second-half comebacks that kept Xabi Alonso's side unbeaten en route to the title.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Bundesliga",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "10 December 2023",
+        "home_team": "VfB Stuttgart",
+        "away_team": "Bayer Leverkusen",
+        "home_score": 1,
+        "away_score": 1,
+        "competition": "Bundesliga"
+      }
+    },
+    "raw_score": 0.4657777777777777,
+    "competition_id": "bundesliga",
+    "event_year": 2023,
+    "subject_type": "team",
+    "subject_id": "vfb-stuttgart",
+    "subject_name": "VfB Stuttgart",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "bundesliga-title-race-scores",
+    "popularity_score": 45,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayer-leverkusen",
+      "bundesliga",
+      "florian-wirtz",
+      "vfb-stuttgart",
+      "xabi-alonso"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Bayer_04_Leverkusen_season"
+  },
+  {
+    "draft_id": "gsc-r26c-010",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "What was the officially recorded score of the Olympiacos vs Panathinaikos Athens derby on 22 October 2023, after the match was abandoned and awarded by the disciplinary committee?",
+      "correct_answer": "0-3",
+      "fifty_fifty_hint": "1-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "The derby was suspended at 1-1 in the 51st minute after a Panathinaikos player was struck by a firecracker thrown from the stands; Greece's disciplinary committee later awarded the match 0-3 to Panathinaikos.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Greek Super League",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "date": "22 October 2023",
+        "home_team": "Olympiacos",
+        "away_team": "Panathinaikos",
+        "home_score": 0,
+        "away_score": 3,
+        "competition": "Greek Super League"
+      }
+    },
+    "raw_score": 0.49022222222222217,
+    "competition_id": "greek-super-league",
+    "event_year": 2023,
+    "subject_type": "team",
+    "subject_id": "olympiacos-piraeus",
+    "subject_name": "Olympiacos Piraeus",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "greek-super-league-scores",
+    "popularity_score": 40,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "gr",
+      "greece-national-football-team",
+      "greek-super-league",
+      "olympiacos-piraeus",
+      "panathinaikos"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Super_League_Greece"
+  },
+  {
+    "draft_id": "top5-r26c-001",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 players with the most assists in Premier League history.",
+      "correct_answer": "Ryan Giggs, Kevin De Bruyne, Cesc Fàbregas, Wayne Rooney, Frank Lampard",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Giggs' 162 assists across two decades at Manchester United remain the Premier League record. De Bruyne sits second on 119, with Fàbregas, Rooney and Lampard completing the top five ahead of a group tied on 94.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Premier League",
+        "fame_score": 3,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Ryan Giggs",
+            "stat": "162 assists"
+          },
+          {
+            "name": "Kevin De Bruyne",
+            "stat": "119 assists"
+          },
+          {
+            "name": "Cesc Fàbregas",
+            "stat": "111 assists"
+          },
+          {
+            "name": "Wayne Rooney",
+            "stat": "103 assists"
+          },
+          {
+            "name": "Frank Lampard",
+            "stat": "102 assists"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6763888888888888,
+    "competition_id": "premier-league",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "premier-league-all-time-assists",
+    "popularity_score": 75,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "cesc-fabregas",
+      "frank-lampard",
+      "kevin-de-bruyne",
+      "manchester-united",
+      "premier-league",
+      "ryan-giggs",
+      "wayne-rooney"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics"
+  },
+  {
+    "draft_id": "top5-r26c-002",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 goalkeepers with the most clean sheets in Premier League history.",
+      "correct_answer": "Petr Čech, David James, Mark Schwarzer, David de Gea, David Seaman",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Petr Čech is the Premier League's all-time clean sheet leader with 202, well clear of David James, Mark Schwarzer, David de Gea and David Seaman, with Nigel Martyn next on 137.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Premier League",
+        "fame_score": 2,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Petr Čech",
+            "stat": "202 clean sheets"
+          },
+          {
+            "name": "David James",
+            "stat": "169 clean sheets"
+          },
+          {
+            "name": "Mark Schwarzer",
+            "stat": "152 clean sheets"
+          },
+          {
+            "name": "David de Gea",
+            "stat": "147 clean sheets"
+          },
+          {
+            "name": "David Seaman",
+            "stat": "141 clean sheets"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.7097222222222221,
+    "competition_id": "premier-league",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "premier-league-all-time-clean-sheets",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "david-de-gea",
+      "david-james",
+      "mark-schwarzer",
+      "nigel-martyn",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics"
+  },
+  {
+    "draft_id": "top5-r26c-003",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 players with the most career Premier League appearances.",
+      "correct_answer": "James Milner, Gareth Barry, Ryan Giggs, Frank Lampard, David James",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "James Milner holds the record for most Premier League appearances with 658, just ahead of Gareth Barry, with Ryan Giggs, Frank Lampard and David James completing the top five ahead of Gary Speed on 535.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Premier League",
+        "fame_score": 3,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "James Milner",
+            "stat": "658 appearances"
+          },
+          {
+            "name": "Gareth Barry",
+            "stat": "653 appearances"
+          },
+          {
+            "name": "Ryan Giggs",
+            "stat": "632 appearances"
+          },
+          {
+            "name": "Frank Lampard",
+            "stat": "609 appearances"
+          },
+          {
+            "name": "David James",
+            "stat": "572 appearances"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6763888888888888,
+    "competition_id": "premier-league",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "premier-league-all-time-appearances",
+    "popularity_score": 60,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "david-james",
+      "frank-lampard",
+      "gareth-barry",
+      "james-milner",
+      "premier-league",
+      "ryan-giggs"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Premier_League_records_and_statistics"
+  },
+  {
+    "draft_id": "top5-r26c-004",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 players with the most assists in UEFA Champions League history.",
+      "correct_answer": "Ryan Giggs, Cristiano Ronaldo, Lionel Messi, Ángel Di María, David Beckham",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "By Opta's assist criteria, Ryan Giggs' 41 is the all-time Champions League record, just ahead of Cristiano Ronaldo, Lionel Messi, Ángel Di María and David Beckham, with Luís Figo next on 34.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Ryan Giggs",
+            "stat": "41 assists"
+          },
+          {
+            "name": "Cristiano Ronaldo",
+            "stat": "40 assists"
+          },
+          {
+            "name": "Lionel Messi",
+            "stat": "39 assists"
+          },
+          {
+            "name": "Ángel Di María",
+            "stat": "38 assists"
+          },
+          {
+            "name": "David Beckham",
+            "stat": "36 assists"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6430555555555555,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "champions-league-all-time-assists",
+    "popularity_score": 80,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "angel-di-maria",
+      "cristiano-ronaldo",
+      "david-beckham",
+      "lionel-messi",
+      "ronaldo",
+      "ryan-giggs",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/European_Cup_and_UEFA_Champions_League_records_and_statistics"
+  },
+  {
+    "draft_id": "top5-r26c-005",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 finishers in the men's 2021 Ballon d'Or voting.",
+      "correct_answer": "Lionel Messi, Robert Lewandowski, Jorginho, Karim Benzema, N'Golo Kanté",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Messi won a record-extending seventh Ballon d'Or in 2021 after leading Argentina to Copa América glory, finishing ahead of Lewandowski, Jorginho, Benzema and Kanté, with Cristiano Ronaldo sixth on 178 points.",
+      "difficulty_factors": {
+        "event_year": 2021,
+        "competition": "Ballon d'Or",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Lionel Messi",
+            "stat": "613 points"
+          },
+          {
+            "name": "Robert Lewandowski",
+            "stat": "580 points"
+          },
+          {
+            "name": "Jorginho",
+            "stat": "460 points"
+          },
+          {
+            "name": "Karim Benzema",
+            "stat": "239 points"
+          },
+          {
+            "name": "N'Golo Kanté",
+            "stat": "186 points"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6424444444444444,
+    "competition_id": "ballon-dor",
+    "event_year": 2021,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ballon-dor-2021-ranking",
+    "popularity_score": 85,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "ballon-dor",
+      "copa-america",
+      "cristiano-ronaldo",
+      "jorginho",
+      "karim-benzema",
+      "lionel-messi",
+      "robert-lewandowski",
+      "ronaldo"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021_Ballon_d%27Or"
+  },
+  {
+    "draft_id": "top5-r26c-006",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 finishers in the men's 2022 Ballon d'Or voting.",
+      "correct_answer": "Karim Benzema, Sadio Mané, Kevin De Bruyne, Robert Lewandowski, Mohamed Salah",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Karim Benzema's 2022 Ballon d'Or win came by the second-biggest points margin in the award's history (356, behind only Cristiano Ronaldo's record 429-point margin over Messi in 2016), with Sadio Mané, Kevin De Bruyne, Robert Lewandowski and Mohamed Salah completing the top five ahead of Kylian Mbappé on 85.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "Ballon d'Or",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Karim Benzema",
+            "stat": "549 points"
+          },
+          {
+            "name": "Sadio Mané",
+            "stat": "193 points"
+          },
+          {
+            "name": "Kevin De Bruyne",
+            "stat": "175 points"
+          },
+          {
+            "name": "Robert Lewandowski",
+            "stat": "170 points"
+          },
+          {
+            "name": "Mohamed Salah",
+            "stat": "116 points"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6424444444444444,
+    "competition_id": "ballon-dor",
+    "event_year": 2022,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ballon-dor-2022-ranking",
+    "popularity_score": 80,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ballon-dor",
+      "cristiano-ronaldo",
+      "karim-benzema",
+      "kevin-de-bruyne",
+      "kylian-mbappe",
+      "lionel-messi",
+      "mohamed-salah",
+      "robert-lewandowski",
+      "ronaldo",
+      "sadio-mane"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022_Ballon_d%27Or"
+  },
+  {
+    "draft_id": "top5-r26c-007",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 finishers in the men's 2023 Ballon d'Or voting.",
+      "correct_answer": "Lionel Messi, Erling Haaland, Kylian Mbappé, Kevin De Bruyne, Rodri",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Messi's eighth Ballon d'Or in 2023 followed Argentina's World Cup win, with Haaland, Mbappé, De Bruyne and Rodri rounding out the top five ahead of Vinícius Júnior on 49 points.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Ballon d'Or",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Lionel Messi",
+            "stat": "462 points"
+          },
+          {
+            "name": "Erling Haaland",
+            "stat": "357 points"
+          },
+          {
+            "name": "Kylian Mbappé",
+            "stat": "270 points"
+          },
+          {
+            "name": "Kevin De Bruyne",
+            "stat": "100 points"
+          },
+          {
+            "name": "Rodri",
+            "stat": "57 points"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6424444444444444,
+    "competition_id": "ballon-dor",
+    "event_year": 2023,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ballon-dor-2023-ranking",
+    "popularity_score": 85,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "ballon-dor",
+      "erling-haaland",
+      "fifa-world-cup",
+      "kevin-de-bruyne",
+      "kylian-mbappe",
+      "lionel-messi",
+      "vinicius-junior"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023_Ballon_d%27Or"
+  },
+  {
+    "draft_id": "top5-r26c-008",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2023-24 Serie A season.",
+      "correct_answer": "Lautaro Martínez, Dušan Vlahović, Olivier Giroud, Albert Guðmundsson, Hakan Çalhanoğlu",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Lautaro Martínez's 24 goals fired Inter to the Scudetto and won him the Capocannoniere, eight clear of Vlahović, with Giroud, Guðmundsson and Çalhanoğlu completing the top five ahead of a trio tied on 12.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Serie A",
+        "fame_score": 3,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Lautaro Martínez",
+            "stat": "24 goals"
+          },
+          {
+            "name": "Dušan Vlahović",
+            "stat": "16 goals"
+          },
+          {
+            "name": "Olivier Giroud",
+            "stat": "15 goals"
+          },
+          {
+            "name": "Albert Guðmundsson",
+            "stat": "14 goals"
+          },
+          {
+            "name": "Hakan Çalhanoğlu",
+            "stat": "13 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6652777777777777,
+    "competition_id": "serie-a",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "serie-a-season-top-scorers",
+    "popularity_score": 65,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "capocannoniere",
+      "dusan-vlahovic",
+      "inter-milan",
+      "lautaro-martinez",
+      "olivier-giroud",
+      "serie-a"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Serie_A"
+  },
+  {
+    "draft_id": "top5-r26c-009",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2021-22 Ligue 1 season.",
+      "correct_answer": "Kylian Mbappé, Wissam Ben Yedder, Moussa Dembélé, Andy Delort, Jonathan David",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Mbappé's 28 goals won the Ligue 1 Golden Boot in his final season before signing a new PSG deal, with Ben Yedder, Dembélé, Delort and David completing a clean top five ahead of Mohamed Bayo on 14.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "Ligue 1",
+        "fame_score": 3,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 6,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Kylian Mbappé",
+            "stat": "28 goals"
+          },
+          {
+            "name": "Wissam Ben Yedder",
+            "stat": "25 goals"
+          },
+          {
+            "name": "Moussa Dembélé",
+            "stat": "21 goals"
+          },
+          {
+            "name": "Andy Delort",
+            "stat": "18 goals"
+          },
+          {
+            "name": "Jonathan David",
+            "stat": "15 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6757777777777777,
+    "competition_id": "ligue-1",
+    "event_year": 2022,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ligue-1-season-top-scorers",
+    "popularity_score": 65,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "european-golden-boot",
+      "kylian-mbappe",
+      "ligue-1",
+      "moussa-dembele",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_Ligue_1"
+  },
+  {
+    "draft_id": "top5-r26c-010",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v3",
+    "question": {
+      "question_text": "Name the top 5 goalkeepers with the longest streaks without conceding a goal in La Liga history, ranked by minutes.",
+      "correct_answer": "Abel Resino, Miguel Reina, Edgardo Madinabeytia, Claudio Bravo, Luis Arconada",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Abel Resino's 1,275 minutes without conceding for Atlético Madrid in 1990-91 remains La Liga's longest shutout streak, ahead of Miguel Reina, Edgardo Madinabeytia, Claudio Bravo and Luis Arconada.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "La Liga",
+        "fame_score": 2,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 7,
+        "combinational_thinking_score": 6
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Abel Resino",
+            "stat": "1,275 minutes"
+          },
+          {
+            "name": "Miguel Reina",
+            "stat": "824 minutes"
+          },
+          {
+            "name": "Edgardo Madinabeytia",
+            "stat": "793 minutes"
+          },
+          {
+            "name": "Claudio Bravo",
+            "stat": "776 minutes"
+          },
+          {
+            "name": "Luis Arconada",
+            "stat": "753 minutes"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.7097222222222221,
+    "competition_id": "la-liga",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "la-liga-clean-sheet-streak",
+    "popularity_score": 35,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "atletico-madrid",
+      "es",
+      "la-liga"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/La_Liga_records_and_statistics"
+  }
+]
