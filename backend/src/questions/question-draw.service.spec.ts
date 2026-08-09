@@ -6,8 +6,11 @@ import { RedisService } from '../redis/redis.service';
 import { DUEL_CATEGORIES } from './config/category.config';
 
 /**
- * Focused tests for the W0.3 duel draw path — the single draw_duel_board RPC,
- * its slot plan, and the deploy-order fallback to the legacy per-slot loop.
+ * Focused tests for the W0.3 duel draw path — the single draw_duel_board RPC
+ * and its slot plan. The RPC is the only draw path: the legacy per-slot
+ * fallback was removed once migration 20260808000000_draw_duel_board.sql was
+ * confirmed applied in prod, so ANY RPC error (including a missing function)
+ * is a loud error + empty result, never a silent slow path.
  * drawBoard/drawOneForSolo are covered via question-pool.service.spec.ts.
  */
 
@@ -118,51 +121,23 @@ describe('QuestionDrawService.drawForDuel — single RPC', () => {
     expect(result).toHaveLength(2);
   });
 
-  it('returns [] on a non-deploy-order RPC error (matches legacy all-slots-failed behavior)', async () => {
-    const rpc = jest.fn().mockResolvedValue({
-      data: null,
-      error: { code: '57014', message: 'canceling statement' },
-    });
-    const service = await buildService(rpc);
-
-    const result = await service.drawForDuel(30);
-
-    expect(result).toEqual([]);
-    expect(rpc).toHaveBeenCalledTimes(1); // no legacy fallback for real errors
-  });
-});
-
-describe('QuestionDrawService.drawForDuel — deploy-order fallback', () => {
-  it.each(['PGRST202', '42883'])(
-    'falls back to the legacy per-slot draw_questions loop when the RPC is missing (%s)',
+  // 57014 = a genuine runtime error; PGRST202/42883 = missing function.
+  // All three now take the same path: one loud error, empty result, and NO
+  // legacy per-slot fallback (deleted post-rollout of draw_duel_board).
+  it.each(['57014', 'PGRST202', '42883'])(
+    'returns [] on RPC error %s without falling back to per-slot draws',
     async (code) => {
-      const rpc = jest.fn().mockImplementation((fnName: string) => {
-        if (fnName === 'draw_duel_board') {
-          return Promise.resolve({
-            data: null,
-            error: { code, message: 'function not found' },
-          });
-        }
-        return Promise.resolve({ data: [makeRpcRow('legacy1')], error: null });
+      const rpc = jest.fn().mockResolvedValue({
+        data: null,
+        error: { code, message: 'rpc failed' },
       });
       const service = await buildService(rpc);
 
       const result = await service.drawForDuel(30, ['seen1']);
 
-      // 1 failed draw_duel_board + 30 legacy draw_questions slot calls
-      const legacyCalls = rpc.mock.calls.filter(
-        ([fn]: [string]) => fn === 'draw_questions',
-      );
-      expect(legacyCalls).toHaveLength(30);
-      expect(legacyCalls[0][1]).toMatchObject({
-        p_category: DUEL_CATEGORIES[0],
-        p_difficulty: 'EASY',
-        p_count: 1,
-        p_exclude_ids: ['seen1'],
-      });
-      // Legacy path still hydrates questions.
-      expect(result.length).toBeGreaterThan(0);
-      expect(result[0].id).toBe('legacy1');
+      expect(result).toEqual([]);
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(rpc.mock.calls[0][0]).toBe('draw_duel_board');
     },
   );
 });
