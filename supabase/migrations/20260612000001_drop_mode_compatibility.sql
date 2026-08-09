@@ -1,5 +1,14 @@
 -- Drop question_pool.mode_compatibility column + its GIN index.
 --
+-- Replay-order note (2026-08-09, genesis-baseline work): this file was
+-- previously stamped 20260418201736 (its production APPLY time), which sorts
+-- BEFORE 20260612000000_question_pool_taxonomy — the file that ADDs the
+-- column — so a filename-ordered fresh replay left mode_compatibility alive.
+-- Re-stamped to 20260612000001 (right after the ADD, matching prod's real
+-- add-then-drop order). The slug is unchanged, so the name-based drift audit
+-- (backend/scripts/verify-migrations-applied.ts) still matches prod's applied
+-- row.
+--
 -- Context: introduced in 20260612000000_question_pool_taxonomy as an optional
 -- classifier-populated column describing which game modes a question is safe
 -- to draw for. In practice the prompt told the LLM the field was optional and

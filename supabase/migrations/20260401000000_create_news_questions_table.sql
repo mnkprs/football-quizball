@@ -273,3 +273,11 @@ BEGIN
   ORDER BY category, difficulty;
 END;
 $$ LANGUAGE plpgsql STABLE;
+
+-- Out-of-band drift reconciliation (2026-08-09, genesis-baseline work):
+-- production news_questions has a headline_url column (text, nullable — per
+-- the 2026-08-09 live-catalog capture; written/read by backend NewsService)
+-- that NO migration ever added: it was applied straight to the database with
+-- no ledger row. Added here, at the table's creation point, so a fresh
+-- replay matches production.
+ALTER TABLE news_questions ADD COLUMN IF NOT EXISTS headline_url text;
