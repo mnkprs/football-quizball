@@ -72,8 +72,6 @@ async function buildModule(supabase: any, notificationsCreate: jest.Mock) {
       {
         provide: RedisService,
         useValue: {
-          acquireLock: jest.fn().mockResolvedValue(true),
-          releaseLock: jest.fn().mockResolvedValue(undefined),
         },
       },
       {

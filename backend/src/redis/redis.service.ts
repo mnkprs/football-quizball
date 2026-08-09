@@ -132,26 +132,6 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * @deprecated Unfenced — the stored '1' carries no ownership, so the paired
-   * releaseLock() can delete a lock a DIFFERENT process re-acquired after this
-   * holder's TTL expired (the holder overruns, the key expires, someone else
-   * takes it, the original finally-block DELs the new holder's lock). Use
-   * acquireLockToken/releaseLockToken for any lock that gets released. Only
-   * remaining legitimate uses: never-released dedup keys, and joinQueue's
-   * matchmaking lock (being replaced wholesale by a pg_advisory_xact_lock RPC).
-   */
-  async acquireLock(lockKey: string, ttlSeconds: number): Promise<boolean> {
-    const result = await this.client.set(lockKey, '1', 'EX', ttlSeconds, 'NX');
-    return result === 'OK';
-  }
-
-  /** @deprecated Bare DEL — releases ANY holder's lock, not just this one's.
-   *  Use releaseLockToken, which only deletes when the token still matches. */
-  async releaseLock(lockKey: string): Promise<void> {
-    await this.client.del(lockKey);
-  }
-
-  /**
    * Fenced lock acquire (SET NX EX with a random owner token). Returns the
    * token on success, null when the lock is already held. The token is proof
    * of ownership: releaseLockToken refuses to delete the key unless it still

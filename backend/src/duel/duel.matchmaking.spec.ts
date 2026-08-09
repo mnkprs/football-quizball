@@ -101,8 +101,6 @@ function buildMocks() {
     // joinQueue uses its own fenced lock on the raw client (SET NX + Lua
     // compare-and-del); the cron sweep uses the shared token helpers. The
     // legacy pair stays only until its last callers are deleted.
-    acquireLock: jest.fn().mockResolvedValue(true),
-    releaseLock: jest.fn().mockResolvedValue(undefined),
     acquireLockToken: jest.fn().mockResolvedValue('test-token'),
     releaseLockToken: jest.fn().mockResolvedValue(true),
     client: {

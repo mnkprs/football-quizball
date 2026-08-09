@@ -253,8 +253,6 @@ describe('submitAnswer', () => {
     };
 
     redisService = {
-      acquireLock: jest.fn().mockResolvedValue(true),
-      releaseLock: jest.fn().mockResolvedValue(undefined),
       setNX: jest.fn().mockResolvedValue(true),
     };
 

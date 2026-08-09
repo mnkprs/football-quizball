@@ -49,12 +49,20 @@ describe('test harness canary', () => {
       await expect(redis.get!('key')).resolves.toBeUndefined();
     });
 
-    it('honors acquireLock semantics (second caller is rejected)', async () => {
+    it('honors fenced-lock semantics (one winner; only the owning token releases)', async () => {
       const redis = makeRedisMock();
-      await expect(redis.acquireLock!('lock-x', 5)).resolves.toBe(true);
-      await expect(redis.acquireLock!('lock-x', 5)).resolves.toBe(false);
-      await redis.releaseLock!('lock-x');
-      await expect(redis.acquireLock!('lock-x', 5)).resolves.toBe(true);
+      const token = await redis.acquireLockToken!('lock-x', 5);
+      expect(token).toEqual(expect.any(String));
+      await expect(redis.acquireLockToken!('lock-x', 5)).resolves.toBeNull();
+      await expect(redis.releaseLockToken!('lock-x', 'foreign')).resolves.toBe(
+        false,
+      );
+      await expect(redis.releaseLockToken!('lock-x', token!)).resolves.toBe(
+        true,
+      );
+      await expect(redis.acquireLockToken!('lock-x', 5)).resolves.toEqual(
+        expect.any(String),
+      );
     });
   });
 

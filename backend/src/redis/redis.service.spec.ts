@@ -2,7 +2,7 @@
  * RedisService — fenced-lock + hash-helper contracts (W0.6/W0.7).
  *
  * The load-bearing invariant: releaseLockToken must NEVER delete a lock it
- * does not own. The legacy releaseLock (bare DEL) let an overrunning holder
+ * does not own. The legacy releaseLock (bare DEL, since deleted) let an overrunning holder
  * delete whoever re-acquired the key after its TTL lapsed — with cron jobs on
  * every cluster worker that re-opens exactly the duplicate-run window the
  * lock exists to close.
