@@ -1,6 +1,7 @@
 import {
   getProcessCounters,
   getRequestCounters,
+  pinoHttpCustomProps,
   recordRedisCommand,
   recordUpstreamCall,
   requestContextMiddleware,
@@ -118,5 +119,60 @@ describe('request-context', () => {
       redisCommands: 0,
     });
     expect(getRequestCounters()).toBeUndefined();
+  });
+
+  // pino-http calls customProps twice per request: once from its middleware
+  // (request time — bindings would be baked into req.log's chindings) and once
+  // from onResFinished (response time — merged into the completed line). The
+  // helper must bind nothing on the first call and the FINAL values on the
+  // second, or the completion line would carry stale zeros.
+  describe('pinoHttpCustomProps', () => {
+    type PinoRes = { locals?: { requestCounters?: RequestCounters } };
+
+    it('request-time call stashes the live counters on res.locals and binds nothing', () => {
+      runWithRequestContext(() => {
+        const res: PinoRes = {};
+        expect(pinoHttpCustomProps({}, res)).toEqual({});
+        expect(res.locals?.requestCounters).toBe(getRequestCounters());
+      });
+    });
+
+    it('response-time call returns the final accumulated counters', () => {
+      runWithRequestContext(() => {
+        const res: PinoRes = {};
+        pinoHttpCustomProps({}, res); // request-time stash
+
+        recordUpstreamCall(100, 5);
+        recordUpstreamCall(50, 3);
+        recordRedisCommand('get');
+
+        expect(pinoHttpCustomProps({}, res)).toEqual({
+          upstreamCalls: 2,
+          upstreamBytes: 150,
+          redisCommands: 1,
+        });
+      });
+    });
+
+    it('response-time read works via the stash even when the ALS context is gone (finish/close emit)', () => {
+      const res: PinoRes = {};
+      runWithRequestContext(() => {
+        pinoHttpCustomProps({}, res);
+        recordRedisCommand('get');
+      });
+
+      expect(getRequestCounters()).toBeUndefined();
+      expect(pinoHttpCustomProps({}, res)).toEqual({
+        upstreamCalls: 0,
+        upstreamBytes: 0,
+        redisCommands: 1,
+      });
+    });
+
+    it('fails open with no bindings when there is no context at all', () => {
+      const res: PinoRes = {};
+      expect(pinoHttpCustomProps({}, res)).toEqual({});
+      expect(pinoHttpCustomProps({}, res)).toEqual({}); // second call too
+    });
   });
 });

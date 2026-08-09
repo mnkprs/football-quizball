@@ -4,6 +4,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
 import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule } from '@nestjs/config';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { pinoHttpCustomProps } from './common/observability/request-context';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { UserThrottlerGuard } from './common/throttler/user-throttler.guard';
@@ -104,6 +105,9 @@ import { ObservabilityModule } from './common/observability/observability.module
               }
             : undefined,
         autoLogging: { ignore: (req: any) => req.url === '/api/health' },
+        // W1 counters ride the request-completed line (evaluated at response
+        // time by pino-http) instead of a second per-request interceptor line.
+        customProps: (req: any, res: any) => pinoHttpCustomProps(req, res),
         redact: ['req.headers.authorization'],
         customSuccessMessage: (req: any, res: any, responseTime: number) =>
           `${req.method} ${req.url} ${res.statusCode} (${Math.round(responseTime)}ms)`,
