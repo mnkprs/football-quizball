@@ -50,21 +50,21 @@ jobs:
       STEPOVER_KEY_PASSWORD: ${{ secrets.STEPOVER_KEY_PASSWORD }}
       STEPOVER_PLAY_RELEASE_STATUS: ${{ inputs.release_status || 'completed' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           # AGP 9.1.0 (android/build.gradle) needs JDK 17+; 21 is the tested pair.
           distribution: 'temurin'
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - uses: ruby/setup-ruby@v1
         with:
@@ -91,6 +91,35 @@ jobs:
           python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$HOME/play-service-account.json"
           echo "SUPPLY_JSON_KEY=$HOME/play-service-account.json" >> "$GITHUB_ENV"
 
+      - name: Verify keystore before building
+        # The first real run of this workflow burned ~6 minutes of gradle and
+        # then died in :app:signReleaseBundle with "Get Key failed: Given final
+        # block not properly padded" — a wrong STEPOVER_KEY_PASSWORD. Signing is
+        # the LAST thing a bundle build does, so a bad password is the most
+        # expensive possible way to fail. These two checks take ~1s.
+        #
+        # jarsigner, not keytool: on this PKCS12 keystore `keytool -certreq`
+        # accepts a wrong -keypass and exits 0, so it cannot detect the failure
+        # above. jarsigner actually loads the private key and exits non-zero.
+        # (Both verified against the real keystore before this was written.)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+
+          # Store password + the "upload" alias build.gradle expects.
+          keytool -list -keystore "$HOME/keystore.jks" \
+            -storepass "$STEPOVER_KEYSTORE_PASSWORD" -alias upload > /dev/null
+
+          # Key password — the check keytool cannot do. Signs a throwaway jar.
+          echo probe > probe.txt
+          jar cf probe.jar probe.txt
+          jarsigner -keystore "$HOME/keystore.jks" \
+            -storepass "$STEPOVER_KEYSTORE_PASSWORD" \
+            -keypass "$STEPOVER_KEY_PASSWORD" probe.jar upload > /dev/null
+          rm -f probe.jar probe.txt
+
+          echo "Keystore OK: store password, key password and alias 'upload' all valid."
+
       - name: Install npm dependencies
         # The lane runs `npm run build` and `npx cap sync android` but never
         # installs — it assumes a developer machine with node_modules present.
@@ -103,7 +132,7 @@ jobs:
 
       - name: Upload AAB artifact
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-release-aab
           path: frontend/android/app/build/outputs/bundle/release/app-release.aab
