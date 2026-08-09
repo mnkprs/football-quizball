@@ -54,6 +54,10 @@ const APPLIED_OUT_OF_BAND: Record<string, string> = {
     "68 rows present at generation_version='ucl2026-v1' (verified 2026-08-06)",
   enrich_ucl2026_pool:
     "enrichment folded into those same ucl2026-v1 rows (verified 2026-08-06)",
+  genesis_baseline:
+    'schema predates the migration chain; baseline reconstructs genesis state ' +
+    'from the live catalog, effectively applied since inception — full-chain ' +
+    'replay verified locally 2026-08-09',
 };
 
 interface AppliedRow {
