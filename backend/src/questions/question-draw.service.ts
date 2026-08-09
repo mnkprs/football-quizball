@@ -168,18 +168,12 @@ export class QuestionDrawService {
     );
 
     if (error) {
-      if (this.isUndefinedFunctionError(error)) {
-        // Deploy-order safety: backend shipped before migration
-        // 20260808000000_draw_duel_board.sql — degrade to the legacy per-slot
-        // loop instead of breaking duel creation.
-        this.logger.warn(
-          `[drawForDuel] draw_duel_board RPC missing (${error.code}) — ` +
-            'falling back to legacy 30-call draw. Apply migration ' +
-            '20260808000000_draw_duel_board.sql.',
-        );
-        return this.drawForDuelLegacy(n, excludeIds);
-      }
-      this.logger.error(`[drawForDuel] RPC error: ${error.message}`);
+      // No fallback: migration 20260808000000_draw_duel_board.sql is applied
+      // in prod, so a missing function (PGRST202/42883) is a real deploy
+      // problem and must surface as a loud error, not a silent slow path.
+      this.logger.error(
+        `[drawForDuel] RPC error (${error.code}): ${error.message}`,
+      );
       return [];
     }
 
@@ -215,60 +209,6 @@ export class QuestionDrawService {
       });
     }
     return slots;
-  }
-
-  /** PostgREST reports a missing function as PGRST202; raw Postgres as 42883. */
-  private isUndefinedFunctionError(error: { code?: string }): boolean {
-    return error.code === 'PGRST202' || error.code === '42883';
-  }
-
-  /**
-   * Pre-W0.3 duel draw: 30 drawSlot calls in 6 batches of 5, each re-sending
-   * the whole growing exclude array. Kept ONLY as the deploy-order fallback
-   * while old backends may run against a DB without draw_duel_board.
-   * TODO(w0.3-followup): delete once the migration is confirmed applied in prod.
-   */
-  private async drawForDuelLegacy(
-    n: number,
-    excludeIds: string[],
-  ): Promise<GeneratedQuestion[]> {
-    const difficulties: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
-    const results: GeneratedQuestion[] = [];
-    const exclude = new Set(excludeIds);
-
-    // Round-robin through category × difficulty combos until we have n questions
-    const slots: Array<[QuestionCategory, Difficulty]> = [];
-    for (let i = 0; i < n; i++) {
-      const cat = DUEL_CATEGORIES[i % DUEL_CATEGORIES.length];
-      const diff =
-        difficulties[
-          Math.floor(i / DUEL_CATEGORIES.length) % difficulties.length
-        ];
-      slots.push([cat, diff]);
-    }
-
-    // Fetch each slot (parallelise in groups of 5 to avoid hammering DB)
-    for (let i = 0; i < slots.length; i += 5) {
-      const batch = slots.slice(i, i + 5);
-      const fetched = await Promise.all(
-        batch.map(([cat, diff]) =>
-          this.drawSlot(
-            cat,
-            diff,
-            1,
-            exclude.size > 0 ? [...exclude] : undefined,
-          ),
-        ),
-      );
-      for (const drawn of fetched) {
-        if (drawn.length > 0) {
-          results.push(drawn[0]);
-          exclude.add(drawn[0].id);
-        }
-      }
-    }
-
-    return results;
   }
 
   /**

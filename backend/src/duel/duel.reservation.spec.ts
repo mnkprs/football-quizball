@@ -63,8 +63,6 @@ describe('DuelService — reservation system', () => {
         {
           provide: RedisService,
           useValue: {
-            acquireLock: jest.fn().mockResolvedValue(true),
-            releaseLock: jest.fn().mockResolvedValue(undefined),
           },
         },
         {

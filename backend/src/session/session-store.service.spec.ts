@@ -10,7 +10,7 @@
  *      gone from the store.
  *
  * Inventory item NOT testable on this surface:
- *   - Lock acquire / contention — acquireLock / releaseLock live on
+ *   - Lock acquire / contention — acquireLockToken / releaseLockToken live on
  *     RedisService directly; SessionStoreService exposes only get/set/del. The
  *     inventory bullet is an inventory/surface mismatch, not a coverage gap.
  *     Flagged in the Step 3 handoff.

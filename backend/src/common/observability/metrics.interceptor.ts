@@ -3,7 +3,6 @@ import {
   ExecutionContext,
   HttpException,
   Injectable,
-  Logger,
   NestInterceptor,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
@@ -13,8 +12,12 @@ import { MetricsService, normalizeRoutePath } from './metrics.service';
 import { getRequestCounters } from './request-context';
 
 /**
- * W1 — emits one log line and one registry sample per handled request,
- * carrying the upstream/Redis counters accumulated in the request context.
+ * W1 — records one registry sample per handled request (the source behind
+ * GET /api/metrics), carrying the upstream/Redis counters accumulated in the
+ * request context. It deliberately emits NO log line of its own: a separate
+ * per-request line doubled log volume and tripped Railway's 500 logs/sec
+ * replica cap at boot. The counters reach the logs on the pino-http
+ * request-completed line instead, via `pinoHttpCustomProps` (app.module.ts).
  *
  * Scope caveats, all deliberate:
  * - Runs as APP_INTERCEPTOR, i.e. AFTER global guards — requests the
@@ -23,12 +26,10 @@ import { getRequestCounters } from './request-context';
  * - Fires at handler completion, before Nest serializes the response: the
  *   status is the code known at that point (an @HttpCode(201) POST reads as
  *   200 here; thrown HttpExceptions report their real status). Exact wire
- *   codes live on the pino-http line — this line's job is the counters.
+ *   codes live on the pino-http line — this sample's job is the counters.
  */
 @Injectable()
 export class MetricsInterceptor implements NestInterceptor {
-  private readonly logger = new Logger('RequestMetrics');
-
   constructor(private readonly metrics: MetricsService) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -72,15 +73,6 @@ export class MetricsInterceptor implements NestInterceptor {
         upstreamCalls: counters?.upstreamCalls ?? 0,
         upstreamBytes: counters?.upstreamBytes ?? 0,
         upstreamMs: counters?.upstreamMs ?? 0,
-        redisCommands: counters?.redisCommands ?? 0,
-      });
-      this.logger.log({
-        method: req.method,
-        route,
-        status,
-        ms: Math.round(durationMs),
-        upstreamCalls: counters?.upstreamCalls ?? 0,
-        upstreamBytes: counters?.upstreamBytes ?? 0,
         redisCommands: counters?.redisCommands ?? 0,
       });
     } catch {

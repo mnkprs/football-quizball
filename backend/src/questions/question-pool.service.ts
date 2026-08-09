@@ -18,7 +18,7 @@ import type {
  * - QuestionDrawService  — drawBoard, drawOneForSolo, drawForDuel, recordBoardHistory, returnUnansweredToPool
  * - PoolSeedService      — seedPool, seedSlot, refillIfNeeded
  * - PoolAdminService     — getPoolRawScoreStats, getPoolQuestionsByRange, cleanupPool, etc.
- * - PoolIntegrityVerifierService — verifyPoolIntegrity, reverifyActiveCareerQuestions
+ * - PoolIntegrityVerifierService — verifyPoolIntegrity
  */
 @Injectable()
 export class QuestionPoolService {

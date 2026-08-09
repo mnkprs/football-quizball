@@ -77,6 +77,46 @@ export function getRequestCounters(): RequestCounters | undefined {
 }
 
 /**
+ * pino-http `customProps` — merges the request's accumulated counters into
+ * the pino request-completed line, replacing the separate per-request line
+ * the metrics interceptor used to emit (which doubled log volume and tripped
+ * Railway's 500 logs/sec replica cap at boot).
+ *
+ * pino-http v10 calls customProps TWICE per request: once in its middleware
+ * (bindings would be baked into `req.log`'s chindings) and once in
+ * `onResFinished`, evaluated at response time and child-merged into the
+ * completion line. The first call runs inside the ALS context (the context
+ * middleware is `app.use`d in main.ts BEFORE nestjs-pino's middleware binds)
+ * and only stashes the live counter object on `res.locals`, returning no
+ * bindings — so no stale zeros get baked into chindings. The second call
+ * reads the stash, which by then holds the final values; going through the
+ * stash instead of ALS also makes the completion line independent of context
+ * propagation into the response 'finish'/'close' event emit.
+ */
+export function pinoHttpCustomProps(
+  _req: unknown,
+  res: { locals?: { requestCounters?: RequestCounters } },
+): Record<string, number> {
+  try {
+    const locals = (res.locals ??= {});
+    const counters = locals.requestCounters;
+    if (!counters) {
+      // Request-start evaluation (or no ALS context): stash only, bind nothing.
+      const store = storage.getStore();
+      if (store) locals.requestCounters = store;
+      return {};
+    }
+    return {
+      upstreamCalls: counters.upstreamCalls,
+      upstreamBytes: counters.upstreamBytes,
+      redisCommands: counters.redisCommands,
+    };
+  } catch {
+    return {}; // fail open — instrumentation must never break a request
+  }
+}
+
+/**
  * Records one upstream (Supabase) round trip. `bytes === undefined` (or any
  * non-finite/negative value) means the response size is unknown and bumps
  * the no-content-length tally instead. Never throws — instrumentation must

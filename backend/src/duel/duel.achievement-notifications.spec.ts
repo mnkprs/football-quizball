@@ -117,8 +117,6 @@ async function buildModule(opts: {
       {
         provide: RedisService,
         useValue: {
-          acquireLock: jest.fn().mockResolvedValue(true),
-          releaseLock: jest.fn().mockResolvedValue(undefined),
         },
       },
       {

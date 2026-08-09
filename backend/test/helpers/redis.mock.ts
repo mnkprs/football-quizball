@@ -2,8 +2,9 @@ import type { RedisService } from '../../src/redis/redis.service';
 
 /**
  * In-memory `Map`-backed stub of `RedisService`. Mirrors the public surface
- * (get / set / del / has / flush / acquireLock / releaseLock) so specs can
- * exercise cache-aware code paths without a Redis instance.
+ * (get / set / del / has / flush / setNX / acquireLockToken /
+ * releaseLockToken) so specs can exercise cache-aware code paths without a
+ * Redis instance.
  *
  * TTL is honored on a best-effort basis — a `setTimeout` deletes the key
  * after the TTL expires. Specs that need to assert TTL behavior should use
@@ -13,7 +14,8 @@ export function makeRedisMock(
   overrides: Partial<jest.Mocked<RedisService>> = {},
 ): jest.Mocked<Partial<RedisService>> {
   const store = new Map<string, unknown>();
-  const locks = new Set<string>();
+  const locks = new Map<string, string>();
+  let lockSeq = 0;
 
   const base = {
     onModuleInit: jest.fn().mockResolvedValue(undefined),
@@ -51,14 +53,21 @@ export function makeRedisMock(
         return true;
       },
     ),
-    acquireLock: jest.fn(async (lockKey: string): Promise<boolean> => {
-      if (locks.has(lockKey)) return false;
-      locks.add(lockKey);
-      return true;
-    }),
-    releaseLock: jest.fn(async (lockKey: string): Promise<void> => {
-      locks.delete(lockKey);
-    }),
+    acquireLockToken: jest.fn(
+      async (lockKey: string): Promise<string | null> => {
+        if (locks.has(lockKey)) return null;
+        const token = `mock-lock-token-${++lockSeq}`;
+        locks.set(lockKey, token);
+        return token;
+      },
+    ),
+    releaseLockToken: jest.fn(
+      async (lockKey: string, token: string): Promise<boolean> => {
+        if (locks.get(lockKey) !== token) return false;
+        locks.delete(lockKey);
+        return true;
+      },
+    ),
   } as unknown as jest.Mocked<Partial<RedisService>>;
 
   return Object.assign(base, overrides);
