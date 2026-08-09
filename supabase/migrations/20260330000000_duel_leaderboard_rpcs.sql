@@ -1,5 +1,13 @@
 -- Duel leaderboard: aggregate wins/losses from duel_games
 
+-- Replay-order note (2026-08-09, genesis-baseline work): duel_games is created
+-- by 20260409000000_create_duel_games.sql, which sorts AFTER this file; in
+-- production this file was applied after it in real time (apply order differs
+-- from authored order). LANGUAGE sql bodies are validated at CREATE, so a
+-- filename-ordered fresh replay needs body validation off here. The function
+-- text is unchanged and is superseded by 20260712000000_leaderboard_consent.
+SET check_function_bodies = off;
+
 CREATE OR REPLACE FUNCTION get_duel_leaderboard(p_limit int DEFAULT 10)
 RETURNS TABLE(user_id uuid, username text, wins int, losses int, games_played int)
 LANGUAGE sql SECURITY DEFINER AS $$

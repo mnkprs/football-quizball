@@ -31,6 +31,13 @@ CREATE TABLE battle_royale_players (
   UNIQUE (room_id, user_id)
 );
 
+-- Replay-order shim (2026-08-09, genesis-baseline work): in production,
+-- 20260320233000_add_br_question_started_at.sql was applied AFTER this file
+-- despite its earlier authored timestamp. On a filename-ordered fresh replay
+-- that file no-ops (table absent), so the column is (re-)added here.
+ALTER TABLE battle_royale_players
+  ADD COLUMN IF NOT EXISTS question_started_at TIMESTAMPTZ;
+
 CREATE INDEX idx_br_rooms_host    ON battle_royale_rooms (host_id, status);
 CREATE INDEX idx_br_rooms_waiting ON battle_royale_rooms (status) WHERE status = 'waiting';
 CREATE INDEX idx_br_players_room  ON battle_royale_players (room_id);

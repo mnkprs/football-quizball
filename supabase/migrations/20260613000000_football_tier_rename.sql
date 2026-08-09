@@ -17,4 +17,7 @@ UPDATE achievements SET name = 'Substitute II',  description = 'Reach 1200 ELO',
 UPDATE achievements SET name = 'Pro II',         description = 'Reach 1400 ELO', icon = '⚽' WHERE id = 'elo_1400';
 UPDATE achievements SET name = 'Pro III',        description = 'Reach 1600 ELO', icon = '⚽' WHERE id = 'elo_1600';
 UPDATE achievements SET name = 'Starting XI II', description = 'Reach 1800 ELO', icon = '🎽' WHERE id = 'elo_1800';
-UPDATE achievements SET name = "Ballon d'Or",    description = "Reach Ballon d'Or tier (2000 ELO)", icon = '🥇' WHERE id = 'elo_2000';
+-- (2026-08-09 replay fix) string literals were double-quoted (parsed as
+-- identifiers, so this statement could never apply as written — the SQL that
+-- actually ran in prod must have been the correctly quoted form).
+UPDATE achievements SET name = 'Ballon d''Or',    description = 'Reach Ballon d''Or tier (2000 ELO)', icon = '🥇' WHERE id = 'elo_2000';

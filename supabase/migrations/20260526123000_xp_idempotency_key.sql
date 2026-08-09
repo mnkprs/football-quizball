@@ -7,6 +7,20 @@
 -- PostgREST returned PGRST202 "Could not find the function ... in the
 -- schema cache" and the answer endpoint 500'd.
 
+-- Replay-order shim (2026-08-09, genesis-baseline work): xp_history is created
+-- by 20260606000000_xp_system.sql, whose authored timestamp sorts AFTER this
+-- hotfix; in production the table already existed when this ran (real apply
+-- order differed from authored order). Pre-create it here with the shape
+-- verbatim from 20260606000000 (whose CREATE TABLE IF NOT EXISTS then no-ops).
+CREATE TABLE IF NOT EXISTS xp_history (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id uuid REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+  amount integer NOT NULL,
+  source text NOT NULL,
+  metadata jsonb DEFAULT '{}',
+  created_at timestamptz DEFAULT now()
+);
+
 ALTER TABLE xp_history
   ADD COLUMN IF NOT EXISTS idempotency_key text;
 

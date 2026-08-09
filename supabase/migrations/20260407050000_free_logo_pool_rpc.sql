@@ -2,6 +2,14 @@
 -- This supports the free/pro logo pool feature where free tier users are limited
 -- to questions with lower ELO values (less popular/easier teams).
 
+-- Replay-order note (2026-08-09, genesis-baseline work): question_pool.question_elo
+-- is added by 20260429000000, which sorts AFTER this file; in production this
+-- file was applied after it in real time (apply order differs from authored
+-- order). get_free_logo_cutoff is LANGUAGE sql (body validated at CREATE), so
+-- a filename-ordered fresh replay needs body validation off here. Function
+-- text is unchanged.
+SET check_function_bodies = off;
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 1. Update draw_logo_questions_by_elo: add optional p_max_elo parameter
 --    When p_max_elo is non-null, only questions with question_elo <= p_max_elo

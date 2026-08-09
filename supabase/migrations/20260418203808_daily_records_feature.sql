@@ -46,6 +46,21 @@ INSERT INTO app_settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 
+-- Replay-order shim (2026-08-09, genesis-baseline work): the view below joins
+-- on match_history.game_ref_id / game_ref_type, which
+-- 20260605000000_match_history_game_ref.sql adds — a file that sorts AFTER
+-- this one (production's real apply order differed from the authored order).
+-- Materialized views validate at creation, so the columns are pre-added here
+-- (uuid/text, matching 20260605000000, which is IF NOT EXISTS-safe).
+ALTER TABLE match_history
+  ADD COLUMN IF NOT EXISTS game_ref_id   uuid,
+  ADD COLUMN IF NOT EXISTS game_ref_type text;
+
+-- Same replay-order shim for duel_games.game_type, added by
+-- 20260430000000_add_duel_game_type.sql (IF NOT EXISTS-safe; shape verbatim).
+ALTER TABLE duel_games
+  ADD COLUMN IF NOT EXISTS game_type TEXT NOT NULL DEFAULT 'standard';
+
 CREATE MATERIALIZED VIEW IF NOT EXISTS records_current AS
 WITH
 bounds AS (
@@ -188,7 +203,9 @@ duel_champion AS (
       COUNT(*)                                              AS matches,
       COUNT(*) FILTER (WHERE mh.winner_id = player.user_id) AS wins
     FROM match_history mh
-    JOIN duel_games dg ON dg.id::text = mh.game_ref_id
+    -- (2026-08-09) join reconciled to uuid = uuid: game_ref_id is uuid per
+    -- 20260605000000; the original `dg.id::text =` text was unreplayable.
+    JOIN duel_games dg ON dg.id = mh.game_ref_id
     CROSS JOIN LATERAL (VALUES (mh.player1_id), (mh.player2_id)) player(user_id)
     WHERE mh.game_ref_type = 'duel'
       AND mh.played_at    >= b.window_start
@@ -223,7 +240,9 @@ logo_duel_champion AS (
       COUNT(*)                                              AS matches,
       COUNT(*) FILTER (WHERE mh.winner_id = player.user_id) AS wins
     FROM match_history mh
-    JOIN duel_games dg ON dg.id::text = mh.game_ref_id
+    -- (2026-08-09) join reconciled to uuid = uuid: game_ref_id is uuid per
+    -- 20260605000000; the original `dg.id::text =` text was unreplayable.
+    JOIN duel_games dg ON dg.id = mh.game_ref_id
     CROSS JOIN LATERAL (VALUES (mh.player1_id), (mh.player2_id)) player(user_id)
     WHERE mh.game_ref_type = 'duel'
       AND mh.played_at    >= b.window_start
