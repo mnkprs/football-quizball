@@ -1,0 +1,782 @@
+[
+  {
+    "id": "pid-r26-001",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Yann Sommer",
+    "wrong_choices": [
+      "Gregor Kobel",
+      "Roman Burki",
+      "Marwin Hitz"
+    ],
+    "fifty_fifty_hint": "Gregor Kobel",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Yann Sommer. Career: Basel (2007-2014, with loans to Vaduz 2007-2009 and Grasshopper 2009-2010) -> Borussia Monchengladbach (2014-2023) -> Bayern Munich (2023) -> Inter Milan (2023-2026) -> Club Brugge (2026-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Yann_Sommer",
+    "event_year": 2024,
+    "competition": "Bundesliga",
+    "meta": {
+      "career": [
+        {
+          "club": "Basel",
+          "from": "2007",
+          "to": "2014",
+          "is_loan": false
+        },
+        {
+          "club": "Vaduz",
+          "from": "2007",
+          "to": "2009",
+          "is_loan": true
+        },
+        {
+          "club": "Grasshopper Club Zurich",
+          "from": "2009",
+          "to": "2010",
+          "is_loan": true
+        },
+        {
+          "club": "Borussia Monchengladbach",
+          "from": "2014",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "Bayern Munich",
+          "from": "2023",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "Inter Milan",
+          "from": "2023",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Club Brugge",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Swiss",
+      "position": "Goalkeeper"
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Bundesliga",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 68,
+    "nationality": "ch",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; July 2026 free transfer from Inter to Club Brugge confirmed via multiple news reports (Washington Post, OneFootball)."
+  },
+  {
+    "id": "pid-r26-002",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Kieran Trippier",
+    "wrong_choices": [
+      "Kyle Walker",
+      "Aaron Wan-Bissaka",
+      "Matt Doherty"
+    ],
+    "fifty_fifty_hint": "Kyle Walker",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Kieran Trippier. Career: Manchester City (2009-2012, no first-team appearance, with loans to Barnsley 2010-2011 and Burnley 2011-2012) -> Burnley (2012-2015) -> Tottenham Hotspur (2015-2019) -> Atletico Madrid (2019-2022) -> Newcastle United (2022-2026) -> Wolverhampton Wanderers (2026-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Kieran_Trippier",
+    "event_year": 2024,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        {
+          "club": "Manchester City",
+          "from": "2009",
+          "to": "2012",
+          "is_loan": false
+        },
+        {
+          "club": "Barnsley",
+          "from": "2010",
+          "to": "2011",
+          "is_loan": true
+        },
+        {
+          "club": "Burnley",
+          "from": "2011",
+          "to": "2012",
+          "is_loan": true
+        },
+        {
+          "club": "Burnley",
+          "from": "2012",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Tottenham Hotspur",
+          "from": "2015",
+          "to": "2019",
+          "is_loan": false
+        },
+        {
+          "club": "Atletico Madrid",
+          "from": "2019",
+          "to": "2022",
+          "is_loan": false
+        },
+        {
+          "club": "Newcastle United",
+          "from": "2022",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Wolverhampton Wanderers",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "English",
+      "position": "Right-back"
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Premier League",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 70,
+    "nationality": "gb",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; free transfer to Wolves on a two-year deal announced 8 June 2026, confirmed via wolves.co.uk and Sky Sports."
+  },
+  {
+    "id": "pid-r26-003",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Nathan Ake",
+    "wrong_choices": [
+      "Virgil van Dijk",
+      "Stefan de Vrij",
+      "Matthijs de Ligt"
+    ],
+    "fifty_fifty_hint": "Stefan de Vrij",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Nathan Ake. Career: Chelsea (2012-2017, with loans to Reading 2015, Watford 2015-2016 and Bournemouth 2016-2017) -> Bournemouth (2017-2020) -> Manchester City (2020-2026) -> Fenerbahce (2026-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Nathan_Ak%C3%A9",
+    "event_year": 2023,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        {
+          "club": "Chelsea",
+          "from": "2012",
+          "to": "2017",
+          "is_loan": false
+        },
+        {
+          "club": "Reading",
+          "from": "2015",
+          "to": "2015",
+          "is_loan": true
+        },
+        {
+          "club": "Watford",
+          "from": "2015",
+          "to": "2016",
+          "is_loan": true
+        },
+        {
+          "club": "AFC Bournemouth",
+          "from": "2016",
+          "to": "2017",
+          "is_loan": true
+        },
+        {
+          "club": "AFC Bournemouth",
+          "from": "2017",
+          "to": "2020",
+          "is_loan": false
+        },
+        {
+          "club": "Manchester City",
+          "from": "2020",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Fenerbahce",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Dutch",
+      "position": "Centre-back"
+    },
+    "difficulty_factors": {
+      "event_year": 2023,
+      "competition": "Premier League",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 62,
+    "nationality": "nl",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; July 2026 move from Man City to Fenerbahce (approx 8.5m GBP) confirmed via ESPN and mancity.com."
+  },
+  {
+    "id": "pid-r26-004",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Marcos Senesi",
+    "wrong_choices": [
+      "Cristian Romero",
+      "Nicolas Otamendi",
+      "Lisandro Martinez"
+    ],
+    "fifty_fifty_hint": "Cristian Romero",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Marcos Senesi. Career: San Lorenzo (2016-2019) -> Feyenoord (2019-2022) -> AFC Bournemouth (2022-2026) -> Tottenham Hotspur (2026-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Marcos_Senesi",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        {
+          "club": "San Lorenzo",
+          "from": "2016",
+          "to": "2019",
+          "is_loan": false
+        },
+        {
+          "club": "Feyenoord",
+          "from": "2019",
+          "to": "2022",
+          "is_loan": false
+        },
+        {
+          "club": "AFC Bournemouth",
+          "from": "2022",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Tottenham Hotspur",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Argentine",
+      "position": "Centre-back"
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Premier League",
+      "fame_score": 5,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 52,
+    "nationality": "ar",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; free transfer to Tottenham effective 1 July 2026 confirmed via Sky Sports."
+  },
+  {
+    "id": "pid-r26-005",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Alex Grimaldo",
+    "wrong_choices": [
+      "Marc Cucurella",
+      "Jose Gaya",
+      "Alejandro Balde"
+    ],
+    "fifty_fifty_hint": "Marc Cucurella",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Alex Grimaldo. Career: Barcelona B (2011-2015) -> Benfica (2016-2023, signed 29 December 2015) -> Bayer Leverkusen (2023-2026) -> Atletico Madrid (2026-present). He never played for Barcelona's first team.",
+    "source_url": "https://en.wikipedia.org/wiki/Alejandro_Grimaldo",
+    "event_year": 2024,
+    "competition": "Bundesliga",
+    "meta": {
+      "career": [
+        {
+          "club": "Barcelona B",
+          "from": "2011",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Benfica",
+          "from": "2016",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "Bayer Leverkusen",
+          "from": "2023",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Atletico Madrid",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Spanish",
+      "position": "Left-back"
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Bundesliga",
+      "fame_score": 5,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 60,
+    "nationality": "es",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04 (Barcelona B 2011-2015, Benfica 2016-2023); 30 June 2026 move from Leverkusen to Atletico Madrid confirmed via ESPN and Washington Post."
+  },
+  {
+    "id": "pid-r26-006",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Youri Tielemans",
+    "wrong_choices": [
+      "Leander Dendoncker",
+      "Hans Vanaken",
+      "Amadou Onana"
+    ],
+    "fifty_fifty_hint": "Leander Dendoncker",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Youri Tielemans. Career: Anderlecht (2013-2017) -> Monaco (2017-2019) -> Leicester City (initial loan January-June 2019, then permanent 2019-2023) -> Aston Villa (2023-2026) -> Manchester United (2026-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Youri_Tielemans",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        {
+          "club": "Anderlecht",
+          "from": "2013",
+          "to": "2017",
+          "is_loan": false
+        },
+        {
+          "club": "Monaco",
+          "from": "2017",
+          "to": "2019",
+          "is_loan": false
+        },
+        {
+          "club": "Leicester City",
+          "from": "2019",
+          "to": "2019",
+          "is_loan": true
+        },
+        {
+          "club": "Leicester City",
+          "from": "2019",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "Aston Villa",
+          "from": "2023",
+          "to": "2026",
+          "is_loan": false
+        },
+        {
+          "club": "Manchester United",
+          "from": "2026",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Belgian",
+      "position": "Central midfielder"
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Premier League",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 65,
+    "nationality": "be",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; 35m GBP release-clause move to Manchester United completed 14 July 2026, confirmed via Sky Sports and ESPN."
+  },
+  {
+    "id": "pid-r26-007",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Sergej Milinkovic-Savic",
+    "wrong_choices": [
+      "Piotr Zielinski",
+      "Teun Koopmeiners",
+      "Ruslan Malinovskyi"
+    ],
+    "fifty_fifty_hint": "Piotr Zielinski",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Sergej Milinkovic-Savic. Career: Vojvodina (2013-2014) -> Genk (2014-2015) -> Lazio (2015-2023) -> Al-Hilal (2023-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Sergej_Milinkovi%C4%87-Savi%C4%87",
+    "event_year": 2023,
+    "competition": "Serie A",
+    "meta": {
+      "career": [
+        {
+          "club": "Vojvodina",
+          "from": "2013",
+          "to": "2014",
+          "is_loan": false
+        },
+        {
+          "club": "Genk",
+          "from": "2014",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Lazio",
+          "from": "2015",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "Al-Hilal",
+          "from": "2023",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Serbian",
+      "position": "Central midfielder"
+    },
+    "difficulty_factors": {
+      "event_year": 2023,
+      "competition": "Serie A",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 66,
+    "nationality": "rs",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; still at Al-Hilal, having signed an extension to 2028 in October 2025 (confirmed via news search)."
+  },
+  {
+    "id": "pid-r26-008",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Takumi Minamino",
+    "wrong_choices": [
+      "Kaoru Mitoma",
+      "Ritsu Doan",
+      "Daichi Kamada"
+    ],
+    "fifty_fifty_hint": "Daichi Kamada",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Takumi Minamino. Career: Cerezo Osaka (2012-2015) -> Red Bull Salzburg (2015-2020) -> Liverpool (2020-2022, with a loan to Southampton in 2021) -> Monaco (2022-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Takumi_Minamino",
+    "event_year": 2024,
+    "competition": "Ligue 1",
+    "meta": {
+      "career": [
+        {
+          "club": "Cerezo Osaka",
+          "from": "2012",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Red Bull Salzburg",
+          "from": "2015",
+          "to": "2020",
+          "is_loan": false
+        },
+        {
+          "club": "Liverpool",
+          "from": "2020",
+          "to": "2022",
+          "is_loan": false
+        },
+        {
+          "club": "Southampton",
+          "from": "2021",
+          "to": "2021",
+          "is_loan": true
+        },
+        {
+          "club": "Monaco",
+          "from": "2022",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Japanese",
+      "position": "Attacking midfielder"
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Ligue 1",
+      "fame_score": 5,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 58,
+    "nationality": "jp",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia infobox on 2026-08-04; still at Monaco with contract to June 2027 per Transfermarkt profile (no 2026 move found)."
+  },
+  {
+    "id": "pid-r26-009",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Serhou Guirassy",
+    "wrong_choices": [
+      "Randal Kolo Muani",
+      "Deniz Undav",
+      "Anthony Modeste"
+    ],
+    "fifty_fifty_hint": "Deniz Undav",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Serhou Guirassy. Career: Laval (2013-2015) -> Lille (2015-2016, with a loan to Auxerre in 2016) -> 1. FC Koln (2016-2019, with a loan to Amiens from January 2019) -> Amiens (2019-2020) -> Rennes (2020-2023, with a loan to Stuttgart 2022-2023) -> Stuttgart (2023-2024) -> Borussia Dortmund (2024-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Serhou_Guirassy",
+    "event_year": 2025,
+    "competition": "Bundesliga",
+    "meta": {
+      "career": [
+        {
+          "club": "Laval",
+          "from": "2013",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Lille",
+          "from": "2015",
+          "to": "2016",
+          "is_loan": false
+        },
+        {
+          "club": "Auxerre",
+          "from": "2016",
+          "to": "2016",
+          "is_loan": true
+        },
+        {
+          "club": "1. FC Koln",
+          "from": "2016",
+          "to": "2019",
+          "is_loan": false
+        },
+        {
+          "club": "Amiens",
+          "from": "2019",
+          "to": "2019",
+          "is_loan": true
+        },
+        {
+          "club": "Amiens",
+          "from": "2019",
+          "to": "2020",
+          "is_loan": false
+        },
+        {
+          "club": "Rennes",
+          "from": "2020",
+          "to": "2023",
+          "is_loan": false
+        },
+        {
+          "club": "VfB Stuttgart",
+          "from": "2022",
+          "to": "2023",
+          "is_loan": true
+        },
+        {
+          "club": "VfB Stuttgart",
+          "from": "2023",
+          "to": "2024",
+          "is_loan": false
+        },
+        {
+          "club": "Borussia Dortmund",
+          "from": "2024",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "Guinean",
+      "position": "Striker"
+    },
+    "difficulty_factors": {
+      "event_year": 2025,
+      "competition": "Bundesliga",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 63,
+    "nationality": "gn",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career verified vs Wikipedia article text on 2026-08-04 (Lille July 2015, Koln July 2016, Amiens loan Jan 2019, Rennes Aug 2020, Stuttgart loan Sep 2022, Dortmund 18 July 2024); stayed at Dortmund after his release clause expired untriggered in July 2026."
+  },
+  {
+    "id": "pid-r26-010",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Ivan Toney",
+    "wrong_choices": [
+      "Ollie Watkins",
+      "Dominic Solanke",
+      "Callum Wilson"
+    ],
+    "fifty_fifty_hint": "Ollie Watkins",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Ivan Toney. Career: Northampton Town (2012-2015) -> Newcastle United (2015-2018, with loans to Barnsley 2015-2016, Shrewsbury Town 2016-2017, Scunthorpe United 2017, Wigan Athletic 2017-2018 and Scunthorpe United 2018) -> Peterborough United (2018-2020) -> Brentford (2020-2024) -> Al-Ahli (2024-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Ivan_Toney",
+    "event_year": 2024,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        {
+          "club": "Northampton Town",
+          "from": "2012",
+          "to": "2015",
+          "is_loan": false
+        },
+        {
+          "club": "Newcastle United",
+          "from": "2015",
+          "to": "2018",
+          "is_loan": false
+        },
+        {
+          "club": "Barnsley",
+          "from": "2015",
+          "to": "2016",
+          "is_loan": true
+        },
+        {
+          "club": "Shrewsbury Town",
+          "from": "2016",
+          "to": "2017",
+          "is_loan": true
+        },
+        {
+          "club": "Scunthorpe United",
+          "from": "2017",
+          "to": "2017",
+          "is_loan": true
+        },
+        {
+          "club": "Wigan Athletic",
+          "from": "2017",
+          "to": "2018",
+          "is_loan": true
+        },
+        {
+          "club": "Scunthorpe United",
+          "from": "2018",
+          "to": "2018",
+          "is_loan": true
+        },
+        {
+          "club": "Peterborough United",
+          "from": "2018",
+          "to": "2020",
+          "is_loan": false
+        },
+        {
+          "club": "Brentford",
+          "from": "2020",
+          "to": "2024",
+          "is_loan": false
+        },
+        {
+          "club": "Al-Ahli",
+          "from": "2024",
+          "to": "Present",
+          "is_loan": false
+        }
+      ],
+      "nationality": "English",
+      "position": "Striker"
+    },
+    "difficulty_factors": {
+      "event_year": 2024,
+      "competition": "Premier League",
+      "fame_score": 6,
+      "category": "PLAYER_ID",
+      "answer_type": "player name",
+      "specificity_score": 3,
+      "combinational_thinking_score": 3
+    },
+    "answer_type_column": "player_name",
+    "popularity_score": 66,
+    "nationality": "gb",
+    "concept_id": "career-path-riddles",
+    "time_sensitive": false,
+    "verification_note": "Full career and all five Newcastle-era loan spells verified vs Wikipedia article dates on 2026-08-04; still at Al-Ahli (joined 30 Aug 2024, contract to 2028), 20 Saudi Pro League apps in 2025-26."
+  }
+]

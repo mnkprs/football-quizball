@@ -1,0 +1,450 @@
+[
+  {
+    "id": "pid-r26b-001",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Erling Haaland",
+    "wrong_choices": ["Victor Osimhen", "Harry Kane", "Dusan Vlahovic"],
+    "fifty_fifty_hint": "Victor Osimhen",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Erling Haaland. Career: Bryne FK (2016-2017) -> Molde FK (2017-2019) -> Red Bull Salzburg (2019-2020) -> Borussia Dortmund (2020-2022) -> Manchester City (2022-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Erling_Haaland",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "Bryne FK", "from": "2016", "to": "2017", "is_loan": false },
+        { "club": "Molde FK", "from": "2017", "to": "2019", "is_loan": false },
+        { "club": "Red Bull Salzburg", "from": "2019", "to": "2020", "is_loan": false },
+        { "club": "Borussia Dortmund", "from": "2020", "to": "2022", "is_loan": false },
+        { "club": "Manchester City", "from": "2022", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Norwegian",
+      "position": "Striker"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 8, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 97, "nationality": "no",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Full club-by-club career (Bryne, Molde, Salzburg, Dortmund, Man City) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-002",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Kylian Mbappe",
+    "wrong_choices": ["Ousmane Dembele", "Karim Benzema", "Randal Kolo Muani"],
+    "fifty_fifty_hint": "Ousmane Dembele",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Kylian Mbappe. Career: AS Monaco (2015-2017) -> Paris Saint-Germain (2017-2018, on loan from Monaco) -> Paris Saint-Germain (2018-2024, permanent) -> Real Madrid (2024-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Kylian_Mbapp%C3%A9",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "AS Monaco", "from": "2015", "to": "2017", "is_loan": false },
+        { "club": "Paris Saint-Germain", "from": "2017", "to": "2018", "is_loan": true },
+        { "club": "Paris Saint-Germain", "from": "2018", "to": "2024", "is_loan": false },
+        { "club": "Real Madrid", "from": "2024", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "French",
+      "position": "Forward"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 9, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 98, "nationality": "fr",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Monaco -> PSG loan -> PSG permanent -> Real Madrid (free transfer, June 2024) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-003",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Khvicha Kvaratskhelia",
+    "wrong_choices": ["Nicolas Pepe", "Dusan Tadic", "Vinicius Junior"],
+    "fifty_fifty_hint": "Nicolas Pepe",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Khvicha Kvaratskhelia. Career: Dinamo Tbilisi (2017-2018) -> Rustavi (2018-2019) -> Lokomotiv Moscow (2019, loan) -> Rubin Kazan (2019-2022) -> Dinamo Batumi (2022, free agent after his Rubin Kazan contract was terminated amid the war-related FIFA sanctions) -> Napoli (2022-2025) -> Paris Saint-Germain (2025-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Khvicha_Kvaratskhelia",
+    "event_year": 2025,
+    "competition": "Ligue 1",
+    "meta": {
+      "career": [
+        { "club": "Dinamo Tbilisi", "from": "2017", "to": "2018", "is_loan": false },
+        { "club": "Rustavi", "from": "2018", "to": "2019", "is_loan": false },
+        { "club": "Lokomotiv Moscow", "from": "2019", "to": "2019", "is_loan": true },
+        { "club": "Rubin Kazan", "from": "2019", "to": "2022", "is_loan": false },
+        { "club": "Dinamo Batumi", "from": "2022", "to": "2022", "is_loan": false },
+        { "club": "Napoli", "from": "2022", "to": "2025", "is_loan": false },
+        { "club": "Paris Saint-Germain", "from": "2025", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Georgian",
+      "position": "Left winger"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Ligue 1", "fame_score": 6, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 4, "combinational_thinking_score": 4 },
+    "answer_type_column": "player_name", "popularity_score": 79, "nationality": "ge",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Full pre-Napoli career (Tbilisi/Rustavi/Lokomotiv/Rubin Kazan/Batumi) cross-checked across Wikipedia and a second web search; PSG move (Jan 2025, ~EUR70m) confirmed."
+  },
+  {
+    "id": "pid-r26b-004",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Rafael Leao",
+    "wrong_choices": ["Vinicius Junior", "Pedro Neto", "Jeremie Boga"],
+    "fifty_fifty_hint": "Pedro Neto",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Rafael Leao. Career: Sporting CP (2017-2018) -> Lille (2018-2019) -> AC Milan (2019-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Rafael_Le%C3%A3o",
+    "event_year": 2025,
+    "competition": "Serie A",
+    "meta": {
+      "career": [
+        { "club": "Sporting CP", "from": "2017", "to": "2018", "is_loan": false },
+        { "club": "Lille", "from": "2018", "to": "2019", "is_loan": false },
+        { "club": "AC Milan", "from": "2019", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Portuguese",
+      "position": "Left winger"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Serie A", "fame_score": 6, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 76, "nationality": "pt",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Sporting CP -> Lille -> AC Milan (since Aug 2019) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-005",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Jude Bellingham",
+    "wrong_choices": ["Declan Rice", "Phil Foden", "Mason Mount"],
+    "fifty_fifty_hint": "Declan Rice",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Jude Bellingham. Career: Birmingham City (2019-2020) -> Borussia Dortmund (2020-2023) -> Real Madrid (2023-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Jude_Bellingham",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "Birmingham City", "from": "2019", "to": "2020", "is_loan": false },
+        { "club": "Borussia Dortmund", "from": "2020", "to": "2023", "is_loan": false },
+        { "club": "Real Madrid", "from": "2023", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "English",
+      "position": "Central midfielder"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 8, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 2, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 91, "nationality": "gb",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Birmingham City -> Borussia Dortmund -> Real Madrid (no loan spells) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-006",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Achraf Hakimi",
+    "wrong_choices": ["Reece James", "Kyle Walker", "Noussair Mazraoui"],
+    "fifty_fifty_hint": "Noussair Mazraoui",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Achraf Hakimi. Career: Real Madrid (2017-2018) -> Borussia Dortmund (2018-2020, loan) -> Inter Milan (2020-2021) -> Paris Saint-Germain (2021-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Achraf_Hakimi",
+    "event_year": 2025,
+    "competition": "Ligue 1",
+    "meta": {
+      "career": [
+        { "club": "Real Madrid", "from": "2017", "to": "2018", "is_loan": false },
+        { "club": "Borussia Dortmund", "from": "2018", "to": "2020", "is_loan": true },
+        { "club": "Inter Milan", "from": "2020", "to": "2021", "is_loan": false },
+        { "club": "Paris Saint-Germain", "from": "2021", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Moroccan",
+      "position": "Right-back"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Ligue 1", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 81, "nationality": "ma",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Real Madrid -> Dortmund loan -> Inter Milan -> PSG (July 2021) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-007",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Josko Gvardiol",
+    "wrong_choices": ["Ruben Dias", "William Saliba", "Dean Huijsen"],
+    "fifty_fifty_hint": "Ruben Dias",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Josko Gvardiol. Career: Dinamo Zagreb (2019-2021) -> RB Leipzig (2021-2023) -> Manchester City (2023-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Josko_Gvardiol",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "Dinamo Zagreb", "from": "2019", "to": "2021", "is_loan": false },
+        { "club": "RB Leipzig", "from": "2021", "to": "2023", "is_loan": false },
+        { "club": "Manchester City", "from": "2023", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Croatian",
+      "position": "Centre-back"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 6, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 75, "nationality": "hr",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Dinamo Zagreb -> RB Leipzig -> Manchester City (Aug 2023, then-record fee for a defender) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-008",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Virgil van Dijk",
+    "wrong_choices": ["Matthijs de Ligt", "Stefan de Vrij", "Jurrien Timber"],
+    "fifty_fifty_hint": "Stefan de Vrij",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Virgil van Dijk. Career: FC Groningen (2011-2013) -> Celtic (2013-2015) -> Southampton (2015-2018) -> Liverpool (2018-present), no loan spells.",
+    "source_url": "https://en.wikipedia.org/wiki/Virgil_van_Dijk",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "FC Groningen", "from": "2011", "to": "2013", "is_loan": false },
+        { "club": "Celtic", "from": "2013", "to": "2015", "is_loan": false },
+        { "club": "Southampton", "from": "2015", "to": "2018", "is_loan": false },
+        { "club": "Liverpool", "from": "2018", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Dutch",
+      "position": "Centre-back"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 86, "nationality": "nl",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Groningen -> Celtic -> Southampton -> Liverpool (no loans) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-009",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Antonio Rudiger",
+    "wrong_choices": ["Niklas Sule", "Jonathan Tah", "Mats Hummels"],
+    "fifty_fifty_hint": "Niklas Sule",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Antonio Rudiger. Career: VfB Stuttgart (2011-2015) -> AS Roma (2015-2016, loan) -> AS Roma (2016-2017, permanent) -> Chelsea (2017-2022) -> Real Madrid (2022-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Antonio_R%C3%BCdiger",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "VfB Stuttgart", "from": "2011", "to": "2015", "is_loan": false },
+        { "club": "AS Roma", "from": "2015", "to": "2016", "is_loan": true },
+        { "club": "AS Roma", "from": "2016", "to": "2017", "is_loan": false },
+        { "club": "Chelsea", "from": "2017", "to": "2022", "is_loan": false },
+        { "club": "Real Madrid", "from": "2022", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "German",
+      "position": "Centre-back"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 80, "nationality": "de",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Stuttgart -> Roma loan -> Roma permanent -> Chelsea -> Real Madrid (free transfer, June 2022) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-010",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Alisson Becker",
+    "wrong_choices": ["Ederson", "Weverton", "Rafael Cabral"],
+    "fifty_fifty_hint": "Ederson",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Alisson Becker. Career: Internacional (2013-2016) -> AS Roma (2016-2018) -> Liverpool (2018-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Alisson_Becker",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "Internacional", "from": "2013", "to": "2016", "is_loan": false },
+        { "club": "AS Roma", "from": "2016", "to": "2018", "is_loan": false },
+        { "club": "Liverpool", "from": "2018", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Brazilian",
+      "position": "Goalkeeper"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 83, "nationality": "br",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Internacional -> AS Roma -> Liverpool (July 2018, then-record fee for a goalkeeper) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-011",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Thibaut Courtois",
+    "wrong_choices": ["Simon Mignolet", "Matz Sels", "Koen Casteels"],
+    "fifty_fifty_hint": "Simon Mignolet",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Thibaut Courtois. Career: Genk (2009-2011) -> Atletico Madrid (2011-2014, loan from Chelsea) -> Chelsea (2014-2018) -> Real Madrid (2018-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Thibaut_Courtois",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "Genk", "from": "2009", "to": "2011", "is_loan": false },
+        { "club": "Atletico Madrid", "from": "2011", "to": "2014", "is_loan": true },
+        { "club": "Chelsea", "from": "2014", "to": "2018", "is_loan": false },
+        { "club": "Real Madrid", "from": "2018", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Belgian",
+      "position": "Goalkeeper"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 84, "nationality": "be",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Genk -> Atletico Madrid loan (from Chelsea) -> Chelsea -> Real Madrid (Aug 2018) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-012",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Aurelien Tchouameni",
+    "wrong_choices": ["Youssouf Fofana", "Manu Kone", "Eduardo Camavinga"],
+    "fifty_fifty_hint": "Eduardo Camavinga",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Aurelien Tchouameni. Career: Bordeaux (2018-2020) -> Monaco (2020-2022) -> Real Madrid (2022-present), no loan spells.",
+    "source_url": "https://en.wikipedia.org/wiki/Aur%C3%A9lien_Tchouam%C3%A9ni",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "Bordeaux", "from": "2018", "to": "2020", "is_loan": false },
+        { "club": "Monaco", "from": "2020", "to": "2022", "is_loan": false },
+        { "club": "Real Madrid", "from": "2022", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "French",
+      "position": "Defensive midfielder"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 6, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 75, "nationality": "fr",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Bordeaux -> Monaco -> Real Madrid (June 2022, no loans) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-013",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Moises Caicedo",
+    "wrong_choices": ["Romeo Lavia", "Conor Gallagher", "Wilfred Ndidi"],
+    "fifty_fifty_hint": "Romeo Lavia",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Moises Caicedo. Career: Independiente del Valle (2019-2021) -> Brighton & Hove Albion (2021-2023) -> Beerschot (2021-2022, loan) -> Chelsea (2023-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Mois%C3%A9s_Caicedo",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "Independiente del Valle", "from": "2019", "to": "2021", "is_loan": false },
+        { "club": "Brighton & Hove Albion", "from": "2021", "to": "2023", "is_loan": false },
+        { "club": "Beerschot", "from": "2021", "to": "2022", "is_loan": true },
+        { "club": "Chelsea", "from": "2023", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Ecuadorian",
+      "position": "Defensive midfielder"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 6, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 76, "nationality": "ec",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Independiente del Valle -> Brighton -> Beerschot loan -> Chelsea (Aug 2023, British transfer record) verified vs Wikipedia infobox/club-career section."
+  },
+  {
+    "id": "pid-r26b-014",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Federico Valverde",
+    "wrong_choices": ["Rodrigo Bentancur", "Manuel Ugarte", "Giorgian De Arrascaeta"],
+    "fifty_fifty_hint": "Rodrigo Bentancur",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Federico Valverde. Career: Penarol (2015-2016) -> Real Madrid (2016-present, including a 2017-2018 loan to Deportivo La Coruna).",
+    "source_url": "https://en.wikipedia.org/wiki/Federico_Valverde",
+    "event_year": 2025,
+    "competition": "La Liga",
+    "meta": {
+      "career": [
+        { "club": "Penarol", "from": "2015", "to": "2016", "is_loan": false },
+        { "club": "Real Madrid", "from": "2016", "to": "Present", "is_loan": false },
+        { "club": "Deportivo La Coruna", "from": "2017", "to": "2018", "is_loan": true }
+      ],
+      "nationality": "Uruguayan",
+      "position": "Central midfielder"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "La Liga", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 2 },
+    "answer_type_column": "player_name", "popularity_score": 81, "nationality": "uy",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Penarol -> Real Madrid (2016, via Castilla) -> Deportivo La Coruna loan (2017-18) -> back to Real Madrid first team (Oct 2018) verified vs Wikipedia + ESPN transfer report."
+  },
+  {
+    "id": "pid-r26b-015",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Antoine Griezmann",
+    "wrong_choices": ["Olivier Giroud", "Karim Benzema", "Anthony Martial"],
+    "fifty_fifty_hint": "Olivier Giroud",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Antoine Griezmann. Career: Real Sociedad (2009-2014) -> Atletico Madrid (2014-2019) -> Barcelona (2019-2021) -> Atletico Madrid (2021-2026, rejoined on loan in 2021 and made permanent in 2022) -> Orlando City (2026-present, free transfer, unveiled July 2026 as a Designated Player).",
+    "source_url": "https://en.wikipedia.org/wiki/Antoine_Griezmann",
+    "event_year": 2026,
+    "competition": "MLS",
+    "meta": {
+      "career": [
+        { "club": "Real Sociedad", "from": "2009", "to": "2014", "is_loan": false },
+        { "club": "Atletico Madrid", "from": "2014", "to": "2019", "is_loan": false },
+        { "club": "Barcelona", "from": "2019", "to": "2021", "is_loan": false },
+        { "club": "Atletico Madrid", "from": "2021", "to": "2026", "is_loan": false },
+        { "club": "Orlando City", "from": "2026", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "French",
+      "position": "Forward"
+    },
+    "difficulty_factors": { "event_year": 2026, "competition": "MLS", "fame_score": 8, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 89, "nationality": "fr",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Real Sociedad -> Atletico -> Barcelona -> Atletico (loan 2021, permanent 2022) confirmed vs Wikipedia/ESPN/Sky Sports; the July 2026 free transfer to Orlando City SC as a Designated Player confirmed via Orlando City's and Atletico Madrid's official sites plus MLSSoccer.com."
+  },
+  {
+    "id": "pid-r26b-016",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "question_text": "Identify the player from their career path:",
+    "correct_answer": "Alexis Mac Allister",
+    "wrong_choices": ["Enzo Fernandez", "Rodrigo De Paul", "Giovani Lo Celso"],
+    "fifty_fifty_hint": "Enzo Fernandez",
+    "fifty_fifty_applicable": true,
+    "explanation": "The player is Alexis Mac Allister. Career: Argentinos Juniors (2016-2019) -> Boca Juniors (2019-2020, loan) -> Brighton & Hove Albion (2019-2023) -> Liverpool (2023-present).",
+    "source_url": "https://en.wikipedia.org/wiki/Alexis_Mac_Allister",
+    "event_year": 2025,
+    "competition": "Premier League",
+    "meta": {
+      "career": [
+        { "club": "Argentinos Juniors", "from": "2016", "to": "2019", "is_loan": false },
+        { "club": "Boca Juniors", "from": "2019", "to": "2020", "is_loan": true },
+        { "club": "Brighton & Hove Albion", "from": "2019", "to": "2023", "is_loan": false },
+        { "club": "Liverpool", "from": "2023", "to": "Present", "is_loan": false }
+      ],
+      "nationality": "Argentine",
+      "position": "Central midfielder"
+    },
+    "difficulty_factors": { "event_year": 2025, "competition": "Premier League", "fame_score": 7, "category": "PLAYER_ID", "answer_type": "player name", "specificity_score": 3, "combinational_thinking_score": 3 },
+    "answer_type_column": "player_name", "popularity_score": 80, "nationality": "ar",
+    "concept_id": "career-path-riddles", "time_sensitive": false,
+    "verification_note": "Argentinos Juniors -> Brighton signing (Jan 2019) with Boca Juniors loan (2019-2020) -> Brighton first team -> Liverpool (June 2023) verified vs Wikipedia + a second web search on the Boca loan chronology."
+  }
+]

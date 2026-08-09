@@ -1,0 +1,6018 @@
+[
+  {
+    "draft_id": "hist-r26b-001",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which country won the 2026 FIFA World Cup, beating Argentina 1-0 in the final?",
+      "correct_answer": "Spain",
+      "fifty_fifty_hint": "Argentina",
+      "fifty_fifty_applicable": true,
+      "explanation": "Spain beat Argentina 1-0 after extra time in the 2026 World Cup final at MetLife Stadium in New Jersey, with substitute Ferran Torres scoring the only goal in the 106th minute. It was Spain's second World Cup title, after 2010.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 10,
+        "category": "HISTORY",
+        "answer_type": "country",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Argentina",
+        "France",
+        "England"
+      ]
+    },
+    "raw_score": 0.065,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "es",
+    "subject_name": "Spain",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-2026-winner",
+    "popularity_score": 96,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://www.cbsnews.com/news/2026-fifa-world-cup-final-spain-argentina-sunday/"
+  },
+  {
+    "draft_id": "hist-r26b-002",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which France forward won the Golden Boot as top scorer of the 2026 FIFA World Cup with 10 goals, becoming the first player to win the award at consecutive World Cups?",
+      "correct_answer": "Kylian Mbappe",
+      "fifty_fifty_hint": "Lionel Messi",
+      "fifty_fifty_applicable": true,
+      "explanation": "Kylian Mbappe finished the 2026 World Cup with 10 goals to retain the Golden Boot he first won in 2022, two clear of runner-up Lionel Messi, and became the tournament's all-time leading scorer with 22 goals.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 9,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Lionel Messi",
+        "Jude Bellingham",
+        "Erling Haaland"
+      ]
+    },
+    "raw_score": 0.14833333333333334,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "world-cup-2026-golden-boot",
+    "popularity_score": 94,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "european-golden-boot",
+      "fifa-world-cup",
+      "fr",
+      "france-national-football-team",
+      "kylian-mbappe",
+      "lionel-messi",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11095/13564837/world-cup-2026-golden-boot-race-kylian-mbappe-beats-lionel-messi-to-become-top-goalscorer"
+  },
+  {
+    "draft_id": "hist-r26b-003",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which nation won UEFA Women's Euro 2025, beating Spain on penalties after a 1-1 draw in the final?",
+      "correct_answer": "England",
+      "fifty_fifty_hint": "Spain",
+      "fifty_fifty_applicable": true,
+      "explanation": "England beat Spain 3-1 on penalties, after a 1-1 draw following extra time, in the Women's Euro 2025 final at St Jakob-Park in Basel to successfully defend the title they won in 2022.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "UEFA European Championship",
+        "fame_score": 8,
+        "category": "HISTORY",
+        "answer_type": "country",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Spain",
+        "Germany",
+        "France"
+      ]
+    },
+    "raw_score": 0.13166666666666665,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "england-national-football-team",
+    "subject_name": "England national football team",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "womens-euro-2025-winner",
+    "popularity_score": 85,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "england-national-football-team",
+      "es",
+      "spain",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://www.aljazeera.com/sports/2025/7/27/england-beat-spain-in-penalty-shootout-to-win-womens-euro-2025"
+  },
+  {
+    "draft_id": "hist-r26b-004",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Spain and Barcelona midfielder won the 2025 Women's Ballon d'Or for a third consecutive year?",
+      "correct_answer": "Aitana Bonmati",
+      "fifty_fifty_hint": "Mariona Caldentey",
+      "fifty_fifty_applicable": true,
+      "explanation": "Aitana Bonmati won the 2025 Women's Ballon d'Or for the third year running, capping a season in which she won a domestic treble with Barcelona and was named Player of the Tournament at Women's Euro 2025.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ballon d'Or",
+        "fame_score": 8,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Mariona Caldentey",
+        "Alessia Russo",
+        "Alexia Putellas"
+      ]
+    },
+    "raw_score": 0.18166666666666667,
+    "competition_id": "ballon-dor",
+    "event_year": 2025,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "womens-ballon-dor-2025",
+    "popularity_score": 80,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "ballon-dor",
+      "es",
+      "fc-barcelona",
+      "spain",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://www.uefa.com/womenschampionsleague/news/029d-1ec96b619751-1db5282da758-1000--aitana-bonmati-wins-2025-women-s-ballon-d-or/"
+  },
+  {
+    "draft_id": "hist-r26b-005",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which club won the 2024-25 La Liga title, Hansi Flick's first season in charge?",
+      "correct_answer": "Barcelona",
+      "fifty_fifty_hint": "Real Madrid",
+      "fifty_fifty_applicable": true,
+      "explanation": "Barcelona won the 2024-25 La Liga title, their 28th league championship, in Hansi Flick's first season as head coach, sealing it with a 2-0 win over Espanyol having overturned a seven-point gap to Real Madrid.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 9,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Real Madrid",
+        "Atletico Madrid",
+        "Athletic Bilbao"
+      ]
+    },
+    "raw_score": 0.14833333333333334,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "fc-barcelona",
+    "subject_name": "FC Barcelona",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "la-liga-2024-25-champion",
+    "popularity_score": 88,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "championship",
+      "es",
+      "fc-barcelona",
+      "la-liga",
+      "rcd-espanyol",
+      "real-madrid"
+    ],
+    "source_url": "https://sports.yahoo.com/soccer/article/barcelona-wins-la-liga-title-in-hansi-flicks-first-season-as-head-coach-212730951.html"
+  },
+  {
+    "draft_id": "hist-r26b-006",
+    "category": "HISTORY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Brazilian club won the 2025 Copa Libertadores, beating Palmeiras 1-0 in the final to become the first Brazilian side with four titles in the competition?",
+      "correct_answer": "Flamengo",
+      "fifty_fifty_hint": "Palmeiras",
+      "fifty_fifty_applicable": true,
+      "explanation": "Flamengo beat fellow Brazilian side Palmeiras 1-0 in the 2025 Copa Libertadores final in Lima, Peru, winning their fourth title in the competition and becoming the first Brazilian club to reach that mark.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Copa Libertadores",
+        "fame_score": 7,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Palmeiras",
+        "River Plate",
+        "Botafogo"
+      ]
+    },
+    "raw_score": 0.25333333333333335,
+    "competition_id": "copa-libertadores",
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "flamengo",
+    "subject_name": "Flamengo",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "copa-libertadores-2025-winner",
+    "popularity_score": 72,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "copa-libertadores",
+      "flamengo",
+      "palmeiras"
+    ],
+    "source_url": "https://www.forbes.com/sites/josephosullivan/2025/11/30/flamengo-defeats-palmeiras-to-win-the-2025-copa-libertadores-title/"
+  },
+  {
+    "draft_id": "hist-r26b-007",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Spain midfielder was named the Golden Ball winner as the best player of the 2026 FIFA World Cup?",
+      "correct_answer": "Rodri",
+      "fifty_fifty_hint": "Lionel Messi",
+      "fifty_fifty_applicable": true,
+      "explanation": "Rodri was named the 2026 World Cup's best player and awarded the Golden Ball as Spain won the tournament, with Lionel Messi taking the Silver Ball and Kylian Mbappe the Bronze Ball.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Lionel Messi",
+        "Kylian Mbappe",
+        "Pedri"
+      ]
+    },
+    "raw_score": 0.2994444444444444,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "world-cup-2026-golden-ball",
+    "popularity_score": 78,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fifa-world-cup",
+      "kylian-mbappe",
+      "lionel-messi",
+      "spain"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/award-winners"
+  },
+  {
+    "draft_id": "hist-r26b-008",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Spain substitute scored the extra-time winner in the 2026 World Cup final against Argentina?",
+      "correct_answer": "Ferran Torres",
+      "fifty_fifty_hint": "Mikel Oyarzabal",
+      "fifty_fifty_applicable": true,
+      "explanation": "Ferran Torres, who had come on for Mikel Oyarzabal in the second half, scored the only goal of the 2026 World Cup final in the 106th minute of extra time to seal a 1-0 win over Argentina.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Mikel Oyarzabal",
+        "Lamine Yamal",
+        "Nico Williams"
+      ]
+    },
+    "raw_score": 0.3105555555555555,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "world-cup-2026-final-goal",
+    "popularity_score": 68,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://www.espn.com/soccer/story/_/id/49403084/2026-world-cup-final-spain-argentina-score-ferran-torres"
+  },
+  {
+    "draft_id": "hist-r26b-009",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which country won the 2025 UEFA Nations League final, beating Spain 5-3 on penalties in Munich to become the competition's first two-time champions?",
+      "correct_answer": "Portugal",
+      "fifty_fifty_hint": "Spain",
+      "fifty_fifty_applicable": true,
+      "explanation": "Portugal beat Spain 5-3 on penalties, after a 2-2 draw following extra time, in the 2025 UEFA Nations League final at Munich's Allianz Arena, becoming the first team to win the competition twice (also 2019).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "UEFA Nations League",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "country",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Spain",
+        "France",
+        "Germany"
+      ]
+    },
+    "raw_score": 0.2994444444444444,
+    "competition_id": "uefa-nations-league",
+    "event_year": 2025,
+    "subject_type": "country",
+    "subject_id": "pt",
+    "subject_name": "Portugal",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "nations-league-2025-final",
+    "popularity_score": 74,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "allianz-arena",
+      "es",
+      "portugal-national-football-team",
+      "pt",
+      "spain",
+      "uefa-nations-league"
+    ],
+    "source_url": "https://www.euronews.com/2025/06/08/portugal-beats-spain-to-win-the-nations-league"
+  },
+  {
+    "draft_id": "hist-r26b-010",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Premier League club signed Sweden striker Alexander Isak from Newcastle for a British-record fee on transfer deadline day 2025?",
+      "correct_answer": "Liverpool",
+      "fifty_fifty_hint": "Arsenal",
+      "fifty_fifty_applicable": true,
+      "explanation": "Liverpool signed Alexander Isak from Newcastle for a British-record fee reported at around £125m on deadline day of the 2025 summer transfer window, days after Newcastle signed Nick Woltemade as his replacement.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Arsenal",
+        "Chelsea",
+        "Manchester City"
+      ]
+    },
+    "raw_score": 0.2994444444444444,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "isak-liverpool-transfer-2025",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "newcastle-united",
+      "premier-league",
+      "se",
+      "sweden-national-football-team"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11669/13422894/alexander-isak-joins-liverpool-newcastle-striker-leaves-in-british-record-lb125m-deal-on-transfer-deadline-day"
+  },
+  {
+    "draft_id": "hist-r26b-011",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Italian coach left Real Madrid after the 2024-25 season to become Brazil's head coach, the first European to take charge of the Selecao in the modern era?",
+      "correct_answer": "Carlo Ancelotti",
+      "fifty_fifty_hint": "Zinedine Zidane",
+      "fifty_fifty_applicable": true,
+      "explanation": "Carlo Ancelotti left Real Madrid at the end of the 2024-25 season to become Brazil's head coach from May 2025, tasked with leading the Selecao at the 2026 World Cup as the first European to manage Brazil's national team in the modern era.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "FIFA World Cup",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Pep Guardiola",
+        "Jurgen Klopp",
+        "Zinedine Zidane"
+      ]
+    },
+    "raw_score": 0.3105555555555555,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2025,
+    "subject_type": "manager",
+    "subject_id": "carlo-ancelotti",
+    "subject_name": "Carlo Ancelotti",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "ancelotti-brazil-appointment-2025",
+    "popularity_score": 84,
+    "nationality": "it",
+    "time_sensitive": false,
+    "tags": [
+      "br",
+      "brazil-national-football-team",
+      "carlo-ancelotti",
+      "es",
+      "fifa-world-cup",
+      "it",
+      "real-madrid"
+    ],
+    "source_url": "https://www.si.com/onsi/soccer/real-madrid/news/real-madrid-manager-carlo-ancelotti-appointed-as-brazil-coach"
+  },
+  {
+    "draft_id": "hist-r26b-012",
+    "category": "HISTORY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which club, managed by Antonio Conte, won the 2024-25 Serie A title by beating Cagliari 2-0 on the final day?",
+      "correct_answer": "Napoli",
+      "fifty_fifty_hint": "Inter Milan",
+      "fifty_fifty_applicable": true,
+      "explanation": "Napoli, managed by Antonio Conte in his first season at the club, won the 2024-25 Serie A title with a 2-0 final-day win over Cagliari, their fourth Scudetto and second in three seasons.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Serie A",
+        "fame_score": 6,
+        "category": "HISTORY",
+        "answer_type": "team name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Inter Milan",
+        "AC Milan",
+        "Juventus"
+      ]
+    },
+    "raw_score": 0.2994444444444444,
+    "competition_id": "serie-a",
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "ssc-napoli",
+    "subject_name": "S.S.C. Napoli",
+    "question_style": "trivia",
+    "answer_type": "team_name",
+    "concept_id": "serie-a-2024-25-champion",
+    "popularity_score": 76,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "cagliari",
+      "serie-a",
+      "ssc-napoli"
+    ],
+    "source_url": "https://sports.yahoo.com/article/official-napoli-crowned-serie-champions-204800205.html"
+  },
+  {
+    "draft_id": "hist-r26b-013",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Argentina midfielder was sent off for a second yellow card, for a foul on Pau Cubarsi in second-half stoppage time, during the 2026 World Cup final?",
+      "correct_answer": "Enzo Fernandez",
+      "fifty_fifty_hint": "Rodrigo De Paul",
+      "fifty_fifty_applicable": true,
+      "explanation": "Enzo Fernandez was shown a second yellow card, and then a red, for a late challenge on Spain's Pau Cubarsi deep into second-half stoppage time of the 2026 World Cup final, leaving Argentina down to 10 men before Spain's extra-time winner.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Rodrigo De Paul",
+        "Cristian Romero",
+        "Alexis Mac Allister"
+      ]
+    },
+    "raw_score": 0.4461111111111111,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "world-cup-2026-final-red-card",
+    "popularity_score": 58,
+    "nationality": "ar",
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://www.nbcnews.com/sports/soccer/world-cup-officiating-argentina-spain-red-card-enzo-fernandez-rcna588292"
+  },
+  {
+    "draft_id": "hist-r26b-014",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Spain's win at the 2026 World Cup extended their unbeaten run to a new all-time international record of how many matches, surpassing Italy's previous mark of 37?",
+      "correct_answer": "38",
+      "fifty_fifty_hint": "37",
+      "fifty_fifty_applicable": true,
+      "explanation": "Spain's 1-0 win over Argentina in the 2026 World Cup final was their 38th successive match without defeat, breaking the all-time international unbeaten record of 37 games that Italy set between 2018 and 2021.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "number",
+        "specificity_score": 7,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "37",
+        "36",
+        "40"
+      ]
+    },
+    "raw_score": 0.5427777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "number",
+    "concept_id": "spain-unbeaten-record-2026",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "es",
+      "fifa-world-cup",
+      "it",
+      "italy-national-team",
+      "spain"
+    ],
+    "source_url": "https://www.espn.com/soccer/story/_/id/49386139/spain-world-cup-win-unbeaten-record-argentina-lamine-yamal"
+  },
+  {
+    "draft_id": "hist-r26b-015",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which Spain goalkeeper won the Golden Glove at the 2026 World Cup after conceding only once across the whole tournament, including a run of 650 consecutive minutes without conceding?",
+      "correct_answer": "Unai Simon",
+      "fifty_fifty_hint": "Emiliano Martinez",
+      "fifty_fifty_applicable": true,
+      "explanation": "Unai Simon won the 2026 World Cup Golden Glove, keeping seven clean sheets in eight matches and conceding just once all tournament, a run that included a World Cup-record 650 consecutive minutes without conceding.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "David Raya",
+        "Emiliano Martinez",
+        "Mike Maignan"
+      ]
+    },
+    "raw_score": 0.4461111111111111,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "world-cup-2026-golden-glove",
+    "popularity_score": 56,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/award-winners"
+  },
+  {
+    "draft_id": "hist-r26b-016",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which PSG forward scored twice as PSG beat Inter Milan 5-0 in the 2025 Champions League final, the most one-sided final in the competition's history?",
+      "correct_answer": "Desire Doue",
+      "fifty_fifty_hint": "Ousmane Dembele",
+      "fifty_fifty_applicable": true,
+      "explanation": "Desire Doue scored twice, either side of goals from Achraf Hakimi and Khvicha Kvaratskhelia, as PSG thrashed Inter Milan 5-0 in the 2025 Champions League final in Munich to win their first European Cup.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "UEFA Champions League",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Achraf Hakimi",
+        "Khvicha Kvaratskhelia",
+        "Ousmane Dembele"
+      ]
+    },
+    "raw_score": 0.4461111111111111,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2025,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "champions-league-2025-final-scorers",
+    "popularity_score": 60,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "european-cup",
+      "fr",
+      "inter-milan",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://www.espn.com/soccer/report/_/gameId/733620"
+  },
+  {
+    "draft_id": "hist-r26b-017",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which 18-year-old Barcelona forward finished as runner-up to Ousmane Dembele in the 2025 Ballon d'Or voting?",
+      "correct_answer": "Lamine Yamal",
+      "fifty_fifty_hint": "Vitinha",
+      "fifty_fifty_applicable": true,
+      "explanation": "Lamine Yamal finished second in the 2025 Ballon d'Or, behind winner Ousmane Dembele, with PSG's Vitinha completing the podium in third.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ballon d'Or",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Vitinha",
+        "Pedri",
+        "Raphinha"
+      ]
+    },
+    "raw_score": 0.4461111111111111,
+    "competition_id": "ballon-dor",
+    "event_year": 2025,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "ballon-dor-2025-runner-up",
+    "popularity_score": 90,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "ballon-dor",
+      "es",
+      "fc-barcelona",
+      "ousmane-dembele"
+    ],
+    "source_url": "https://www.si.com/soccer/how-ousmane-dembele-beat-lamine-yamal-2025-ballon-dor"
+  },
+  {
+    "draft_id": "hist-r26b-018",
+    "category": "HISTORY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which manager, in his first season in charge, led Bayern Munich to reclaim the 2024-25 Bundesliga title from Bayer Leverkusen?",
+      "correct_answer": "Vincent Kompany",
+      "fifty_fifty_hint": "Xabi Alonso",
+      "fifty_fifty_applicable": true,
+      "explanation": "Vincent Kompany, in his first season as Bayern Munich head coach, led the club back to the Bundesliga title in 2024-25, finishing well clear of Xabi Alonso's defending champions Bayer Leverkusen with two games to spare.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Bundesliga",
+        "fame_score": 3,
+        "category": "HISTORY",
+        "answer_type": "player name",
+        "specificity_score": 6,
+        "combinational_thinking_score": 4
+      },
+      "wrong_choices": [
+        "Xabi Alonso",
+        "Julian Nagelsmann",
+        "Thomas Tuchel"
+      ]
+    },
+    "raw_score": 0.4483333333333333,
+    "competition_id": "bundesliga",
+    "event_year": 2025,
+    "subject_type": "manager",
+    "subject_id": "vincent-kompany",
+    "subject_name": "Vincent Kompany",
+    "question_style": "trivia",
+    "answer_type": "player_name",
+    "concept_id": "bundesliga-2024-25-champion",
+    "popularity_score": 62,
+    "nationality": "be",
+    "time_sensitive": false,
+    "tags": [
+      "bayer-leverkusen",
+      "bayern-munich",
+      "be",
+      "bundesliga",
+      "vincent-kompany",
+      "xabi-alonso"
+    ],
+    "source_url": "https://www.bundesliga.com/en/bundesliga/news/bayern-munich-win-2024-25-title-kane-kompany-alonso-leverkusen-31866"
+  },
+  {
+    "draft_id": "geo-r26b-001",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "The 2026 FIFA World Cup opened on 11 June 2026 with a match at Estadio Azteca. Which country hosted that opening match?",
+      "correct_answer": "Mexico",
+      "fifty_fifty_hint": "United States",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2026 FIFA World Cup opened on 11 June 2026 at Estadio Azteca (rebranded Estadio Ciudad de Mexico for the tournament) in Mexico City, Mexico, making it the first stadium to host three separate World Cup openers.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 9,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "United States",
+        "Canada",
+        "Brazil"
+      ]
+    },
+    "raw_score": 0.08083333333333333,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "mexico",
+    "subject_name": "Mexico",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-host-nations",
+    "popularity_score": 92,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "estadio-azteca",
+      "fifa-world-cup",
+      "manchester-city",
+      "mexico",
+      "mx"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/estadio-azteca-mexico-city-host-opening-match-world-cup-2026"
+  },
+  {
+    "draft_id": "geo-r26b-002",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "The United States and Mexico are two of the three co-hosts of the 2026 FIFA World Cup. Which country is the third?",
+      "correct_answer": "Canada",
+      "fifty_fifty_hint": "Brazil",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2026 FIFA World Cup is jointly hosted by the United States, Mexico, and Canada, the first World Cup with three host nations, with Canada staging matches in Toronto and Vancouver.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 8,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Brazil",
+        "Argentina",
+        "England"
+      ]
+    },
+    "raw_score": 0.11416666666666665,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "canada",
+    "subject_name": "Canada",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-host-nations",
+    "popularity_score": 88,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "canada",
+      "fifa-world-cup",
+      "manchester-united",
+      "mexico",
+      "mx",
+      "united-states-womens-national-team"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/world-cup-2026-stadiums-fifa-soccer-football-mexico-usa-canada"
+  },
+  {
+    "draft_id": "geo-r26b-003",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "In which city is the Ballon d'Or ceremony traditionally held, including the 2025 edition at the Theatre du Chatelet?",
+      "correct_answer": "Paris",
+      "fifty_fifty_hint": "Zurich",
+      "fifty_fifty_applicable": true,
+      "explanation": "The Ballon d'Or ceremony has been staged at the Theatre du Chatelet in Paris since 2019; the 69th edition was held there on 22 September 2025.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ballon d'Or",
+        "fame_score": 8,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "London",
+        "Zurich",
+        "Monaco"
+      ]
+    },
+    "raw_score": 0.1275,
+    "competition_id": "ballon-dor",
+    "event_year": 2025,
+    "subject_type": "trophy",
+    "subject_id": "ballon-dor",
+    "subject_name": "Ballon d'Or",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "award-ceremony-host-cities",
+    "popularity_score": 85,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ballon-dor",
+      "manchester-city"
+    ],
+    "source_url": "https://www.uefa.com/news-media/news/0299-1dcb47a46ca9-683cdc08a032-1000--2025-ballon-d-or-ceremony-date-venue-and-awards-announced/"
+  },
+  {
+    "draft_id": "geo-r26b-004",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "The 2024 Champions League final, won 2-0 by Real Madrid against Borussia Dortmund, was played at Wembley Stadium in which city?",
+      "correct_answer": "London",
+      "fifty_fifty_hint": "Munich",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2023-24 UEFA Champions League final was held at Wembley Stadium in London, England, on 1 June 2024, with Real Madrid beating Borussia Dortmund 2-0 for a record-extending 15th European Cup.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA Champions League",
+        "fame_score": 9,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Munich",
+        "Istanbul",
+        "Paris"
+      ]
+    },
+    "raw_score": 0.09416666666666666,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2024,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "champions-league-final-venues",
+    "popularity_score": 90,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "borussia-dortmund",
+      "england-national-football-team",
+      "es",
+      "european-cup",
+      "manchester-city",
+      "real-madrid",
+      "uefa-champions-league",
+      "wembley",
+      "wembley-stadium"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2024_UEFA_Champions_League_final"
+  },
+  {
+    "draft_id": "geo-r26b-005",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Paris Saint-Germain beat Arsenal on penalties in the 2026 Champions League final. In which country was that final played?",
+      "correct_answer": "Hungary",
+      "fifty_fifty_hint": "Germany",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2025-26 UEFA Champions League final was played at the Puskas Arena in Budapest, Hungary, on 30 May 2026, with Paris Saint-Germain beating Arsenal 4-3 on penalties after a 1-1 draw.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 8,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "Germany",
+        "Turkey",
+        "Spain"
+      ]
+    },
+    "raw_score": 0.1275,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "hu",
+    "subject_name": "Hungary",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "champions-league-final-venues",
+    "popularity_score": 88,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "hu",
+      "paris-saint-germain",
+      "puskas-arena",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Champions_League_final"
+  },
+  {
+    "draft_id": "geo-r26b-006",
+    "category": "GEOGRAPHY",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Chelsea beat PSG 3-0 to win the 2025 FIFA Club World Cup final. Chelsea are based in which country?",
+      "correct_answer": "England",
+      "fifty_fifty_hint": "France",
+      "fifty_fifty_applicable": true,
+      "explanation": "Chelsea, based in London, England, beat Paris Saint-Germain 3-0 in the final of the newly expanded 32-team FIFA Club World Cup, played at MetLife Stadium in New Jersey on 13 July 2025.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "FIFA Club World Cup",
+        "fame_score": 8,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "wrong_choices": [
+        "France",
+        "Spain",
+        "Italy"
+      ]
+    },
+    "raw_score": 0.2016666666666667,
+    "competition_id": null,
+    "event_year": 2025,
+    "subject_type": "team",
+    "subject_id": "england-national-football-team",
+    "subject_name": "England national football team",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "club-home-countries",
+    "popularity_score": 80,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "chelsea",
+      "england-national-football-team",
+      "fifa-world-cup",
+      "paris-saint-germain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2025_FIFA_Club_World_Cup_final"
+  },
+  {
+    "draft_id": "geo-r26b-007",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Vancouver's BC Place is one of the two Canadian venues at the 2026 FIFA World Cup. Which other Canadian city is hosting matches?",
+      "correct_answer": "Toronto",
+      "fifty_fifty_hint": "Montreal",
+      "fifty_fifty_applicable": true,
+      "explanation": "Canada's two 2026 World Cup venues are BC Place in Vancouver and BMO Field in Toronto, each hosting group-stage matches.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 5,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Montreal",
+        "Calgary",
+        "Ottawa"
+      ]
+    },
+    "raw_score": 0.26527777777777783,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-host-cities",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "canada",
+      "fifa-world-cup",
+      "manchester-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup"
+  },
+  {
+    "draft_id": "geo-r26b-008",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Estadio BBVA, a 2026 FIFA World Cup venue, is located in which Mexican city?",
+      "correct_answer": "Monterrey",
+      "fifty_fifty_hint": "Guadalajara",
+      "fifty_fifty_applicable": true,
+      "explanation": "Estadio BBVA is one of Mexico's three 2026 World Cup venues, located in Monterrey, alongside Estadio Azteca in Mexico City and Estadio Akron in Guadalajara.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 5,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Guadalajara",
+        "Mexico City",
+        "Tijuana"
+      ]
+    },
+    "raw_score": 0.2897222222222222,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-stadium-locations",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "estadio-azteca",
+      "fifa-world-cup",
+      "manchester-city",
+      "mexico",
+      "mx"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup"
+  },
+  {
+    "draft_id": "geo-r26b-009",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "In which country was the 2025 Copa Libertadores final, won 1-0 by Flamengo against Palmeiras, played?",
+      "correct_answer": "Peru",
+      "fifty_fifty_hint": "Brazil",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2025 Copa Libertadores final was a single match at the Estadio Monumental in Lima, Peru, on 29 November 2025, with Flamengo beating fellow Brazilian side Palmeiras 1-0 for a fourth continental title.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Copa Libertadores",
+        "fame_score": 6,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Brazil",
+        "Argentina",
+        "Ecuador"
+      ]
+    },
+    "raw_score": 0.3305555555555555,
+    "competition_id": "copa-libertadores",
+    "event_year": 2025,
+    "subject_type": "trophy",
+    "subject_id": "copa-libertadores",
+    "subject_name": "Copa Libertadores",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "copa-libertadores-final-venues",
+    "popularity_score": 60,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "copa-libertadores",
+      "estadio-monumental",
+      "flamengo",
+      "palmeiras"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2025_Copa_Libertadores_final"
+  },
+  {
+    "draft_id": "geo-r26b-010",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Which city hosted the 2024 Europa League final, where Atalanta beat Bayer Leverkusen 3-0?",
+      "correct_answer": "Dublin",
+      "fifty_fifty_hint": "Seville",
+      "fifty_fifty_applicable": true,
+      "explanation": "The 2023-24 UEFA Europa League final was played at the Aviva Stadium in Dublin, Ireland, on 22 May 2024, with Atalanta beating Bayer Leverkusen 3-0 for their first European trophy.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA Europa League",
+        "fame_score": 5,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 4,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Seville",
+        "Budapest",
+        "Warsaw"
+      ]
+    },
+    "raw_score": 0.26527777777777783,
+    "competition_id": "uefa-europa-league",
+    "event_year": 2024,
+    "subject_type": "trophy",
+    "subject_id": "uefa-europa-league",
+    "subject_name": "UEFA Europa League",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "europa-league-final-venues",
+    "popularity_score": 68,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "atalanta",
+      "bayer-leverkusen",
+      "gb",
+      "manchester-city",
+      "uefa-europa-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2024_UEFA_Europa_League_final"
+  },
+  {
+    "draft_id": "geo-r26b-011",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Bayer Leverkusen, the 2023-24 Bundesliga champions, play their home matches in which German city?",
+      "correct_answer": "Leverkusen",
+      "fifty_fifty_hint": "Cologne",
+      "fifty_fifty_applicable": true,
+      "explanation": "Bayer 04 Leverkusen play their home Bundesliga matches at the BayArena in Leverkusen, North Rhine-Westphalia, the city where they won their first-ever league title unbeaten in 2023-24.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Bundesliga",
+        "fame_score": 6,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Cologne",
+        "Dusseldorf",
+        "Dortmund"
+      ]
+    },
+    "raw_score": 0.26527777777777783,
+    "competition_id": "bundesliga",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "bundesliga",
+    "subject_name": "Bundesliga",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "club-home-cities",
+    "popularity_score": 62,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayer-leverkusen",
+      "bundesliga",
+      "manchester-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/BayArena"
+  },
+  {
+    "draft_id": "geo-r26b-012",
+    "category": "GEOGRAPHY",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "The Best FIFA Football Awards 2025 ceremony, where Ousmane Dembele and Aitana Bonmati took the top prizes, was held in which city?",
+      "correct_answer": "Doha",
+      "fifty_fifty_hint": "Paris",
+      "fifty_fifty_applicable": true,
+      "explanation": "The Best FIFA Football Awards 2025 winners were revealed at the Fairmont Katara Hall in Doha, Qatar, on 16 December 2025.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "The Best FIFA Football Awards",
+        "fame_score": 5,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Paris",
+        "London",
+        "Zurich"
+      ]
+    },
+    "raw_score": 0.37722222222222224,
+    "competition_id": null,
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "award-ceremony-host-cities",
+    "popularity_score": 50,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "manchester-city",
+      "ousmane-dembele"
+    ],
+    "source_url": "https://inside.fifa.com/news/the-best-football-awards-2025-winners-16-december-doha-qatar"
+  },
+  {
+    "draft_id": "geo-r26b-013",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Levi's Stadium, a 2026 FIFA World Cup venue, is located in which California city?",
+      "correct_answer": "Santa Clara",
+      "fifty_fifty_hint": "San Francisco",
+      "fifty_fifty_applicable": true,
+      "explanation": "Levi's Stadium, home of the San Francisco 49ers, sits in Santa Clara, California, and is branded as the 'San Francisco Bay Area' venue for the 2026 FIFA World Cup.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 1,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Los Angeles",
+        "San Francisco",
+        "San Diego"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-stadium-locations",
+    "popularity_score": 40,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "manchester-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup"
+  },
+  {
+    "draft_id": "geo-r26b-014",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "AT&T Stadium, a 2026 FIFA World Cup venue often described as the 'Dallas' stadium, is actually located in which Texas city?",
+      "correct_answer": "Arlington",
+      "fifty_fifty_hint": "Dallas",
+      "fifty_fifty_applicable": true,
+      "explanation": "AT&T Stadium, the home of the Dallas Cowboys and a 2026 FIFA World Cup venue, is physically located in Arlington, Texas, roughly 20 miles from downtown Dallas.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 1,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Dallas",
+        "Houston",
+        "Austin"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-stadium-locations",
+    "popularity_score": 42,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "manchester-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup"
+  },
+  {
+    "draft_id": "geo-r26b-015",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Atalanta, the 2024 Europa League champions, play their Serie A home matches in which Italian city?",
+      "correct_answer": "Bergamo",
+      "fifty_fifty_hint": "Milan",
+      "fifty_fifty_applicable": true,
+      "explanation": "Atalanta B.C. are based in Bergamo, Lombardy, roughly 50km northeast of Milan, and have played their home Serie A fixtures there (at the ground now called New Balance Arena) since 1928.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Serie A",
+        "fame_score": 1,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Milan",
+        "Turin",
+        "Verona"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "serie-a",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "club-home-cities",
+    "popularity_score": 58,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "atalanta",
+      "manchester-city",
+      "serie-a",
+      "uefa-europa-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/History_of_Atalanta_BC"
+  },
+  {
+    "draft_id": "geo-r26b-016",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Olympiacos, the first Greek club to win a European trophy (the 2024 Conference League), are based in which Greek city?",
+      "correct_answer": "Piraeus",
+      "fifty_fifty_hint": "Athens",
+      "fifty_fifty_applicable": true,
+      "explanation": "Olympiacos play their home matches at the Georgios Karaiskakis Stadium in Piraeus, the port city adjoining Athens, and beat Fiorentina 1-0 in the 2024 Conference League final to win Greek football's first European trophy.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Greek Super League",
+        "fame_score": 1,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "Athens",
+        "Thessaloniki",
+        "Patras"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "greek-super-league",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "greek-super-league",
+    "subject_name": "Greek Super League",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "club-home-cities",
+    "popularity_score": 52,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fiorentina",
+      "greek-super-league",
+      "karaiskakis-stadium",
+      "manchester-city",
+      "olympiacos-piraeus"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Karaiskakis_Stadium"
+  },
+  {
+    "draft_id": "geo-r26b-017",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "AS Monaco compete in Ligue 1, but the club is based in a sovereign microstate that is not part of France. Name it.",
+      "correct_answer": "Monaco",
+      "fifty_fifty_hint": "Andorra",
+      "fifty_fifty_applicable": true,
+      "explanation": "AS Monaco is based in the independent Principality of Monaco, which has no domestic league of its own; the club instead competes in the French football league system and represents France in European competitions.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Ligue 1",
+        "fame_score": 2,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 8
+      },
+      "wrong_choices": [
+        "Andorra",
+        "Liechtenstein",
+        "San Marino"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "ligue-1",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "as-monaco",
+    "subject_name": "AS Monaco",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "club-home-countries",
+    "popularity_score": 75,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "as-monaco",
+      "fr",
+      "france-national-football-team",
+      "ligue-1"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/AS_Monaco_FC"
+  },
+  {
+    "draft_id": "geo-r26b-018",
+    "category": "GEOGRAPHY",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "MetLife Stadium, hosting the 2026 FIFA World Cup final on 19 July, is located in which US state?",
+      "correct_answer": "New Jersey",
+      "fifty_fifty_hint": "New York",
+      "fifty_fifty_applicable": true,
+      "explanation": "MetLife Stadium sits in East Rutherford, New Jersey, and will host the 2026 FIFA World Cup final on 19 July 2026, despite the tournament branding it the 'New York New Jersey' venue.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 1,
+        "category": "GEOGRAPHY",
+        "answer_type": "country",
+        "specificity_score": 5,
+        "combinational_thinking_score": 5
+      },
+      "wrong_choices": [
+        "New York",
+        "Pennsylvania",
+        "Connecticut"
+      ]
+    },
+    "raw_score": 0.4452777777777778,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "fifa-world-cup",
+    "subject_name": "FIFA World Cup",
+    "question_style": "trivia",
+    "answer_type": "country",
+    "concept_id": "world-cup-stadium-locations",
+    "popularity_score": 78,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/new-york-new-jersey-stadium-host-world-cup-2026-final"
+  },
+  {
+    "draft_id": "gsc-r26b-001",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the score after extra time when Spain met Argentina in the final of the 2026 FIFA World Cup at MetLife Stadium?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "2-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Ferran Torres scored in the 106th minute as Spain won a second World Cup title, beating three-time champions Argentina 1-0 after a goalless 90 minutes; Argentina played the entirety of extra time with ten men after Enzo Fernandez was sent off in second-half stoppage time.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 10,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "meta": {
+        "date": "19 July 2026",
+        "home_team": "Spain",
+        "away_team": "Argentina",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.21083333333333334,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "es",
+    "subject_name": "Spain",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-final-scores",
+    "popularity_score": 97,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_FIFA_World_Cup_final"
+  },
+  {
+    "draft_id": "gsc-r26b-002",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when host nation Mexico met South Africa in the opening match of the 2026 FIFA World Cup?",
+      "correct_answer": "2-0",
+      "fifty_fifty_hint": "1-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Julian Quinones and Raul Jimenez scored as Mexico beat South Africa in Mexico City to open the tournament on 11 June 2026.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 9,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 1,
+        "combinational_thinking_score": 1
+      },
+      "meta": {
+        "date": "11 June 2026",
+        "home_team": "Mexico",
+        "away_team": "South Africa",
+        "home_score": 2,
+        "away_score": 0,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.24416666666666667,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "mexico",
+    "subject_name": "Mexico",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-group-scores",
+    "popularity_score": 90,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "fifa-world-cup",
+      "manchester-city",
+      "mexico",
+      "mx",
+      "za"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/mexico-south-africa-highlights-match-report"
+  },
+  {
+    "draft_id": "gsc-r26b-003",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the score after extra time (before penalties) when Paris Saint-Germain met Arsenal in the final of the UEFA Champions League in Budapest in 2026?",
+      "correct_answer": "1-1",
+      "fifty_fifty_hint": "2-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Kai Havertz put Arsenal ahead early before Ousmane Dembele's second-half penalty levelled it at 1-1; PSG then won the shootout 4-3 to retain the trophy.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 10,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "meta": {
+        "date": "30 May 2026",
+        "home_team": "Paris Saint-Germain",
+        "away_team": "Arsenal",
+        "home_score": 1,
+        "away_score": 1,
+        "competition": "2026 UEFA Champions League"
+      }
+    },
+    "raw_score": 0.21083333333333334,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "paris-saint-germain",
+    "subject_name": "Paris Saint-Germain",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ucl-final-scores",
+    "popularity_score": 96,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "ousmane-dembele",
+      "paris-saint-germain",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Champions_League_final"
+  },
+  {
+    "draft_id": "gsc-r26b-004",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when SC Freiburg met Aston Villa in the final of the UEFA Europa League in Istanbul in 2026?",
+      "correct_answer": "0-3",
+      "fifty_fifty_hint": "1-3",
+      "fifty_fifty_applicable": true,
+      "explanation": "Youri Tielemans, Emiliano Buendia and Morgan Rogers scored as Aston Villa won their first UEFA Europa League and first European trophy since 1982.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Europa League",
+        "fame_score": 9,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "meta": {
+        "date": "20 May 2026",
+        "home_team": "SC Freiburg",
+        "away_team": "Aston Villa",
+        "home_score": 0,
+        "away_score": 3,
+        "competition": "2026 UEFA Europa League"
+      }
+    },
+    "raw_score": 0.24416666666666667,
+    "competition_id": "uefa-europa-league",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "uefa-europa-league",
+    "subject_name": "UEFA Europa League",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "uel-final-scores",
+    "popularity_score": 82,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "aston-villa",
+      "tr",
+      "uefa-europa-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Europa_League_final"
+  },
+  {
+    "draft_id": "gsc-r26b-005",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Barcelona met Real Madrid in the Clasico that clinched Barcelona's 2025-26 La Liga title?",
+      "correct_answer": "2-0",
+      "fifty_fifty_hint": "1-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Goals from Marcus Rashford and Ferran Torres sealed Barcelona's second consecutive La Liga title with three games still to play.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "La Liga",
+        "fame_score": 9,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 1
+      },
+      "meta": {
+        "date": "10 May 2026",
+        "home_team": "Barcelona",
+        "away_team": "Real Madrid",
+        "home_score": 2,
+        "away_score": 0,
+        "competition": "La Liga"
+      }
+    },
+    "raw_score": 0.24416666666666667,
+    "competition_id": "la-liga",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "fc-barcelona",
+    "subject_name": "FC Barcelona",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "la-liga-title-decider-scores",
+    "popularity_score": 88,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fc-barcelona",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://www.aljazeera.com/sports/2026/5/10/barcelona-beat-real-madrid-2-0-in-el-clasico-to-retain-la-liga-title"
+  },
+  {
+    "draft_id": "gsc-r26b-006",
+    "category": "GUESS_SCORE",
+    "difficulty": "EASY",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Bayern Munich hosted VfB Stuttgart on 19 April 2026, in the match that clinched Bayern's Bundesliga title?",
+      "correct_answer": "4-2",
+      "fifty_fifty_hint": "3-2",
+      "fifty_fifty_applicable": true,
+      "explanation": "Goals from Guerreiro, Jackson, Davies and Harry Kane secured Bayern Munich's 34th Bundesliga title with four games to spare, despite two Stuttgart replies.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Bundesliga",
+        "fame_score": 9,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 2,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "date": "19 April 2026",
+        "home_team": "Bayern Munich",
+        "away_team": "VfB Stuttgart",
+        "home_score": 4,
+        "away_score": 2,
+        "competition": "Bundesliga"
+      }
+    },
+    "raw_score": 0.25527777777777777,
+    "competition_id": "bundesliga",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "bayern-munich",
+    "subject_name": "Bayern Munich",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "league-title-decider-scores",
+    "popularity_score": 78,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayern-munich",
+      "bundesliga",
+      "harry-kane",
+      "vfb-stuttgart"
+    ],
+    "source_url": "https://www.aljazeera.com/sports/2026/4/20/kane-scores-as-bayern-munich-claim-bundesliga-title-with-stuttgart-victory"
+  },
+  {
+    "draft_id": "gsc-r26b-007",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Inter Milan hosted Parma at San Siro in the match that clinched Inter's 2025-26 Serie A title?",
+      "correct_answer": "2-0",
+      "fifty_fifty_hint": "1-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Marcus Thuram and Henrikh Mkhitaryan scored as Inter secured their 21st Scudetto with three matches to spare, on 3 May 2026.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Serie A",
+        "fame_score": 6,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "date": "3 May 2026",
+        "home_team": "Inter Milan",
+        "away_team": "Parma",
+        "home_score": 2,
+        "away_score": 0,
+        "competition": "Serie A"
+      }
+    },
+    "raw_score": 0.36861111111111106,
+    "competition_id": "serie-a",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "inter-milan",
+    "subject_name": "Inter Milan",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "serie-a-title-decider-scores",
+    "popularity_score": 65,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "henrikh-mkhitaryan",
+      "inter-milan",
+      "parma",
+      "san-siro",
+      "serie-a"
+    ],
+    "source_url": "https://www.espn.com/soccer/report/_/gameId/737133"
+  },
+  {
+    "draft_id": "gsc-r26b-008",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Bournemouth met Manchester City on 19 May 2026, in the match whose result confirmed Arsenal as 2025-26 Premier League champions?",
+      "correct_answer": "1-1",
+      "fifty_fifty_hint": "2-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Junior Kroupi put Bournemouth ahead before Erling Haaland's stoppage-time equaliser; the draw meant Manchester City could no longer catch Arsenal at the top of the table.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "meta": {
+        "date": "19 May 2026",
+        "home_team": "Bournemouth",
+        "away_team": "Manchester City",
+        "home_score": 1,
+        "away_score": 1,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.39305555555555555,
+    "competition_id": "premier-league",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "bournemouth",
+    "subject_name": "Bournemouth",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "premier-league-title-decider-scores",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "bournemouth",
+      "erling-haaland",
+      "manchester-city",
+      "premier-league"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11661/13544244/bournemouth-1-1-man-city-pep-guardiolas-side-fail-to-take-premier-league-title-fight-to-final-day-as-draw-sees-arsenal-crowned-champions"
+  },
+  {
+    "draft_id": "gsc-r26b-009",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when France met Spain in the semi-final of the 2026 FIFA World Cup?",
+      "correct_answer": "0-2",
+      "fifty_fifty_hint": "1-2",
+      "fifty_fifty_applicable": true,
+      "explanation": "Mikel Oyarzabal converted a first-half penalty and Pedro Porro added a second early in the second half as Spain beat France to reach the final.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 7,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "date": "14 July 2026",
+        "home_team": "France",
+        "away_team": "Spain",
+        "home_score": 0,
+        "away_score": 2,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.33527777777777773,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "fr",
+    "subject_name": "France",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-knockout-scores",
+    "popularity_score": 80,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fifa-world-cup",
+      "fr",
+      "france-national-football-team",
+      "spain"
+    ],
+    "source_url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/france-spain-match-report-highlights"
+  },
+  {
+    "draft_id": "gsc-r26b-010",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when co-hosts USA met Belgium in the round of 16 of the 2026 FIFA World Cup in Seattle?",
+      "correct_answer": "1-4",
+      "fifty_fifty_hint": "1-3",
+      "fifty_fifty_applicable": true,
+      "explanation": "Charles De Ketelaere scored twice either side of a Malik Tillman reply, with Hans Vanaken and Romelu Lukaku completing the rout that eliminated the United States.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 6,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "meta": {
+        "date": "6 July 2026",
+        "home_team": "USA",
+        "away_team": "Belgium",
+        "home_score": 1,
+        "away_score": 4,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.39305555555555555,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "us",
+    "subject_name": "USA",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-knockout-scores",
+    "popularity_score": 75,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "be",
+      "belgium",
+      "fifa-world-cup",
+      "manchester-united",
+      "romelu-lukaku",
+      "united-states-womens-national-team",
+      "us"
+    ],
+    "source_url": "https://www.espn.com/soccer/match/_/gameId/760507/belgium-united-states"
+  },
+  {
+    "draft_id": "gsc-r26b-011",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Paris Saint-Germain hosted Bayern Munich in the first leg of their 2025-26 UEFA Champions League semi-final?",
+      "correct_answer": "5-4",
+      "fifty_fifty_hint": "4-3",
+      "fifty_fifty_applicable": true,
+      "explanation": "PSG and Bayern shared nine goals at Parc des Princes, with Kvaratskhelia and Dembele both scoring twice for PSG, in the highest-scoring match ever played at this stage of the competition.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 6,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 3
+      },
+      "meta": {
+        "date": "28 April 2026",
+        "home_team": "Paris Saint-Germain",
+        "away_team": "Bayern Munich",
+        "home_score": 5,
+        "away_score": 4,
+        "competition": "UEFA Champions League"
+      }
+    },
+    "raw_score": 0.39305555555555555,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "paris-saint-germain",
+    "subject_name": "Paris Saint-Germain",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ucl-semifinal-scores",
+    "popularity_score": 74,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayern-munich",
+      "parc-des-princes",
+      "paris-saint-germain",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://www.aljazeera.com/sports/2026/4/28/psg-beat-bayern-5-4-in-record-breaking-champions-league-semifinal-first-leg"
+  },
+  {
+    "draft_id": "gsc-r26b-012",
+    "category": "GUESS_SCORE",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when England met Argentina in the semi-final of the 2026 FIFA World Cup?",
+      "correct_answer": "1-2",
+      "fifty_fifty_hint": "1-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "Anthony Gordon put England ahead before Enzo Fernandez equalised and Lautaro Martinez struck in second-half stoppage time to send Argentina through, both Argentina goals created by Lionel Messi.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 7,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "meta": {
+        "date": "15 July 2026",
+        "home_team": "England",
+        "away_team": "Argentina",
+        "home_score": 1,
+        "away_score": 2,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.34638888888888886,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "england-national-football-team",
+    "subject_name": "England national football team",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-knockout-scores",
+    "popularity_score": 82,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "anthony-gordon",
+      "ar",
+      "argentina",
+      "england-national-football-team",
+      "fifa-world-cup",
+      "lautaro-martinez",
+      "lionel-messi"
+    ],
+    "source_url": "https://www.espn.com/soccer/match/_/gameId/760515/argentina-england"
+  },
+  {
+    "draft_id": "gsc-r26b-013",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when co-hosts Canada met Morocco in the round of 16 of the 2026 FIFA World Cup in Houston?",
+      "correct_answer": "0-3",
+      "fifty_fifty_hint": "0-2",
+      "fifty_fifty_applicable": true,
+      "explanation": "Canada were held scoreless at half-time before Azzedine Ounahi scored twice and Soufiane Rahimi added a stoppage-time third to eliminate the co-hosts.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 5,
+        "combinational_thinking_score": 4
+      },
+      "meta": {
+        "date": "4 July 2026",
+        "home_team": "Canada",
+        "away_team": "Morocco",
+        "home_score": 0,
+        "away_score": 3,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.4841666666666666,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "canada",
+    "subject_name": "Canada",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-knockout-scores",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "canada",
+      "fifa-world-cup",
+      "ma",
+      "morocco"
+    ],
+    "source_url": "https://www.borderreport.com/news/sports/world-cup-2026-usa-crashes-out-round-of-16-concludes-tuesday/"
+  },
+  {
+    "draft_id": "gsc-r26b-014",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Spain met Saudi Arabia in Group H at the 2026 FIFA World Cup in Atlanta?",
+      "correct_answer": "4-0",
+      "fifty_fifty_hint": "3-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Lamine Yamal opened the scoring before a Mikel Oyarzabal double and a Saudi own goal completed the rout, Spain's first win of the group stage.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 4
+      },
+      "meta": {
+        "date": "21 June 2026",
+        "home_team": "Spain",
+        "away_team": "Saudi Arabia",
+        "home_score": 4,
+        "away_score": 0,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.47083333333333327,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "es",
+    "subject_name": "Spain",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-group-scores",
+    "popularity_score": 52,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fifa-world-cup",
+      "sa",
+      "spain"
+    ],
+    "source_url": "https://www.skysports.com/football/news/12098/13553799/world-cup-2026-spain-4-0-saudi-arabia-lamine-yamal-and-mikel-oyarzabal-star-as-la-roja-earn-first-group-h-win"
+  },
+  {
+    "draft_id": "gsc-r26b-015",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Crystal Palace met Rayo Vallecano in the final of the UEFA Conference League in Leipzig in 2026?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "2-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Jean-Philippe Mateta scored the only goal, turning in a rebound from Adam Wharton's saved shot, to win Crystal Palace their first UEFA Conference League title.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Conference League",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 4
+      },
+      "meta": {
+        "date": "27 May 2026",
+        "home_team": "Crystal Palace",
+        "away_team": "Rayo Vallecano",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "2026 UEFA Conference League"
+      }
+    },
+    "raw_score": 0.545,
+    "competition_id": null,
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "crystal-palace",
+    "subject_name": "Crystal Palace",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "conference-league-final-scores",
+    "popularity_score": 48,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "crystal-palace"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2026_UEFA_Conference_League_final"
+  },
+  {
+    "draft_id": "gsc-r26b-016",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when RC Lens hosted Paris Saint-Germain on 13 May 2026, in the match that secured PSG's fifth straight Ligue 1 title?",
+      "correct_answer": "0-2",
+      "fifty_fifty_hint": "0-1",
+      "fifty_fifty_applicable": true,
+      "explanation": "PSG won 2-0 at Stade Bollaert-Delelis to mathematically clinch a fourteenth Ligue 1 title, their fifth in a row.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Ligue 1",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 4
+      },
+      "meta": {
+        "date": "13 May 2026",
+        "home_team": "RC Lens",
+        "away_team": "Paris Saint-Germain",
+        "home_score": 0,
+        "away_score": 2,
+        "competition": "Ligue 1"
+      }
+    },
+    "raw_score": 0.47083333333333327,
+    "competition_id": "ligue-1",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ligue1-title-decider-scores",
+    "popularity_score": 50,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ligue-1",
+      "paris-saint-germain"
+    ],
+    "source_url": "https://www.flashscore.com/news/lens-psg-report-ligue-1-may-13-2026/2H6QRhE6/"
+  },
+  {
+    "draft_id": "gsc-r26b-017",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Arsenal hosted Atletico Madrid in the second leg of their 2025-26 UEFA Champions League semi-final at the Emirates?",
+      "correct_answer": "1-0",
+      "fifty_fifty_hint": "2-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Bukayo Saka's first-half goal was enough to send Arsenal through 2-1 on aggregate after the first leg in Madrid had finished 1-1.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "6 May 2026",
+        "home_team": "Arsenal",
+        "away_team": "Atletico Madrid",
+        "home_score": 1,
+        "away_score": 0,
+        "competition": "UEFA Champions League"
+      }
+    },
+    "raw_score": 0.48194444444444434,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "team",
+    "subject_id": "arsenal",
+    "subject_name": "Arsenal",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "ucl-semifinal-scores",
+    "popularity_score": 58,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "atletico-madrid",
+      "es",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://www.outlookindia.com/sports/football/arsenal-vs-atletico-madrid-live-score-uefa-champions-league-2025-26-semi-final-leg-2-updates-highlights"
+  },
+  {
+    "draft_id": "gsc-r26b-018",
+    "category": "GUESS_SCORE",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "What was the final score when Spain met tournament debutants Cape Verde in their Group H opener at the 2026 FIFA World Cup?",
+      "correct_answer": "0-0",
+      "fifty_fifty_hint": "1-0",
+      "fifty_fifty_applicable": true,
+      "explanation": "Cape Verde held Spain scoreless, with Bryan 'Diney' Teixeira's header saved by Unai Simon, as the World Cup debutants opened Group H with a goalless draw.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 4,
+        "category": "GUESS_SCORE",
+        "answer_type": "score",
+        "specificity_score": 3,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "date": "15 June 2026",
+        "home_team": "Spain",
+        "away_team": "Cape Verde",
+        "home_score": 0,
+        "away_score": 0,
+        "competition": "2026 FIFA World Cup"
+      }
+    },
+    "raw_score": 0.46861111111111103,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "country",
+    "subject_id": "es",
+    "subject_name": "Spain",
+    "question_style": "guess-score",
+    "answer_type": "score",
+    "concept_id": "world-cup-2026-group-scores",
+    "popularity_score": 50,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fifa-world-cup",
+      "spain"
+    ],
+    "source_url": "https://www.espn.com/soccer/match/_/gameId/760428/cape-verde-spain"
+  },
+  {
+    "draft_id": "pid-r26b-001",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Erling Haaland",
+      "fifty_fifty_hint": "Victor Osimhen",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Erling Haaland. Career: Bryne FK (2016-2017) -> Molde FK (2017-2019) -> Red Bull Salzburg (2019-2020) -> Borussia Dortmund (2020-2022) -> Manchester City (2022-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 8,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Victor Osimhen",
+        "Harry Kane",
+        "Dusan Vlahovic"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Bryne FK",
+            "from": "2016",
+            "to": "2017",
+            "is_loan": false
+          },
+          {
+            "club": "Molde FK",
+            "from": "2017",
+            "to": "2019",
+            "is_loan": false
+          },
+          {
+            "club": "Red Bull Salzburg",
+            "from": "2019",
+            "to": "2020",
+            "is_loan": false
+          },
+          {
+            "club": "Borussia Dortmund",
+            "from": "2020",
+            "to": "2022",
+            "is_loan": false
+          },
+          {
+            "club": "Manchester City",
+            "from": "2022",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Norwegian",
+        "position": "Striker"
+      }
+    },
+    "raw_score": 0.2319444444444444,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "erling-haaland",
+    "subject_name": "Erling Haaland",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 97,
+    "nationality": "no",
+    "time_sensitive": false,
+    "tags": [
+      "borussia-dortmund",
+      "erling-haaland",
+      "manchester-city",
+      "molde-fk",
+      "no",
+      "premier-league",
+      "red-bull-salzburg"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Erling_Haaland"
+  },
+  {
+    "draft_id": "pid-r26b-002",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Kylian Mbappe",
+      "fifty_fifty_hint": "Ousmane Dembele",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Kylian Mbappe. Career: AS Monaco (2015-2017) -> Paris Saint-Germain (2017-2018, on loan from Monaco) -> Paris Saint-Germain (2018-2024, permanent) -> Real Madrid (2024-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 9,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Ousmane Dembele",
+        "Karim Benzema",
+        "Randal Kolo Muani"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "AS Monaco",
+            "from": "2015",
+            "to": "2017",
+            "is_loan": false
+          },
+          {
+            "club": "Paris Saint-Germain",
+            "from": "2017",
+            "to": "2018",
+            "is_loan": true
+          },
+          {
+            "club": "Paris Saint-Germain",
+            "from": "2018",
+            "to": "2024",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2024",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "French",
+        "position": "Forward"
+      }
+    },
+    "raw_score": 0.19861111111111107,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 98,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "as-monaco",
+      "es",
+      "fr",
+      "kylian-mbappe",
+      "la-liga",
+      "paris-saint-germain",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Kylian_Mbapp%C3%A9"
+  },
+  {
+    "draft_id": "pid-r26b-003",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Khvicha Kvaratskhelia",
+      "fifty_fifty_hint": "Nicolas Pepe",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Khvicha Kvaratskhelia. Career: Dinamo Tbilisi (2017-2018) -> Rustavi (2018-2019) -> Lokomotiv Moscow (2019, loan) -> Rubin Kazan (2019-2022) -> Dinamo Batumi (2022, free agent after his Rubin Kazan contract was terminated amid the war-related FIFA sanctions) -> Napoli (2022-2025) -> Paris Saint-Germain (2025-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ligue 1",
+        "fame_score": 6,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 4,
+        "combinational_thinking_score": 4
+      },
+      "wrong_choices": [
+        "Nicolas Pepe",
+        "Dusan Tadic",
+        "Vinicius Junior"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Dinamo Tbilisi",
+            "from": "2017",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Rustavi",
+            "from": "2018",
+            "to": "2019",
+            "is_loan": false
+          },
+          {
+            "club": "Lokomotiv Moscow",
+            "from": "2019",
+            "to": "2019",
+            "is_loan": true
+          },
+          {
+            "club": "Rubin Kazan",
+            "from": "2019",
+            "to": "2022",
+            "is_loan": false
+          },
+          {
+            "club": "Dinamo Batumi",
+            "from": "2022",
+            "to": "2022",
+            "is_loan": false
+          },
+          {
+            "club": "Napoli",
+            "from": "2022",
+            "to": "2025",
+            "is_loan": false
+          },
+          {
+            "club": "Paris Saint-Germain",
+            "from": "2025",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Georgian",
+        "position": "Left winger"
+      }
+    },
+    "raw_score": 0.32083333333333336,
+    "competition_id": "ligue-1",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 79,
+    "nationality": "ge",
+    "time_sensitive": false,
+    "tags": [
+      "ligue-1",
+      "lokomotiv-moscow",
+      "paris-saint-germain",
+      "ssc-napoli"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Khvicha_Kvaratskhelia"
+  },
+  {
+    "draft_id": "pid-r26b-004",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Rafael Leao",
+      "fifty_fifty_hint": "Pedro Neto",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Rafael Leao. Career: Sporting CP (2017-2018) -> Lille (2018-2019) -> AC Milan (2019-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Serie A",
+        "fame_score": 6,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Vinicius Junior",
+        "Pedro Neto",
+        "Jeremie Boga"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Sporting CP",
+            "from": "2017",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Lille",
+            "from": "2018",
+            "to": "2019",
+            "is_loan": false
+          },
+          {
+            "club": "AC Milan",
+            "from": "2019",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Portuguese",
+        "position": "Left winger"
+      }
+    },
+    "raw_score": 0.29861111111111116,
+    "competition_id": "serie-a",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 76,
+    "nationality": "pt",
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "lille-osc",
+      "pt",
+      "serie-a",
+      "sporting-cp"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Rafael_Le%C3%A3o"
+  },
+  {
+    "draft_id": "pid-r26b-005",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Jude Bellingham",
+      "fifty_fifty_hint": "Declan Rice",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Jude Bellingham. Career: Birmingham City (2019-2020) -> Borussia Dortmund (2020-2023) -> Real Madrid (2023-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 8,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 2,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Declan Rice",
+        "Phil Foden",
+        "Mason Mount"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Birmingham City",
+            "from": "2019",
+            "to": "2020",
+            "is_loan": false
+          },
+          {
+            "club": "Borussia Dortmund",
+            "from": "2020",
+            "to": "2023",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2023",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "English",
+        "position": "Central midfielder"
+      }
+    },
+    "raw_score": 0.2319444444444444,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "jude-bellingham",
+    "subject_name": "Jude Bellingham",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 91,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "borussia-dortmund",
+      "es",
+      "gb",
+      "jude-bellingham",
+      "la-liga",
+      "manchester-city",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Jude_Bellingham"
+  },
+  {
+    "draft_id": "pid-r26b-006",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Achraf Hakimi",
+      "fifty_fifty_hint": "Noussair Mazraoui",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Achraf Hakimi. Career: Real Madrid (2017-2018) -> Borussia Dortmund (2018-2020, loan) -> Inter Milan (2020-2021) -> Paris Saint-Germain (2021-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ligue 1",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Reece James",
+        "Kyle Walker",
+        "Noussair Mazraoui"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Real Madrid",
+            "from": "2017",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Borussia Dortmund",
+            "from": "2018",
+            "to": "2020",
+            "is_loan": true
+          },
+          {
+            "club": "Inter Milan",
+            "from": "2020",
+            "to": "2021",
+            "is_loan": false
+          },
+          {
+            "club": "Paris Saint-Germain",
+            "from": "2021",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Moroccan",
+        "position": "Right-back"
+      }
+    },
+    "raw_score": 0.27638888888888885,
+    "competition_id": "ligue-1",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 81,
+    "nationality": "ma",
+    "time_sensitive": false,
+    "tags": [
+      "ac-milan",
+      "borussia-dortmund",
+      "es",
+      "inter-milan",
+      "ligue-1",
+      "ma",
+      "paris-saint-germain",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Achraf_Hakimi"
+  },
+  {
+    "draft_id": "pid-r26b-007",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Josko Gvardiol",
+      "fifty_fifty_hint": "Ruben Dias",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Josko Gvardiol. Career: Dinamo Zagreb (2019-2021) -> RB Leipzig (2021-2023) -> Manchester City (2023-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Ruben Dias",
+        "William Saliba",
+        "Dean Huijsen"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Dinamo Zagreb",
+            "from": "2019",
+            "to": "2021",
+            "is_loan": false
+          },
+          {
+            "club": "RB Leipzig",
+            "from": "2021",
+            "to": "2023",
+            "is_loan": false
+          },
+          {
+            "club": "Manchester City",
+            "from": "2023",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Croatian",
+        "position": "Centre-back"
+      }
+    },
+    "raw_score": 0.29861111111111116,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 75,
+    "nationality": "hr",
+    "time_sensitive": false,
+    "tags": [
+      "dinamo-zagreb",
+      "hr",
+      "manchester-city",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Josko_Gvardiol"
+  },
+  {
+    "draft_id": "pid-r26b-008",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Virgil van Dijk",
+      "fifty_fifty_hint": "Stefan de Vrij",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Virgil van Dijk. Career: FC Groningen (2011-2013) -> Celtic (2013-2015) -> Southampton (2015-2018) -> Liverpool (2018-present), no loan spells.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Matthijs de Ligt",
+        "Stefan de Vrij",
+        "Jurrien Timber"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "FC Groningen",
+            "from": "2011",
+            "to": "2013",
+            "is_loan": false
+          },
+          {
+            "club": "Celtic",
+            "from": "2013",
+            "to": "2015",
+            "is_loan": false
+          },
+          {
+            "club": "Southampton",
+            "from": "2015",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Liverpool",
+            "from": "2018",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Dutch",
+        "position": "Centre-back"
+      }
+    },
+    "raw_score": 0.2652777777777777,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 86,
+    "nationality": "nl",
+    "time_sensitive": false,
+    "tags": [
+      "celtic",
+      "nl",
+      "premier-league",
+      "southampton"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Virgil_van_Dijk"
+  },
+  {
+    "draft_id": "pid-r26b-009",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Antonio Rudiger",
+      "fifty_fifty_hint": "Niklas Sule",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Antonio Rudiger. Career: VfB Stuttgart (2011-2015) -> AS Roma (2015-2016, loan) -> AS Roma (2016-2017, permanent) -> Chelsea (2017-2022) -> Real Madrid (2022-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Niklas Sule",
+        "Jonathan Tah",
+        "Mats Hummels"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "VfB Stuttgart",
+            "from": "2011",
+            "to": "2015",
+            "is_loan": false
+          },
+          {
+            "club": "AS Roma",
+            "from": "2015",
+            "to": "2016",
+            "is_loan": true
+          },
+          {
+            "club": "AS Roma",
+            "from": "2016",
+            "to": "2017",
+            "is_loan": false
+          },
+          {
+            "club": "Chelsea",
+            "from": "2017",
+            "to": "2022",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2022",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "German",
+        "position": "Centre-back"
+      }
+    },
+    "raw_score": 0.27638888888888885,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 80,
+    "nationality": "de",
+    "time_sensitive": false,
+    "tags": [
+      "as-roma",
+      "chelsea",
+      "de",
+      "es",
+      "la-liga",
+      "real-madrid",
+      "vfb-stuttgart"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Antonio_R%C3%BCdiger"
+  },
+  {
+    "draft_id": "pid-r26b-010",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Alisson Becker",
+      "fifty_fifty_hint": "Ederson",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Alisson Becker. Career: Internacional (2013-2016) -> AS Roma (2016-2018) -> Liverpool (2018-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Ederson",
+        "Weverton",
+        "Rafael Cabral"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Internacional",
+            "from": "2013",
+            "to": "2016",
+            "is_loan": false
+          },
+          {
+            "club": "AS Roma",
+            "from": "2016",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Liverpool",
+            "from": "2018",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Brazilian",
+        "position": "Goalkeeper"
+      }
+    },
+    "raw_score": 0.2652777777777777,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 83,
+    "nationality": "br",
+    "time_sensitive": false,
+    "tags": [
+      "as-roma",
+      "br",
+      "internazionale",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Alisson_Becker"
+  },
+  {
+    "draft_id": "pid-r26b-011",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Thibaut Courtois",
+      "fifty_fifty_hint": "Simon Mignolet",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Thibaut Courtois. Career: Genk (2009-2011) -> Atletico Madrid (2011-2014, loan from Chelsea) -> Chelsea (2014-2018) -> Real Madrid (2018-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Simon Mignolet",
+        "Matz Sels",
+        "Koen Casteels"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Genk",
+            "from": "2009",
+            "to": "2011",
+            "is_loan": false
+          },
+          {
+            "club": "Atletico Madrid",
+            "from": "2011",
+            "to": "2014",
+            "is_loan": true
+          },
+          {
+            "club": "Chelsea",
+            "from": "2014",
+            "to": "2018",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2018",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Belgian",
+        "position": "Goalkeeper"
+      }
+    },
+    "raw_score": 0.27638888888888885,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 84,
+    "nationality": "be",
+    "time_sensitive": false,
+    "tags": [
+      "atletico-madrid",
+      "be",
+      "chelsea",
+      "es",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Thibaut_Courtois"
+  },
+  {
+    "draft_id": "pid-r26b-012",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Aurelien Tchouameni",
+      "fifty_fifty_hint": "Eduardo Camavinga",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Aurelien Tchouameni. Career: Bordeaux (2018-2020) -> Monaco (2020-2022) -> Real Madrid (2022-present), no loan spells.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 6,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Youssouf Fofana",
+        "Manu Kone",
+        "Eduardo Camavinga"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Bordeaux",
+            "from": "2018",
+            "to": "2020",
+            "is_loan": false
+          },
+          {
+            "club": "Monaco",
+            "from": "2020",
+            "to": "2022",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2022",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "French",
+        "position": "Defensive midfielder"
+      }
+    },
+    "raw_score": 0.29861111111111116,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "aurelien-tchouameni",
+    "subject_name": "Aurélien Tchouaméni",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 75,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "as-monaco",
+      "aurelien-tchouameni",
+      "bordeaux",
+      "es",
+      "fr",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Aur%C3%A9lien_Tchouam%C3%A9ni"
+  },
+  {
+    "draft_id": "pid-r26b-013",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Moises Caicedo",
+      "fifty_fifty_hint": "Romeo Lavia",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Moises Caicedo. Career: Independiente del Valle (2019-2021) -> Brighton & Hove Albion (2021-2023) -> Beerschot (2021-2022, loan) -> Chelsea (2023-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Romeo Lavia",
+        "Conor Gallagher",
+        "Wilfred Ndidi"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Independiente del Valle",
+            "from": "2019",
+            "to": "2021",
+            "is_loan": false
+          },
+          {
+            "club": "Brighton & Hove Albion",
+            "from": "2021",
+            "to": "2023",
+            "is_loan": false
+          },
+          {
+            "club": "Beerschot",
+            "from": "2021",
+            "to": "2022",
+            "is_loan": true
+          },
+          {
+            "club": "Chelsea",
+            "from": "2023",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Ecuadorian",
+        "position": "Defensive midfielder"
+      }
+    },
+    "raw_score": 0.30972222222222223,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 76,
+    "nationality": "ec",
+    "time_sensitive": false,
+    "tags": [
+      "brighton-hove-albion",
+      "chelsea",
+      "ec",
+      "independiente",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Mois%C3%A9s_Caicedo"
+  },
+  {
+    "draft_id": "pid-r26b-014",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Federico Valverde",
+      "fifty_fifty_hint": "Rodrigo Bentancur",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Federico Valverde. Career: Penarol (2015-2016) -> Real Madrid (2016-present, including a 2017-2018 loan to Deportivo La Coruna).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "La Liga",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "wrong_choices": [
+        "Rodrigo Bentancur",
+        "Manuel Ugarte",
+        "Giorgian De Arrascaeta"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Penarol",
+            "from": "2015",
+            "to": "2016",
+            "is_loan": false
+          },
+          {
+            "club": "Real Madrid",
+            "from": "2016",
+            "to": "Present",
+            "is_loan": false
+          },
+          {
+            "club": "Deportivo La Coruna",
+            "from": "2017",
+            "to": "2018",
+            "is_loan": true
+          }
+        ],
+        "nationality": "Uruguayan",
+        "position": "Central midfielder"
+      }
+    },
+    "raw_score": 0.2652777777777777,
+    "competition_id": "la-liga",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 81,
+    "nationality": "uy",
+    "time_sensitive": false,
+    "tags": [
+      "deportivo-la-coruna",
+      "es",
+      "la-liga",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Federico_Valverde"
+  },
+  {
+    "draft_id": "pid-r26b-015",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Antoine Griezmann",
+      "fifty_fifty_hint": "Olivier Giroud",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Antoine Griezmann. Career: Real Sociedad (2009-2014) -> Atletico Madrid (2014-2019) -> Barcelona (2019-2021) -> Atletico Madrid (2021-2026, rejoined on loan in 2021 and made permanent in 2022) -> Orlando City (2026-present, free transfer, unveiled July 2026 as a Designated Player).",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "MLS",
+        "fame_score": 8,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Olivier Giroud",
+        "Karim Benzema",
+        "Anthony Martial"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Real Sociedad",
+            "from": "2009",
+            "to": "2014",
+            "is_loan": false
+          },
+          {
+            "club": "Atletico Madrid",
+            "from": "2014",
+            "to": "2019",
+            "is_loan": false
+          },
+          {
+            "club": "Barcelona",
+            "from": "2019",
+            "to": "2021",
+            "is_loan": false
+          },
+          {
+            "club": "Atletico Madrid",
+            "from": "2021",
+            "to": "2026",
+            "is_loan": false
+          },
+          {
+            "club": "Orlando City",
+            "from": "2026",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "French",
+        "position": "Forward"
+      }
+    },
+    "raw_score": 0.33055555555555555,
+    "competition_id": "major-league-soccer",
+    "event_year": 2026,
+    "subject_type": "player",
+    "subject_id": "antoine-griezmann",
+    "subject_name": "Antoine Griezmann",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 89,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "antoine-griezmann",
+      "atletico-madrid",
+      "es",
+      "fc-barcelona",
+      "fr",
+      "major-league-soccer",
+      "manchester-city",
+      "orlando-city"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Antoine_Griezmann"
+  },
+  {
+    "draft_id": "pid-r26b-016",
+    "category": "PLAYER_ID",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Identify the player from their career path:",
+      "correct_answer": "Alexis Mac Allister",
+      "fifty_fifty_hint": "Enzo Fernandez",
+      "fifty_fifty_applicable": true,
+      "explanation": "The player is Alexis Mac Allister. Career: Argentinos Juniors (2016-2019) -> Boca Juniors (2019-2020, loan) -> Brighton & Hove Albion (2019-2023) -> Liverpool (2023-present).",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "PLAYER_ID",
+        "answer_type": "player name",
+        "specificity_score": 3,
+        "combinational_thinking_score": 3
+      },
+      "wrong_choices": [
+        "Enzo Fernandez",
+        "Rodrigo De Paul",
+        "Giovani Lo Celso"
+      ],
+      "meta": {
+        "career": [
+          {
+            "club": "Argentinos Juniors",
+            "from": "2016",
+            "to": "2019",
+            "is_loan": false
+          },
+          {
+            "club": "Boca Juniors",
+            "from": "2019",
+            "to": "2020",
+            "is_loan": true
+          },
+          {
+            "club": "Brighton & Hove Albion",
+            "from": "2019",
+            "to": "2023",
+            "is_loan": false
+          },
+          {
+            "club": "Liverpool",
+            "from": "2023",
+            "to": "Present",
+            "is_loan": false
+          }
+        ],
+        "nationality": "Argentine",
+        "position": "Central midfielder"
+      }
+    },
+    "raw_score": 0.27638888888888885,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "alexis-mac-allister",
+    "subject_name": "Alexis Mac Allister",
+    "question_style": "player-id",
+    "answer_type": "player_name",
+    "concept_id": "career-path-riddles",
+    "popularity_score": 80,
+    "nationality": "ar",
+    "time_sensitive": false,
+    "tags": [
+      "alexis-mac-allister",
+      "ar",
+      "boca-juniors",
+      "brighton-hove-albion",
+      "premier-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/Alexis_Mac_Allister"
+  },
+  {
+    "draft_id": "hol-r26b-001",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Kylian Mbappe was credited with 8 goals for France at the 2026 FIFA World Cup, retaining the Golden Boot. Is his real tournament total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Mbappe scored 10 goals at the 2026 World Cup to win the Golden Boot for a second straight tournament, the first player to reach double figures at a World Cup since Gerd Muller in 1970.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 10,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Kylian Mbappe",
+        "season": "2026",
+        "stat_description": "Goals at the 2026 FIFA World Cup",
+        "real_value": 10,
+        "shown_value": 8,
+        "competition": "FIFA World Cup"
+      }
+    },
+    "raw_score": 0.20527777777777775,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "player",
+    "subject_id": "kylian-mbappe",
+    "subject_name": "Kylian Mbappé",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "world-cup-goal-tallies",
+    "popularity_score": 99,
+    "nationality": "fr",
+    "time_sensitive": false,
+    "tags": [
+      "european-golden-boot",
+      "fifa-world-cup",
+      "fr",
+      "france-national-football-team",
+      "gerd-muller",
+      "kylian-mbappe",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://sports.yahoo.com/articles/world-cup-2026-top-scorers-140655914.html"
+  },
+  {
+    "draft_id": "hol-r26b-002",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Lionel Messi was credited with 10 goals for Argentina at the 2026 FIFA World Cup. Is his real tournament total higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Messi scored 8 goals at the 2026 World Cup, finishing as runner-up to Kylian Mbappe in the race for the Golden Boot.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "FIFA World Cup",
+        "fame_score": 10,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Lionel Messi",
+        "season": "2026",
+        "stat_description": "Goals at the 2026 FIFA World Cup",
+        "real_value": 8,
+        "shown_value": 10,
+        "competition": "FIFA World Cup"
+      }
+    },
+    "raw_score": 0.20527777777777775,
+    "competition_id": "fifa-world-cup",
+    "event_year": 2026,
+    "subject_type": "player",
+    "subject_id": "lionel-messi",
+    "subject_name": "Lionel Messi",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "world-cup-goal-tallies",
+    "popularity_score": 99,
+    "nationality": "ar",
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "argentina",
+      "european-golden-boot",
+      "fifa-world-cup",
+      "kylian-mbappe",
+      "lionel-messi",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://sports.yahoo.com/articles/world-cup-2026-top-scorers-140655914.html"
+  },
+  {
+    "draft_id": "hol-r26b-003",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Alexander Isak's 2025 transfer from Newcastle United to Liverpool was reported at 150 million pounds. Is the real British-record fee higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Liverpool signed Isak for a British-record 125 million pounds on transfer deadline day in September 2025, surpassing the previous record Chelsea paid for Moises Caicedo.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Alexander Isak",
+        "season": "2025-26",
+        "stat_description": "Transfer fee from Newcastle United to Liverpool in millions of pounds",
+        "real_value": 125,
+        "shown_value": 150,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.30527777777777776,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "transfer-fees",
+    "popularity_score": 82,
+    "nationality": "se",
+    "time_sensitive": false,
+    "tags": [
+      "chelsea",
+      "manchester-united",
+      "newcastle-united",
+      "premier-league",
+      "se"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11669/13422894/alexander-isak-joins-liverpool-newcastle-striker-leaves-in-british-record-lb125m-deal-on-transfer-deadline-day"
+  },
+  {
+    "draft_id": "hol-r26b-004",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Victor Osimhen was credited with 20 Serie A goals for Napoli in 2022-23. Is his real league total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Osimhen scored 26 Serie A goals in 2022-23, the first African player to reach 26 in a single Serie A season, winning the capocannoniere award as Napoli won the title.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Serie A",
+        "fame_score": 8,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Victor Osimhen",
+        "season": "2022-23",
+        "stat_description": "Serie A goals",
+        "real_value": 26,
+        "shown_value": 20,
+        "competition": "Serie A"
+      }
+    },
+    "raw_score": 0.2824444444444444,
+    "competition_id": "serie-a",
+    "event_year": 2023,
+    "subject_type": "player",
+    "subject_id": "victor-osimhen",
+    "subject_name": "Victor Osimhen",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 80,
+    "nationality": "ng",
+    "time_sensitive": false,
+    "tags": [
+      "capocannoniere",
+      "ng",
+      "serie-a",
+      "ssc-napoli",
+      "victor-osimhen"
+    ],
+    "source_url": "https://sscnapoli.it/en/osimhen-capocannoniere-e-primo-calciatore-africano-a-segnare-26-reti-in-un-solo-campionato-di-serie-a/"
+  },
+  {
+    "draft_id": "hol-r26b-005",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Bukayo Saka was credited with 21 Premier League goals for Arsenal in 2023-24. Is his real total higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Saka scored 16 Premier League goals in 2023-24 across 35 appearances, his best top-flight goal return to date.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Premier League",
+        "fame_score": 8,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Bukayo Saka",
+        "season": "2023-24",
+        "stat_description": "Premier League goals",
+        "real_value": 16,
+        "shown_value": 21,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.27194444444444443,
+    "competition_id": "premier-league",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 86,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "gb",
+      "premier-league"
+    ],
+    "source_url": "https://fbref.com/en/players/bc7dc64d/Bukayo-Saka"
+  },
+  {
+    "draft_id": "hol-r26b-006",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Cole Palmer was credited with 16 Premier League goals for Chelsea in his 2023-24 debut season. Is his real total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Palmer scored 22 Premier League goals in 2023-24, his first season at Chelsea after signing from Manchester City, and was named the league's Young Player of the Season.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Cole Palmer",
+        "season": "2023-24",
+        "stat_description": "Premier League goals",
+        "real_value": 22,
+        "shown_value": 16,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.30527777777777776,
+    "competition_id": "premier-league",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 84,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "chelsea",
+      "gb",
+      "manchester-city",
+      "premier-league"
+    ],
+    "source_url": "https://fbref.com/en/players/dc7f8a28/Cole-Palmer"
+  },
+  {
+    "draft_id": "hol-r26b-007",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Phil Foden was credited with 25 Premier League goals for Manchester City in 2023-24. Is his real total higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Foden scored 19 Premier League goals in 2023-24 and was named PFA Players' Player of the Year, FWA Footballer of the Year and Premier League Player of the Season.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Premier League",
+        "fame_score": 8,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Phil Foden",
+        "season": "2023-24",
+        "stat_description": "Premier League goals",
+        "real_value": 19,
+        "shown_value": 25,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.27194444444444443,
+    "competition_id": "premier-league",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 87,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "gb",
+      "manchester-city",
+      "premier-league"
+    ],
+    "source_url": "https://fbref.com/en/players/ed1e53f3/Phil-Foden"
+  },
+  {
+    "draft_id": "hol-r26b-008",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Declan Rice's 2023 transfer from West Ham to Arsenal was reported at 125 million pounds. Is the real club-record fee higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Arsenal signed Rice for a club-record 105 million pounds (100m plus 5m in add-ons) in July 2023, then their most expensive signing ever.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Declan Rice",
+        "season": "2023-24",
+        "stat_description": "Transfer fee from West Ham to Arsenal in millions of pounds",
+        "real_value": 105,
+        "shown_value": 125,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.31577777777777777,
+    "competition_id": "premier-league",
+    "event_year": 2023,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "transfer-fees",
+    "popularity_score": 80,
+    "nationality": "gb",
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "gb",
+      "premier-league",
+      "west-ham-united"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11670/12913870/declan-rice-arsenal-sign-england-midfielder-from-west-ham-in-club-record-lb105m-deal"
+  },
+  {
+    "draft_id": "hol-r26b-009",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Enzo Fernandez's January 2023 transfer from Benfica to Chelsea was reported at 130 million pounds. Is the real British-record fee higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Chelsea signed Fernandez for a British-record 106.8 million pounds in January 2023, a mark that Chelsea themselves eclipsed with Moises Caicedo that summer.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Enzo Fernandez",
+        "season": "2022-23",
+        "stat_description": "Transfer fee from Benfica to Chelsea in millions of pounds",
+        "real_value": 106.8,
+        "shown_value": 130,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.3491111111111111,
+    "competition_id": "premier-league",
+    "event_year": 2023,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "transfer-fees",
+    "popularity_score": 78,
+    "nationality": "ar",
+    "time_sensitive": false,
+    "tags": [
+      "ar",
+      "chelsea",
+      "premier-league",
+      "sl-benfica"
+    ],
+    "source_url": "https://www.cnbc.com/2023/02/01/enzo-fernandez-chelsea-sign-midfielder-in-106point8m-british-record-transfer-deal-from-benfica.html"
+  },
+  {
+    "draft_id": "hol-r26b-010",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Florian Wirtz's 2025 transfer from Bayer Leverkusen to Liverpool was reported at 145 million pounds. Is the real fee higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Liverpool signed Wirtz for a reported 116 million pounds (100m guaranteed plus 16m in add-ons) in the summer of 2025.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 7,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Florian Wirtz",
+        "season": "2025-26",
+        "stat_description": "Transfer fee from Bayer Leverkusen to Liverpool in millions of pounds",
+        "real_value": 116,
+        "shown_value": 145,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.30527777777777776,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": "player",
+    "subject_id": "florian-wirtz",
+    "subject_name": "Florian Wirtz",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "transfer-fees",
+    "popularity_score": 83,
+    "nationality": "de",
+    "time_sensitive": false,
+    "tags": [
+      "bayer-leverkusen",
+      "de",
+      "florian-wirtz",
+      "premier-league"
+    ],
+    "source_url": "https://www.skysports.com/football/news/11095/13377022/florian-wirtz-transfer-news-liverpool-sign-bayer-leverkusen-playmaker-for-fee-of-lb116m"
+  },
+  {
+    "draft_id": "hol-r26b-011",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Josko Gvardiol's 2023 transfer from RB Leipzig to Manchester City was reported at 115 million euros. Is the real fee higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Manchester City signed Gvardiol for a reported 90 million euros in August 2023.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Premier League",
+        "fame_score": 6,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Josko Gvardiol",
+        "season": "2023-24",
+        "stat_description": "Transfer fee from RB Leipzig to Manchester City in millions of euros",
+        "real_value": 90,
+        "shown_value": 115,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.3491111111111111,
+    "competition_id": "premier-league",
+    "event_year": 2023,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "transfer-fees",
+    "popularity_score": 72,
+    "nationality": "hr",
+    "time_sensitive": false,
+    "tags": [
+      "hr",
+      "manchester-city",
+      "premier-league"
+    ],
+    "source_url": "https://www.espn.com/soccer/story/_/id/38123125/manchester-city-complete-josko-gvardiol-transfer-90m"
+  },
+  {
+    "draft_id": "hol-r26b-012",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Jamal Musiala was credited with 13 Bundesliga goals for Bayern Munich in 2023-24. Is his real league total higher or lower?",
+      "correct_answer": "lower",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Musiala scored 10 Bundesliga goals in 2023-24, second on the Bayern roster behind Harry Kane.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Bundesliga",
+        "fame_score": 7,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Jamal Musiala",
+        "season": "2023-24",
+        "stat_description": "Bundesliga goals",
+        "real_value": 10,
+        "shown_value": 13,
+        "competition": "Bundesliga"
+      }
+    },
+    "raw_score": 0.30527777777777776,
+    "competition_id": "bundesliga",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 85,
+    "nationality": "de",
+    "time_sensitive": false,
+    "tags": [
+      "bayern-munich",
+      "bundesliga",
+      "de",
+      "harry-kane"
+    ],
+    "source_url": "https://www.bundesliga.com/en/bundesliga/news/jamal-musiala-bayern-munich-40-goals-youngest-record-erling-haaland-30011"
+  },
+  {
+    "draft_id": "hol-r26b-013",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Vinicius Junior was credited with 4 Champions League goals for Real Madrid in their triumphant 2023-24 campaign. Is his real tournament total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Vinicius Junior scored 6 Champions League goals in 2023-24, including the clincher in the final win over Borussia Dortmund, and was named the competition's Player of the Season.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA Champions League",
+        "fame_score": 8,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Vinicius Junior",
+        "season": "2023-24",
+        "stat_description": "UEFA Champions League goals",
+        "real_value": 6,
+        "shown_value": 4,
+        "competition": "UEFA Champions League"
+      }
+    },
+    "raw_score": 0.27194444444444443,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2024,
+    "subject_type": "player",
+    "subject_id": "vinicius-junior",
+    "subject_name": "Vinicius Junior",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "champions-league-goal-tallies",
+    "popularity_score": 90,
+    "nationality": "br",
+    "time_sensitive": false,
+    "tags": [
+      "borussia-dortmund",
+      "br",
+      "es",
+      "real-madrid",
+      "uefa-champions-league",
+      "vinicius-junior"
+    ],
+    "source_url": "https://www.tntsports.co.uk/football/champions-league/2024-2025/vinicius-junior-champions-league-record_sto20036140/story.shtml"
+  },
+  {
+    "draft_id": "hol-r26b-014",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "MEDIUM",
+      "HARD"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Ademola Lookman was credited with 2 goals for Atalanta in the 2024 Europa League final. Is his real tally from that match higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Lookman scored a hat-trick as Atalanta beat Bayer Leverkusen 3-0 in the 2024 Europa League final, becoming the first player to score a hat-trick in a European final.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA Europa League",
+        "fame_score": 5,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Ademola Lookman",
+        "season": "2023-24",
+        "stat_description": "Goals in the Europa League final",
+        "real_value": 3,
+        "shown_value": 2,
+        "competition": "UEFA Europa League"
+      }
+    },
+    "raw_score": 0.37194444444444447,
+    "competition_id": "uefa-europa-league",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "cup-final-goal-tallies",
+    "popularity_score": 65,
+    "nationality": "ng",
+    "time_sensitive": false,
+    "tags": [
+      "atalanta",
+      "bayer-leverkusen",
+      "ng",
+      "uefa-europa-league"
+    ],
+    "source_url": "https://www.uefa.com/uefaeuropaleague/news/028d-1af3bf5e7e68-7d9202792002-1000--atalanta-3-0-leverkusen-lookman-treble-brings-uefa-europ/"
+  },
+  {
+    "draft_id": "hol-r26b-015",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Son Heung-min was credited with 18 Premier League goals for Tottenham in 2021-22. Is his real total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Son scored 23 Premier League goals in 2021-22, sharing the Golden Boot with Mohamed Salah and becoming the first Asian player to win the award.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "Premier League",
+        "fame_score": 8,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Son Heung-min",
+        "season": "2021-22",
+        "stat_description": "Premier League goals",
+        "real_value": 23,
+        "shown_value": 18,
+        "competition": "Premier League"
+      }
+    },
+    "raw_score": 0.2824444444444444,
+    "competition_id": "premier-league",
+    "event_year": 2022,
+    "subject_type": "player",
+    "subject_id": "son-heung-min",
+    "subject_name": "Son Heung-min",
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "season-goal-tallies",
+    "popularity_score": 86,
+    "nationality": "kr",
+    "time_sensitive": false,
+    "tags": [
+      "european-golden-boot",
+      "kr",
+      "mohamed-salah",
+      "premier-league",
+      "premier-league-golden-boot",
+      "son-heung-min",
+      "tottenham",
+      "tottenham-hotspur"
+    ],
+    "source_url": "https://www.premierleague.com/en/news/2626553"
+  },
+  {
+    "draft_id": "hol-r26b-016",
+    "category": "HIGHER_OR_LOWER",
+    "difficulty": "MEDIUM",
+    "used": false,
+    "allowed_difficulties": [
+      "EASY",
+      "MEDIUM"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Lamine Yamal was credited with 3 assists for Spain at Euro 2024. Is his real tournament total higher or lower?",
+      "correct_answer": "higher",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Yamal recorded 4 assists at Euro 2024, tying the all-time record for a single European Championship, as Spain won the tournament.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "UEFA European Championship",
+        "fame_score": 9,
+        "category": "HIGHER_OR_LOWER",
+        "answer_type": "boolean",
+        "specificity_score": 3,
+        "combinational_thinking_score": 2
+      },
+      "meta": {
+        "player": "Lamine Yamal",
+        "season": "2024",
+        "stat_description": "Assists at UEFA Euro 2024",
+        "real_value": 4,
+        "shown_value": 3,
+        "competition": "UEFA European Championship"
+      }
+    },
+    "raw_score": 0.23861111111111108,
+    "competition_id": "uefa-european-championship",
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "higher-or-lower",
+    "answer_type": "boolean",
+    "concept_id": "euro-assist-tallies",
+    "popularity_score": 88,
+    "nationality": "es",
+    "time_sensitive": false,
+    "tags": [
+      "championship",
+      "es",
+      "spain",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://www.espn.com/soccer/story/_/id/40564878/euro-2024-stats-lamine-yamal-sets-all-euros-record-harry-kane-nightmare-0-spain-record-15-england-58"
+  },
+  {
+    "draft_id": "top5-r26b-001",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 all-time goalscorers in UEFA Champions League history.",
+      "correct_answer": "Cristiano Ronaldo, Lionel Messi, Robert Lewandowski, Karim Benzema, Raul",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Cristiano Ronaldo leads the competition's all-time scoring chart with 140 goals, eleven clear of Lionel Messi, with Robert Lewandowski the only other player past the century mark.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "UEFA Champions League",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Cristiano Ronaldo",
+            "stat": "140 goals"
+          },
+          {
+            "name": "Lionel Messi",
+            "stat": "129 goals"
+          },
+          {
+            "name": "Robert Lewandowski",
+            "stat": "109 goals"
+          },
+          {
+            "name": "Karim Benzema",
+            "stat": "90 goals"
+          },
+          {
+            "name": "Raul",
+            "stat": "71 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "uefa-champions-league",
+    "event_year": 2026,
+    "subject_type": "trophy",
+    "subject_id": "uefa-champions-league",
+    "subject_name": "UEFA Champions League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ucl-alltime-top-scorers",
+    "popularity_score": 90,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "cristiano-ronaldo",
+      "karim-benzema",
+      "lionel-messi",
+      "robert-lewandowski",
+      "ronaldo",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/List_of_European_Cup_and_UEFA_Champions_League_top_scorers"
+  },
+  {
+    "draft_id": "top5-r26b-002",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2023-24 La Liga season.",
+      "correct_answer": "Artem Dovbyk, Alexander Sorloth, Jude Bellingham, Ante Budimir, Youssef En-Nesyri",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Girona's Artem Dovbyk won the Pichichi with 24 goals in a breakout season, one ahead of Villarreal's Alexander Sorloth, with Real Madrid's Jude Bellingham the leading midfielder on 19.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "La Liga",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Artem Dovbyk",
+            "stat": "24 goals"
+          },
+          {
+            "name": "Alexander Sorloth",
+            "stat": "23 goals"
+          },
+          {
+            "name": "Jude Bellingham",
+            "stat": "19 goals"
+          },
+          {
+            "name": "Ante Budimir",
+            "stat": "17 goals"
+          },
+          {
+            "name": "Youssef En-Nesyri",
+            "stat": "16 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "la-liga",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 76,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "jude-bellingham",
+      "la-liga",
+      "real-madrid",
+      "villarreal"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_La_Liga"
+  },
+  {
+    "draft_id": "top5-r26b-003",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 all-time goalscorers in La Liga history.",
+      "correct_answer": "Lionel Messi, Cristiano Ronaldo, Telmo Zarra, Karim Benzema, Hugo Sanchez",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Lionel Messi is La Liga's all-time top scorer with 474 goals for Barcelona, well clear of Cristiano Ronaldo's 311 for Real Madrid, with 1940s-50s Athletic Bilbao great Telmo Zarra third.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "La Liga",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Lionel Messi",
+            "stat": "474 goals"
+          },
+          {
+            "name": "Cristiano Ronaldo",
+            "stat": "311 goals"
+          },
+          {
+            "name": "Telmo Zarra",
+            "stat": "251 goals"
+          },
+          {
+            "name": "Karim Benzema",
+            "stat": "238 goals"
+          },
+          {
+            "name": "Hugo Sanchez",
+            "stat": "234 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "la-liga",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "laliga-alltime-top-scorers",
+    "popularity_score": 90,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "athletic-bilbao",
+      "cristiano-ronaldo",
+      "es",
+      "fc-barcelona",
+      "karim-benzema",
+      "la-liga",
+      "lionel-messi",
+      "real-madrid",
+      "ronaldo",
+      "telmo-zarra"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/List_of_La_Liga_top_scorers"
+  },
+  {
+    "draft_id": "top5-r26b-004",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 all-time goalscorers in Bundesliga history.",
+      "correct_answer": "Gerd Muller, Robert Lewandowski, Klaus Fischer, Jupp Heynckes, Manfred Burgsmuller",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Gerd Muller's 365 goals for Bayern Munich has stood as the Bundesliga record since the 1970s; Robert Lewandowski is the closest challenger with 312 across spells at Dortmund and Bayern.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Bundesliga",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Gerd Muller",
+            "stat": "365 goals"
+          },
+          {
+            "name": "Robert Lewandowski",
+            "stat": "312 goals"
+          },
+          {
+            "name": "Klaus Fischer",
+            "stat": "268 goals"
+          },
+          {
+            "name": "Jupp Heynckes",
+            "stat": "220 goals"
+          },
+          {
+            "name": "Manfred Burgsmuller",
+            "stat": "213 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "bundesliga",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "bundesliga",
+    "subject_name": "Bundesliga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "bundesliga-alltime-top-scorers",
+    "popularity_score": 85,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "bayern-munich",
+      "borussia-dortmund",
+      "bundesliga",
+      "gerd-muller",
+      "jupp-heynckes",
+      "robert-lewandowski"
+    ],
+    "source_url": "https://www.bundesliga.com/en/faq/10-things-on-the-bundesliga/the-bundesligas-all-time-top-scorers-10552"
+  },
+  {
+    "draft_id": "top5-r26b-005",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 all-time goalscorers in Ligue 1 history.",
+      "correct_answer": "Delio Onnis, Bernard Lacombe, Herve Revelli, Roger Courtois, Thadee Cisowski",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Argentine-born forward Delio Onnis has held the Ligue 1 scoring record since the 1980-81 season with 299 goals, well ahead of former Lyon and France striker Bernard Lacombe.",
+      "difficulty_factors": {
+        "event_year": 2026,
+        "competition": "Ligue 1",
+        "fame_score": 3,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Delio Onnis",
+            "stat": "299 goals"
+          },
+          {
+            "name": "Bernard Lacombe",
+            "stat": "255 goals"
+          },
+          {
+            "name": "Herve Revelli",
+            "stat": "216 goals"
+          },
+          {
+            "name": "Roger Courtois",
+            "stat": "210 goals"
+          },
+          {
+            "name": "Thadee Cisowski",
+            "stat": "206 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6652777777777777,
+    "competition_id": "ligue-1",
+    "event_year": 2026,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ligue1-alltime-top-scorers",
+    "popularity_score": 55,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "delio-onnis",
+      "fr",
+      "france-national-football-team",
+      "ligue-1",
+      "olympique-lyonnais",
+      "roger"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/List_of_Ligue_1_top_scorers"
+  },
+  {
+    "draft_id": "top5-r26b-006",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 finishers in the final ranking of the 2024 Ballon d'Or Feminin.",
+      "correct_answer": "Aitana Bonmati, Caroline Graham Hansen, Salma Paralluelo, Sophia Smith, Lindsey Horan",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Aitana Bonmati won her second straight Ballon d'Or Feminin in 2024 with Barcelona teammate Caroline Graham Hansen runner-up, ahead of a third Barcelona player, Salma Paralluelo.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Ballon d'Or Feminin",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Aitana Bonmati",
+            "stat": "1st place"
+          },
+          {
+            "name": "Caroline Graham Hansen",
+            "stat": "2nd place"
+          },
+          {
+            "name": "Salma Paralluelo",
+            "stat": "3rd place"
+          },
+          {
+            "name": "Sophia Smith",
+            "stat": "4th place"
+          },
+          {
+            "name": "Lindsey Horan",
+            "stat": "5th place"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6319444444444443,
+    "competition_id": null,
+    "event_year": 2024,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ballon-dor-feminin-final-ranking",
+    "popularity_score": 68,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "ballon-dor",
+      "fc-barcelona"
+    ],
+    "source_url": "https://www.goal.com/en-us/lists/womens-ballon-dor-2024-official-rankings/blt157a3dec23d356f6"
+  },
+  {
+    "draft_id": "top5-r26b-007",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2022-23 Serie A season.",
+      "correct_answer": "Victor Osimhen, Lautaro Martinez, Boulaye Dia, Rafael Leao, Olivier Giroud",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Victor Osimhen's 26 goals fired Napoli to a first Scudetto in 33 years and won him the Capocannoniere, five clear of Inter's Lautaro Martinez.",
+      "difficulty_factors": {
+        "event_year": 2023,
+        "competition": "Serie A",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Victor Osimhen",
+            "stat": "26 goals"
+          },
+          {
+            "name": "Lautaro Martinez",
+            "stat": "21 goals"
+          },
+          {
+            "name": "Boulaye Dia",
+            "stat": "16 goals"
+          },
+          {
+            "name": "Rafael Leao",
+            "stat": "15 goals"
+          },
+          {
+            "name": "Olivier Giroud",
+            "stat": "13 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.609111111111111,
+    "competition_id": "serie-a",
+    "event_year": 2023,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 80,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "capocannoniere",
+      "inter-milan",
+      "lautaro-martinez",
+      "olivier-giroud",
+      "serie-a",
+      "ssc-napoli",
+      "victor-osimhen"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2022%E2%80%9323_Serie_A"
+  },
+  {
+    "draft_id": "top5-r26b-008",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2021-22 La Liga season.",
+      "correct_answer": "Karim Benzema, Iago Aspas, Raul de Tomas, Juanmi, Joselu",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Karim Benzema won the Pichichi and the Champions League in the same season with 27 La Liga goals, nine clear of Celta Vigo's Iago Aspas.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "La Liga",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Karim Benzema",
+            "stat": "27 goals"
+          },
+          {
+            "name": "Iago Aspas",
+            "stat": "18 goals"
+          },
+          {
+            "name": "Raul de Tomas",
+            "stat": "17 goals"
+          },
+          {
+            "name": "Juanmi",
+            "stat": "16 goals"
+          },
+          {
+            "name": "Joselu",
+            "stat": "14 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6424444444444444,
+    "competition_id": "la-liga",
+    "event_year": 2022,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 74,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "celta-vigo",
+      "karim-benzema",
+      "la-liga",
+      "uefa-champions-league"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_La_Liga"
+  },
+  {
+    "draft_id": "top5-r26b-009",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2021-22 Serie A season.",
+      "correct_answer": "Ciro Immobile, Dusan Vlahovic, Lautaro Martinez, Tammy Abraham, Gianluca Scamacca",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Ciro Immobile won his third Capocannoniere with 27 goals for Lazio, three ahead of Dusan Vlahovic, who scored across a mid-season move from Fiorentina to Juventus.",
+      "difficulty_factors": {
+        "event_year": 2022,
+        "competition": "Serie A",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Ciro Immobile",
+            "stat": "27 goals"
+          },
+          {
+            "name": "Dusan Vlahovic",
+            "stat": "24 goals"
+          },
+          {
+            "name": "Lautaro Martinez",
+            "stat": "21 goals"
+          },
+          {
+            "name": "Tammy Abraham",
+            "stat": "17 goals"
+          },
+          {
+            "name": "Gianluca Scamacca",
+            "stat": "16 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6424444444444444,
+    "competition_id": "serie-a",
+    "event_year": 2022,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "capocannoniere",
+      "dusan-vlahovic",
+      "fiorentina",
+      "juventus",
+      "lautaro-martinez",
+      "lazio",
+      "serie-a"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2021%E2%80%9322_Serie_A"
+  },
+  {
+    "draft_id": "top5-r26b-010",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2023-24 Ligue 1 season.",
+      "correct_answer": "Kylian Mbappe, Jonathan David, Pierre-Emerick Aubameyang, Wissam Ben Yedder, Thijs Dallinga",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Kylian Mbappe won his sixth Ligue 1 Golden Boot with 27 goals in his final PSG season, eight clear of Lille's Jonathan David.",
+      "difficulty_factors": {
+        "event_year": 2024,
+        "competition": "Ligue 1",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Kylian Mbappe",
+            "stat": "27 goals"
+          },
+          {
+            "name": "Jonathan David",
+            "stat": "19 goals"
+          },
+          {
+            "name": "Pierre-Emerick Aubameyang",
+            "stat": "17 goals"
+          },
+          {
+            "name": "Wissam Ben Yedder",
+            "stat": "16 goals"
+          },
+          {
+            "name": "Thijs Dallinga",
+            "stat": "14 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "ligue-1",
+    "event_year": 2024,
+    "subject_type": "league",
+    "subject_id": "ligue-1",
+    "subject_name": "Ligue 1",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 82,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "european-golden-boot",
+      "kylian-mbappe",
+      "ligue-1",
+      "lille-osc",
+      "pierre-emerick-aubameyang",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2023%E2%80%9324_Ligue_1"
+  },
+  {
+    "draft_id": "top5-r26b-011",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2020-21 Serie A season.",
+      "correct_answer": "Cristiano Ronaldo, Romelu Lukaku, Luis Muriel, Dusan Vlahovic, Ciro Immobile",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Cristiano Ronaldo topped Serie A's scoring charts with 29 goals in his final season at Juventus, five clear of Inter's Scudetto-winning striker Romelu Lukaku.",
+      "difficulty_factors": {
+        "event_year": 2021,
+        "competition": "Serie A",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Cristiano Ronaldo",
+            "stat": "29 goals"
+          },
+          {
+            "name": "Romelu Lukaku",
+            "stat": "24 goals"
+          },
+          {
+            "name": "Luis Muriel",
+            "stat": "22 goals"
+          },
+          {
+            "name": "Dusan Vlahovic",
+            "stat": "21 goals"
+          },
+          {
+            "name": "Ciro Immobile",
+            "stat": "20 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.609111111111111,
+    "competition_id": "serie-a",
+    "event_year": 2021,
+    "subject_type": "league",
+    "subject_id": "serie-a",
+    "subject_name": "Serie A",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 84,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "cristiano-ronaldo",
+      "dusan-vlahovic",
+      "inter-milan",
+      "juventus",
+      "romelu-lukaku",
+      "ronaldo",
+      "serie-a"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2020%E2%80%9321_Serie_A"
+  },
+  {
+    "draft_id": "top5-r26b-012",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 finishers in the final ranking of the 2025 Ballon d'Or Feminin.",
+      "correct_answer": "Aitana Bonmati, Mariona Caldentey, Alessia Russo, Alexia Putellas, Chloe Kelly",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Aitana Bonmati won a record third consecutive Ballon d'Or Feminin in 2025 after a Barcelona treble and being named Euro 2025 Player of the Tournament, beating new Arsenal team-mate Mariona Caldentey into second.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Ballon d'Or Feminin",
+        "fame_score": 4,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Aitana Bonmati",
+            "stat": "1st place"
+          },
+          {
+            "name": "Mariona Caldentey",
+            "stat": "2nd place"
+          },
+          {
+            "name": "Alessia Russo",
+            "stat": "3rd place"
+          },
+          {
+            "name": "Alexia Putellas",
+            "stat": "4th place"
+          },
+          {
+            "name": "Chloe Kelly",
+            "stat": "5th place"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.6319444444444443,
+    "competition_id": null,
+    "event_year": 2025,
+    "subject_type": null,
+    "subject_id": null,
+    "subject_name": null,
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "ballon-dor-feminin-final-ranking",
+    "popularity_score": 70,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "arsenal",
+      "ballon-dor",
+      "fc-barcelona",
+      "uefa-european-championship"
+    ],
+    "source_url": "https://www.goal.com/en/lists/ballon-dor-feminin-2025-official-rankings/blt9de2ca4481ef1dfb"
+  },
+  {
+    "draft_id": "top5-r26b-013",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2024-25 Premier League season.",
+      "correct_answer": "Mohamed Salah, Alexander Isak, Erling Haaland, Bryan Mbeumo, Yoane Wissa",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Mohamed Salah won his fourth Golden Boot with 29 goals as Liverpool won the title, six clear of Newcastle's Alexander Isak.",
+      "difficulty_factors": {
+        "event_year": 2025,
+        "competition": "Premier League",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Mohamed Salah",
+            "stat": "29 goals"
+          },
+          {
+            "name": "Alexander Isak",
+            "stat": "23 goals"
+          },
+          {
+            "name": "Erling Haaland",
+            "stat": "22 goals"
+          },
+          {
+            "name": "Bryan Mbeumo",
+            "stat": "20 goals"
+          },
+          {
+            "name": "Yoane Wissa",
+            "stat": "19 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.5986111111111111,
+    "competition_id": "premier-league",
+    "event_year": 2025,
+    "subject_type": "league",
+    "subject_id": "premier-league",
+    "subject_name": "Premier League",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 88,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "erling-haaland",
+      "european-golden-boot",
+      "mohamed-salah",
+      "newcastle-united",
+      "premier-league",
+      "premier-league-golden-boot"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2024%E2%80%9325_Premier_League"
+  },
+  {
+    "draft_id": "top5-r26b-014",
+    "category": "TOP_5",
+    "difficulty": "HARD",
+    "used": false,
+    "allowed_difficulties": [
+      "HARD",
+      "EXPERT"
+    ],
+    "generation_version": "pool-refresh-2026-08-v2",
+    "question": {
+      "question_text": "Name the top 5 goalscorers of the 2020-21 La Liga season.",
+      "correct_answer": "Lionel Messi, Karim Benzema, Luis Suarez, Youssef En-Nesyri, Alexander Isak",
+      "fifty_fifty_hint": null,
+      "fifty_fifty_applicable": false,
+      "explanation": "Lionel Messi won a record eighth Pichichi with 30 goals in what proved to be his final season at Barcelona, seven clear of Real Madrid's Karim Benzema.",
+      "difficulty_factors": {
+        "event_year": 2021,
+        "competition": "La Liga",
+        "fame_score": 5,
+        "category": "TOP_5",
+        "answer_type": "list",
+        "specificity_score": 4,
+        "combinational_thinking_score": 5
+      },
+      "meta": {
+        "top5": [
+          {
+            "name": "Lionel Messi",
+            "stat": "30 goals"
+          },
+          {
+            "name": "Karim Benzema",
+            "stat": "23 goals"
+          },
+          {
+            "name": "Luis Suarez",
+            "stat": "21 goals"
+          },
+          {
+            "name": "Youssef En-Nesyri",
+            "stat": "18 goals"
+          },
+          {
+            "name": "Alexander Isak",
+            "stat": "17 goals"
+          }
+        ]
+      }
+    },
+    "raw_score": 0.609111111111111,
+    "competition_id": "la-liga",
+    "event_year": 2021,
+    "subject_type": "league",
+    "subject_id": "la-liga",
+    "subject_name": "La Liga",
+    "question_style": "top5",
+    "answer_type": "list",
+    "concept_id": "season-top-scorers",
+    "popularity_score": 92,
+    "nationality": null,
+    "time_sensitive": false,
+    "tags": [
+      "es",
+      "fc-barcelona",
+      "karim-benzema",
+      "la-liga",
+      "lionel-messi",
+      "luis-suarez",
+      "real-madrid"
+    ],
+    "source_url": "https://en.wikipedia.org/wiki/2020%E2%80%9321_La_Liga"
+  }
+]
