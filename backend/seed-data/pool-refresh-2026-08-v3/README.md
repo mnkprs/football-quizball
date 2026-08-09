@@ -15,13 +15,25 @@ category could never be drawn by the board layout — it would just be dead pool
 weight. (`TOP_5` is `['HARD', 'HARD']` — already HARD-only by design, which is why
 it's included here at all despite being "fixed difficulty" in v2's table.)
 
-**Status: DRAFTED pool-refresh-2026-08-v3 — NOT yet inserted.** Pending human review
-(see checklist below), then:
+**Status: INSERTED 2026-08-09** — 40 rows landed in `question_pool` under
+`generation_version = 'pool-refresh-2026-08-v3'`, embeddings backfilled, then
+**1 row deleted** (`top5-r26c-003`, "most career Premier League appearances") by
+the near-duplicate sweep — it matched a pre-existing legacy row
+("most appearances in the Premier League", `generation_version 1.1.0`, March 2026)
+that this batch's authoring had no visibility into (it only checked against v1/v2's
+own content, not the full ~4000-row legacy pool). **39 rows live.**
 
-```
-npx ts-node scripts/build-pool-refresh-rows.ts --dir pool-refresh-2026-08-v3 --version pool-refresh-2026-08-v3   # if re-run needed
-npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v3 --version pool-refresh-2026-08-v3 --apply
-```
+The same sweep (`npm run pool:dedupe-near`, whole-pool scan, also covers v2) found
+7 candidate pairs total; the LLM layer correctly rejected 5 as distinct facts
+(e.g. "Buffon's Juventus appearances" vs "Buffon's career appearances" — different
+stats, high embedding similarity) and confirmed 2 genuine duplicates. Only the one
+above involved this batch (or v2) — the second confirmed pair was two pre-existing
+legacy rows duplicating each other (both Sporting CP stadium questions, generation
+1.3.0/3.0.1), unrelated to this pipeline and left alone rather than deleted as part
+of this batch's scope.
+
+Human-reviewed before insert. Rollback:
+`DELETE FROM question_pool WHERE generation_version = 'pool-refresh-2026-08-v3';`
 
 ## Files
 
@@ -41,9 +53,14 @@ No `player-id.json` / `higher-or-lower.json` in this batch (see rationale above)
 batch directory instead of erroring, so it can run against this deliberately
 4-category set.
 
-Total: **40 rows** (10 HISTORY + 10 GEOGRAPHY + 10 GUESS_SCORE + 10 TOP_5), 100%
-HARD across all four files — no stray EASY/MEDIUM anywhere in the batch, confirmed
-by both the validator's band summary and a post-build scan of `rows.built.json`.
+Authored total: **40 rows** (10 HISTORY + 10 GEOGRAPHY + 10 GUESS_SCORE + 10 TOP_5),
+100% HARD across all four files — no stray EASY/MEDIUM anywhere in the batch,
+confirmed by both the validator's band summary and a post-build scan of
+`rows.built.json`. **Live total: 39** after the near-dup sweep removed
+`top5-r26c-003` (see Status above) — the files in this directory still show the
+original 40 authored rows; `top5-r26c-003` was removed live but not from
+`top5.json`/`rows.built.json` here, so this directory is a record of what was
+authored and reviewed, not a live mirror of the pool.
 
 ## Row build (canonical taxonomy pass)
 

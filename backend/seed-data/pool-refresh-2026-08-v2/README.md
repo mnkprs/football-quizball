@@ -6,13 +6,11 @@ continuing the rebalance away from pre-2000 content started in `pool-refresh-202
 search per fact, `source_url` + `verification_note` per question, real-`DifficultyScorer`
 band validation).
 
-**Status: DRAFTED pool-refresh-2026-08-v2 — NOT yet inserted.** Pending human review
-(see checklist below), then:
-
-```
-npx ts-node scripts/build-pool-refresh-rows.ts --dir pool-refresh-2026-08-v2 --version pool-refresh-2026-08-v2   # if re-run needed
-npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v2 --version pool-refresh-2026-08-v2 --apply
-```
+**Status: INSERTED 2026-08-09** — 100 rows live in `question_pool` under
+`generation_version = 'pool-refresh-2026-08-v2'`, embeddings backfilled, near-dup
+sweep clean (see `pool-refresh-2026-08-v3/README.md` for the shared near-dup sweep
+that covered both v2 and v3 against the full live pool). Human-reviewed before
+insert. Rollback: `DELETE FROM question_pool WHERE generation_version = 'pool-refresh-2026-08-v2';`
 
 ## Files
 
