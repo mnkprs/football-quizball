@@ -7,10 +7,9 @@
  * the coverage plan path while keeping the subject clear.
  *
  * Design constraints surfaced by this audit:
- *   - Solo/logoQuiz/logoQuizHardcore leaderboards sort via Postgres ORDER BY
- *     {elo} DESC only. There is NO JS-side secondary sort key. Two users with
- *     identical ELO receive Postgres-implementation-defined ordering.
- *     This spec documents the absence of a tiebreak, not a tiebreak contract.
+ *   - Solo/logoQuiz/logoQuizHardcore leaderboards sort Postgres-side via
+ *     ORDER BY {elo} DESC, id ASC — the id tie-break is deterministic and is
+ *     mirrored by every personal-rank count (rank-parity invariant, 2026-08).
  *   - "Pagination" is limit-only (no offset, no cursor). LIMIT=10 is baked
  *     into the controller; the service accepts any limit and forwards it.
  */
@@ -73,14 +72,16 @@ function makeChain(resolvedValue: unknown): FakeChain {
     gt:          jest.fn(),
     eq:          jest.fn(),
     // Public leaderboards filter `.not('leaderboard_consent_at','is',null)`
-    // — the guideline 5.1.2 publication gate.
+    // — the guideline 5.1.2 publication gate. Rank counts additionally use
+    // `.or(...)` for the tie-aware "players ahead of me" condition.
     not:         jest.fn(),
+    or:          jest.fn(),
     maybeSingle: jest.fn().mockResolvedValue(resolvedValue),
     then:        jest.fn((onFulfilled: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
                    p.then(onFulfilled, onRejected)),
   };
   // Each chain method returns the same chain (fluent API)
-  for (const key of ['select', 'order', 'limit', 'gt', 'eq', 'not']) {
+  for (const key of ['select', 'order', 'limit', 'gt', 'eq', 'not', 'or']) {
     chain[key].mockReturnValue(chain);
   }
   return chain as FakeChain;
@@ -174,18 +175,17 @@ describe('SupabaseService — getSoloRank (leaderboard ranking math)', () => {
 });
 
 // ============================================================================
-// PART 2 — Tiebreak characterization (no JS-side tiebreak)
+// PART 2 — Tiebreak characterization (deterministic Postgres-side tiebreak)
 // ============================================================================
 
-describe('SupabaseService — tiebreak characterization (no JS-side secondary sort)', () => {
+describe('SupabaseService — tiebreak characterization (deterministic id ASC)', () => {
   /**
-   * FINDING: The leaderboard sort is ORDER BY elo DESC (Postgres-side only).
-   * Two users with identical ELO receive Postgres heap-order (undefined).
-   * There is no secondary sort key (created_at, username, etc.) in the query.
-   * This test documents the absence; do NOT add a tiebreak without a
-   * corresponding DB migration adding a secondary sort column.
+   * The board sorts ORDER BY elo DESC, id ASC — identical-ELO players get a
+   * stable, deterministic order, and the personal-rank counts mirror the
+   * same tie-break (rank-parity invariant). If this ordering changes, change
+   * the rank-count `.or(...)` conditions with it.
    */
-  it('issues exactly one ORDER BY elo DESC call with no secondary sort key', async () => {
+  it('orders by elo DESC with the deterministic id ASC secondary key', async () => {
     const { service } = await buildService();
 
     // Capture the arguments passed to chain.order()
@@ -200,9 +200,10 @@ describe('SupabaseService — tiebreak characterization (no JS-side secondary so
 
     await service.getLeaderboard(10);
 
-    expect(capturedOrderCalls.length).toBe(1);
-    expect(capturedOrderCalls[0][0]).toBe('elo');
-    expect(capturedOrderCalls[0][1]).toEqual({ ascending: false });
+    expect(capturedOrderCalls).toEqual([
+      ['elo', { ascending: false }],
+      ['id', { ascending: true }],
+    ]);
   });
 });
 

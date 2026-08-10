@@ -80,8 +80,8 @@
     </div>
   }
 
-  <!-- Error -->
-  @if (error() && !loading()) {
+  <!-- Error — whole-load failure, or the active board marked failed server-side -->
+  @if (showBoardError()) {
     <div role="alert" class="board-error">
       <span class="material-symbols-outlined board-error__icon" aria-hidden="true">scoreboard</span>
       <p class="board-error__title">{{ lang.t().lbErrorTitle }}</p>

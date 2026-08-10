@@ -50,6 +50,9 @@ export interface LeaderboardResponse {
   logoDuel: DuelLeaderboardEntry[];
   /** UTC instant the solo-weekly ladder rolls over (absent on old backends). */
   soloWeeklyResetsAt?: string;
+  /** Payload keys of boards whose fetch failed server-side — their arrays are
+   *  empty placeholders, not real "nobody is ranked" results. */
+  failedBoards?: string[];
 }
 
 export interface MyLeaderboardEntriesResponse {

@@ -446,6 +446,26 @@ describe('LeaderboardComponent — loading + error', () => {
     await loadPromise;
   });
 
+  it('a server-side board failure shows the error card for that board only', async () => {
+    const { component } = setup({
+      leaderboardRes: {
+        ...EMPTY_LEADERBOARD,
+        solo: [makeSoloEntry('u1', 1500)],
+        failedBoards: ['soloWeekly'],
+      },
+    });
+    await component.load();
+    // Active board (Solo → Normal = soloWeekly) failed server-side.
+    expect(component.activeBoardFailed()).toBe(true);
+    expect(component.showBoard()).toBe(false);
+    expect(component.showBoardError()).toBe(true);
+    expect(component.boardNote()).toBeNull();
+    // A healthy sibling board still renders.
+    component.setSub('hardcore');
+    expect(component.activeBoardFailed()).toBe(false);
+    expect(component.showBoard()).toBe(true);
+  });
+
   it('a failed load sets the error and hides the board', async () => {
     const { component } = setup();
     const api = TestBed.inject(LeaderboardApiService) as { getLeaderboard: () => unknown };

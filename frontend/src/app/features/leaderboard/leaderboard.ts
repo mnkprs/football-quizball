@@ -89,6 +89,16 @@ const TIER_RANGES: Record<EloTierId, string> = {
   sunday_league: '500–749',
 };
 
+// Board key → the /api/leaderboard payload key its rows come from.
+const BOARD_PAYLOAD_KEY: Record<BoardKey, string> = {
+  soloNormal: 'soloWeekly',
+  soloHC: 'solo',
+  logoSolo: 'logoQuiz',
+  logoHC: 'logoQuizHardcore',
+  logoDuel: 'logoDuel',
+  duelTrivia: 'duel',
+};
+
 const hexA = (hex: string, alpha: number): string =>
   hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
 
@@ -127,6 +137,9 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   private duelMeEntry       = signal<(DuelLeaderboardEntry & { rank: number }) | null>(null);
 
   private soloWeeklyResetsAt = signal<string | null>(null);
+  // Boards the backend marked as failed — their arrays are placeholders, so
+  // render a per-board error instead of a confident empty board.
+  private failedBoards = signal<string[]>([]);
 
   private currentUserId = computed(() => this.auth.user()?.id ?? null);
 
@@ -210,8 +223,14 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     }
   });
 
+  activeBoardFailed = computed(() => {
+    const key = this.boardKey();
+    return key !== null && this.failedBoards().includes(BOARD_PAYLOAD_KEY[key]);
+  });
+
   showSkeleton = computed(() => this.boardKey() !== null && this.loading() && this.activeRows().length === 0);
-  showBoard    = computed(() => this.boardKey() !== null && !this.error() && !this.showSkeleton());
+  showBoard    = computed(() => this.boardKey() !== null && !this.error() && !this.activeBoardFailed() && !this.showSkeleton());
+  showBoardError = computed(() => (!!this.error() || this.activeBoardFailed()) && !this.loading());
   showSignin   = computed(() => !this.auth.isLoggedIn() && this.boardKey() !== null && !this.loading() && !this.error());
   // Sparse boards are the launch reality — render them as full boards + nudge.
   showInvite   = computed(() => this.showBoard() && this.activeRows().length < 5);
@@ -257,7 +276,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
 
   boardNote = computed<{ icon: string; text: string } | null>(() => {
     const key = this.boardKey();
-    if (!key || this.error()) return null;
+    if (!key || this.error() || this.activeBoardFailed()) return null;
     const t = this.lang.t();
     if (key === 'soloNormal') return { icon: 'update', text: `${t.lbNoteWeekly} ${this.weeklyResetText()}` };
     if (key === 'logoDuel' || key === 'duelTrivia') return { icon: 'all_inclusive', text: t.lbNoteAllTime };
@@ -400,6 +419,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
       this.logoDuelEntries.set(leaderboardRes.logoDuel ?? []);
       this.duelEntries.set(leaderboardRes.duel ?? []);
       this.soloWeeklyResetsAt.set(leaderboardRes.soloWeeklyResetsAt ?? null);
+      this.failedBoards.set(leaderboardRes.failedBoards ?? []);
       this.soloMeEntry.set(meRes.soloMe ?? null);
       this.soloWeeklyMeEntry.set(meRes.soloWeeklyMe ?? null);
       this.logoQuizMeEntry.set(meRes.logoQuizMe ?? null);

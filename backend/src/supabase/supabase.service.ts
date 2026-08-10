@@ -391,10 +391,13 @@ export class SupabaseService {
       if (!profile) return null;
       elo = profile.elo;
     }
+    // Rank parity: count only consent-visible players (the board population)
+    // and break ELO ties the same way the board does (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('elo', elo);
+      .not('leaderboard_consent_at', 'is', null)
+      .or(`elo.gt.${elo},and(elo.eq.${elo},id.lt.${userId})`);
     const rank = (count ?? 0) + 1;
     await this.redisService.set(cacheKey, rank, RANK_TTL);
     return rank;
@@ -432,11 +435,15 @@ export class SupabaseService {
     }
     if (!row || row.logo_quiz_games_played === 0) return null;
 
+    // Rank parity: consent-visible population + board tie-break (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_elo', row.logo_quiz_elo)
-      .gt('logo_quiz_games_played', 0);
+      .gt('logo_quiz_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
+      .or(
+        `logo_quiz_elo.gt.${row.logo_quiz_elo},and(logo_quiz_elo.eq.${row.logo_quiz_elo},id.lt.${userId})`,
+      );
     const rank = (count ?? 0) + 1;
     await this.redisService.set(cacheKey, rank, RANK_TTL);
     return rank;
@@ -484,6 +491,7 @@ export class SupabaseService {
       .select(cols)
       .not('leaderboard_consent_at', 'is', null)
       .order('elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // Never swallow the error into an empty list: `data ?? []` would cache a
@@ -528,6 +536,7 @@ export class SupabaseService {
       .gt('logo_quiz_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // See getLeaderboard — do not cache an error as an empty leaderboard.
@@ -589,6 +598,7 @@ export class SupabaseService {
       .gt('logo_quiz_hardcore_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_hardcore_elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // See getLeaderboard — do not cache an error as an empty leaderboard.
@@ -629,11 +639,15 @@ export class SupabaseService {
     if (!profile) return null;
     if (profile.logo_quiz_hardcore_games_played === 0) return null;
 
+    // Rank parity: consent-visible population + board tie-break (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_hardcore_elo', profile.logo_quiz_hardcore_elo)
-      .gt('logo_quiz_hardcore_games_played', 0);
+      .gt('logo_quiz_hardcore_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
+      .or(
+        `logo_quiz_hardcore_elo.gt.${profile.logo_quiz_hardcore_elo},and(logo_quiz_hardcore_elo.eq.${profile.logo_quiz_hardcore_elo},id.lt.${userId})`,
+      );
 
     return { ...profile, rank: (count ?? 0) + 1 };
   }
@@ -1994,6 +2008,7 @@ export class SupabaseService {
       .eq('week_start', this.currentIsoWeekStartUtc())
       .not('profiles.leaderboard_consent_at', 'is', null)
       .order('score', { ascending: false })
+      .order('user_id', { ascending: true })
       .limit(limit);
     // Throw instead of returning [] — an empty list here would be cached for
     // LEADERBOARD_TTL and hide the real cause (same failure mode as
@@ -2067,11 +2082,18 @@ export class SupabaseService {
     // A failed count returns count:null, which would silently render as rank
     // #1 — the most flattering possible lie. Report an unknown rank instead
     // (the client already renders null as "—").
+    // Rank parity: count only consent-visible ladder rows (the population the
+    // public board shows) and break score ties the board's way (user_id ASC).
+    const myScore = data.score ?? 0;
     const { count, error: rankError } = await this.client
       .from('solo_weekly_scores')
-      .select('user_id', { count: 'exact', head: true })
+      .select('user_id, profiles!inner(leaderboard_consent_at)', {
+        count: 'exact',
+        head: true,
+      })
       .eq('week_start', week)
-      .gt('score', data.score ?? 0);
+      .not('profiles.leaderboard_consent_at', 'is', null)
+      .or(`score.gt.${myScore},and(score.eq.${myScore},user_id.lt.${userId})`);
     if (rankError) {
       this.logger.error(
         `getSoloWeeklyScoreForUser rank failed: ${rankError.message}`,
