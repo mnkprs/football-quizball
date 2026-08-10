@@ -2,11 +2,14 @@ import { Component, ChangeDetectionStrategy, input, computed } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SoLeaderboardRowComponent } from '../../../shared/ui';
+import { getTierMeta, type EloTier } from '../../../core/elo-tier';
 import type { LeaderboardRow } from '../leaderboard-row';
 
 /**
- * Renders a single-tab leaderboard: podium (top 3) + ranked list + optional "me below" row.
- * Data-agnostic — any mode (solo/logoQuiz/logoQuizHardcore/duel) can feed it via LeaderboardRow.
+ * Renders a single board: champion card (rank 1, replaces the old podium at
+ * every list size) + ranked list + empty state. Data-agnostic — any board
+ * (ELO, weekly Score, duel W/L) feeds it via LeaderboardRow. The personal
+ * me-bar lives at page level, not here.
  */
 @Component({
   selector: 'lb-section',
@@ -17,28 +20,30 @@ import type { LeaderboardRow } from '../leaderboard-row';
   styleUrl: './lb-section.css',
 })
 export class LbSectionComponent {
-  rows         = input.required<LeaderboardRow[]>();
-  meRow        = input<LeaderboardRow | null>(null);
-  emptyIcon    = input<string>('emoji_events');
-  emptyMessage = input.required<string>();
-  yourRankLabel = input<string>('Your Rank');
+  rows          = input.required<LeaderboardRow[]>();
+  emptyIcon     = input<string>('trophy');
+  emptyTitle    = input.required<string>();
+  emptyBody     = input<string>('');
+  emptyCtaLabel = input<string>('');
+  emptyCtaLink  = input<string>('');
 
-  hasPodium = computed(() => this.rows().length >= 3);
-  first  = computed(() => this.rows()[0] ?? null);
-  second = computed(() => this.rows()[1] ?? null);
-  third  = computed(() => this.rows()[2] ?? null);
-  listRows = computed(() => {
-    const rows = this.rows();
-    if (rows.length >= 3) return rows.slice(3, 10);
-    return rows.slice(0, 10);
+  champion = computed(() => this.rows()[0] ?? null);
+  listRows = computed(() => this.rows().slice(1));
+
+  champTier = computed<EloTier | null>(() => {
+    const c = this.champion();
+    return c?.tier ? getTierMeta(c.tier) : null;
   });
 
-  showMeBelow = computed(() => {
-    const me = this.meRow();
-    if (!me) return false;
-    const visibleIds = new Set(this.rows().slice(0, 10).map(r => r.id));
-    return !visibleIds.has(me.id);
-  });
+  // Champion card tinting — tier color on ELO boards, gold on tierless ones.
+  champTint = computed(() => this.champAlpha(0x1a, 'rgba(255, 215, 0, 0.08)'));
+  champRing = computed(() => this.champAlpha(0xcc, 'rgba(255, 215, 0, 0.45)'));
+  champGlow = computed(() => this.champAlpha(0x2e, 'rgba(255, 215, 0, 0.15)'));
+
+  private champAlpha(alpha: number, goldFallback: string): string {
+    const t = this.champTier();
+    return t ? `${t.color}${alpha.toString(16).padStart(2, '0')}` : goldFallback;
+  }
 
   initial(username: string): string {
     return username.charAt(0).toUpperCase();

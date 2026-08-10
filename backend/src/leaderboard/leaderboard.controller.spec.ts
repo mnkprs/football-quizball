@@ -28,6 +28,8 @@ function makeLeaderboardEntry() {
 function buildMockSupabase() {
   return {
     getLeaderboard: jest.fn().mockResolvedValue([makeLeaderboardEntry()]),
+    getSoloWeeklyLeaderboard: jest.fn().mockResolvedValue([]),
+    soloWeeklyResetsAtUtc: jest.fn().mockReturnValue('2026-08-17T00:00:00.000Z'),
     getBlitzLeaderboard: jest.fn().mockResolvedValue([]),
     getLogoQuizLeaderboard: jest.fn().mockResolvedValue([]),
     getLogoQuizHardcoreLeaderboard: jest.fn().mockResolvedValue([]),
@@ -35,6 +37,7 @@ function buildMockSupabase() {
     getLogoDuelLeaderboard: jest.fn().mockResolvedValue([]),
     getProfile: jest.fn().mockResolvedValue(null),
     getLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+    getSoloWeeklyLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getBlitzLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getLogoQuizLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getLogoQuizHardcoreLeaderboardEntryForUser: jest
@@ -98,10 +101,12 @@ describe('LeaderboardController — AuthGuard enforcement', () => {
 // ---------------------------------------------------------------------------
 
 describe('LeaderboardController — getLeaderboard', () => {
-  it('returns an object with all 6 leaderboard keys', async () => {
+  it('returns an object with all 7 leaderboard keys + weekly reset stamp', async () => {
     const { controller } = await buildController();
     const result = await controller.getLeaderboard();
     expect(result).toHaveProperty('solo');
+    expect(result).toHaveProperty('soloWeekly');
+    expect(result).toHaveProperty('soloWeeklyResetsAt');
     expect(result).toHaveProperty('blitz');
     expect(result).toHaveProperty('logoQuiz');
     expect(result).toHaveProperty('logoQuizHardcore');
@@ -109,10 +114,11 @@ describe('LeaderboardController — getLeaderboard', () => {
     expect(result).toHaveProperty('logoDuel');
   });
 
-  it('calls all 6 leaderboard supabase methods in parallel', async () => {
+  it('calls all 7 leaderboard supabase methods in parallel', async () => {
     const { controller, mockSupabase } = await buildController();
     await controller.getLeaderboard();
     expect(mockSupabase.getLeaderboard).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.getSoloWeeklyLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getBlitzLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getLogoQuizLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getLogoQuizHardcoreLeaderboard).toHaveBeenCalledTimes(
@@ -157,6 +163,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
     });
     expect(result).toEqual({
       soloMe: null,
+      soloWeeklyMe: null,
       blitzMe: null,
       logoQuizMe: null,
       logoQuizHardcoreMe: null,
@@ -200,6 +207,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
       user: { id: 'u1' },
     });
     expect(result).toHaveProperty('soloMe');
+    expect(result).toHaveProperty('soloWeeklyMe');
     expect(result).toHaveProperty('blitzMe');
     expect(result).toHaveProperty('logoQuizMe');
     expect(result).toHaveProperty('logoQuizHardcoreMe');

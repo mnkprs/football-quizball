@@ -17,6 +17,8 @@ import type {
 import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
+  SoloWeeklyLeaderboardEntry,
+  SoloWeeklyLeaderboardEntryWithRank,
   LogoQuizLeaderboardEntry,
   LogoQuizLeaderboardEntryWithRank,
   LogoQuizHardcoreLeaderboardEntry,
@@ -1971,36 +1973,75 @@ export class SupabaseService {
   }
 
   /** Current-week solo-normal Score ladder (top N + profile display fields). */
-  async getSoloWeeklyLeaderboard(limit: number): Promise<
-    Array<{
-      id: string;
-      username: string | null;
-      country_code: string | null;
-      score: number;
-      sessions: number;
-      best_session: number;
-    }>
-  > {
+  async getSoloWeeklyLeaderboard(
+    limit: number,
+  ): Promise<SoloWeeklyLeaderboardEntry[]> {
+    const cacheKey = `leaderboard:solo-weekly:${limit}`;
+    const cached =
+      await this.redisService.get<SoloWeeklyLeaderboardEntry[]>(cacheKey);
+    if (cached) return cached;
+
+    // Guideline 5.1.2: only profiles that explicitly consented are published.
+    // The !inner join makes the consent filter drop the ladder row entirely.
     const { data, error } = await this.client
       .from('solo_weekly_scores')
       .select(
-        'user_id, score, sessions, best_session, profiles!inner(username, country_code)',
+        'user_id, score, sessions, best_session, profiles!inner(username, country_code, leaderboard_consent_at)',
       )
       .eq('week_start', this.currentIsoWeekStartUtc())
+      .not('profiles.leaderboard_consent_at', 'is', null)
       .order('score', { ascending: false })
       .limit(limit);
+    // Throw instead of returning [] — an empty list here would be cached for
+    // LEADERBOARD_TTL and hide the real cause (same failure mode as
+    // getLeaderboard when the consent migration is missing).
     if (error) {
-      this.logger.error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
-      return [];
+      throw new Error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
     }
-    return (data ?? []).map((row: any) => ({
-      id: row.user_id,
-      username: row.profiles?.username ?? null,
-      country_code: row.profiles?.country_code ?? null,
-      score: row.score ?? 0,
-      sessions: row.sessions ?? 0,
-      best_session: row.best_session ?? 0,
-    }));
+    const result: SoloWeeklyLeaderboardEntry[] = (data ?? []).map(
+      (row: any) => ({
+        id: row.user_id,
+        username: row.profiles?.username ?? null,
+        country_code: row.profiles?.country_code ?? null,
+        score: row.score ?? 0,
+        sessions: row.sessions ?? 0,
+        best_session: row.best_session ?? 0,
+      }),
+    );
+    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
+    return result;
+  }
+
+  /** UTC instant the current solo-weekly ladder rolls over (next ISO Monday). */
+  soloWeeklyResetsAtUtc(): string {
+    const monday = new Date(`${this.currentIsoWeekStartUtc()}T00:00:00.000Z`);
+    monday.setUTCDate(monday.getUTCDate() + 7);
+    return monday.toISOString();
+  }
+
+  /**
+   * Caller's current-week ladder entry in leaderboard-row shape, or null when
+   * they have no ladder row this week (rank is also null on a failed rank
+   * count — the board then simply omits the personal row rather than lying).
+   */
+  async getSoloWeeklyLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<SoloWeeklyLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
+    if (!profile) return null;
+    const me = await this.getSoloWeeklyScoreForUser(userId);
+    if (me.rank === null) return null;
+    return {
+      id: userId,
+      username: profile.username,
+      country_code: profile.country_code ?? null,
+      score: me.week_score,
+      sessions: me.sessions,
+      best_session: me.best_session,
+      rank: me.rank,
+    };
   }
 
   /** Caller's current-week Score row + dense rank (null score row → rank null). */

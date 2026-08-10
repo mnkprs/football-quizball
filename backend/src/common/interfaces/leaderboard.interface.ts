@@ -33,6 +33,21 @@ export interface LogoQuizHardcoreLeaderboardEntryWithRank extends LogoQuizHardco
   rank: number;
 }
 
+/** Current-ISO-week solo-normal Score ladder row (solo_weekly_scores). */
+export interface SoloWeeklyLeaderboardEntry {
+  id: string;
+  username: string | null;
+  country_code: string | null;
+  score: number;
+  sessions: number;
+  best_session: number;
+}
+
+export interface SoloWeeklyLeaderboardEntryWithRank
+  extends SoloWeeklyLeaderboardEntry {
+  rank: number;
+}
+
 export interface DuelLeaderboardEntry {
   user_id: string;
   username: string;

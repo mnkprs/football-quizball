@@ -8,6 +8,16 @@ import type { BlitzLeaderboardEntry } from '../_legacy/blitz/blitz-api.service';
 
 export type { LeaderboardEntry, BlitzLeaderboardEntry };
 
+/** Current-ISO-week solo-normal Score ladder row (resets every UTC Monday). */
+export interface SoloWeeklyLeaderboardEntry {
+  id: string;
+  username: string | null;
+  country_code: string | null;
+  score: number;
+  sessions: number;
+  best_session: number;
+}
+
 export interface LogoQuizLeaderboardEntry {
   id: string;
   username: string;
@@ -32,15 +42,19 @@ export interface DuelLeaderboardEntry {
 
 export interface LeaderboardResponse {
   solo: LeaderboardEntry[];
+  soloWeekly?: SoloWeeklyLeaderboardEntry[];
   blitz: BlitzLeaderboardEntry[];
   logoQuiz: LogoQuizLeaderboardEntry[];
   logoQuizHardcore: LogoQuizHardcoreLeaderboardEntry[];
   duel: DuelLeaderboardEntry[];
   logoDuel: DuelLeaderboardEntry[];
+  /** UTC instant the solo-weekly ladder rolls over (absent on old backends). */
+  soloWeeklyResetsAt?: string;
 }
 
 export interface MyLeaderboardEntriesResponse {
   soloMe: (LeaderboardEntry & { rank: number }) | null;
+  soloWeeklyMe?: (SoloWeeklyLeaderboardEntry & { rank: number }) | null;
   blitzMe: (BlitzLeaderboardEntry & { rank: number }) | null;
   logoQuizMe: (LogoQuizLeaderboardEntry & { rank: number }) | null;
   logoQuizHardcoreMe: (LogoQuizHardcoreLeaderboardEntry & { rank: number }) | null;
