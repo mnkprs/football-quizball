@@ -22,16 +22,25 @@ export class SoLeaderboardRowComponent {
   meta            = input<string>('');
   /** Optional score label shown under the score (defaults to "ELO"). */
   scoreLabel      = input<string>('ELO');
+  /** Tierless boards (weekly Score, duel W/L) hide the tier label + ring color. */
+  showTier        = input<boolean>(true);
 
   tierMeta = computed(() => getTierMeta(this.tier()));
   tierLabel() { return this.tierMeta().label; }
   tierColor() { return this.tierMeta().color; }
   tierIcon()  { return this.tierMeta().icon; }
 
-  rankDisplay() {
+  /** 2px avatar ring — tier color at 75% on ELO boards, neutral glass otherwise. */
+  avatarRing = computed(() =>
+    this.showTier() ? `${this.tierMeta().color}bf` : 'var(--glass-border-strong)',
+  );
+
+  // Medal-colored numerals (the champion card owns rank 1's gold treatment).
+  rankColor = computed(() => {
     const r = this.rank();
-    return r <= 3 ? ['🥇','🥈','🥉'][r - 1] : r;
-  }
+    return r === 2 ? '#c8c8c8' : r === 3 ? '#cd7f32' : 'var(--color-muted-foreground)';
+  });
+
   deltaStr()   { const d = this.delta() ?? 0; return (d > 0 ? '+' : '') + d; }
   deltaColor() {
     const d = this.delta() ?? 0;

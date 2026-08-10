@@ -1,188 +1,178 @@
-<div class="leaderboard-page page-stagger">
-  <header class="leaderboard-header">
-    <h1 class="leaderboard-title type-headline-md">{{ lang.t().lbTitle }}</h1>
-    <div class="leaderboard-header-actions">
-      <button class="leaderboard-info-btn" (click)="openLegend()" aria-label="View ranking tiers">
-        <span class="material-icons">info_outline</span>
-      </button>
-      <!-- <button class="leaderboard-refresh-btn" (click)="load()" [disabled]="loading()" aria-label="Refresh leaderboard">
-        <span class="material-icons">refresh</span>
-      </button> -->
-    </div>
+<div class="board-page page-stagger">
+  <header class="board-header">
+    <h1 class="board-title">{{ lang.t().lbTitle }}</h1>
   </header>
 
-  @if (error()) {
-    <app-error-state [message]="error()!" (retry)="load()" />
-  }
-
-  @if (!loading() || soloRows().length > 0) {
-    <!-- Your Ranks — horizontal strip -->
-    @if (auth.isLoggedIn() && hasAnyMyRank()) {
-      <section class="your-ranks-section">
-        <div class="your-ranks-header">
-          <span class="your-ranks-label">Your Rankings</span>
-        </div>
-        <div class="your-ranks-strip">
-          @if (soloMeRow(); as me) {
-            <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--solo">
-              <div class="your-rank-icon"><span class="material-icons">military_tech</span></div>
-              <div class="your-rank-info">
-                <span class="your-rank-mode">Solo</span>
-                <span class="your-rank-value">#{{ me.rank }}</span>
-              </div>
-              <div class="your-rank-score">
-                <span class="your-rank-score-value">{{ me.score }}</span>
-                <span class="your-rank-score-label">{{ me.scoreLabel }}</span>
-              </div>
-            </a>
-          }
-          @if (logoQuizMeRow(); as me) {
-            <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--logo-quiz">
-              <div class="your-rank-icon"><span class="material-icons">extension</span></div>
-              <div class="your-rank-info">
-                <span class="your-rank-mode">Logo</span>
-                <span class="your-rank-value">#{{ me.rank }}</span>
-              </div>
-              <div class="your-rank-score">
-                <span class="your-rank-score-value">{{ me.score }}</span>
-                <span class="your-rank-score-label">{{ me.scoreLabel }}</span>
-              </div>
-            </a>
-          }
-          @if (logoDuelMeRow(); as me) {
-            <a [routerLink]="['/profile', me.id]" class="your-rank-card your-rank-card--logo-duel">
-              <!-- 'swords' is Material Symbols-only (not in legacy Material Icons font
-                   that <span class="material-icons"> uses). Use the span form so the registered icon ships. -->
-              <div class="your-rank-icon"><span class="material-symbols-outlined">swords</span></div>
-              <div class="your-rank-info">
-                <span class="your-rank-mode">Logo Duel</span>
-                <span class="your-rank-value">#{{ me.rank }}</span>
-              </div>
-              <div class="your-rank-score">
-                <span class="your-rank-score-value">{{ me.score }}</span>
-                <span class="your-rank-score-label">{{ me.scoreLabel }}</span>
-              </div>
-            </a>
-          }
-        </div>
-      </section>
+  <!-- Category tabs + detached Pyramid tab -->
+  <div role="tablist" class="cat-tabs" aria-label="Board category">
+    @for (tab of catTabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        class="cat-tab"
+        [class.active]="category() === tab.id"
+        [attr.aria-selected]="category() === tab.id"
+        [style.--cat-color]="tab.color"
+        (click)="setCategory(tab.id)">
+        {{ tab.label }}
+      </button>
     }
+    <span class="cat-tabs__divider" aria-hidden="true"></span>
+    <button
+      type="button"
+      role="tab"
+      class="cat-tab cat-tab--pyramid"
+      [class.active]="category() === 'pyramid'"
+      [attr.aria-selected]="category() === 'pyramid'"
+      aria-label="The Pyramid — tier ladder"
+      (click)="setCategory('pyramid')">
+      <span class="material-symbols-outlined" aria-hidden="true">stairs</span>
+    </button>
+  </div>
 
-    <!-- Mode Tabs -->
-    <div class="mode-tabs-wrap">
-      <so-tab-strip
-        [tabs]="modeTabs"
-        [active]="activeTab()"
-        tabIdPrefix="lb-mode-"
-        (activeChange)="setActiveTab($event)" />
-    </div>
-
-    @switch (activeTab()) {
-      @case ('solo') {
-        <section class="leaderboard-section">
-          <lb-section
-            [rows]="soloRows()"
-            [meRow]="soloMeRow()"
-            emptyIcon="emoji_events"
-            [emptyMessage]="lang.t().lbNoPlayers"
-            [yourRankLabel]="lang.t().lbYourRank" />
-        </section>
-      }
-      @case ('logoQuiz') {
-        <section class="leaderboard-section">
-          <lb-section
-            [rows]="logoQuizRows()"
-            [meRow]="logoQuizMeRow()"
-            emptyIcon="extension"
-            [emptyMessage]="lang.t().lbNoLogoQuiz"
-            [yourRankLabel]="lang.t().lbYourRank" />
-        </section>
-      }
-      @case ('duel') {
-        <section class="leaderboard-section">
-          <lb-section
-            [rows]="logoDuelRows()"
-            [meRow]="logoDuelMeRow()"
-            emptyIcon="swords"
-            emptyMessage="No logo duel players yet. Be the first!"
-            [yourRankLabel]="lang.t().lbYourRank" />
-        </section>
-      }
-    }
-  }
-
-  <!-- ELO Legend Overlay — native <dialog> renders in the top layer so it
-       escapes the .shell-main stacking context (created by view-transition-name)
-       and reliably sits above the top-nav and bottom-nav. -->
-  <dialog
-    #legendDialog
-    class="legend-backdrop"
-    aria-label="The Pyramid"
-    (click)="onLegendBackdropClick($event)"
-    (close)="onLegendDialogClose()"
-    (cancel)="onLegendDialogCancel($event)">
-    @if (showLegend()) {
-      <div class="legend-card" (click)="$event.stopPropagation()">
-        <button class="legend-close" (click)="closeLegend()" aria-label="Close">
-          <span class="material-icons">close</span>
+  <!-- Sub-mode pills (hidden on Duel + Pyramid) -->
+  @if (subTabs().length > 0) {
+    <div role="tablist" class="sub-pills" aria-label="Sub-mode">
+      @for (sub of subTabs(); track sub.id) {
+        <button
+          type="button"
+          role="tab"
+          class="sub-pill"
+          [class.active]="sub.active"
+          [attr.aria-selected]="sub.active"
+          [style.--cat-color]="catColor()"
+          (click)="setSub(sub.id)">
+          {{ sub.label }}
         </button>
+      }
+    </div>
+  }
 
-        <div class="legend-header">
-          <span class="legend-trophy" aria-hidden="true">🏆</span>
-          <h2 class="legend-title type-title-lg">The Pyramid</h2>
-          <p class="legend-subtitle type-body-md">Sunday League to GOAT. Climb.</p>
+  <!-- Ranking-window note -->
+  @if (boardNote(); as note) {
+    <div class="board-note">
+      <span class="material-symbols-outlined" aria-hidden="true">{{ note.icon }}</span>
+      <span>{{ note.text }}</span>
+    </div>
+  }
+
+  <!-- Signed-out nudge -->
+  @if (showSignin()) {
+    <div class="board-nudge board-nudge--signin">
+      <span class="material-symbols-outlined" aria-hidden="true">person</span>
+      <p>{{ lang.t().lbSigninNudge }}</p>
+      <button type="button" class="board-nudge__cta board-nudge__cta--solid" (click)="openAuth()">
+        {{ lang.t().lbSigninCta }}
+      </button>
+    </div>
+  }
+
+  <!-- Loading skeleton (initial load only — silent refresh keeps content) -->
+  @if (showSkeleton()) {
+    <div class="board-skeleton" aria-hidden="true">
+      <span class="board-skeleton__champ"></span>
+      @for (row of [0, 1, 2, 3, 4, 5]; track row) {
+        <span
+          class="board-skeleton__row"
+          [style.animation-delay]="(row * 80) + 'ms'"
+          [style.opacity]="1 - row * 0.13"></span>
+      }
+    </div>
+  }
+
+  <!-- Error — whole-load failure, or the active board marked failed server-side -->
+  @if (showBoardError()) {
+    <div role="alert" class="board-error">
+      <span class="material-symbols-outlined board-error__icon" aria-hidden="true">scoreboard</span>
+      <p class="board-error__title">{{ lang.t().lbErrorTitle }}</p>
+      <p class="board-error__body">{{ lang.t().lbErrorBody }}</p>
+      <button type="button" class="board-error__retry" (click)="load()">{{ lang.t().lbRetry }}</button>
+    </div>
+  }
+
+  <!-- Active board -->
+  @if (showBoard()) {
+    <section class="board-section">
+      <lb-section
+        [rows]="activeRows()"
+        [emptyIcon]="emptyConfig().icon"
+        [emptyTitle]="emptyConfig().title"
+        [emptyBody]="lang.t().lbEmptyBody"
+        [emptyCtaLabel]="emptyConfig().ctaLabel"
+        [emptyCtaLink]="emptyConfig().ctaLink" />
+
+      @if (showInvite()) {
+        <div class="board-nudge board-nudge--invite">
+          <span class="material-symbols-outlined" aria-hidden="true">group_add</span>
+          <p>{{ lang.t().lbInviteNudge }}</p>
+          <a class="board-nudge__cta" routerLink="/invite">{{ lang.t().lbInviteCta }}</a>
         </div>
+      }
+    </section>
+  }
 
-        <div class="legend-section">
-          <h3 class="legend-section__eyebrow type-label-sm">Top to bottom</h3>
-          <div class="legend-tiers">
-            @for (tier of legendTiers; track tier.id; let i = $index) {
-              <div
-                class="legend-tier-row"
-                [style.--tier-color]="tier.color"
-                [style.animation-delay]="(i * 30) + 'ms'"
-                [attr.data-current]="tier.id === currentUserTierId() ? 'true' : null">
-                <div class="legend-tier-icon" aria-hidden="true">{{ tier.icon }}</div>
-                <span class="legend-tier-name type-body-md">{{ tier.label }}</span>
-                <span class="legend-tier-range type-body-md">{{ tier.range }}</span>
-                @if (tier.id === currentUserTierId()) {
-                  <span class="legend-tier-you" aria-label="Your current tier">YOU</span>
-                }
+  <!-- The Pyramid — tier ladder -->
+  @if (category() === 'pyramid') {
+    <section class="pyramid">
+      <p class="pyramid__tagline">{{ lang.t().lbPyramidTagline }}</p>
+      <div class="pyramid__tiers">
+        @for (tier of pyramidTiers(); track tier.id) {
+          <div
+            class="pyramid__tier"
+            [style.background]="tier.bg"
+            [style.--tier-ring]="tier.ring"
+            [style.animation-delay]="tier.delay">
+            <div class="pyramid__tier-head">
+              <span
+                class="pyramid__tier-icon"
+                aria-hidden="true"
+                [style.background]="tier.iconBg"
+                [style.border-color]="tier.iconRing">{{ tier.icon }}</span>
+              <span class="pyramid__tier-name" [style.color]="tier.color">{{ tier.label }}</span>
+              @if (tier.isYou) {
+                <span class="pyramid__you" aria-label="Your current tier">YOU</span>
+              }
+              <span class="pyramid__tier-range">{{ tier.range }}</span>
+            </div>
+            @if (tier.isYou) {
+              <div class="pyramid__progress">
+                <span class="pyramid__bar">
+                  <span class="pyramid__bar-fill" [style.width.%]="pyramidPct()"></span>
+                </span>
+                <span class="pyramid__next">{{ pyramidNextText() }}</span>
               </div>
             }
           </div>
-        </div>
+        }
+      </div>
+      <p class="pyramid__footer">{{ pyramidFooter() }}</p>
+      <p class="pyramid__footnote">{{ lang.t().lbPyramidFootnote }}</p>
+    </section>
+  }
 
-        <div class="legend-section legend-section--explainer">
-          <h3 class="legend-section__eyebrow type-label-sm">How you climb</h3>
-          <p class="legend-explainer type-body-md">
-            Beat a higher-ranked player and you climb faster. Lose to a lower-ranked one and you slide harder.
-          </p>
-          <div class="legend-explainer__example type-body-md" aria-hidden="true">
-            <span class="legend-explainer__caption">Beat a 2000:</span>
-            <span class="legend-explainer__delta legend-explainer__delta--up">+18</span>
-            <span class="legend-explainer__sep">·</span>
-            <span class="legend-explainer__caption">Lose to a 900:</span>
-            <span class="legend-explainer__delta legend-explainer__delta--down">−22</span>
-          </div>
-        </div>
-
-        <div class="legend-footer">
-          @if (currentUserStatus(); as status) {
-            <p class="legend-status type-body-md">
-              <span class="legend-status__elo">{{ status.elo }} ELO</span>
-              @if (status.nextTierLabel !== null) {
-                <span class="legend-status__delta">{{ status.toNext }} from {{ status.nextTierLabel }}</span>
-              } @else {
-                <span class="legend-status__delta">GOAT — top of the pyramid</span>
-              }
-            </p>
+  <!-- Sticky me-bar — single home for personal rank. Sticky (never fixed) so
+       it stays inside the page scroll container and out of the shell's
+       view-transition stacking trap. -->
+  @if (showMeBar()) {
+    @if (activeMeRow(); as me) {
+      <div class="me-bar">
+        <span class="me-bar__rank">#{{ me.rank }}</span>
+        <span class="me-bar__mid">
+          <span class="me-bar__label">{{ lang.t().lbYourRank }}</span>
+          @if (meBarKind() === 'elo') {
+            <span class="me-bar__progress">
+              <span class="me-bar__bar"><span class="me-bar__bar-fill" [style.width.%]="meBarPct()"></span></span>
+              <span class="me-bar__next">{{ meBarNextText() }}</span>
+            </span>
           } @else {
-            <p class="legend-status type-body-md">Everyone starts as a <span class="legend-status__elo">Substitute (1000 ELO)</span></p>
+            <span class="me-bar__meta">{{ meBarMeta() }}</span>
           }
-          <button class="legend-cta type-label-lg" (click)="closeLegend()">Climb</button>
-        </div>
+        </span>
+        <span class="me-bar__score">
+          <span class="me-bar__value">{{ me.scoreDisplay }}</span>
+          <span class="me-bar__score-label">{{ me.scoreLabel }}</span>
+        </span>
       </div>
     }
-  </dialog>
+  }
 </div>

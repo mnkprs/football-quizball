@@ -1,88 +1,64 @@
 @if (rows().length > 0) {
-  @if (hasPodium()) {
-    <div class="podium">
-      @if (second(); as r) {
-        <a [routerLink]="['/profile', r.id]" class="podium__spot podium__spot--silver">
-          <div class="podium__medal podium__medal--silver">2</div>
-          <div class="podium__avatar" [class.podium__avatar--you]="r.isMe">{{ initial(r.username) }}</div>
-          <div class="podium__name">
-            {{ r.username }}
-            @if (r.isMe) { <span class="podium__you-badge">YOU</span> }
-          </div>
-          <div class="podium__score">{{ r.score }}</div>
-          <div class="podium__score-label">{{ r.scoreLabel }}</div>
-          <div class="podium__pedestal podium__pedestal--silver"></div>
-        </a>
-      }
-      @if (first(); as r) {
-        <a [routerLink]="['/profile', r.id]" class="podium__spot podium__spot--gold">
-          <div class="podium__crown"><span class="material-icons">emoji_events</span></div>
-          <div class="podium__medal podium__medal--gold">1</div>
-          <div class="podium__avatar" [class.podium__avatar--you]="r.isMe">{{ initial(r.username) }}</div>
-          <div class="podium__name">
-            {{ r.username }}
-            @if (r.isMe) { <span class="podium__you-badge">YOU</span> }
-          </div>
-          <div class="podium__score">{{ r.score }}</div>
-          <div class="podium__score-label">{{ r.scoreLabel }}</div>
-          <div class="podium__pedestal podium__pedestal--gold"></div>
-        </a>
-      }
-      @if (third(); as r) {
-        <a [routerLink]="['/profile', r.id]" class="podium__spot podium__spot--bronze">
-          <div class="podium__medal podium__medal--bronze">3</div>
-          <div class="podium__avatar" [class.podium__avatar--you]="r.isMe">{{ initial(r.username) }}</div>
-          <div class="podium__name">
-            {{ r.username }}
-            @if (r.isMe) { <span class="podium__you-badge">YOU</span> }
-          </div>
-          <div class="podium__score">{{ r.score }}</div>
-          <div class="podium__score-label">{{ r.scoreLabel }}</div>
-          <div class="podium__pedestal podium__pedestal--bronze"></div>
-        </a>
-      }
-    </div>
+  @if (champion(); as c) {
+    <a
+      [routerLink]="['/profile', c.id]"
+      class="champ"
+      [style.--champ-tint]="champTint()"
+      [style.--champ-ring]="champRing()"
+      [style.--champ-glow]="champGlow()">
+      <span class="champ__avatar-wrap">
+        <span class="champ__avatar">{{ initial(c.username) }}</span>
+        <span class="champ__medal" aria-hidden="true">1</span>
+      </span>
+      <span class="champ__info">
+        <span class="champ__name-line">
+          <span class="material-symbols-outlined champ__trophy" aria-hidden="true">trophy</span>
+          <span class="champ__name">{{ c.username }}</span>
+          @if (c.isMe) { <span class="champ__you">YOU</span> }
+        </span>
+        <span class="champ__meta-line">
+          @if (champTier(); as t) {
+            <span class="champ__tier" [style.color]="t.color">{{ t.icon }} {{ t.label }}</span>
+            <span class="champ__sep" aria-hidden="true">·</span>
+          }
+          <span class="champ__meta">{{ c.meta }}</span>
+        </span>
+      </span>
+      <span class="champ__score">
+        <span class="champ__score-value">{{ c.scoreDisplay }}</span>
+        <span class="champ__score-label">{{ c.scoreLabel }}</span>
+      </span>
+    </a>
   }
 
-  <div class="lb-list">
-    @for (row of listRows(); track row.id) {
-      <a [routerLink]="['/profile', row.id]" class="lb-list__link">
-        <so-leaderboard-row
-          [rank]="row.rank"
-          [name]="row.username"
-          [tier]="row.tier ?? 'substitute'"
-          [elo]="row.score"
-          [scoreLabel]="row.scoreLabel"
-          [meta]="row.meta"
-          [avatarInitials]="initial(row.username)"
-          [me]="row.isMe" />
-      </a>
-    }
-  </div>
-
-  @if (showMeBelow() && meRow(); as me) {
-    <div class="lb-separator">
-      <span class="lb-separator__line"></span>
-      <span class="lb-separator__text">{{ yourRankLabel() }}</span>
-      <span class="lb-separator__line"></span>
+  @if (listRows().length > 0) {
+    <div class="lb-list">
+      @for (row of listRows(); track row.id; let i = $index) {
+        <a
+          [routerLink]="['/profile', row.id]"
+          class="lb-list__link"
+          [style.animation-delay]="(100 + i * 40) + 'ms'">
+          <so-leaderboard-row
+            [rank]="row.rank"
+            [name]="row.username"
+            [tier]="row.tier ?? 'substitute'"
+            [showTier]="!!row.tier"
+            [elo]="row.scoreDisplay"
+            [scoreLabel]="row.scoreLabel"
+            [meta]="row.meta"
+            [avatarInitials]="initial(row.username)"
+            [me]="row.isMe" />
+        </a>
+      }
     </div>
-    <a [routerLink]="['/profile', me.id]" class="lb-list__link">
-      <so-leaderboard-row
-        [rank]="me.rank"
-        [name]="me.username"
-        [tier]="me.tier ?? 'substitute'"
-        [elo]="me.score"
-        [scoreLabel]="me.scoreLabel"
-        [meta]="me.meta"
-        [avatarInitials]="initial(me.username)"
-        [me]="true" />
-    </a>
   }
 } @else {
   <div class="lb-empty">
-    <!-- Symbols (not legacy Material Icons): the passed names include
-         'swords', which only exists in the Material Symbols set. -->
-    <span class="material-symbols-outlined">{{ emptyIcon() }}</span>
-    <p>{{ emptyMessage() }}</p>
+    <span class="material-symbols-outlined lb-empty__icon" aria-hidden="true">{{ emptyIcon() }}</span>
+    <p class="lb-empty__title">{{ emptyTitle() }}</p>
+    @if (emptyBody()) { <p class="lb-empty__body">{{ emptyBody() }}</p> }
+    @if (emptyCtaLabel()) {
+      <a class="lb-empty__cta" [routerLink]="emptyCtaLink()">{{ emptyCtaLabel() }}</a>
+    }
   </div>
 }

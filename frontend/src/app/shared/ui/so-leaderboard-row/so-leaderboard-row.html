@@ -1,12 +1,14 @@
-<div class="so-lbrow" [class.me]="me()"
-     [style.border-left-color]="me() ? 'transparent' : tierColor()">
-  <div class="so-rank" [class.top]="rank() <= 3">{{ rankDisplay() }}</div>
+<div class="so-lbrow" [class.me]="me()" [style.--row-avatar-ring]="avatarRing()">
+  <div class="so-rank" [class.top]="rank() <= 3" [style.color]="rankColor()">{{ rank() }}</div>
   <so-avatar [size]="36" [initials]="avatarInitials()" [tier]="tier()" [ring]="me()" />
   <div class="so-info">
     <div class="so-name">{{ name() }} @if (me()) { <span class="so-you">(YOU)</span> }</div>
     <div class="so-tier">
-      <span class="so-tier__label" [style.color]="tierColor()">{{ tierIcon() }} {{ tierLabel() }}</span>
-      @if (meta()) { <span class="so-tier__sep">·</span><span class="so-tier__meta">{{ meta() }}</span> }
+      @if (showTier()) {
+        <span class="so-tier__label" [style.color]="tierColor()">{{ tierIcon() }} {{ tierLabel() }}</span>
+        @if (meta()) { <span class="so-tier__sep">·</span> }
+      }
+      @if (meta()) { <span class="so-tier__meta">{{ meta() }}</span> }
     </div>
   </div>
   <div class="so-right">

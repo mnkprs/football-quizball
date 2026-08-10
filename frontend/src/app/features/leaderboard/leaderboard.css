@@ -1,480 +1,494 @@
-/* Top-nav reserve — leaderboard opts into showTopNavBar(true), so the
-   fixed top-nav header (3.75rem + safe-area) overlays this page.
-   Reserve via --top-nav-reserve token (single source of truth) plus the
-   1rem internal gutter we already wanted above the title. */
-.leaderboard-page {
-  padding: calc(var(--top-nav-reserve) + 1rem) 1rem 1rem;
+/* Top-nav reserve — the board opts into showTopNavBar(true), so the fixed
+   top-nav header overlays this page. Reserve via --top-nav-reserve token. */
+.board-page {
+  padding: calc(var(--top-nav-reserve) + 0.5rem) 1rem calc(var(--bottom-nav-reserve) + 1rem);
   max-width: var(--app-max-width);
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes board-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes board-shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+@keyframes me-bar-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
 }
 
 /* ============================================
    Header
    ============================================ */
-.leaderboard-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-  padding-top: 0.5rem;
-}
-
-.leaderboard-title {
-  /* Typography from .type-headline-md (tokens.css). */
-  margin: 0;
-  color: var(--mat-sys-on-surface);
-}
-
-.leaderboard-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.leaderboard-refresh-btn,
-.leaderboard-info-btn {
+.board-header {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition: all 0.2s ease;
+  padding-top: 8px;
+  margin-bottom: 18px;
 }
-
-.leaderboard-refresh-btn {
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg-subtle);
-  color: var(--mat-sys-on-surface);
+.board-title {
+  margin: 0;
+  font-family: var(--font-numeric);
+  font-weight: 700;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  color: var(--color-foreground);
 }
-.leaderboard-refresh-btn:hover:not(:disabled) { background: var(--glass-bg-default); }
-.leaderboard-refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.leaderboard-refresh-btn .material-icons { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
-
-.leaderboard-info-btn {
-  border: 1px solid rgba(0, 122, 255, 0.25);
-  background: rgba(0, 122, 255, 0.12);
-  color: var(--color-accent);
-}
-.leaderboard-info-btn:hover { background: rgba(0, 122, 255, 0.2); }
-.leaderboard-info-btn .material-icons { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
 
 /* ============================================
-   Your Rankings — horizontal snap-scroll strip
+   Category tabs + detached Pyramid tab
    ============================================ */
-.your-ranks-section { margin-bottom: 1.5rem; }
-
-.your-ranks-header {
+.cat-tabs {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
 }
-
-.your-ranks-label {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.your-ranks-strip {
-  display: flex;
-  flex-direction: row;
-  gap: 0.625rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 0.25rem;
-  scrollbar-width: none;
-}
-.your-ranks-strip::-webkit-scrollbar { display: none; }
-
-.your-rank-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.cat-tab {
+  flex: 1;
+  padding: 10px 4px 9px;
+  border: 0;
+  cursor: pointer;
+  border-radius: 11px;
   text-align: center;
-  gap: 0.25rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-lg);
-  text-decoration: none;
-  color: inherit;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-  min-width: 5.5rem;
-  scroll-snap-align: start;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.05);
+  -webkit-tap-highlight-color: transparent;
+  font-family: var(--font-numeric);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+  transition: background var(--anim-feedback) ease, color var(--anim-feedback) ease;
 }
-.your-rank-card:hover { opacity: 0.85; }
-
-.your-rank-card--solo {
-  background: linear-gradient(135deg, rgba(230, 168, 0, 0.12), rgba(230, 168, 0, 0.04));
-  border: 1px solid rgba(230, 168, 0, 0.25);
+.cat-tab.active {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 -2px 0 var(--cat-color);
+  color: var(--cat-color);
 }
-.your-rank-card--solo .your-rank-icon { color: var(--color-pro); }
-
-.your-rank-card--logo-quiz {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(168, 85, 247, 0.04));
-  border: 1px solid rgba(168, 85, 247, 0.25);
+.cat-tabs__divider {
+  flex: 0 0 1px;
+  margin: 6px 2px;
+  background: rgba(255, 255, 255, 0.1);
 }
-.your-rank-card--logo-quiz .your-rank-icon { color: #a855f7; }
-
-/* Hardcore Logo Quiz styles preserved — UI is hidden while the mode is
-   casual/unranked, but kept here so re-enabling the leaderboard is purely a
-   template change. */
-.your-rank-card--logo-hardcore {
-  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(239, 68, 68, 0.04));
-  border: 1px solid rgba(239, 68, 68, 0.25);
-}
-.your-rank-card--logo-hardcore .your-rank-icon { color: var(--color-red); }
-
-.your-rank-card--logo-duel {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(168, 85, 247, 0.04));
-  border: 1px solid rgba(168, 85, 247, 0.25);
-}
-.your-rank-card--logo-duel .your-rank-icon { color: #a855f7; }
-
-.your-rank-icon { display: flex; align-items: center; flex-shrink: 0; }
-.your-rank-icon .material-icons,
-.your-rank-icon .material-symbols-outlined { font-size: var(--text-xl); width: 1.25rem; height: 1.25rem; }
-
-.your-rank-info {
+.cat-tab--pyramid {
+  flex: 0 0 46px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.125rem;
+  justify-content: center;
+  padding: 0;
+}
+.cat-tab--pyramid .material-symbols-outlined { font-size: 19px; }
+.cat-tab--pyramid.active {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 -2px 0 var(--color-pro);
+  color: var(--color-pro);
 }
 
-.your-rank-mode {
-  font-size: 0.625rem;
+/* ============================================
+   Sub-mode pills
+   ============================================ */
+.sub-pills {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.sub-pill {
+  border: 0;
+  cursor: pointer;
+  min-height: 30px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--color-surface-low);
+  color: var(--color-muted-foreground);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: background var(--anim-feedback) ease, color var(--anim-feedback) ease;
+  /* 30px visual height, ≥44px hit area. */
+  position: relative;
+}
+.sub-pill::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0;
+}
+.sub-pill.active {
+  background: color-mix(in srgb, var(--cat-color) 16%, transparent);
+  color: var(--cat-color);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-color) 35%, transparent);
+}
+
+/* ============================================
+   Ranking-window note
+   ============================================ */
+.board-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--tier-grassroots);
+}
+.board-note .material-symbols-outlined { font-size: 13px; }
+
+/* ============================================
+   Nudges (sign-in / invite)
+   ============================================ */
+.board-nudge {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--glass-bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  animation: board-rise 380ms 80ms both;
+}
+.board-nudge--signin {
+  background: rgba(0, 122, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.22);
+}
+.board-nudge--signin .material-symbols-outlined { color: var(--color-accent-light); }
+.board-nudge--invite .material-symbols-outlined { color: var(--color-muted-foreground); }
+.board-nudge .material-symbols-outlined { font-size: 20px; flex: 0 0 auto; }
+.board-nudge p {
+  flex: 1;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-card-foreground);
+  text-wrap: pretty;
+}
+.board-nudge__cta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(0, 122, 255, 0.12);
+  color: var(--color-accent-light);
+  font-family: var(--font-body);
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.your-rank-value {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--mat-sys-on-surface);
-}
-
-.your-rank-score {
-  display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 0.1875rem;
-}
-
-.your-rank-score-value {
-  font-family: 'Lexend', sans-serif;
-  font-size: 0.5625rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--mat-sys-on-surface);
-}
-
-.your-rank-score-label {
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--mat-sys-on-surface-variant);
-  opacity: 0.7;
-}
-
-/* ============================================
-   Tab strip wrappers (so-tab-strip owns its own styles)
-   ============================================ */
-.mode-tabs-wrap { margin-bottom: 1rem; }
-
-.leaderboard-section {
-  /* Animations now live inside <lb-section>. Container stays minimal. */
-}
-
-/* ============================================
-   ELO Legend Overlay — Liquid Glass surface.
-   Tokens come from frontend/src/styles/tokens.css. Hex literals are only
-   used inside [style.--tier-color] bindings (the canonical tier brand
-   colours live in core/elo-tier.ts).
-   ============================================ */
-.legend-backdrop {
-  /* Native <dialog> reset — the user-agent gives dialogs intrinsic sizing,
-     padding, borders, and a white background. We want a full-viewport
-     transparent stage that hosts the centered card. The dim is drawn by
-     ::backdrop below. */
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  max-width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  max-height: 100dvh;
-  margin: 0;
-  border: 0;
-  padding:
-    max(var(--space-4), env(safe-area-inset-top))
-    var(--space-4)
-    max(var(--space-4), env(safe-area-inset-bottom));
-  background: transparent;
-  color: inherit;
-  overflow: hidden;
-  /* When closed, <dialog> uses display:none from the UA stylesheet, so this
-     only applies while open. Center the card on the open frame. */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-modal);
-  animation: legend-fade-in var(--anim-reveal) ease-out;
-}
-
-.legend-backdrop::backdrop {
-  /* Lighter dim than before — the backdrop blur carries the depth so we
-     don't need to blast the rest of the UI to black. */
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px) saturate(120%);
-  -webkit-backdrop-filter: blur(12px) saturate(120%);
-  animation: legend-fade-in var(--anim-reveal) ease-out;
-}
-
-.legend-backdrop:not([open]) {
-  display: none;
-}
-
-@keyframes legend-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.legend-card {
-  /* Real glass: translucent fill + backdrop blur + a 1px inner highlight
-     instead of an opaque white border. */
-  background: var(--glass-bg);
-  backdrop-filter: var(--glass-blur) saturate(140%);
-  -webkit-backdrop-filter: var(--glass-blur) saturate(140%);
-  border: 0;
-  border-radius: var(--radius-lg);
-  padding: var(--space-6) var(--space-5) var(--space-5);
-  width: 92%;
-  max-width: 22rem;
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
-  position: relative;
-  box-shadow:
-    inset 0 1px 0 var(--glass-border-strong),
-    inset 0 0 0 1px var(--glass-border);
-  animation: legend-slide-up 400ms var(--ease-out-quart) both;
-}
-
-@keyframes legend-slide-up {
-  from { transform: translateY(2rem); opacity: 0; }
-  to   { transform: translateY(0); opacity: 1; }
-}
-
-.legend-close {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius-full);
-  border: 0;
-  background: var(--glass-bg-subtle);
-  color: var(--color-muted-foreground);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
-  transition: background var(--anim-feedback) ease;
-  z-index: var(--z-raised);
+  text-decoration: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.25);
 }
-.legend-close:hover { background: var(--glass-border-strong); }
+.board-nudge__cta--solid {
+  background: var(--color-accent);
+  color: #fff;
+  box-shadow: none;
+}
+.board-nudge__cta:active { transform: scale(0.97); }
 
-.legend-header {
-  text-align: center;
-  margin-bottom: var(--space-5);
-  position: relative;
-}
-
-.legend-trophy {
-  display: block;
-  font-size: 1.75rem;
-  margin-bottom: var(--space-1);
-}
-
-.legend-title {
-  /* Typography from .type-title-lg (tokens.css). */
-  color: var(--color-foreground);
-  margin: 0 0 var(--space-1);
-}
-
-.legend-subtitle {
-  /* Typography from .type-body-md (tokens.css). */
-  color: var(--color-muted-foreground);
-  margin: 0;
-}
-
-/* Section grouping inside the legend modal — each section gets its own
-   eyebrow so "All Tiers" and "How ELO works" read as distinct chapters. */
-.legend-section + .legend-section {
-  margin-top: var(--space-5);
-}
-.legend-section__eyebrow {
-  /* Typography from .type-label-sm (tokens.css). */
-  text-transform: uppercase;
-  color: var(--color-muted-foreground);
-  margin: 0 0 var(--space-2);
-}
-
-.legend-tiers {
+/* ============================================
+   Loading skeleton
+   ============================================ */
+.board-skeleton {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 8px;
+  margin-top: 14px;
+}
+.board-skeleton__champ {
+  display: block;
+  height: 96px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, var(--color-surface-low) 40%, var(--color-surface-high) 50%, var(--color-surface-low) 60%);
+  background-size: 200% 100%;
+  animation: board-shimmer 1.2s linear infinite;
+}
+.board-skeleton__row {
+  display: block;
+  height: 56px;
+  border-radius: 12px;
+  background: linear-gradient(100deg, var(--color-surface-lowest) 40%, var(--color-surface-low) 50%, var(--color-surface-lowest) 60%);
+  background-size: 200% 100%;
+  animation: board-shimmer 1.2s linear infinite;
 }
 
-.legend-explainer {
-  /* Typography from .type-body-md. */
-  color: var(--color-muted-foreground);
-  margin: 0;
-}
-
-/* Worked example below the explainer — numeric tokens for the score deltas
-   give it a scoreboard feel without inventing new typography. */
-.legend-explainer__example {
+/* ============================================
+   Error state
+   ============================================ */
+.board-error {
+  margin-top: 14px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  color: var(--color-muted-foreground);
-}
-.legend-explainer__delta {
-  font-family: var(--font-numeric);
-  font-weight: 700;
-}
-.legend-explainer__delta--up { color: var(--color-win); }
-.legend-explainer__delta--down { color: var(--color-loss); }
-.legend-explainer__caption { color: var(--color-muted-foreground); }
-.legend-explainer__sep { color: var(--color-muted-foreground); opacity: 0.5; }
-
-.legend-tier-row {
-  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--tier-color) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tier-color) 15%, transparent);
-  opacity: 0;
-  animation: legend-tier-in 350ms ease-out forwards;
-}
-
-/* "You are here" — same tier colour, just turned up so the user's row
-   reads as a peak moment, not a regular item. */
-.legend-tier-row[data-current="true"] {
-  background: color-mix(in srgb, var(--tier-color) 14%, transparent);
-  border-color: color-mix(in srgb, var(--tier-color) 45%, transparent);
-}
-
-@keyframes legend-tier-in {
-  from { transform: translateY(0.5rem); opacity: 0; }
-  to   { transform: translateY(0); opacity: 1; }
-}
-
-.legend-tier-icon {
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--radius-full);
-  /* Tonal fill, not a gradient — keeps the icon legible and avoids the
-     generic "AI gradient avatar" look. */
-  background: color-mix(in srgb, var(--tier-color) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tier-color) 35%, transparent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.95rem;
-  flex-shrink: 0;
-}
-
-.legend-tier-name {
-  color: var(--tier-color);
-  font-weight: 600;
-  flex: 1;
-}
-
-.legend-tier-range {
-  color: var(--color-muted-foreground);
-  font-family: var(--font-numeric);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.legend-tier-you {
-  margin-left: var(--space-1);
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  font-family: var(--font-label);
-  font-weight: 700;
-  font-size: var(--text-label-sm);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-}
-
-.legend-footer {
+  gap: 6px;
+  padding: 44px 24px;
+  border-radius: 16px;
+  background: var(--glass-bg-subtle);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
   text-align: center;
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--glass-border);
+  animation: board-rise 380ms 80ms both;
 }
-
-.legend-status {
-  margin: 0 0 var(--space-3);
-  color: var(--color-muted-foreground);
-}
-.legend-status__elo {
+.board-error__icon { font-size: 40px; color: var(--color-muted-foreground); opacity: 0.6; }
+.board-error__title {
+  margin: 10px 0 0;
   font-family: var(--font-numeric);
+  font-size: 16px;
   font-weight: 700;
   color: var(--color-foreground);
 }
-.legend-status__delta {
-  margin-left: var(--space-2);
-  color: var(--color-accent-light);
-  font-family: var(--font-numeric);
-  font-weight: 600;
+.board-error__body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+  max-width: 220px;
+  text-wrap: pretty;
 }
-
-.legend-cta {
-  width: 100%;
-  padding: var(--space-3) var(--space-6);
+.board-error__retry {
+  margin-top: 14px;
+  height: 44px;
+  padding: 0 24px;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 12px;
   background: var(--color-accent);
-  color: var(--color-accent-foreground);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  transition: background var(--anim-feedback) ease;
+  box-shadow: 0 0 15px rgba(0, 122, 255, 0.3);
 }
-.legend-cta:hover  { background: var(--color-accent-light); }
-.legend-cta:active { background: var(--color-accent-dim); }
+.board-error__retry:active { transform: scale(0.97); }
 
 /* ============================================
-   Tablet adaptations — only for page-level containers
+   Board section
    ============================================ */
-@media (min-width: 768px) {
-  .your-ranks-strip {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    scroll-snap-type: none;
-  }
+.board-section { margin-top: 14px; }
 
-  .your-rank-card {
-    flex: 1 1 auto;
-    min-width: 6.5rem;
-    scroll-snap-align: none;
-  }
+/* ============================================
+   The Pyramid — tier ladder
+   ============================================ */
+.pyramid {
+  display: flex;
+  flex-direction: column;
+  margin-top: 16px;
+}
+.pyramid__tagline {
+  margin: 0 2px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+  text-wrap: pretty;
+  animation: board-rise 380ms 60ms both;
+}
+.pyramid__tiers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pyramid__tier {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--tier-ring);
+  animation: board-rise 350ms both;
+}
+.pyramid__tier-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pyramid__tier-icon {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 15px;
+  border: 1px solid transparent;
+}
+.pyramid__tier-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pyramid__you {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: #000;
+  font-family: var(--font-label);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.pyramid__tier-range {
+  flex: 0 0 auto;
+  font-family: var(--font-numeric);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+}
+.pyramid__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pyramid__bar {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: block;
+}
+.pyramid__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  box-shadow: 0 0 8px rgba(0, 122, 255, 0.5);
+}
+.pyramid__next {
+  flex: 0 0 auto;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-accent-light);
+}
+.pyramid__footer {
+  margin: 14px 2px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+}
+.pyramid__footnote {
+  margin: 4px 2px 0;
+  text-align: center;
+  font-family: var(--font-label);
+  font-size: 10px;
+  color: var(--tier-grassroots);
+}
+
+/* ============================================
+   Sticky me-bar
+   ============================================ */
+.me-bar {
+  position: sticky;
+  bottom: calc(var(--bottom-nav-reserve) + 8px);
+  z-index: 45;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(19, 19, 19, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 122, 255, 0.35),
+    0 12px 30px -12px rgba(0, 0, 0, 0.8);
+  animation: me-bar-up 300ms 250ms var(--ease-out-quart) both;
+}
+.me-bar__rank {
+  flex: 0 0 auto;
+  font-family: var(--font-numeric);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-accent-light);
+}
+.me-bar__mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.me-bar__label {
+  font-family: var(--font-label);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+.me-bar__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.me-bar__bar {
+  flex: 0 0 64px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  display: block;
+}
+.me-bar__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+.me-bar__next,
+.me-bar__meta {
+  font-family: var(--font-label);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-accent-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.me-bar__meta {
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+.me-bar__score {
+  flex: 0 0 auto;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.me-bar__value {
+  font-family: var(--font-numeric);
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+.me-bar__score-label {
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
 }

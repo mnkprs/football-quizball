@@ -25,9 +25,16 @@ function makeLeaderboardEntry() {
   return { user_id: 'u1', username: 'messi10', elo: 1500, rank: 1 };
 }
 
+/** Passthrough @Res stub — getLeaderboard sets Cache-Control dynamically. */
+function makeRes() {
+  return { header: jest.fn() } as any;
+}
+
 function buildMockSupabase() {
   return {
     getLeaderboard: jest.fn().mockResolvedValue([makeLeaderboardEntry()]),
+    getSoloWeeklyLeaderboard: jest.fn().mockResolvedValue([]),
+    soloWeeklyResetsAtUtc: jest.fn().mockReturnValue('2026-08-17T00:00:00.000Z'),
     getBlitzLeaderboard: jest.fn().mockResolvedValue([]),
     getLogoQuizLeaderboard: jest.fn().mockResolvedValue([]),
     getLogoQuizHardcoreLeaderboard: jest.fn().mockResolvedValue([]),
@@ -35,6 +42,7 @@ function buildMockSupabase() {
     getLogoDuelLeaderboard: jest.fn().mockResolvedValue([]),
     getProfile: jest.fn().mockResolvedValue(null),
     getLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
+    getSoloWeeklyLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getBlitzLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getLogoQuizLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getLogoQuizHardcoreLeaderboardEntryForUser: jest
@@ -98,10 +106,12 @@ describe('LeaderboardController — AuthGuard enforcement', () => {
 // ---------------------------------------------------------------------------
 
 describe('LeaderboardController — getLeaderboard', () => {
-  it('returns an object with all 6 leaderboard keys', async () => {
+  it('returns an object with all 7 leaderboard keys + weekly reset stamp', async () => {
     const { controller } = await buildController();
-    const result = await controller.getLeaderboard();
+    const result = await controller.getLeaderboard(makeRes());
     expect(result).toHaveProperty('solo');
+    expect(result).toHaveProperty('soloWeekly');
+    expect(result).toHaveProperty('soloWeeklyResetsAt');
     expect(result).toHaveProperty('blitz');
     expect(result).toHaveProperty('logoQuiz');
     expect(result).toHaveProperty('logoQuizHardcore');
@@ -109,10 +119,11 @@ describe('LeaderboardController — getLeaderboard', () => {
     expect(result).toHaveProperty('logoDuel');
   });
 
-  it('calls all 6 leaderboard supabase methods in parallel', async () => {
+  it('calls all 7 leaderboard supabase methods in parallel', async () => {
     const { controller, mockSupabase } = await buildController();
-    await controller.getLeaderboard();
+    await controller.getLeaderboard(makeRes());
     expect(mockSupabase.getLeaderboard).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.getSoloWeeklyLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getBlitzLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getLogoQuizLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getLogoQuizHardcoreLeaderboard).toHaveBeenCalledTimes(
@@ -126,10 +137,35 @@ describe('LeaderboardController — getLeaderboard', () => {
   // Clients cannot request more or fewer entries — the cap is fixed server-side.
   it('calls getLeaderboard with hardcoded LIMIT=10', async () => {
     const { controller, mockSupabase } = await buildController();
-    await controller.getLeaderboard();
+    await controller.getLeaderboard(makeRes());
     expect(mockSupabase.getLeaderboard).toHaveBeenCalledWith(10);
     expect(mockSupabase.getBlitzLeaderboard).toHaveBeenCalledWith(10);
     expect(mockSupabase.getDuelLeaderboard).toHaveBeenCalledWith(10);
+  });
+
+  it('a single failing board degrades gracefully — healthy boards ship, failure is named, response is uncacheable', async () => {
+    const { controller } = await buildController({
+      getSoloWeeklyLeaderboard: jest
+        .fn()
+        .mockRejectedValue(new Error('weekly query exploded')),
+    });
+    const res = makeRes();
+    const result = await controller.getLeaderboard(res);
+    expect(result.solo).toEqual([makeLeaderboardEntry()]); // healthy board intact
+    expect(result.soloWeekly).toEqual([]); // failed board degrades to empty
+    expect(result.failedBoards).toEqual(['soloWeekly']); // …but is named as failed
+    expect(res.header).toHaveBeenCalledWith('Cache-Control', 'no-store');
+  });
+
+  it('a fully healthy response stays publicly cacheable with no failed boards', async () => {
+    const { controller } = await buildController();
+    const res = makeRes();
+    const result = await controller.getLeaderboard(res);
+    expect(result.failedBoards).toEqual([]);
+    expect(res.header).toHaveBeenCalledWith(
+      'Cache-Control',
+      'public, max-age=60, s-maxage=60',
+    );
   });
 
   // FIXME(tdd-wave3): There is no ?limit query param on this endpoint.
@@ -157,6 +193,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
     });
     expect(result).toEqual({
       soloMe: null,
+      soloWeeklyMe: null,
       blitzMe: null,
       logoQuizMe: null,
       logoQuizHardcoreMe: null,
@@ -200,6 +237,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
       user: { id: 'u1' },
     });
     expect(result).toHaveProperty('soloMe');
+    expect(result).toHaveProperty('soloWeeklyMe');
     expect(result).toHaveProperty('blitzMe');
     expect(result).toHaveProperty('logoQuizMe');
     expect(result).toHaveProperty('logoQuizHardcoreMe');

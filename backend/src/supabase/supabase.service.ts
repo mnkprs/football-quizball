@@ -17,6 +17,8 @@ import type {
 import type {
   SoloLeaderboardEntry,
   SoloLeaderboardEntryWithRank,
+  SoloWeeklyLeaderboardEntry,
+  SoloWeeklyLeaderboardEntryWithRank,
   LogoQuizLeaderboardEntry,
   LogoQuizLeaderboardEntryWithRank,
   LogoQuizHardcoreLeaderboardEntry,
@@ -389,10 +391,13 @@ export class SupabaseService {
       if (!profile) return null;
       elo = profile.elo;
     }
+    // Rank parity: count only consent-visible players (the board population)
+    // and break ELO ties the same way the board does (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('elo', elo);
+      .not('leaderboard_consent_at', 'is', null)
+      .or(`elo.gt.${elo},and(elo.eq.${elo},id.lt.${userId})`);
     const rank = (count ?? 0) + 1;
     await this.redisService.set(cacheKey, rank, RANK_TTL);
     return rank;
@@ -430,11 +435,15 @@ export class SupabaseService {
     }
     if (!row || row.logo_quiz_games_played === 0) return null;
 
+    // Rank parity: consent-visible population + board tie-break (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_elo', row.logo_quiz_elo)
-      .gt('logo_quiz_games_played', 0);
+      .gt('logo_quiz_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
+      .or(
+        `logo_quiz_elo.gt.${row.logo_quiz_elo},and(logo_quiz_elo.eq.${row.logo_quiz_elo},id.lt.${userId})`,
+      );
     const rank = (count ?? 0) + 1;
     await this.redisService.set(cacheKey, rank, RANK_TTL);
     return rank;
@@ -482,6 +491,7 @@ export class SupabaseService {
       .select(cols)
       .not('leaderboard_consent_at', 'is', null)
       .order('elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // Never swallow the error into an empty list: `data ?? []` would cache a
@@ -526,6 +536,7 @@ export class SupabaseService {
       .gt('logo_quiz_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // See getLeaderboard — do not cache an error as an empty leaderboard.
@@ -587,6 +598,7 @@ export class SupabaseService {
       .gt('logo_quiz_hardcore_games_played', 0)
       .not('leaderboard_consent_at', 'is', null)
       .order('logo_quiz_hardcore_elo', { ascending: false })
+      .order('id', { ascending: true })
       .limit(limit);
 
     // See getLeaderboard — do not cache an error as an empty leaderboard.
@@ -627,11 +639,15 @@ export class SupabaseService {
     if (!profile) return null;
     if (profile.logo_quiz_hardcore_games_played === 0) return null;
 
+    // Rank parity: consent-visible population + board tie-break (id ASC).
     const { count } = await this.client
       .from('profiles')
       .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_hardcore_elo', profile.logo_quiz_hardcore_elo)
-      .gt('logo_quiz_hardcore_games_played', 0);
+      .gt('logo_quiz_hardcore_games_played', 0)
+      .not('leaderboard_consent_at', 'is', null)
+      .or(
+        `logo_quiz_hardcore_elo.gt.${profile.logo_quiz_hardcore_elo},and(logo_quiz_hardcore_elo.eq.${profile.logo_quiz_hardcore_elo},id.lt.${userId})`,
+      );
 
     return { ...profile, rank: (count ?? 0) + 1 };
   }
@@ -788,7 +804,7 @@ export class SupabaseService {
     )?.[0];
     // Null only when the user has literally never played a duel. A player with
     // 0 wins / 5 losses still returns their record — callers that want to
-    // hide unranked users should check `rank == null`, not short-circuit
+    // hide unranked users should check `rank === 0`, not short-circuit
     // here (which would hide losses on the profile Ratings card).
     if (!row || row.games_played === 0) return null;
 
@@ -801,7 +817,9 @@ export class SupabaseService {
       wins: row.wins,
       losses: row.losses,
       games_played: row.games_played,
-      rank: row.wins > 0 ? ((rank as number) ?? 0) : 0,
+      // Win%-ladder: the RPC returns NULL for ineligible players (fewer than
+      // the minimum 3 games) — 0 is the "unranked" sentinel.
+      rank: (rank as number | null) ?? 0,
     };
   }
 
@@ -846,7 +864,8 @@ export class SupabaseService {
       wins: row.wins,
       losses: row.losses,
       games_played: row.games_played,
-      rank: row.wins > 0 ? ((rank as number) ?? 0) : 0,
+      // Win%-ladder: NULL rank = ineligible (< 3 games); 0 = unranked sentinel.
+      rank: (rank as number | null) ?? 0,
     };
   }
 
@@ -1971,36 +1990,76 @@ export class SupabaseService {
   }
 
   /** Current-week solo-normal Score ladder (top N + profile display fields). */
-  async getSoloWeeklyLeaderboard(limit: number): Promise<
-    Array<{
-      id: string;
-      username: string | null;
-      country_code: string | null;
-      score: number;
-      sessions: number;
-      best_session: number;
-    }>
-  > {
+  async getSoloWeeklyLeaderboard(
+    limit: number,
+  ): Promise<SoloWeeklyLeaderboardEntry[]> {
+    const cacheKey = `leaderboard:solo-weekly:${limit}`;
+    const cached =
+      await this.redisService.get<SoloWeeklyLeaderboardEntry[]>(cacheKey);
+    if (cached) return cached;
+
+    // Guideline 5.1.2: only profiles that explicitly consented are published.
+    // The !inner join makes the consent filter drop the ladder row entirely.
     const { data, error } = await this.client
       .from('solo_weekly_scores')
       .select(
-        'user_id, score, sessions, best_session, profiles!inner(username, country_code)',
+        'user_id, score, sessions, best_session, profiles!inner(username, country_code, leaderboard_consent_at)',
       )
       .eq('week_start', this.currentIsoWeekStartUtc())
+      .not('profiles.leaderboard_consent_at', 'is', null)
       .order('score', { ascending: false })
+      .order('user_id', { ascending: true })
       .limit(limit);
+    // Throw instead of returning [] — an empty list here would be cached for
+    // LEADERBOARD_TTL and hide the real cause (same failure mode as
+    // getLeaderboard when the consent migration is missing).
     if (error) {
-      this.logger.error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
-      return [];
+      throw new Error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
     }
-    return (data ?? []).map((row: any) => ({
-      id: row.user_id,
-      username: row.profiles?.username ?? null,
-      country_code: row.profiles?.country_code ?? null,
-      score: row.score ?? 0,
-      sessions: row.sessions ?? 0,
-      best_session: row.best_session ?? 0,
-    }));
+    const result: SoloWeeklyLeaderboardEntry[] = (data ?? []).map(
+      (row: any) => ({
+        id: row.user_id,
+        username: row.profiles?.username ?? null,
+        country_code: row.profiles?.country_code ?? null,
+        score: row.score ?? 0,
+        sessions: row.sessions ?? 0,
+        best_session: row.best_session ?? 0,
+      }),
+    );
+    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
+    return result;
+  }
+
+  /** UTC instant the current solo-weekly ladder rolls over (next ISO Monday). */
+  soloWeeklyResetsAtUtc(): string {
+    const monday = new Date(`${this.currentIsoWeekStartUtc()}T00:00:00.000Z`);
+    monday.setUTCDate(monday.getUTCDate() + 7);
+    return monday.toISOString();
+  }
+
+  /**
+   * Caller's current-week ladder entry in leaderboard-row shape, or null when
+   * they have no ladder row this week (rank is also null on a failed rank
+   * count — the board then simply omits the personal row rather than lying).
+   */
+  async getSoloWeeklyLeaderboardEntryForUser(
+    userId: string,
+    knownProfile?: Profile | null,
+  ): Promise<SoloWeeklyLeaderboardEntryWithRank | null> {
+    const profile =
+      knownProfile !== undefined ? knownProfile : await this.getProfile(userId);
+    if (!profile) return null;
+    const me = await this.getSoloWeeklyScoreForUser(userId);
+    if (me.rank === null) return null;
+    return {
+      id: userId,
+      username: profile.username,
+      country_code: profile.country_code ?? null,
+      score: me.week_score,
+      sessions: me.sessions,
+      best_session: me.best_session,
+      rank: me.rank,
+    };
   }
 
   /** Caller's current-week Score row + dense rank (null score row → rank null). */
@@ -2023,11 +2082,18 @@ export class SupabaseService {
     // A failed count returns count:null, which would silently render as rank
     // #1 — the most flattering possible lie. Report an unknown rank instead
     // (the client already renders null as "—").
+    // Rank parity: count only consent-visible ladder rows (the population the
+    // public board shows) and break score ties the board's way (user_id ASC).
+    const myScore = data.score ?? 0;
     const { count, error: rankError } = await this.client
       .from('solo_weekly_scores')
-      .select('user_id', { count: 'exact', head: true })
+      .select('user_id, profiles!inner(leaderboard_consent_at)', {
+        count: 'exact',
+        head: true,
+      })
       .eq('week_start', week)
-      .gt('score', data.score ?? 0);
+      .not('profiles.leaderboard_consent_at', 'is', null)
+      .or(`score.gt.${myScore},and(score.eq.${myScore},user_id.lt.${userId})`);
     if (rankError) {
       this.logger.error(
         `getSoloWeeklyScoreForUser rank failed: ${rankError.message}`,
