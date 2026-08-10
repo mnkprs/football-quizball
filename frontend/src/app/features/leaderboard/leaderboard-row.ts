@@ -96,10 +96,10 @@ export function logoQuizHardcoreRow(e: LogoQuizHardcoreLeaderboardEntry, rank: n
 }
 
 /**
- * W/L duel boards (trivia duel + logo duel). Win % is the displayed score;
- * rank order stays the server's (wins DESC, losses ASC) — switching the
- * competitive ordering to win % (and its minimum-games rule) is an open
- * product call, not a display concern.
+ * W/L duel boards (trivia duel + logo duel). Win % is both the displayed
+ * score AND the server's ranking (win%-ladder, migration 20260810000000):
+ * eligibility ≥ 3 games, ties broken by wins DESC → losses ASC → username.
+ * Rows arrive in ladder order, so the index-based rank matches the RPC.
  */
 export function duelRow(e: DuelLeaderboardEntry, rank: number, currentUserId: string | null): LeaderboardRow {
   const winRate = pct(e.wins, e.games_played);
@@ -138,9 +138,10 @@ export const meToRow = {
     e ? logoQuizRow(e, e.rank, uid) : null,
   logoQuizHardcore: (e: WithRank<LogoQuizHardcoreLeaderboardEntry> | null, uid: string | null): LeaderboardRow | null =>
     e ? logoQuizHardcoreRow(e, e.rank, uid) : null,
-  // Hide users with 0 wins so unranked players (all losses or never played)
-  // don't see "#0" in the me-bar. The profile Ratings card uses a different
-  // code path that surfaces the full record including losses-only history.
+  // rank 0 = the backend's "unranked" sentinel (fewer than the win%-ladder's
+  // minimum 3 games) — hide those users so they don't see "#0" in the me-bar.
+  // The profile Ratings card uses a different code path that surfaces the
+  // full record either way.
   duel: (e: WithRank<DuelLeaderboardEntry> | null, uid: string | null): LeaderboardRow | null =>
-    e && e.wins > 0 ? duelRow(e, e.rank, uid) : null,
+    e && e.rank > 0 ? duelRow(e, e.rank, uid) : null,
 };

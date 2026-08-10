@@ -284,18 +284,34 @@ describe('LeaderboardComponent — me-bar (outside-only)', () => {
     expect(component.meBarKind()).toBe('pts');
   });
 
-  it('duel me-bar hides 0-win (unranked) users', async () => {
+  it('duel me-bar hides unranked users (rank 0 = below the min-games bar)', async () => {
     const { component } = setup({
       isLoggedIn: true,
       leaderboardRes: { ...EMPTY_LEADERBOARD, duel: [makeDuelEntry('u2', 5)] },
       meRes: {
         ...EMPTY_ME,
-        duelMe: { user_id: 'u1', username: 'user-u1', wins: 0, losses: 7, games_played: 7, rank: 0 },
+        duelMe: { user_id: 'u1', username: 'user-u1', wins: 1, losses: 1, games_played: 2, rank: 0 },
       },
     });
     await component.load();
     component.setCategory('duel');
     expect(component.showMeBar()).toBe(false);
+  });
+
+  it('duel me-bar shows eligible players even at 0 wins (bottom of the win%-ladder)', async () => {
+    const { component } = setup({
+      isLoggedIn: true,
+      leaderboardRes: { ...EMPTY_LEADERBOARD, duel: [makeDuelEntry('u2', 5)] },
+      meRes: {
+        ...EMPTY_ME,
+        duelMe: { user_id: 'u1', username: 'user-u1', wins: 0, losses: 4, games_played: 4, rank: 9 },
+      },
+    });
+    await component.load();
+    component.setCategory('duel');
+    expect(component.showMeBar()).toBe(true);
+    expect(component.activeMeRow()!.scoreDisplay).toBe('0%');
+    expect(component.meBarKind()).toBe('ratio');
   });
 
   it('ELO me-bar carries tier progress toward the next tier', async () => {

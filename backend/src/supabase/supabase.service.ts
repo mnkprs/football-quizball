@@ -790,7 +790,7 @@ export class SupabaseService {
     )?.[0];
     // Null only when the user has literally never played a duel. A player with
     // 0 wins / 5 losses still returns their record — callers that want to
-    // hide unranked users should check `rank == null`, not short-circuit
+    // hide unranked users should check `rank === 0`, not short-circuit
     // here (which would hide losses on the profile Ratings card).
     if (!row || row.games_played === 0) return null;
 
@@ -803,7 +803,9 @@ export class SupabaseService {
       wins: row.wins,
       losses: row.losses,
       games_played: row.games_played,
-      rank: row.wins > 0 ? ((rank as number) ?? 0) : 0,
+      // Win%-ladder: the RPC returns NULL for ineligible players (fewer than
+      // the minimum 3 games) — 0 is the "unranked" sentinel.
+      rank: (rank as number | null) ?? 0,
     };
   }
 
@@ -848,7 +850,8 @@ export class SupabaseService {
       wins: row.wins,
       losses: row.losses,
       games_played: row.games_played,
-      rank: row.wins > 0 ? ((rank as number) ?? 0) : 0,
+      // Win%-ladder: NULL rank = ineligible (< 3 games); 0 = unranked sentinel.
+      rank: (rank as number | null) ?? 0,
     };
   }
 

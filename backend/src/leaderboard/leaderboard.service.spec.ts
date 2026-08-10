@@ -369,22 +369,37 @@ describe('SupabaseService — getLogoQuizLeaderboardEntryForUser', () => {
 });
 
 // ============================================================================
-// PART 6 — Duel rank=0 quirk: wins===0 always clamps rank to 0
+// PART 6 — Duel win%-ladder rank passthrough (migration 20260810000000):
+// eligibility lives in the RPC — NULL means "< min games" and maps to the
+// 0 = unranked sentinel; any non-null rank passes through, even at 0 wins.
 // ============================================================================
 
-describe('SupabaseService — getDuelLeaderboardEntryForUser rank=0 quirk', () => {
-  it('clamps rank to 0 for a player with wins=0 even if DB has a rank', async () => {
+describe('SupabaseService — getDuelLeaderboardEntryForUser win%-ladder rank', () => {
+  it('passes the DB rank through for an eligible player even at 0 wins', async () => {
     const { service, rpcMock } = await buildService();
     jest.spyOn(service, 'getProfile').mockResolvedValue({ id: 'u1', username: 'loser' } as any);
 
     rpcMock
       .mockResolvedValueOnce({ data: [{ wins: 0, losses: 5, games_played: 5 }], error: null })
-      .mockResolvedValueOnce({ data: 42, error: null }); // rank call (not used when wins=0)
+      .mockResolvedValueOnce({ data: 42, error: null }); // bottom of the ladder, but ranked
 
     const result = await service.getDuelLeaderboardEntryForUser('u1');
     expect(result).not.toBeNull();
     expect(result!.wins).toBe(0);
-    expect(result!.rank).toBe(0); // wins===0 → rank forced to 0
+    expect(result!.rank).toBe(42);
+  });
+
+  it('maps a NULL rank (below the min-games bar) to the 0 = unranked sentinel', async () => {
+    const { service, rpcMock } = await buildService();
+    jest.spyOn(service, 'getProfile').mockResolvedValue({ id: 'u1', username: 'rookie' } as any);
+
+    rpcMock
+      .mockResolvedValueOnce({ data: [{ wins: 1, losses: 1, games_played: 2 }], error: null })
+      .mockResolvedValueOnce({ data: null, error: null }); // RPC: ineligible → NULL
+
+    const result = await service.getDuelLeaderboardEntryForUser('u1');
+    expect(result).not.toBeNull();
+    expect(result!.rank).toBe(0);
   });
 
   it('returns the DB rank for players with wins > 0', async () => {
