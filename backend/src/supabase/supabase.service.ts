@@ -48,6 +48,17 @@ import type {
 
 const RANK_TTL = 60; // 60s — stale rank is fine
 const LEADERBOARD_TTL = 60; // 60s — leaderboard refreshes every minute
+// Stale-while-error tier: every successful board query is also written under a
+// long-lived last-known-good key, so refresh failures and lost refresh races
+// can serve yesterday's board instead of hammering the DB (PR #365 finding 2).
+const LEADERBOARD_LKG_TTL = 24 * 60 * 60; // 24h
+// Single-flight refresh lock: on a fresh-key miss only the lock winner runs
+// the query; concurrent losers serve the last-known-good value.
+const LEADERBOARD_REFRESH_LOCK_TTL = 10; // seconds
+// Failure backoff: after a query error, misses within this window serve the
+// last-known-good value (or rethrow the remembered failure) without touching
+// the DB — a persistently failing query must not become a retry storm.
+const LEADERBOARD_FAIL_TTL = 15; // seconds
 
 @Injectable()
 export class SupabaseService {
@@ -477,34 +488,108 @@ export class SupabaseService {
     await this.client.from('solo_session_summaries').insert(entry);
   }
 
-  async getLeaderboard(limit: number): Promise<SoloLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:solo:${limit}`;
-    const cached =
-      await this.redisService.get<SoloLeaderboardEntry[]>(cacheKey);
+  /**
+   * Shared cache wrapper for the public board getters — stale-while-error +
+   * request coalescing (PR #365 finding 2, second half).
+   *
+   * Key scheme, derived from `boardKey` (e.g. `solo:${limit}`):
+   *   leaderboard:<boardKey>          fresh tier   (LEADERBOARD_TTL, unchanged)
+   *   leaderboard:lkg:<boardKey>      last-known-good tier (LEADERBOARD_LKG_TTL)
+   *   leaderboard:refresh:<boardKey>  single-flight refresh lock
+   *   leaderboard:fail:<boardKey>     failure-backoff marker (stores the message)
+   *
+   * Flow on a fresh-key miss:
+   *   1. Failure marker present → serve LKG without touching the DB; with no
+   *      LKG, rethrow the remembered failure (never cache an empty board).
+   *   2. Otherwise race for the refresh lock. The winner queries and writes
+   *      BOTH tiers; a loser serves LKG. A loser with no LKG (true cold
+   *      start) falls through and queries anyway — correctness beats
+   *      coalescing on a cold cache.
+   *   3. A query error sets the failure marker (first writer logs — the NX
+   *      write is the log dedupe) and rethrows. Nothing is cached as fresh:
+   *      `data ?? []` would publish a bogus empty board for LEADERBOARD_TTL
+   *      and hide the real cause (see the never-cache-an-error comments in
+   *      each getter).
+   */
+  private async getCachedLeaderboard<T>(
+    boardKey: string,
+    query: () => Promise<T>,
+  ): Promise<T> {
+    const freshKey = `leaderboard:${boardKey}`;
+    const lkgKey = `leaderboard:lkg:${boardKey}`;
+    const lockKey = `leaderboard:refresh:${boardKey}`;
+    const failKey = `leaderboard:fail:${boardKey}`;
+
+    const cached = await this.redisService.get<T>(freshKey);
     if (cached) return cached;
 
-    const cols =
-      'id, username, elo, games_played, questions_answered, correct_answers';
-    // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data, error } = await this.client
-      .from('profiles')
-      .select(cols)
-      .not('leaderboard_consent_at', 'is', null)
-      .order('elo', { ascending: false })
-      .order('id', { ascending: true })
-      .limit(limit);
-
-    // Never swallow the error into an empty list: `data ?? []` would cache a
-    // bogus empty leaderboard for LEADERBOARD_TTL and hide the real cause.
-    // A missing `leaderboard_consent_at` column (migration 20260712000000 not
-    // applied) makes PostgREST 400 here — that shipped to prod silently once.
-    if (error) {
-      throw new Error(`getLeaderboard failed: ${error.message}`);
+    // Backoff window after a query failure: don't touch the DB at all.
+    const rememberedFailure = await this.redisService.get<string>(failKey);
+    if (rememberedFailure !== undefined) {
+      const lkg = await this.redisService.get<T>(lkgKey);
+      if (lkg) return lkg;
+      throw new Error(rememberedFailure);
     }
 
-    const result = (data ?? []) as SoloLeaderboardEntry[];
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
+    // Single-flight: only the lock winner refreshes; losers serve LKG.
+    const lockToken = await this.redisService.acquireLockToken(
+      lockKey,
+      LEADERBOARD_REFRESH_LOCK_TTL,
+    );
+    if (lockToken === null) {
+      const lkg = await this.redisService.get<T>(lkgKey);
+      if (lkg) return lkg;
+      // No LKG to serve — query anyway rather than fail a cold cache.
+    }
+
+    try {
+      const result = await query();
+      await this.redisService.set(freshKey, result, LEADERBOARD_TTL);
+      await this.redisService.set(lkgKey, result, LEADERBOARD_LKG_TTL);
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // First-writer-wins marker doubles as the log dedupe: exactly one
+      // error-level log per failure occurrence, not one per blocked caller.
+      const firstFailure = await this.redisService.setNX(
+        failKey,
+        message,
+        LEADERBOARD_FAIL_TTL,
+      );
+      if (firstFailure) {
+        this.logger.error(`leaderboard query failed (${freshKey}): ${message}`);
+      }
+      throw err;
+    } finally {
+      if (lockToken !== null) {
+        await this.redisService.releaseLockToken(lockKey, lockToken);
+      }
+    }
+  }
+
+  async getLeaderboard(limit: number): Promise<SoloLeaderboardEntry[]> {
+    return this.getCachedLeaderboard(`solo:${limit}`, async () => {
+      const cols =
+        'id, username, elo, games_played, questions_answered, correct_answers';
+      // Guideline 5.1.2: only profiles that explicitly consented are published.
+      const { data, error } = await this.client
+        .from('profiles')
+        .select(cols)
+        .not('leaderboard_consent_at', 'is', null)
+        .order('elo', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit);
+
+      // Never swallow the error into an empty list: `data ?? []` would cache a
+      // bogus empty leaderboard for LEADERBOARD_TTL and hide the real cause.
+      // A missing `leaderboard_consent_at` column (migration 20260712000000 not
+      // applied) makes PostgREST 400 here — that shipped to prod silently once.
+      if (error) {
+        throw new Error(`getLeaderboard failed: ${error.message}`);
+      }
+
+      return (data ?? []) as SoloLeaderboardEntry[];
+    });
   }
 
   /** Returns current user's solo leaderboard entry with rank, for display below top 5.
@@ -523,30 +608,25 @@ export class SupabaseService {
   async getLogoQuizLeaderboard(
     limit: number,
   ): Promise<LogoQuizLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:logo-quiz:${limit}`;
-    const cached =
-      await this.redisService.get<LogoQuizLeaderboardEntry[]>(cacheKey);
-    if (cached) return cached;
+    return this.getCachedLeaderboard(`logo-quiz:${limit}`, async () => {
+      const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
+      // Guideline 5.1.2: only profiles that explicitly consented are published.
+      const { data, error } = await this.client
+        .from('profiles')
+        .select(cols)
+        .gt('logo_quiz_games_played', 0)
+        .not('leaderboard_consent_at', 'is', null)
+        .order('logo_quiz_elo', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit);
 
-    const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
-    // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data, error } = await this.client
-      .from('profiles')
-      .select(cols)
-      .gt('logo_quiz_games_played', 0)
-      .not('leaderboard_consent_at', 'is', null)
-      .order('logo_quiz_elo', { ascending: false })
-      .order('id', { ascending: true })
-      .limit(limit);
+      // See getLeaderboard — do not cache an error as an empty leaderboard.
+      if (error) {
+        throw new Error(`getLogoQuizLeaderboard failed: ${error.message}`);
+      }
 
-    // See getLeaderboard — do not cache an error as an empty leaderboard.
-    if (error) {
-      throw new Error(`getLogoQuizLeaderboard failed: ${error.message}`);
-    }
-
-    const result = (data ?? []) as LogoQuizLeaderboardEntry[];
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
+      return (data ?? []) as LogoQuizLeaderboardEntry[];
+    });
   }
 
   async getLogoQuizLeaderboardEntryForUser(
@@ -584,31 +664,28 @@ export class SupabaseService {
   async getLogoQuizHardcoreLeaderboard(
     limit: number,
   ): Promise<LogoQuizHardcoreLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:logo-quiz-hardcore:${limit}`;
-    const cached =
-      await this.redisService.get<LogoQuizHardcoreLeaderboardEntry[]>(cacheKey);
-    if (cached) return cached;
+    return this.getCachedLeaderboard(`logo-quiz-hardcore:${limit}`, async () => {
+      const cols =
+        'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
+      // Guideline 5.1.2: only profiles that explicitly consented are published.
+      const { data, error } = await this.client
+        .from('profiles')
+        .select(cols)
+        .gt('logo_quiz_hardcore_games_played', 0)
+        .not('leaderboard_consent_at', 'is', null)
+        .order('logo_quiz_hardcore_elo', { ascending: false })
+        .order('id', { ascending: true })
+        .limit(limit);
 
-    const cols =
-      'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
-    // Guideline 5.1.2: only profiles that explicitly consented are published.
-    const { data, error } = await this.client
-      .from('profiles')
-      .select(cols)
-      .gt('logo_quiz_hardcore_games_played', 0)
-      .not('leaderboard_consent_at', 'is', null)
-      .order('logo_quiz_hardcore_elo', { ascending: false })
-      .order('id', { ascending: true })
-      .limit(limit);
+      // See getLeaderboard — do not cache an error as an empty leaderboard.
+      if (error) {
+        throw new Error(
+          `getLogoQuizHardcoreLeaderboard failed: ${error.message}`,
+        );
+      }
 
-    // See getLeaderboard — do not cache an error as an empty leaderboard.
-    if (error) {
-      throw new Error(`getLogoQuizHardcoreLeaderboard failed: ${error.message}`);
-    }
-
-    const result = (data ?? []) as LogoQuizHardcoreLeaderboardEntry[];
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
+      return (data ?? []) as LogoQuizHardcoreLeaderboardEntry[];
+    });
   }
 
   async getLogoQuizHardcoreLeaderboardEntryForUser(
@@ -771,17 +848,17 @@ export class SupabaseService {
   // --- Duel Leaderboard ---
 
   async getDuelLeaderboard(limit: number): Promise<DuelLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:duel:${limit}`;
-    const cached =
-      await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
-    if (cached) return cached;
-
-    const { data } = await this.client.rpc('get_duel_leaderboard', {
-      p_limit: limit,
+    return this.getCachedLeaderboard(`duel:${limit}`, async () => {
+      const { data, error } = await this.client.rpc('get_duel_leaderboard', {
+        p_limit: limit,
+      });
+      // See getLeaderboard — do not cache an error as an empty leaderboard.
+      // (Previously the RPC error was silently swallowed into `data ?? []`.)
+      if (error) {
+        throw new Error(`getDuelLeaderboard failed: ${error.message}`);
+      }
+      return (data ?? []) as DuelLeaderboardEntry[];
     });
-    const result = (data ?? []) as DuelLeaderboardEntry[];
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
   }
 
   async getDuelLeaderboardEntryForUser(
@@ -824,16 +901,18 @@ export class SupabaseService {
   }
 
   async getLogoDuelLeaderboard(limit: number): Promise<DuelLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:logo_duel:${limit}`;
-    const cached =
-      await this.redisService.get<DuelLeaderboardEntry[]>(cacheKey);
-    if (cached) return cached;
-    const { data } = await this.client.rpc('get_logo_duel_leaderboard', {
-      p_limit: limit,
+    return this.getCachedLeaderboard(`logo_duel:${limit}`, async () => {
+      const { data, error } = await this.client.rpc(
+        'get_logo_duel_leaderboard',
+        { p_limit: limit },
+      );
+      // See getLeaderboard — do not cache an error as an empty leaderboard.
+      // (Previously the RPC error was silently swallowed into `data ?? []`.)
+      if (error) {
+        throw new Error(`getLogoDuelLeaderboard failed: ${error.message}`);
+      }
+      return (data ?? []) as DuelLeaderboardEntry[];
     });
-    const result = (data ?? []) as DuelLeaderboardEntry[];
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
   }
 
   async getLogoDuelLeaderboardEntryForUser(
@@ -2010,41 +2089,36 @@ export class SupabaseService {
   async getSoloWeeklyLeaderboard(
     limit: number,
   ): Promise<SoloWeeklyLeaderboardEntry[]> {
-    const cacheKey = `leaderboard:solo-weekly:${limit}`;
-    const cached =
-      await this.redisService.get<SoloWeeklyLeaderboardEntry[]>(cacheKey);
-    if (cached) return cached;
-
-    // Guideline 5.1.2: only profiles that explicitly consented are published.
-    // The !inner join makes the consent filter drop the ladder row entirely.
-    const { data, error } = await this.client
-      .from('solo_weekly_scores')
-      .select(
-        'user_id, score, sessions, best_session, profiles!inner(username, country_code, leaderboard_consent_at)',
-      )
-      .eq('week_start', this.currentIsoWeekStartUtc())
-      .not('profiles.leaderboard_consent_at', 'is', null)
-      .order('score', { ascending: false })
-      .order('user_id', { ascending: true })
-      .limit(limit);
-    // Throw instead of returning [] — an empty list here would be cached for
-    // LEADERBOARD_TTL and hide the real cause (same failure mode as
-    // getLeaderboard when the consent migration is missing).
-    if (error) {
-      throw new Error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
-    }
-    const result: SoloWeeklyLeaderboardEntry[] = (data ?? []).map(
-      (row: any) => ({
-        id: row.user_id,
-        username: row.profiles?.username ?? null,
-        country_code: row.profiles?.country_code ?? null,
-        score: row.score ?? 0,
-        sessions: row.sessions ?? 0,
-        best_session: row.best_session ?? 0,
-      }),
-    );
-    await this.redisService.set(cacheKey, result, LEADERBOARD_TTL);
-    return result;
+    return this.getCachedLeaderboard(`solo-weekly:${limit}`, async () => {
+      // Guideline 5.1.2: only profiles that explicitly consented are published.
+      // The !inner join makes the consent filter drop the ladder row entirely.
+      const { data, error } = await this.client
+        .from('solo_weekly_scores')
+        .select(
+          'user_id, score, sessions, best_session, profiles!inner(username, country_code, leaderboard_consent_at)',
+        )
+        .eq('week_start', this.currentIsoWeekStartUtc())
+        .not('profiles.leaderboard_consent_at', 'is', null)
+        .order('score', { ascending: false })
+        .order('user_id', { ascending: true })
+        .limit(limit);
+      // Throw instead of returning [] — an empty list here would be cached for
+      // LEADERBOARD_TTL and hide the real cause (same failure mode as
+      // getLeaderboard when the consent migration is missing).
+      if (error) {
+        throw new Error(`getSoloWeeklyLeaderboard failed: ${error.message}`);
+      }
+      return (data ?? []).map(
+        (row: any): SoloWeeklyLeaderboardEntry => ({
+          id: row.user_id,
+          username: row.profiles?.username ?? null,
+          country_code: row.profiles?.country_code ?? null,
+          score: row.score ?? 0,
+          sessions: row.sessions ?? 0,
+          best_session: row.best_session ?? 0,
+        }),
+      );
+    });
   }
 
   /** UTC instant the current solo-weekly ladder rolls over (next ISO Monday). */
