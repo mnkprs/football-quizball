@@ -70,6 +70,7 @@ export class SoloQuestionGenerator {
         category: fromPool.category,
         points: fromPool.points,
         question_elo: fromPool.question_elo,
+        elo_games: fromPool.elo_games,
       };
     }
 

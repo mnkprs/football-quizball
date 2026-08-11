@@ -41,6 +41,9 @@ export interface GeneratedQuestion {
   points: number;
   raw_score?: number;
   question_elo?: number | null;
+  /** Rated games behind question_elo — the read path shrinks immature
+   *  learned ratings toward the band seed (shrinkProvisionalQuestionElo). */
+  elo_games?: number | null;
   question_text: string;
   correct_answer: string;
   wrong_choices?: string[];

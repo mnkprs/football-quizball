@@ -84,6 +84,10 @@ export interface SoloQuestion {
   category: string;
   points: number;
   question_elo?: number | null;
+  /** Rated games behind question_elo. Absent on LLM-fallback questions and on
+   *  sessions serialized before elo_games rode the draw payload — the read
+   *  path treats missing as 0 (full shrink to the band seed). */
+  elo_games?: number | null;
   analytics_tags?: AnalyticsTags;
   /** Pool MCQ shape — required for normal mode's 4-option serving. */
   wrong_choices?: string[];

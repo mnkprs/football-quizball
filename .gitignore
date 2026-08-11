@@ -45,6 +45,10 @@ backend/scripts/_splash-output/
 # Crawled football-logos.cc images (reviewed locally, not tracked)
 backend/scripts/_flcc-downloads/*/
 
+# recalibrate-question-elo-bands --apply journals (per-run rollback trail;
+# operator artifact, never tracked)
+backend/scripts/recalibrate-elo-bands.journal.*.jsonl
+
 # Rendered social carousels — regenerable from question_pool.
 # The posted-ledger lives in Supabase Storage (social/ledger.json), not here,
 # so scheduled runs from a fresh checkout still know what has been used.

@@ -29,6 +29,11 @@ export interface DrawQuestionsRow {
   category: string;
   image_url: string | null;
   source_url: string | null;
+  /** Returned by draw_questions since 20260625000000 (and draw_duel_board). */
+  question_elo?: number | null;
+  /** Returned by draw_questions since 20260811020000; other draw RPCs may
+   *  omit it — consumers must treat missing as "immature" (0 rated games). */
+  elo_games?: number | null;
 }
 
 export interface PoolStatsRow {
