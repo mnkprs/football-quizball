@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
 import {
@@ -17,6 +18,18 @@ import {
   QUIZ_DRIP_DAILY_CAP,
   QUIZ_DRIP_POINTS,
 } from './powers.constants';
+
+/** A claimed-but-not-yet-paid effect slot (claim → pay → publish). */
+interface PendingClaim {
+  pending: true;
+  claimedAt: number;
+}
+
+/** What an effect field holds mid-flight: the pending sentinel or the effect. */
+type PendingOrEffect<E> = PendingClaim | E;
+
+/** A pending claim older than this belongs to a crashed winner — reclaimable. */
+const PENDING_CLAIM_STALE_MS = 15_000;
 
 /** 'solo' means solo NORMAL (the ±Score mode). Both hardcore modes exist only
  *  to be rejected — hardcore is the powers-free tier, server-enforced.
@@ -318,29 +331,30 @@ export class PowersService {
     // (founder ruling, advisory §1). Logo keeps the one-game flag semantics.
     const ttl =
       mode === 'solo' ? DOUBLE_ARM_SOLO_TTL_SEC : POWER_MARK_TTL_SEC;
-    // SET NX is the arm claim: of N concurrent taps exactly one wins and pays;
-    // the rest see already-armed. The old get-then-set let every racer read
-    // "not armed" and each burn a charge for the single resulting arm.
-    const won = await this.redis.setNX(key, true, ttl);
-    if (!won) {
-      // Already armed — don't burn a second charge.
+    // Fast path: already armed → no second charge. Advisory only — the
+    // SET NX below is the arbiter.
+    if ((await this.redis.get<boolean>(key)) === true) {
       return { power: 'double_points', charges: -1, doubleActive: true };
     }
-    let charges: number;
-    try {
-      charges = await this.consume(userId, 'double_points');
-    } catch (err) {
-      // Arm-then-pay means a failed consume (no charges, SQL down) leaves a
-      // paid-for-by-nobody arm — roll it back. Best-effort: if the DEL also
-      // fails, or a racing fireDoubleIfArmed already popped the arm, the
-      // player may get one free 2x — cheaper than the double-charge this
-      // ordering removes, and bounded by the TTL either way.
-      try {
-        await this.redis.del(key);
-      } catch {
-        /* TTL cleans up */
-      }
-      throw err;
+    // PAY BEFORE PUBLISH (adversarial-sweep fix, PR #374 finding 5): the old
+    // arm-then-pay order made the arm visible while the charge consume was
+    // still in flight — a zero-charge user racing a correct answer could fire
+    // an arm whose payment then failed, and the unfenced rollback DEL could
+    // delete a successor's PAID arm. Consuming first closes both: an arm only
+    // ever exists already-paid-for, and a losing racer refunds its charge
+    // instead of deleting anything. (Crash between consume and SET NX burns
+    // one charge without arming — rare, bounded, favors the house.)
+    const charges = await this.consume(userId, 'double_points');
+    const won = await this.redis.setNX(key, true, ttl);
+    if (!won) {
+      // Another tap armed between the fast-path read and here — return the
+      // charge (refund failures log loud and never break gameplay).
+      await this.refundCharge(
+        userId,
+        'double_points',
+        `arm-lost:${randomUUID()}`,
+      );
+      return { power: 'double_points', charges: -1, doubleActive: true };
     }
     return { power: 'double_points', charges, doubleActive: true };
   }
@@ -402,22 +416,24 @@ export class PowersService {
     const removed = shuffled.slice(0, 2);
     const choices = [correct, shuffled[2]].sort(() => Math.random() - 0.5);
 
-    // HSETNX is the charge claim: exactly one of N concurrent taps stores its
-    // effect and pays; losers return the winner's stored effect — same result
-    // as the idempotent re-fetch, one charge total (the old read-then-SET let
-    // every racer pay).
+    // Claim → PAY → publish (adversarial-sweep fix, PR #374 finding 4): the
+    // old code stored the finished effect at claim time, so a concurrent
+    // loser could read and use it while the winner's charge consume was still
+    // in flight — a zero-charge user racing two taps got an unpaid, unaudited
+    // assist. The claim is now a pending sentinel; the effect is published
+    // only after payment succeeds, and losers get a clean retry.
     const won = await this.redis.hSetNX(
       markKey,
       'fx:fifty_fifty',
-      { removed, choices },
+      this.pendingClaim(),
       POWER_MARK_TTL_SEC,
     );
     if (!won) {
-      const winner = await this.redis.hGet<{
+      const winner = await this.redis.hGet<PendingOrEffect<{
         removed: string[];
         choices: string[];
-      }>(markKey, 'fx:fifty_fifty');
-      if (winner?.removed) {
+      }>>(markKey, 'fx:fifty_fifty');
+      if (winner && 'removed' in winner && winner.removed) {
         return {
           power: 'fifty_fifty',
           charges: -1,
@@ -425,9 +441,10 @@ export class PowersService {
           choices: winner.choices,
         };
       }
-      // Vanishingly narrow: the concurrent winner rolled its claim back (its
-      // consume failed) between our HSETNX loss and this read. Let the client
-      // retry cleanly rather than double-pay here.
+      // Winner is mid-payment (pending) or rolled back (vanished). Clear a
+      // stale pending from a crashed winner so the power is not dead for the
+      // whole 30-min mark TTL, then let the client retry.
+      await this.clearStalePending(markKey, 'fx:fifty_fifty', winner);
       throw new ConflictException({ error: 'power_conflict_retry' });
     }
 
@@ -435,9 +452,9 @@ export class PowersService {
     try {
       charges = await this.consume(userId, 'fifty_fifty');
     } catch (err) {
-      // Claim-then-pay: a failed consume must free the claim or the user is
-      // locked out of a power they never paid for. Best-effort — an unfreed
-      // claim expires with the mark TTL.
+      // Free our own pending claim (nobody else can publish while it exists,
+      // so this can never delete a paid effect). Best-effort — an unfreed
+      // claim is recovered by clearStalePending or expires with the TTL.
       try {
         await this.redis.hDel(markKey, 'fx:fifty_fifty');
       } catch {
@@ -445,6 +462,13 @@ export class PowersService {
       }
       throw err;
     }
+    // Publish AFTER payment: overwrite our pending sentinel with the effect.
+    await this.redis.hSet(
+      markKey,
+      'fx:fifty_fifty',
+      { removed, choices },
+      POWER_MARK_TTL_SEC,
+    );
     // Audit flag for takeAnswerPowers — field-granular, so a concurrent
     // letter_reveal on the same question can't clobber it.
     await this.redis.hSetNX(markKey, 'p:fifty_fifty', true, POWER_MARK_TTL_SEC);
@@ -503,24 +527,25 @@ export class PowersService {
       revealed.push({ index: pick, char: answer[pick] });
     }
 
-    // Same claim-then-pay dance as fifty_fifty (see there for the why).
+    // Same claim → PAY → publish dance as fifty_fifty (see there for the why).
     const won = await this.redis.hSetNX(
       markKey,
       'fx:letter_reveal',
-      { revealed },
+      this.pendingClaim(),
       POWER_MARK_TTL_SEC,
     );
     if (!won) {
-      const winner = await this.redis.hGet<{
+      const winner = await this.redis.hGet<PendingOrEffect<{
         revealed: Array<{ index: number; char: string }>;
-      }>(markKey, 'fx:letter_reveal');
-      if (winner?.revealed) {
+      }>>(markKey, 'fx:letter_reveal');
+      if (winner && 'revealed' in winner && winner.revealed) {
         return {
           power: 'letter_reveal',
           charges: -1,
           revealed: winner.revealed,
         };
       }
+      await this.clearStalePending(markKey, 'fx:letter_reveal', winner);
       throw new ConflictException({ error: 'power_conflict_retry' });
     }
 
@@ -535,6 +560,13 @@ export class PowersService {
       }
       throw err;
     }
+    // Publish AFTER payment: overwrite our pending sentinel with the effect.
+    await this.redis.hSet(
+      markKey,
+      'fx:letter_reveal',
+      { revealed },
+      POWER_MARK_TTL_SEC,
+    );
     await this.redis.hSetNX(
       markKey,
       'p:letter_reveal',
@@ -542,6 +574,36 @@ export class PowersService {
       POWER_MARK_TTL_SEC,
     );
     return { power: 'letter_reveal', charges, revealed };
+  }
+
+  // ── Pending-claim helpers (claim → pay → publish) ─────────────────────────
+
+  private pendingClaim(): PendingClaim {
+    return { pending: true, claimedAt: Date.now() };
+  }
+
+  /**
+   * A pending claim older than PENDING_CLAIM_STALE_MS belongs to a winner
+   * that crashed between claim and publish — delete it so the next retry can
+   * claim fresh instead of the power being dead for the whole mark TTL.
+   * hSetNX re-arbitrates if two readers clear the same stale claim.
+   */
+  private async clearStalePending(
+    markKey: string,
+    field: string,
+    value: unknown,
+  ): Promise<void> {
+    const pending = value as PendingClaim | undefined;
+    if (
+      pending?.pending === true &&
+      Date.now() - (pending.claimedAt ?? 0) > PENDING_CLAIM_STALE_MS
+    ) {
+      try {
+        await this.redis.hDel(markKey, field);
+      } catch {
+        /* TTL cleans up */
+      }
+    }
   }
 
   /**
