@@ -938,7 +938,24 @@ export class SupabaseService {
       update['pro_lifetime_owned'] = false;
     }
 
-    await this.client.from('profiles').update(update).eq('id', userId);
+    const { error } = await this.client
+      .from('profiles')
+      .update(update)
+      .eq('id', userId);
+    if (error) {
+      // 23505 = unique_violation on uq_profiles_iap_original_transaction_id:
+      // another profile already owns this store transaction. Callers map this
+      // to TRANSACTION_ALREADY_CLAIMED — never grant on it.
+      if (error.code === '23505') {
+        throw Object.assign(
+          new Error('IAP transaction already claimed by another profile'),
+          { iapClaimConflict: true },
+        );
+      }
+      // A silent failure here means "user paid, no entitlement" — throw so
+      // the caller returns an error and the store retries the transaction.
+      throw new Error(`setProStatus failed for ${userId}: ${error.message}`);
+    }
   }
 
   /**

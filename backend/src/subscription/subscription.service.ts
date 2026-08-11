@@ -370,6 +370,14 @@ export class SubscriptionService {
     }
   }
 
+  /** Google one-time SKUs that legitimately grant lifetime Pro. Everything
+   *  else one-time is either a consumable Points pack (never touches Pro) or
+   *  unknown (never mutates entitlement). */
+  private static readonly GOOGLE_LIFETIME_SKUS = [
+    'stepovr_pro_lifetime_v2',
+    'stepovr_pro_lifetime',
+  ];
+
   private async handleGoogleOneTimeProductNotification(
     notification: any,
     _packageName: string,
@@ -381,6 +389,44 @@ export class SubscriptionService {
       (await this.redisService.acquireLockToken(eventKey, 86400)) !== null;
     if (!acquired) {
       this.iapStatsService.incrementNotification('google_rejected');
+      return;
+    }
+
+    // ─── Consumable Points packs — never touch Pro entitlement ─────────
+    // Credit happens exclusively via validate-receipt; the only server-side
+    // action here is the refund clawback. Consumptions are keyed by
+    // purchaseToken (the id this notification carries) for this lookup.
+    // The Voided Purchases API poller remains a known follow-up — this
+    // handles the RTDN path.
+    if (sku && POINTS_PACKS[sku] !== undefined) {
+      if (notificationType === 2) {
+        // CANCELED (voided/refunded) → claw the Points back.
+        const refund =
+          await this.supabaseService.refundIapConsumption(purchaseToken);
+        if (refund.success) {
+          this.logger.log(
+            `Google points-pack refund clawed back: sku=${sku} user=${refund.user_id ?? 'unknown'} idempotent=${refund.idempotent === true}`,
+          );
+        } else {
+          this.iapStatsService.incrementNotification('google_rejected');
+          this.logger.warn(
+            `Google points-pack refund NOT applied (${refund.error ?? 'unknown'}): sku=${sku} — no consumption row for this purchaseToken`,
+          );
+        }
+      } else {
+        this.logger.debug(
+          `Google points-pack notification type=${notificationType} sku=${sku} — no-op (credit flows through validate-receipt only)`,
+        );
+      }
+      return;
+    }
+
+    // ─── Lifetime Pro — explicit SKU allowlist, never a default ────────
+    if (!SubscriptionService.GOOGLE_LIFETIME_SKUS.includes(sku)) {
+      this.iapStatsService.incrementNotification('google_rejected');
+      this.logger.warn(
+        `Google one-time product notification for unknown sku=${sku} type=${notificationType} — entitlement untouched`,
+      );
       return;
     }
 
