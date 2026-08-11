@@ -758,3 +758,78 @@ describe('SubscriptionService.findUserByTransactionId', () => {
     expect(lookedUp).toBe(ownerUserId);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Google one-time products — consumable Points packs never touch Pro
+// (adversarial-sweep fix, 2026-08)
+// ---------------------------------------------------------------------------
+describe('SubscriptionService — Google one-time Points packs', () => {
+  function buildPackPayload(notificationType: number, sku = 'stepovr_points_100') {
+    return buildGoogleWebhookPayload({
+      oneTimeProductNotification: {
+        notificationType,
+        purchaseToken: 'gpa-pack-token-xyz',
+        sku,
+      },
+    });
+  }
+
+  it('pack CANCELED (refund) → claws back Points by purchaseToken, never mutates Pro', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+    });
+    (supabaseService as any).refundIapConsumption = jest
+      .fn()
+      .mockResolvedValue({ success: true, user_id: 'user-1' });
+
+    await service.handleGoogleNotification(buildPackPayload(2));
+
+    expect((supabaseService as any).refundIapConsumption).toHaveBeenCalledWith(
+      'gpa-pack-token-xyz',
+    );
+    expect(supabaseService.setProStatus).not.toHaveBeenCalled();
+  });
+
+  it('pack PURCHASED → no-op (credit flows only through validate-receipt)', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+    });
+    (supabaseService as any).refundIapConsumption = jest.fn();
+
+    await service.handleGoogleNotification(buildPackPayload(1));
+
+    expect((supabaseService as any).refundIapConsumption).not.toHaveBeenCalled();
+    expect(supabaseService.setProStatus).not.toHaveBeenCalled();
+  });
+
+  it('pack refund with no matching consumption row → counted rejected, Pro untouched', async () => {
+    const { service, supabaseService, iapStats } = buildService({
+      profileData: { id: 'user-1' },
+    });
+    (supabaseService as any).refundIapConsumption = jest
+      .fn()
+      .mockResolvedValue({ success: false, error: 'not_found' });
+
+    await service.handleGoogleNotification(buildPackPayload(2));
+
+    expect(supabaseService.setProStatus).not.toHaveBeenCalled();
+    expect(iapStats.incrementNotification).toHaveBeenCalledWith(
+      'google_rejected',
+    );
+  });
+
+  it('unknown one-time sku → entitlement untouched (no default-lifetime grant)', async () => {
+    const { service, supabaseService, iapStats } = buildService({
+      profileData: { id: 'user-1' },
+    });
+
+    await service.handleGoogleNotification(
+      buildPackPayload(1, 'totally_unknown_sku'),
+    );
+
+    expect(supabaseService.setProStatus).not.toHaveBeenCalled();
+    expect(iapStats.incrementNotification).toHaveBeenCalledWith(
+      'google_rejected',
+    );
+  });
+});

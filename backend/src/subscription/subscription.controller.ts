@@ -194,29 +194,64 @@ export class SubscriptionController {
     const lockKey = claimId
       ? `iap:validate:${platform}:${req.user.id}:${claimId}`
       : null;
+    let lockToken: string | null = null;
     if (lockKey) {
-      // Never released — the 60s TTL is the debounce window, so the unfenced
-      // token is only dedup state, not a lock that needs an owner.
-      const acquired =
-        (await this.redisService.acquireLockToken(lockKey, 60)) !== null;
-      if (!acquired) {
+      lockToken = await this.redisService.acquireLockToken(lockKey, 60);
+      if (lockToken === null) {
         this.logger.debug(
-          `validate-receipt lock held — concurrent duplicate suppressed: correlation_id=${correlationId} key=${lockKey}`,
+          `validate-receipt lock held — concurrent duplicate deferred: correlation_id=${correlationId} key=${lockKey}`,
         );
-        // Concurrent dupe: the other request is doing the work. Return
-        // current entitlement state without re-hitting Apple/Google.
-        const status = await this.supabaseService.getProStatus(req.user.id);
-        this.iapStatsService.incrementValidation(
-          platform === 'ios' ? 'validated_ios' : 'validated_android',
-          productId,
+        // Concurrent dupe: the other request is doing the work, and its
+        // outcome is UNKNOWN here. Never report success for work we did not
+        // observe — a fabricated success:true would let the client finish a
+        // store transaction that may never have been credited. 409 leaves the
+        // transaction unfinished client-side; the store retries it.
+        throw new HttpException(
+          {
+            error: 'VALIDATION_IN_PROGRESS',
+            message:
+              'This purchase is already being validated. Retry shortly.',
+          },
+          HttpStatus.CONFLICT,
         );
-        return {
-          success: true,
-          purchaseType: status?.purchase_type ?? null,
-          idempotent: true,
-        };
       }
     }
+
+    try {
+      return await this.validateAndGrant(
+        req,
+        { platform, receipt, transactionId, productId },
+        claimId,
+        correlationId,
+      );
+    } catch (err) {
+      // Failure: release the debounce token (fenced compare-and-delete) so a
+      // legitimate retry is not locked out for the remaining TTL. On success
+      // the token is deliberately kept — it IS the 60s dupe-request debounce.
+      if (lockKey && lockToken) {
+        try {
+          await this.redisService.releaseLockToken(lockKey, lockToken);
+        } catch {
+          /* never mask the original failure with a Redis error */
+        }
+      }
+      throw err;
+    }
+  }
+
+  /** The post-lock validate → grant path (see validateReceipt for locking). */
+  private async validateAndGrant(
+    req: any,
+    body: {
+      platform: 'ios' | 'android';
+      receipt?: string;
+      transactionId?: string;
+      productId: string;
+    },
+    claimId: string | undefined,
+    correlationId: string,
+  ) {
+    const { platform, receipt, transactionId, productId } = body;
 
     let result;
     try {
@@ -276,7 +311,14 @@ export class SubscriptionController {
         this.iapStatsService.incrementValidation('rejected_other');
         throw new HttpException('Unknown points pack', HttpStatus.BAD_REQUEST);
       }
-      const txnId = result.transactionId || claimId || '';
+      // Android consumptions are keyed by purchaseToken — the only id
+      // Google's RTDN/voided-purchase notifications carry, so refunds can
+      // find the row. iOS keeps the StoreKit transaction id (what Apple's
+      // REFUND notifications carry).
+      const txnId =
+        platform === 'android'
+          ? receipt || claimId || ''
+          : result.transactionId || claimId || '';
       const consume = await this.supabaseService.recordIapConsumption(
         req.user.id,
         platform,
@@ -315,17 +357,37 @@ export class SubscriptionController {
       };
     }
 
-    // Set pro status in DB
+    // Set pro status in DB. The unique index on iap_original_transaction_id
+    // is the real cross-account guard — the J4 pre-check above is only a
+    // fast path and is racy on its own (TOCTOU).
     const isLifetime = result.purchaseType === 'lifetime';
-    await this.supabaseService.setProStatus(req.user.id, {
-      isPro: true,
-      proSource: result.purchaseType,
-      proLifetimeOwned: isLifetime ? true : undefined,
-      proExpiresAt: result.expiresAt ?? null,
-      iapPlatform: platform,
-      iapOriginalTransactionId:
-        result.originalTransactionId ?? result.transactionId,
-    });
+    try {
+      await this.supabaseService.setProStatus(req.user.id, {
+        isPro: true,
+        proSource: result.purchaseType,
+        proLifetimeOwned: isLifetime ? true : undefined,
+        proExpiresAt: result.expiresAt ?? null,
+        iapPlatform: platform,
+        iapOriginalTransactionId:
+          result.originalTransactionId ?? result.transactionId,
+      });
+    } catch (err: any) {
+      if (err?.iapClaimConflict) {
+        this.iapStatsService.incrementValidation('rejected_other');
+        this.logger.warn(
+          `validate-receipt claim conflict (lost the race): correlation_id=${correlationId} user=${req.user.id} claim=${claimId}`,
+        );
+        throw new HttpException(
+          {
+            error: 'TRANSACTION_ALREADY_CLAIMED',
+            message:
+              'This purchase is already associated with a different account.',
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+      throw err;
+    }
 
     this.logger.debug(
       `validate-receipt success: correlation_id=${correlationId} user=${req.user.id} platform=${platform} purchase_type=${result.purchaseType} product=${result.productId}`,

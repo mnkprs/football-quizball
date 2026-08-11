@@ -107,6 +107,12 @@ function buildStubDeps(
     setProStatus:
       overrides.setProStatus ?? jest.fn().mockResolvedValue(undefined),
     getProStatus: overrides.getProStatus ?? jest.fn().mockResolvedValue(null),
+    recordIapConsumption: jest.fn().mockResolvedValue({
+      success: true,
+      idempotent: false,
+      points_granted: 100,
+      remaining_points: 100,
+    }),
   };
 
   const mockSubscriptionService = overrides.subscriptionService ?? {
@@ -722,6 +728,122 @@ describe('SubscriptionController — IapStatsService counter wiring', () => {
     );
     expect(iapStatsService.incrementNotification).toHaveBeenCalledWith(
       'google_rejected',
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// IAP claim integrity (adversarial-sweep fixes, 2026-08)
+// ---------------------------------------------------------------------------
+describe('SubscriptionController — concurrent duplicate returns 409, never fabricated success', () => {
+  it('lock held → HTTP 409 VALIDATION_IN_PROGRESS (outcome of the other request is unknown)', async () => {
+    const { controller, supabaseService } = buildController({
+      acquireLockToken: jest.fn().mockResolvedValue(null), // lock already held
+    });
+    const req = buildReq();
+    req.body = {
+      platform: 'ios',
+      transactionId: 'tx-abc-123',
+      productId: 'stepovr_pro_lifetime_v2',
+    };
+
+    await expect(
+      controller.validateReceipt(req as any, req.body as any),
+    ).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: { error: 'VALIDATION_IN_PROGRESS' },
+    });
+    // Fabricating success used to read the profile to invent a purchaseType.
+    expect(supabaseService.getProStatus).not.toHaveBeenCalled();
+    expect(supabaseService.setProStatus).not.toHaveBeenCalled();
+  });
+
+  it('a failed validation releases the debounce token so retries are not locked out', async () => {
+    const { controller, redisService } = buildController({
+      validateApple: jest.fn().mockRejectedValue(new Error('apple down')),
+    });
+    const req = buildReq();
+    req.body = {
+      platform: 'ios',
+      transactionId: 'tx-abc-123',
+      productId: 'stepovr_pro_lifetime_v2',
+    };
+
+    await expect(
+      controller.validateReceipt(req as any, req.body as any),
+    ).rejects.toThrow('apple down');
+    expect(redisService.releaseLockToken).toHaveBeenCalledWith(
+      'iap:validate:ios:user-uuid-1:tx-abc-123',
+      'test-token',
+    );
+  });
+
+  it('a successful validation keeps the token — it IS the 60s dupe debounce', async () => {
+    const { controller, redisService } = buildController();
+    const req = buildReq();
+    req.body = {
+      platform: 'ios',
+      transactionId: 'tx-abc-123',
+      productId: 'stepovr_pro_lifetime_v2',
+    };
+
+    const result = await controller.validateReceipt(req as any, req.body as any);
+    expect(result.success).toBe(true);
+    expect(redisService.releaseLockToken).not.toHaveBeenCalled();
+  });
+});
+
+describe('SubscriptionController — DB unique claim is the cross-account arbiter', () => {
+  it('setProStatus claim conflict (23505) → 409 TRANSACTION_ALREADY_CLAIMED', async () => {
+    const claimConflict = Object.assign(
+      new Error('IAP transaction already claimed by another profile'),
+      { iapClaimConflict: true },
+    );
+    const { controller } = buildController({
+      setProStatus: jest.fn().mockRejectedValue(claimConflict),
+    });
+    const req = buildReq('user-uuid-2'); // lost the race to user-uuid-1
+    req.body = {
+      platform: 'ios',
+      transactionId: 'tx-abc-123',
+      productId: 'stepovr_pro_lifetime_v2',
+    };
+
+    await expect(
+      controller.validateReceipt(req as any, req.body as any),
+    ).rejects.toMatchObject({
+      status: HttpStatus.CONFLICT,
+      response: { error: 'TRANSACTION_ALREADY_CLAIMED' },
+    });
+  });
+});
+
+describe('SubscriptionController — Android consumables keyed by purchaseToken', () => {
+  it('records the consumption under the purchaseToken (what Google refund notifications carry), not the orderId', async () => {
+    const { controller, supabaseService } = buildController({
+      validateAndroid: jest.fn().mockResolvedValue(
+        buildValidationResult({
+          productId: 'stepovr_points_100',
+          purchaseType: 'consumable' as any,
+          transactionId: 'GPA.1234-5678-9012', // Google orderId
+        }),
+      ),
+    });
+    const req = buildReq();
+    req.body = {
+      platform: 'android',
+      receipt: 'gpa-purchase-token-xyz',
+      productId: 'stepovr_points_100',
+    };
+
+    const result = await controller.validateReceipt(req as any, req.body as any);
+    expect(result.success).toBe(true);
+    expect(supabaseService.recordIapConsumption).toHaveBeenCalledWith(
+      'user-uuid-1',
+      'android',
+      'gpa-purchase-token-xyz', // NOT GPA.1234-5678-9012
+      'stepovr_points_100',
+      expect.any(Number),
     );
   });
 });
