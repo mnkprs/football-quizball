@@ -73,26 +73,18 @@ function buildMocks() {
     getSeenQuestionIds: jest.fn().mockResolvedValue([]),
   };
   const questionPool: any = {
-    drawForDuel: jest.fn().mockResolvedValue([
-      {
-        id: 'q1',
-        question_text: 'Q1',
+    // 10 = MAX_QUESTIONS, the minimum deck the create-own path will persist.
+    drawForDuel: jest.fn().mockResolvedValue(
+      Array.from({ length: 10 }, (_, i) => ({
+        id: `q${i + 1}`,
+        question_text: `Q${i + 1}`,
         correct_answer: 'A',
         explanation: '',
         category: 'GENERAL',
         difficulty: 'medium',
         analytics_tags: {},
-      },
-      {
-        id: 'q2',
-        question_text: 'Q2',
-        correct_answer: 'B',
-        explanation: '',
-        category: 'GENERAL',
-        difficulty: 'medium',
-        analytics_tags: {},
-      },
-    ]),
+      })),
+    ),
     recordBoardHistory: jest.fn().mockResolvedValue(undefined),
     returnUnansweredToPool: jest.fn().mockResolvedValue(undefined),
   };
@@ -220,9 +212,9 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1)
-        return makeChainable({ data: inviteWaiting, error: null }); // singleton
-      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
+      if (callCount <= 2)
+        return makeChainable({ data: inviteWaiting, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3) return makeChainable({ data: [], error: null }); // candidates
       return makeChainable({ data: newQueueRow, error: null }); // insert
     });
 
@@ -246,8 +238,8 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton: no existing
-      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates: empty
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3) return makeChainable({ data: [], error: null }); // candidates: empty
       return makeChainable({ data: insertedRow, error: null }); // insert
     });
 
@@ -256,7 +248,7 @@ describe('DuelService.joinQueue', () => {
     // Verify insert was called and the inserted row had pool_question_ids
     expect(result.status).toBe('waiting');
     // The third from() call is the insert — check it carried question ids
-    const insertChain = mocks.supabase.client.from.mock.results[2].value;
+    const insertChain = mocks.supabase.client.from.mock.results[3].value;
     const insertPayload = insertChain.insert.mock.calls[0][0];
     expect(insertPayload.pool_question_ids).toBeDefined();
     expect(Array.isArray(insertPayload.pool_question_ids)).toBe(true);
@@ -293,8 +285,8 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton: none
-      if (callCount === 2)
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3)
         return makeChainable({ data: [candidateRow], error: null }); // candidates
       return makeChainable({ data: reservedRow, error: null }); // CAS update
     });
@@ -305,7 +297,7 @@ describe('DuelService.joinQueue', () => {
     expect(result.status).toBe('reserved');
 
     // CAS update stamped the right fields
-    const casChain = mocks.supabase.client.from.mock.results[2].value;
+    const casChain = mocks.supabase.client.from.mock.results[3].value;
     const casPayload = casChain.update.mock.calls[0][0];
     expect(casPayload.status).toBe('reserved');
     expect(casPayload.guest_id).toBe('guest');
@@ -362,12 +354,12 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton: none
-      if (callCount === 2)
-        return makeChainable({ data: [candidateRow], error: null }); // candidates: found
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
       if (callCount === 3)
+        return makeChainable({ data: [candidateRow], error: null }); // candidates: found
+      if (callCount === 4)
         return makeChainable({ data: null, error: { message: 'conflict' } }); // CAS update: race lost
-      // callCount === 4: insert fallback row (falls through to create own waiting row)
+      // callCount === 5: insert fallback row (falls through to create own waiting row)
       return makeChainable({ data: newWaitingRow, error: null });
     });
 
@@ -381,8 +373,8 @@ describe('DuelService.joinQueue', () => {
     expect(pushSpy).not.toHaveBeenCalled();
 
     // Fallback path must be an insert, not another update
-    const call4 = mocks.supabase.client.from.mock.results[3].value;
-    expect(call4.insert).toHaveBeenCalled();
+    const call5 = mocks.supabase.client.from.mock.results[4].value;
+    expect(call5.insert).toHaveBeenCalled();
   });
 
   it('throws BadRequestException when question pool is empty', async () => {
@@ -394,7 +386,7 @@ describe('DuelService.joinQueue', () => {
       let callCount = 0;
       mocks.supabase.client.from = jest.fn().mockImplementation(() => {
         callCount++;
-        if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
+        if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
         return makeChainable({ data: [], error: null }); // candidates: empty
       });
     };
@@ -421,8 +413,8 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
-      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3) return makeChainable({ data: [], error: null }); // candidates
       return makeChainable({ data: insertedRow, error: null }); // insert
     });
 
@@ -462,8 +454,8 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
-      if (callCount === 2)
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3)
         return makeChainable({ data: [candidateRow], error: null }); // candidates
       return makeChainable({ data: reservedRow, error: null }); // CAS update
     });
@@ -472,10 +464,9 @@ describe('DuelService.joinQueue', () => {
 
     // The deck drawn before the lock is unused (host's board wins) — it must
     // go back to the pool. Ids come from the drawForDuel mock (q1/q2).
-    expect(mocks.questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
-      'q1',
-      'q2',
-    ]);
+    expect(mocks.questionPool.returnUnansweredToPool).toHaveBeenCalledWith(
+      Array.from({ length: 10 }, (_, i) => `q${i + 1}`),
+    );
   });
 
   it('does not acquire the lock at all when the pre-lock draw throws', async () => {
@@ -499,8 +490,8 @@ describe('DuelService.joinQueue', () => {
     let callCount = 0;
     mocks.supabase.client.from = jest.fn().mockImplementation(() => {
       callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
-      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
+      if (callCount <= 2) return makeChainable({ data: null, error: null }); // singleton ×2 (pre-lock + under-lock re-check)
+      if (callCount === 3) return makeChainable({ data: [], error: null }); // candidates
       return makeChainable({ data: null, error: { message: 'boom' } }); // insert fails
     });
 

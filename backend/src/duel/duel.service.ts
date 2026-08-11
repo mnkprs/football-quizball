@@ -231,7 +231,13 @@ export class DuelService {
     }
 
     const questions = await this.drawQuestionsForType(gameType, hostId);
-    if (questions.length === 0) {
+    // Same minimum-deck rule as joinQueue (PR #373 finding 4): a partial
+    // draw is recycled, never persisted as a degenerate game.
+    if (questions.length < MAX_QUESTIONS) {
+      await this.recycleDeck(
+        questions.map((q) => q.id),
+        'createGame:short-draw',
+      );
       throw new BadRequestException(
         'Question pool is empty. Please try again later.',
       );
@@ -253,8 +259,11 @@ export class DuelService {
       .select('*')
       .single();
 
-    if (error)
+    if (error) {
+      // The deck was never persisted — hand it back or it is lost.
+      await this.recycleDeck(poolQuestionIds, 'createGame:insert-failed');
       throw new BadRequestException(`Failed to create duel: ${error.message}`);
+    }
 
     // Record drawn questions in host's history (fire-and-forget)
     if (gameType === 'standard') {
@@ -350,13 +359,23 @@ export class DuelService {
     );
   }
 
-  async joinQueue(userId: string, dto?: JoinQueueDto): Promise<DuelPublicView> {
-    const gameType: DuelGameType = dto?.gameType ?? 'standard';
-
-    // Global singleton guard (S0b=A): one queue per user across ALL game_types.
-    // Tightened from per-game-type to global so the floating queue widget can
-    // safely show one badge at a time. Invite-code waiting games are still
-    // excluded — they're a separate flow that allows coexistence.
+  /**
+   * Global singleton guard (S0b=A): one queue per user across ALL game_types.
+   * Invite-code waiting games are excluded — they're a separate flow that
+   * allows coexistence. Returns the existing game's public view when the user
+   * is already queued/playing, null when they're free to matchmake, and
+   * throws on a cross-mode conflict.
+   *
+   * Called twice by joinQueue: once pre-draw (fast path), and again INSIDE
+   * the queue lock (adversarial-sweep fix, PR #373 finding 2) — the pre-lock
+   * check races concurrent retries from the same user, letting one request
+   * reserve a waiting host's game as guest while the other creates a second
+   * game as host (the DB's per-role unique indexes don't span roles).
+   */
+  private async resolveExistingParticipation(
+    userId: string,
+    gameType: DuelGameType,
+  ): Promise<DuelPublicView | null> {
     const { data: existing } = await this.supabaseService.client
       .from('duel_games')
       .select('*')
@@ -366,36 +385,70 @@ export class DuelService {
       .limit(1)
       .single();
 
-    if (existing) {
-      const row = existing as DuelGameRow;
-      // Skip invite-code waiting games — user should be able to queue separately.
-      const isInviteWaiting =
-        row.status === 'waiting' && row.invite_code && !row.guest_id;
-      if (!isInviteWaiting) {
-        // Cross-mode rejection (e.g., user is in logo queue, requests standard)
-        // surfaces a clear error so the standard-duel rejection toast (Day 4)
-        // can show a helpful message instead of a generic 409.
-        if (row.game_type !== gameType) {
-          const currentMode = row.game_type === 'logo' ? 'Logo Duel' : 'Duel';
-          throw new ConflictException(
-            `You're already in a ${currentMode} queue. Leave that first to switch modes.`,
+    if (!existing) return null;
+    const row = existing as DuelGameRow;
+    // Skip invite-code waiting games — user should be able to queue separately.
+    const isInviteWaiting =
+      row.status === 'waiting' && row.invite_code && !row.guest_id;
+    if (isInviteWaiting) return null;
+
+    // Cross-mode rejection (e.g., user is in logo queue, requests standard)
+    // surfaces a clear error so the standard-duel rejection toast (Day 4)
+    // can show a helpful message instead of a generic 409.
+    if (row.game_type !== gameType) {
+      const currentMode = row.game_type === 'logo' ? 'Logo Duel' : 'Duel';
+      throw new ConflictException(
+        `You're already in a ${currentMode} queue. Leave that first to switch modes.`,
+      );
+    }
+    const [hostUsername, guestUsername] = await Promise.all([
+      this.getUsername(row.host_id),
+      row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
+    ]);
+    const freePoolCutoff =
+      row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
+    return this.toPublicView(
+      row,
+      userId,
+      hostUsername,
+      guestUsername,
+      freePoolCutoff,
+    );
+  }
+
+  /**
+   * Awaited return-to-pool with one retry. NOT fire-and-forget: draw_duel_board
+   * commits used=true before matchmaking has any durable record of the deck,
+   * so a dropped recycle permanently burns pool stock — enough of them and the
+   * cursor reports false pool exhaustion (the launch-risk failure mode from
+   * the DB load test). A deck that still fails after the retry is logged at
+   * ERROR with its ids so it can be restored by hand.
+   */
+  private async recycleDeck(ids: string[], context: string): Promise<void> {
+    const poolIds = ids.filter(Boolean);
+    if (poolIds.length === 0) return;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await this.questionPoolService.returnUnansweredToPool(poolIds);
+        return;
+      } catch (err) {
+        if (attempt === 2) {
+          this.logger.error(
+            `[recycleDeck:${context}] deck NOT returned after retry — ids permanently consumed unless restored: ${poolIds.join(',')} (${(err as Error)?.message})`,
           );
         }
-        const [hostUsername, guestUsername] = await Promise.all([
-          this.getUsername(row.host_id),
-          row.guest_id ? this.getUsername(row.guest_id) : Promise.resolve(null),
-        ]);
-        const freePoolCutoff =
-          row.game_type === 'logo' ? await this.getLogoPoolCutoff() : null;
-        return this.toPublicView(
-          row,
-          userId,
-          hostUsername,
-          guestUsername,
-          freePoolCutoff,
-        );
       }
     }
+  }
+
+  async joinQueue(userId: string, dto?: JoinQueueDto): Promise<DuelPublicView> {
+    const gameType: DuelGameType = dto?.gameType ?? 'standard';
+
+    const existingView = await this.resolveExistingParticipation(
+      userId,
+      gameType,
+    );
+    if (existingView) return existingView;
 
     // Draw the question deck BEFORE taking the queue lock (W0.3). The draw is
     // the slow part of this method; holding the lock across it is what let the
@@ -442,16 +495,10 @@ export class DuelService {
     // unlock", not a fence. No token → no matchmaking; the pre-drawn deck
     // goes back to the pool and the client retries a moment later.
     if (!lockToken) {
-      const preDrawnIds = questions.map((q) => q.id).filter(Boolean);
-      if (preDrawnIds.length > 0) {
-        void this.questionPoolService
-          .returnUnansweredToPool(preDrawnIds)
-          .catch((err: Error) =>
-            this.logger.warn(
-              `[joinQueue] returnUnansweredToPool failed for locked-out deck: ${err?.message}`,
-            ),
-          );
-      }
+      await this.recycleDeck(
+        questions.map((q) => q.id),
+        'joinQueue:locked-out',
+      );
       throw new ServiceUnavailableException({
         error: 'matchmaking_busy',
         message: 'Matchmaking is busy — try again in a moment.',
@@ -459,6 +506,19 @@ export class DuelService {
     }
 
     try {
+      // Singleton re-check UNDER the lock — see resolveExistingParticipation.
+      // Two concurrent joinQueue calls from one user serialize here; whichever
+      // ran second now sees the first one's game instead of double-entering
+      // the queue in a second role.
+      const reentry = await this.resolveExistingParticipation(userId, gameType);
+      if (reentry) {
+        await this.recycleDeck(
+          questions.map((q) => q.id),
+          'joinQueue:reentry',
+        );
+        return reentry;
+      }
+
       // Look for an open waiting queue game (no invite code) OF THIS TYPE created by someone else
       const { data: candidates } = await this.supabaseService.client
         .from('duel_games')
@@ -496,16 +556,10 @@ export class DuelService {
           const joinedRow = joined as DuelGameRow;
           // We claimed the host's game, so the deck we pre-drew above is
           // unused — hand it back to the pool for future draws.
-          const preDrawnIds = questions.map((q) => q.id).filter(Boolean);
-          if (preDrawnIds.length > 0) {
-            void this.questionPoolService
-              .returnUnansweredToPool(preDrawnIds)
-              .catch((err: Error) =>
-                this.logger.warn(
-                  `[joinQueue] returnUnansweredToPool failed for pre-drawn deck: ${err?.message}`,
-                ),
-              );
-          }
+          await this.recycleDeck(
+            questions.map((q) => q.id),
+            'joinQueue:guest-claim',
+          );
           // Record questions in guest's history (board was drawn by host)
           if (gameType === 'standard') {
             const joinedPoolIds = candidate.pool_question_ids ?? [];
@@ -547,8 +601,15 @@ export class DuelService {
       }
 
       // No open games — create one without an invite code (queue marker),
-      // using the deck pre-drawn before the lock.
-      if (questions.length === 0) {
+      // using the deck pre-drawn before the lock. A partial SKIP LOCKED draw
+      // must not persist as a playable game (adversarial-sweep fix, PR #373
+      // finding 4): below MAX_QUESTIONS the duel degenerates, so hand the
+      // partial deck back and report the pool empty instead.
+      if (questions.length < MAX_QUESTIONS) {
+        await this.recycleDeck(
+          questions.map((q) => q.id),
+          'joinQueue:short-draw',
+        );
         throw new BadRequestException(
           'Question pool is empty. Please try again later.',
         );
@@ -566,8 +627,14 @@ export class DuelService {
         .select('*')
         .single();
 
-      if (error || !data)
+      if (error || !data) {
+        // The deck was never persisted — hand it back or it is lost.
+        await this.recycleDeck(
+          questions.map((q) => q.id),
+          'joinQueue:insert-failed',
+        );
         throw new BadRequestException('Failed to join queue.');
+      }
       if (gameType === 'standard') {
         void this.questionPoolService
           .recordBoardHistory(
@@ -1412,8 +1479,14 @@ export class DuelService {
     const nextIndex = index + 1;
     // A skip must never shorten the duel: the budget grows with it. The claim
     // above already incremented this role's skip counter, so the row we read
-    // is one behind — count it explicitly.
-    const maxQuestions = this.effectiveMaxQuestions(row) + 1;
+    // is one behind — count it explicitly. The deck length stays a HARD
+    // ceiling (adversarial-sweep fix, PR #373 finding 4): when the deck
+    // itself is the binding cap, the old +1 pushed the index past the last
+    // question and stranded the duel active on an index with no question.
+    const maxQuestions = Math.min(
+      this.effectiveMaxQuestions(row) + 1,
+      row.questions.length,
+    );
     const gameFinished = nextIndex >= maxQuestions;
 
     const { data: advanced, error } = await this.supabaseService.client
