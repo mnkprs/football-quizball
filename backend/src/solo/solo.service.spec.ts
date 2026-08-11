@@ -531,17 +531,19 @@ describe('SoloService — question-elo write-back (ENABLE_QUESTION_ELO_LOOP)', (
     await service.submitAnswer('sess-1', 'user-1', 'Argentina');
 
     expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
-    // (questionPoolId, eloBefore, correct, timedOut). eloBefore = session.currentElo = 1000;
-    // the validator mock grades this answer correct, and it did not time out.
+    // (questionPoolId, eloBefore, correct, timedOut, engagedTimeout).
+    // eloBefore = session.currentElo = 1000; the validator mock grades this
+    // answer correct, and it did not time out.
     expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
       'pool-q-uuid-1',
       1000,
       true,
       false,
+      false,
     );
   });
 
-  it('does NOT call updateQuestionElo for a timed-out answer even when the flag is on (a timeout carries no difficulty signal)', async () => {
+  it("does NOT call updateQuestionElo for an AFK timeout (the client's 'TIMEOUT' sentinel — no answer, no difficulty signal) even when the flag is on", async () => {
     const store = makeSessionStore(makeAnswerableSession());
     const supabase = makeSupabaseService();
     const config = { get: jest.fn().mockReturnValue('true') };
@@ -556,6 +558,71 @@ describe('SoloService — question-elo write-back (ENABLE_QUESTION_ELO_LOOP)', (
     expect(supabase.commitSoloAnswer).toHaveBeenCalledWith(
       expect.objectContaining({ timed_out: true }),
     );
+  });
+
+  it('calls updateQuestionElo with engagedTimeout=true for an ENGAGED timeout — a real answer submitted past the deadline (PR #358 prereq 2)', async () => {
+    // Served 20s ago: past MEDIUM's 15s limit + 3s grace, so the submission
+    // times out — but a real answer WAS typed, which is difficulty evidence
+    // (the RPC scores it as a 0.5-weighted question win).
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 20000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('true') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(result.timed_out).toBe(true);
+    expect(supabase.updateQuestionElo).toHaveBeenCalledTimes(1);
+    // correct=false (timeouts are never validated), timedOut=true, engaged=true.
+    expect(supabase.updateQuestionElo).toHaveBeenCalledWith(
+      'pool-q-uuid-1',
+      1000,
+      false,
+      true,
+      true,
+    );
+  });
+
+  it('does NOT call updateQuestionElo for a late WHITESPACE-only submit (timed out without a real answer = AFK, not engaged)', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 20000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('true') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', '   ');
+
+    expect(result.timed_out).toBe(true);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
+  });
+
+  it('does NOT call updateQuestionElo for an engaged timeout when the flag is OFF', async () => {
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: makeQuestion(),
+        servedAt: new Date(Date.now() - 20000),
+      }),
+    );
+    const supabase = makeSupabaseService();
+    const config = { get: jest.fn().mockReturnValue('false') };
+    const module = await buildModule(store, supabase, { config });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(result.timed_out).toBe(true);
+    expect(supabase.updateQuestionElo).not.toHaveBeenCalled();
   });
 
   it("does NOT call updateQuestionElo for a synthetic 'solo-' question id even when the flag is on (no FK row to update)", async () => {
@@ -598,6 +665,67 @@ describe('SoloService — question-elo write-back (ENABLE_QUESTION_ELO_LOOP)', (
     // totalQuestionsAnswered = profileQuestionsAnswered (20) + questionsAnswered (0)
     const expected = realElo.calculate(1000, 'MEDIUM', true, false, 20);
     expect(result.elo_change).toBe(expected);
+  });
+});
+
+// ─── maturity shrinkage of the learned rating (PR #358 prereq 1) ──────────────
+
+describe('SoloService — provisional-rating shrinkage on the read path', () => {
+  // effective = bandSeed + (learned − bandSeed) × min(1, elo_games / 30).
+  // MEDIUM band seed = 1100 (DIFFICULTY_ELO); learned = 1500 in these cases.
+  // The blended value is what submitAnswer hands to calculateWithQuestionElo
+  // as its second argument.
+  async function effectiveEloFor(
+    eloGames: number | undefined,
+    flag: 'true' | 'false' = 'true',
+  ): Promise<number> {
+    const question = {
+      ...makeQuestion(),
+      question_elo: 1500,
+      ...(eloGames === undefined ? {} : { elo_games: eloGames }),
+    };
+    const store = makeSessionStore(
+      makeSession({
+        currentQuestion: question,
+        servedAt: new Date(Date.now() - 5000),
+      }),
+    );
+    const eloService = makeEloService();
+    const config = { get: jest.fn().mockReturnValue(flag) };
+    const module = await buildModule(store, makeSupabaseService(), {
+      elo: eloService,
+      config,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    await service.submitAnswer('sess-1', 'user-1', 'Argentina');
+
+    expect(eloService.calculateWithQuestionElo).toHaveBeenCalledTimes(1);
+    return eloService.calculateWithQuestionElo.mock.calls[0][1] as number;
+  }
+
+  it('0 rated games → the band seed verbatim (an immature rating steers nothing)', async () => {
+    expect(await effectiveEloFor(0)).toBe(1100);
+  });
+
+  it('missing elo_games (pre-20260811020000 draw / old serialized session) → the band seed', async () => {
+    expect(await effectiveEloFor(undefined)).toBe(1100);
+  });
+
+  it('half maturity (15 games) → the linear midpoint', async () => {
+    expect(await effectiveEloFor(15)).toBe(1300);
+  });
+
+  it('mature (30 games) → the learned value verbatim', async () => {
+    expect(await effectiveEloFor(30)).toBe(1500);
+  });
+
+  it('past maturity (300 games) → still the learned value (maturity caps at 1)', async () => {
+    expect(await effectiveEloFor(300)).toBe(1500);
+  });
+
+  it('flag OFF → the band seed regardless of a mature learned rating', async () => {
+    expect(await effectiveEloFor(300, 'false')).toBe(1100);
   });
 });
 

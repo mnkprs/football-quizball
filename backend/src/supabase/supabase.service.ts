@@ -1238,6 +1238,12 @@ export class SupabaseService {
    * decay; no timeout penalty on the question side). Never throws — a failure is
    * logged at debug level so the caller's gameplay flow is unaffected.
    *
+   * `engagedTimeout` marks a timeout where an answer WAS submitted, just past
+   * the deadline (solo only) — the RPC scores it as a weighted question win
+   * (0.5) instead of discarding it; AFK/no-answer timeouts stay excluded by
+   * the RPC's guard. Duel never passes it: a duel timeout means neither
+   * player answered and is excluded upstream.
+   *
    * Gated upstream by the ENABLE_QUESTION_ELO_LOOP env flag; only solo + duel
    * write back. `questionId` must be the question_pool row id.
    */
@@ -1246,6 +1252,7 @@ export class SupabaseService {
     playerElo: number,
     correct: boolean,
     timedOut: boolean,
+    engagedTimeout = false,
   ): Promise<void> {
     try {
       const { error } = await this.client.rpc('update_question_elo', {
@@ -1253,6 +1260,7 @@ export class SupabaseService {
         p_player_elo: Math.round(playerElo),
         p_correct: correct,
         p_timed_out: timedOut,
+        p_engaged_timeout: engagedTimeout,
       });
       if (error) this.logger.debug(`[updateQuestionElo] ${error.message}`);
     } catch {

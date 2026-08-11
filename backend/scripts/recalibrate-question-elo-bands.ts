@@ -37,12 +37,24 @@
  * (not band-served) and the CATEGORY_FIXED_DIFFICULTY categories (difficulty
  * baked into board slots).
  *
+ * Apply-safety (question-Elo flag prereq 3/3, PR #358 review): question_elo /
+ * elo_games are LIVE columns once the loop flag is on, so every --apply UPDATE
+ * is an optimistic CAS conditioned on the observed (question_elo, elo_games,
+ * difficulty) — a row that moved between scan and apply conflicts instead of
+ * being stamped with a stale label. Conflicts are refetched + replanned once;
+ * whatever still conflicts is reported loudly and exits non-zero. Every
+ * applied row is journaled (before/after) to a timestamped JSONL next to this
+ * script — the rollback trail; path printed at the end. CAS + journal
+ * mechanics live in ./recalibrate-elo-cas.ts (unit-tested).
+ *
  * Usage:
  *   npx ts-node backend/scripts/recalibrate-question-elo-bands.ts            # dry-run
  *   npx ts-node backend/scripts/recalibrate-question-elo-bands.ts --verbose
  *   npx ts-node backend/scripts/recalibrate-question-elo-bands.ts --apply
  *   npx ts-node backend/scripts/recalibrate-question-elo-bands.ts --category=HISTORY --apply
  */
+import * as fs from 'fs';
+import * as path from 'path';
 import { NestFactory } from '@nestjs/core';
 import { CalibrationStandaloneModule } from './calibration-standalone.module';
 import { SupabaseService } from '../src/supabase/supabase.service';
@@ -53,9 +65,16 @@ import {
   type EloRecalibrationExclusion,
 } from '../src/questions/config';
 import type { Difficulty } from '../src/questions/question.types';
+import {
+  applyMovesWithCas,
+  type CasClient,
+  type CasMove,
+  type RefetchedRow,
+} from './recalibrate-elo-cas';
 
 const PAGE_SIZE = 1000;
-const UPDATE_CHUNK = 100;
+/** Chunk size for the conflict-retry refetch (`.in('id', …)` batches). */
+const REFETCH_CHUNK = 100;
 
 /** Elo past the crossed boundary before a re-band fires (anti-churn). */
 const HYSTERESIS = 50;
@@ -92,10 +111,92 @@ type Move = {
   /** Equal to `from` on an adjacency-only refresh — the label is retained. */
   to: Difficulty;
   allowed: Difficulty[];
+  /** Stored allowed_difficulties as observed (raw, may be null) — journal `before`. */
+  allowedBefore: Difficulty[] | null;
   elo: number;
   games: number;
   adjacencyOnly: boolean;
 };
+
+/**
+ * Per-row decision, shared verbatim by the scan loop and the conflict-retry
+ * replan so a retried row can never be judged by different rules than the
+ * scan that planned it.
+ */
+type RowPlan =
+  | { kind: 'skip'; reason: string }
+  | { kind: 'unchanged'; held: boolean; target: Difficulty }
+  | {
+      kind: 'move';
+      held: boolean;
+      rebands: boolean;
+      bandsCrossed: number;
+      target: Difficulty;
+      storedAllowed: Difficulty[];
+      move: Move;
+    };
+
+function evaluateRow(row: PoolRow, elo: EloService): RowPlan {
+  const exclusion = eloRecalibrationExclusion(row.category);
+  if (exclusion) return { kind: 'skip', reason: SKIP_LABELS[exclusion] };
+
+  const fromIdx = bandIndex(row.difficulty);
+  if (fromIdx < 0) return { kind: 'skip', reason: SKIP_BAD_LABEL };
+
+  const questionElo = row.question_elo as number;
+  const target = elo.getDifficultyForElo(questionElo);
+  const toIdx = bandIndex(target);
+
+  const held =
+    toIdx !== fromIdx && !clearsHysteresis(questionElo, fromIdx, toIdx);
+
+  // The label is settled first and the adjacency derived from it, so a held
+  // or already-correct row can never be handed an allowed set that drops the
+  // label it keeps.
+  const rebands = toIdx !== fromIdx && !held;
+  const label = rebands ? target : row.difficulty;
+  const allowed = allowedForElo(label, questionElo);
+  const storedAllowed = row.allowed_difficulties ?? [row.difficulty];
+
+  if (!rebands && sameSet(storedAllowed, allowed)) {
+    return { kind: 'unchanged', held, target };
+  }
+
+  return {
+    kind: 'move',
+    held,
+    rebands,
+    bandsCrossed: Math.abs(toIdx - fromIdx),
+    target,
+    storedAllowed,
+    move: {
+      id: row.id,
+      category: row.category,
+      from: row.difficulty,
+      to: label,
+      allowed,
+      allowedBefore: row.allowed_difficulties,
+      elo: questionElo,
+      games: row.elo_games,
+      adjacencyOnly: !rebands,
+    },
+  };
+}
+
+/** Planned Move → the CAS shape: observed state is the condition, next the write. */
+function toCasMove(move: Move): CasMove {
+  return {
+    id: move.id,
+    category: move.category,
+    observed: {
+      question_elo: move.elo,
+      elo_games: move.games,
+      difficulty: move.from,
+      allowed_difficulties: move.allowedBefore,
+    },
+    next: { difficulty: move.to, allowed_difficulties: move.allowed },
+  };
+}
 
 function hasFlag(name: string): boolean {
   return process.argv.includes(name);
@@ -201,77 +302,48 @@ async function main() {
     for (const row of rows) {
       total += 1;
 
-      const exclusion = eloRecalibrationExclusion(row.category);
-      if (exclusion) {
-        const label = SKIP_LABELS[exclusion];
-        skipCounts.set(label, (skipCounts.get(label) ?? 0) + 1);
+      const plan = evaluateRow(row, elo);
+      if (plan.kind === 'skip') {
+        skipCounts.set(plan.reason, (skipCounts.get(plan.reason) ?? 0) + 1);
         continue;
       }
 
-      const fromIdx = bandIndex(row.difficulty);
-      if (fromIdx < 0) {
-        skipCounts.set(SKIP_BAD_LABEL, (skipCounts.get(SKIP_BAD_LABEL) ?? 0) + 1);
-        continue;
-      }
-
-      const questionElo = row.question_elo as number;
-      const target = elo.getDifficultyForElo(questionElo);
-      const toIdx = bandIndex(target);
-
-      const held = toIdx !== fromIdx && !clearsHysteresis(questionElo, fromIdx, toIdx);
-      if (held) {
+      if (plan.held) {
         heldCount += 1;
         if (verbose) {
           console.log(
-            `[hold] ${row.id.slice(0, 8)} ${row.category}/${row.difficulty} → ${target} ` +
-              `elo=${questionElo} games=${row.elo_games} (within ${HYSTERESIS} of boundary)`,
+            `[hold] ${row.id.slice(0, 8)} ${row.category}/${row.difficulty} → ${plan.target} ` +
+              `elo=${row.question_elo} games=${row.elo_games} (within ${HYSTERESIS} of boundary)`,
           );
         }
       }
 
-      // The label is settled first and the adjacency derived from it, so a held
-      // or already-correct row can never be handed an allowed set that drops the
-      // label it keeps.
-      const rebands = toIdx !== fromIdx && !held;
-      const label = rebands ? target : row.difficulty;
-      const allowed = allowedForElo(label, questionElo);
-      const storedAllowed = row.allowed_difficulties ?? [row.difficulty];
-
-      if (!rebands && sameSet(storedAllowed, allowed)) {
+      if (plan.kind === 'unchanged') {
         unchangedCount += 1;
         continue;
       }
 
-      const bandsCrossed = Math.abs(toIdx - fromIdx);
-      if (rebands) {
+      const { move } = plan;
+      if (plan.rebands) {
         rebandCount += 1;
-        if (bandsCrossed >= 2) jumpCount += 1;
-        const key = `${row.difficulty}→${target}`;
+        if (plan.bandsCrossed >= 2) jumpCount += 1;
+        const key = `${move.from}→${plan.target}`;
         transitions.set(key, (transitions.get(key) ?? 0) + 1);
       } else {
         adjacencyCount += 1;
-        if (held) heldRefreshed += 1;
+        if (plan.held) heldRefreshed += 1;
       }
 
-      moves.push({
-        id: row.id,
-        category: row.category,
-        from: row.difficulty,
-        to: label,
-        allowed,
-        elo: questionElo,
-        games: row.elo_games,
-        adjacencyOnly: !rebands,
-      });
+      moves.push(move);
 
-      const tag = !rebands
+      const tag = !plan.rebands
         ? '[adjacency]'
-        : bandsCrossed >= 2
-          ? `[JUMP ${bandsCrossed} BANDS]`
+        : plan.bandsCrossed >= 2
+          ? `[JUMP ${plan.bandsCrossed} BANDS]`
           : '[move]';
       console.log(
-        `${tag} ${row.id.slice(0, 8)} ${row.category} ${row.difficulty}${rebands ? ` → ${target}` : ''} ` +
-          `elo=${questionElo} games=${row.elo_games} allowed=[${storedAllowed.join(',')}] → [${allowed.join(',')}]`,
+        `${tag} ${move.id.slice(0, 8)} ${move.category} ${move.from}${plan.rebands ? ` → ${plan.target}` : ''} ` +
+          `elo=${move.elo} games=${move.games} allowed=[${plan.storedAllowed.join(',')}] → [${move.allowed.join(',')}]`,
       );
     }
 
@@ -280,36 +352,63 @@ async function main() {
 
   let appliedCount = 0;
   let failedCount = 0;
+  let driftResolvedCount = 0;
+  let unresolved: Array<{ move: CasMove; reason: string }> = [];
+  let journalPath: string | null = null;
 
   if (apply && moves.length > 0) {
-    // Grouped by identical target state so each batch is a single UPDATE.
-    const groups = new Map<string, Move[]>();
-    for (const move of moves) {
-      const key = `${move.to}|${move.allowed.join(',')}`;
-      const bucket = groups.get(key);
-      if (bucket) bucket.push(move);
-      else groups.set(key, [move]);
-    }
+    // Rollback trail: one JSONL line per row AS it is applied (append, not
+    // buffered — a crash mid-apply still leaves every persisted row
+    // journaled), written next to this script, path printed in the summary.
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    journalPath = path.join(
+      __dirname,
+      `recalibrate-elo-bands.journal.${stamp}.jsonl`,
+    );
+    fs.writeFileSync(journalPath, '');
 
     console.log('');
-    for (const [key, group] of groups) {
-      const [difficulty, allowedCsv] = key.split('|');
-      const allowed = allowedCsv.split(',');
-      console.log(`[apply] ${difficulty} allowed=[${allowedCsv}] rows=${group.length}`);
-      for (let i = 0; i < group.length; i += UPDATE_CHUNK) {
-        const ids = group.slice(i, i + UPDATE_CHUNK).map((m) => m.id);
-        const { error: updateError } = await supabase.client
-          .from('question_pool')
-          .update({ difficulty, allowed_difficulties: allowed })
-          .in('id', ids);
-        if (updateError) {
-          console.error(`  chunk ${i}-${i + ids.length - 1} failed: ${updateError.message}`);
-          failedCount += ids.length;
-          continue;
+    console.log(
+      `[apply] ${moves.length} row(s) — per-row optimistic CAS on observed (question_elo, elo_games, difficulty)`,
+    );
+
+    const report = await applyMovesWithCas({
+      client: supabase.client as unknown as CasClient,
+      moves: moves.map(toCasMove),
+      refetchRows: async (ids) => {
+        const out: RefetchedRow[] = [];
+        for (let i = 0; i < ids.length; i += REFETCH_CHUNK) {
+          const { data, error } = await supabase.client
+            .from('question_pool')
+            .select(
+              'id, category, difficulty, allowed_difficulties, question_elo, elo_games',
+            )
+            .in('id', ids.slice(i, i + REFETCH_CHUNK));
+          if (error) throw error;
+          out.push(...((data ?? []) as RefetchedRow[]));
         }
-        appliedCount += ids.length;
-      }
-    }
+        return out;
+      },
+      replan: (row) => {
+        // Same eligibility gate as the scan query, then the same shared
+        // per-row rules. A conflicted row whose fresh state no longer plans
+        // a move was fixed (or held) by the very drift that conflicted it.
+        if (row.question_elo == null || row.elo_games < MATURE_ELO_GAMES) {
+          return null;
+        }
+        const plan = evaluateRow(row as PoolRow, elo);
+        return plan.kind === 'move' ? toCasMove(plan.move) : null;
+      },
+      onApplied: (entry) => {
+        fs.appendFileSync(journalPath as string, JSON.stringify(entry) + '\n');
+      },
+      log: (line) => console.log(line),
+    });
+
+    appliedCount = report.applied;
+    failedCount = report.errors;
+    driftResolvedCount = report.driftResolved;
+    unresolved = report.unresolved;
   }
 
   console.log('');
@@ -337,9 +436,36 @@ async function main() {
   }
 
   if (apply) {
-    console.log(`  applied=${appliedCount} failed=${failedCount}`);
+    console.log(
+      `  applied=${appliedCount} errors=${failedCount} ` +
+        `conflict-drift-resolved=${driftResolvedCount} unresolved-conflicts=${unresolved.length}`,
+    );
+    if (journalPath) {
+      console.log(`  journal (before/after per applied row): ${journalPath}`);
+    }
   } else if (moves.length > 0) {
     console.log(`  re-run with --apply to persist.`);
+  }
+
+  // Anything not persisted is an operator problem, not a footnote: name every
+  // row and exit non-zero so a wrapping pipeline cannot read this run as clean.
+  if (apply && (unresolved.length > 0 || failedCount > 0)) {
+    console.error('');
+    console.error(
+      `[recalibrate-elo-bands] ATTENTION: ${unresolved.length + failedCount} planned update(s) were NOT persisted.`,
+    );
+    if (failedCount > 0) {
+      console.error(
+        `  ${failedCount} update error(s) — see [cas-error] lines above.`,
+      );
+    }
+    for (const { move, reason } of unresolved) {
+      console.error(
+        `  UNRESOLVED ${move.id} ${move.category} ${move.observed.difficulty} → ${move.next.difficulty} (${reason})`,
+      );
+    }
+    console.error('  Re-run the script to retry these rows.');
+    process.exitCode = 1;
   }
 
   await app.close();

@@ -20,6 +20,32 @@ import { CATEGORY_FIXED_DIFFICULTY } from './category.config';
 export const MATURE_ELO_GAMES = 30;
 
 /**
+ * Maturity shrinkage for provisional learned ratings (question-Elo flag
+ * prereq, adversarial review of PR #358). THE formula — documented here
+ * because this is where it lives:
+ *
+ *   effective = bandSeed + (learned - bandSeed) * min(1, elo_games / MATURE_ELO_GAMES)
+ *
+ * A learned question_elo with few rated games is mostly noise around the flat
+ * band seed it started from, so it must not steer player ELO at full
+ * strength: the blend walks linearly from the band seed (0 games) to the
+ * learned value (MATURE_ELO_GAMES games), after which the measurement stands
+ * on its own. Missing/unknown elo_games (old serialized sessions, a draw RPC
+ * predating 20260811020000) counts as 0 — failing toward the band seed is
+ * the safe prior. Consumed by SoloService.submitAnswer behind
+ * ENABLE_QUESTION_ELO_LOOP; bandSeed there is DIFFICULTY_ELO[difficulty].
+ */
+export function shrinkProvisionalQuestionElo(
+  bandSeed: number,
+  learnedElo: number,
+  eloGames: number | null | undefined,
+): number {
+  const games = Math.max(0, eloGames ?? 0);
+  const maturity = Math.min(1, games / MATURE_ELO_GAMES);
+  return Math.round(bandSeed + (learnedElo - bandSeed) * maturity);
+}
+
+/**
  * Categories whose question_elo is NOT a difficulty measurement on the band
  * scale: LOGO_QUIZ stores an unrelated composite free-pool gate there
  * (get_free_logo_cutoff), which update_question_elo refuses to touch.

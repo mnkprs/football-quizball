@@ -177,9 +177,7 @@ export class QuestionDrawService {
       return [];
     }
 
-    const rows = (data ?? []) as Array<
-      DrawQuestionsRow & { question_elo?: number | null }
-    >;
+    const rows = (data ?? []) as DrawQuestionsRow[];
     return rows.map((row) => this.mapDrawnRow(row));
   }
 
@@ -399,17 +397,13 @@ export class QuestionDrawService {
       return [];
     }
 
-    const rows = (data ?? []) as Array<
-      DrawQuestionsRow & { question_elo?: number | null }
-    >;
+    const rows = (data ?? []) as DrawQuestionsRow[];
 
     return rows.map((row) => this.mapDrawnRow(row));
   }
 
   /** Row → GeneratedQuestion hydration shared by drawSlot and drawForDuel. */
-  private mapDrawnRow(
-    row: DrawQuestionsRow & { question_elo?: number | null },
-  ): GeneratedQuestion {
+  private mapDrawnRow(row: DrawQuestionsRow): GeneratedQuestion {
     // Phase 2A + 2D: same pattern as drawBoard loader.
     const {
       _embedding,
@@ -438,6 +432,9 @@ export class QuestionDrawService {
         row.difficulty as Difficulty,
       ),
       question_elo: row.question_elo,
+      // draw_questions returns it since 20260811020000; draw_duel_board does
+      // not (duel never reads a learned rating) — missing means "immature".
+      elo_games: row.elo_games,
       image_url: row.image_url,
       source_url: row.source_url,
       source_question_text: q.question_text,

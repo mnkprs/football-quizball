@@ -38,13 +38,15 @@ import { XpService } from '../xp/xp.service';
 import { XP_VALUES } from '../xp/xp.constants';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { PowersService } from '../powers/powers.service';
+import { shrinkProvisionalQuestionElo } from '../questions/config';
 
 /**
  * ENABLE_QUESTION_ELO_LOOP gates BOTH directions of the question-Elo loop
  * (adversarial-sweep fix, PR #358 finding 2): the write-back AND the
  * learned-rating read path. While the loop ships dark, half-written
- * provisional ratings must not steer player ELO — the draw payload carries
- * no elo_games, so a read has no way to shrink immature values.
+ * provisional ratings must not steer player ELO. The draw payload carries
+ * elo_games (20260811020000) so the flag-ON read can additionally shrink
+ * immature ratings toward the band seed — see shrinkProvisionalQuestionElo.
  */
 function questionEloLoopEnabled(configService?: {
   get<T>(key: string): T | undefined;
@@ -451,6 +453,7 @@ export class SoloService {
         category: drawn.category,
         points: drawn.points,
         question_elo: drawn.question_elo,
+        elo_games: drawn.elo_games,
         wrong_choices: wrongChoices.slice(0, 3),
         options,
       };
@@ -567,13 +570,23 @@ export class SoloService {
     const totalQuestionsAnswered =
       session.profileQuestionsAnswered + session.questionsAnswered;
     // Learned ratings apply only when the loop flag is ON — see
-    // questionEloLoopEnabled. Maturity shrinkage for provisional ratings
-    // (< 30 games) is still an open design item for the flag-ON rollout.
+    // questionEloLoopEnabled — and are maturity-shrunk before they steer
+    // player ELO: effective = bandSeed + (learned − bandSeed) ×
+    // min(1, elo_games / MATURE_ELO_GAMES), so a provisional rating walks in
+    // from the flat band seed as rated games accumulate (formula owned by
+    // shrinkProvisionalQuestionElo). Missing elo_games (LLM-fallback ids,
+    // pre-20260811020000 draws, old serialized sessions) counts as 0 —
+    // i.e. the band seed, the safe prior.
+    const bandSeed = DIFFICULTY_ELO[question.difficulty];
     const effectiveQuestionElo =
       questionEloLoopEnabled(this.configService) &&
       question.question_elo != null
-        ? question.question_elo
-        : DIFFICULTY_ELO[question.difficulty];
+        ? shrinkProvisionalQuestionElo(
+            bandSeed,
+            question.question_elo,
+            question.elo_games,
+          )
+        : bandSeed;
     const eloChange = this.eloService.calculateWithQuestionElo(
       eloBefore,
       effectiveQuestionElo,
@@ -637,15 +650,23 @@ export class SoloService {
     // Fire-and-forget question-side ELO write-back (flag-gated, default off).
     // Uses eloBefore — the answerer's ELO before this answer. Pool questions
     // only (synthetic 'solo-' ids resolve to null questionPoolId).
-    // Timeouts carry no difficulty signal; the RPC's own guard is authoritative,
-    // this skip just saves the round trip.
+    //
+    // Timeout evidence semantics (PR #358 review): an ENGAGED timeout — a real
+    // answer was typed and submitted, just past the deadline (never the
+    // client's no-answer 'TIMEOUT' sentinel) — is difficulty signal, and the
+    // RPC scores it as a weighted question win (0.5). AFK/no-answer timeouts
+    // carry none and stay out; the RPC's own guard is authoritative, this
+    // skip just saves the round trip.
     const eloLoopEnabled = questionEloLoopEnabled(this.configService);
-    if (eloLoopEnabled && questionPoolId && !timedOut) {
+    const engagedTimeout =
+      timedOut && answer !== 'TIMEOUT' && answer.trim().length > 0;
+    if (eloLoopEnabled && questionPoolId && (!timedOut || engagedTimeout)) {
       void this.supabaseService.updateQuestionElo(
         questionPoolId,
         eloBefore,
         correct,
         timedOut,
+        engagedTimeout,
       );
     }
 
