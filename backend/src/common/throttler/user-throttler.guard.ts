@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { VerifiedTokenCacheService } from '../../auth/verified-token-cache.service';
 
 /**
  * Rate-limit tracker that keys off the authenticated user id instead of the
@@ -14,73 +15,63 @@ import { ThrottlerGuard } from '@nestjs/throttler';
  *   • On un-auth'd routes we fall back to IP — a necessary compromise for
  *     the handful of public endpoints (health, teams list, etc.).
  *
- * ── Why we decode the JWT here instead of reading `req.user` ──────────────
+ * ── Which requests may claim a per-user bucket ────────────────────────────
  *
  * This guard is registered as APP_GUARD (app.module.ts). NestJS runs global
  * guards BEFORE route-scoped ones, and `AuthGuard` is applied per-controller
  * via `@UseGuards(AuthGuard)`. So `req.user` is ALWAYS undefined by the time
- * `getTracker` runs — every request used to fall through to the `ip:` branch,
- * collapsing the entire platform into one bucket per proxy IP.
+ * `getTracker` runs.
  *
- * We therefore read the subject straight off the bearer token. `decodeJwt`
- * does NOT verify the signature — deliberately:
+ * The previous implementation decoded the bearer token WITHOUT verification
+ * and keyed the bucket off its `sub` claim. That made the rate limiter
+ * attacker-controlled (adversarial-sweep fix, PR #365 finding 1): rotating
+ * forged subjects minted unlimited fresh buckets on public routes, a forged
+ * victim UUID consumed the victim's bucket, and every forged attempt bought
+ * an un-throttled remote auth.getUser call.
  *
- *   • Verifying would mean a GoTrue round trip per request (AuthService
- *     .validateToken calls auth.getUser over the network). Doubling upstream
- *     calls to pick a rate-limit bucket is a bad trade.
- *   • The value is only ever used as a bucket KEY, never as an authorization
- *     decision — `AuthGuard` still fully validates the token afterwards, so a
- *     forged `sub` grants a fresh rate-limit bucket and nothing else.
- *   • That residual weakness is strictly smaller than the status quo it
- *     replaces: an attacker could already mint fresh buckets by rotating IPs,
- *     which is easier than crafting a JWT.
+ * Now a token maps to a user bucket ONLY after AuthGuard has verified it at
+ * least once (VerifiedTokenCacheService, populated on successful GoTrue
+ * validation). Unverified callers — forged or first-seen — stay in their own
+ * IP bucket, so forging buys nothing the attacker's IP didn't already have.
+ * A legitimate token's first request per instance lands in the IP bucket and
+ * graduates immediately after AuthGuard runs.
  */
 @Injectable()
 export class UserThrottlerGuard extends ThrottlerGuard {
+  // Property injection: ThrottlerGuard's constructor stays untouched (its DI
+  // signature differs across @nestjs/throttler versions, and the spec builds
+  // bare instances). Optional so a bare instance degrades to IP buckets.
+  @Optional()
+  @Inject(VerifiedTokenCacheService)
+  private readonly verifiedTokens?: VerifiedTokenCacheService;
+
   protected async getTracker(req: Record<string, unknown>): Promise<string> {
     // Populated only if some future global guard runs before this one; prefer
     // it when present since it is the verified identity.
     const user = (req as { user?: { id?: string } }).user;
     if (user?.id) return `user:${user.id}`;
 
-    const sub = this.subjectFromBearer(req);
-    if (sub) return `user:${sub}`;
+    const token = this.tokenFromBearer(req);
+    if (token) {
+      const sub = this.verifiedTokens?.get(token) ?? null;
+      if (sub) return `user:${sub}`;
+    }
 
-    // Public routes, and anything with a malformed/absent token. Requires
-    // `trust proxy` to be set in main.ts, or this is the proxy's IP for
-    // every caller rather than the client's.
+    // Public routes, unverified/forged/first-seen tokens, and anything with a
+    // malformed or absent header. Requires `trust proxy` to be set in
+    // main.ts, or this is the proxy's IP for every caller rather than the
+    // client's.
     const ip = (req as { ip?: string }).ip;
     return `ip:${ip ?? 'unknown'}`;
   }
 
-  /**
-   * Best-effort, non-verifying read of the `sub` claim. Never throws.
-   *
-   * Decoded by hand rather than with `jose`: that package is ESM-only and
-   * cannot be parsed by this repo's CommonJS Jest setup, and pulling a crypto
-   * library in to base64-decode one claim we explicitly do NOT verify would be
-   * misleading about the guarantee being made.
-   */
-  private subjectFromBearer(req: Record<string, unknown>): string | null {
+  /** The raw bearer token, or null. Never throws. */
+  private tokenFromBearer(req: Record<string, unknown>): string | null {
     const headers = (req as { headers?: Record<string, unknown> }).headers;
     const raw = headers?.['authorization'];
     const header = Array.isArray(raw) ? raw[0] : raw;
     if (typeof header !== 'string' || !header.startsWith('Bearer ')) return null;
-
-    const parts = header.slice(7).split('.');
-    if (parts.length !== 3 || !parts[1]) return null;
-
-    try {
-      const payload = JSON.parse(
-        Buffer.from(parts[1], 'base64url').toString('utf8'),
-      ) as { sub?: unknown };
-      return typeof payload.sub === 'string' && payload.sub.length > 0
-        ? payload.sub
-        : null;
-    } catch {
-      // Malformed token — AuthGuard will reject it properly. Fall back to IP
-      // so a garbage Authorization header cannot dodge rate limiting entirely.
-      return null;
-    }
+    const token = header.slice(7);
+    return token.length > 0 ? token : null;
   }
 }
