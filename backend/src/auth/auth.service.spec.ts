@@ -21,14 +21,18 @@
 
 import { UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { VerifiedTokenCacheService } from './verified-token-cache.service';
 import { makeSupabaseMock } from '../../test/helpers/supabase.mock';
 
-function buildService(getUser: jest.Mock): AuthService {
+function buildService(
+  getUser: jest.Mock,
+  cache: VerifiedTokenCacheService = new VerifiedTokenCacheService(),
+): AuthService {
   const supabase = makeSupabaseMock({
     client: { auth: { getUser } },
   } as unknown as Parameters<typeof makeSupabaseMock>[0]);
 
-  return new AuthService(supabase as never);
+  return new AuthService(supabase as never, cache);
 }
 
 describe('AuthService', () => {
@@ -141,5 +145,42 @@ describe('AuthService', () => {
         UnauthorizedException,
       );
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Verified-token cache population (adversarial-sweep fix, 2026-08): only
+// tokens that pass GoTrue validation may claim a per-user rate-limit bucket.
+// ---------------------------------------------------------------------------
+describe('AuthService — verified-token cache', () => {
+  it('a successful validation graduates the token to a per-user bucket', async () => {
+    const cache = new VerifiedTokenCacheService();
+    const getUser = jest.fn().mockResolvedValue({
+      data: { user: { id: 'user-123', email: 'a@b.c' } },
+      error: null,
+    });
+    await buildService(getUser, cache).validateToken('real-jwt');
+    expect(cache.get('real-jwt')).toBe('user-123');
+  });
+
+  it('a rejected token never enters the cache', async () => {
+    const cache = new VerifiedTokenCacheService();
+    const getUser = jest.fn().mockResolvedValue({
+      data: { user: null },
+      error: { message: 'invalid' },
+    });
+    await expect(
+      buildService(getUser, cache).validateToken('forged-jwt'),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(cache.get('forged-jwt')).toBeNull();
+  });
+
+  it('a GoTrue outage never enters the cache either', async () => {
+    const cache = new VerifiedTokenCacheService();
+    const getUser = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(
+      buildService(getUser, cache).validateToken('some-jwt'),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(cache.get('some-jwt')).toBeNull();
   });
 });
