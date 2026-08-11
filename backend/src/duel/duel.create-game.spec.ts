@@ -163,18 +163,17 @@ describe('createGame', () => {
     };
 
     questionPool = {
-      drawForDuel: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'q1',
-            question_text: 'Q1',
-            correct_answer: 'A1',
-            explanation: '',
-            category: 'H',
-            difficulty: 'medium',
-          },
-        ]),
+      // 10 = MAX_QUESTIONS, the minimum deck createGame will persist.
+      drawForDuel: jest.fn().mockResolvedValue(
+        Array.from({ length: 10 }, (_, i) => ({
+          id: `q${i + 1}`,
+          question_text: `Q${i + 1}`,
+          correct_answer: 'A1',
+          explanation: '',
+          category: 'H',
+          difficulty: 'medium',
+        })),
+      ),
       recordBoardHistory: jest.fn().mockResolvedValue(undefined),
       returnUnansweredToPool: jest.fn().mockResolvedValue(undefined),
     };
@@ -185,18 +184,16 @@ describe('createGame', () => {
 
     logoQuiz = {
       getFreePoolCutoff: jest.fn().mockResolvedValue(null),
-      drawLogosForTeamMode: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'logo1',
-            correct_answer: 'Barcelona',
-            explanation: '',
-            difficulty: 'medium',
-            image_url: 'x',
-            original_image_url: 'y',
-          },
-        ]),
+      drawLogosForTeamMode: jest.fn().mockResolvedValue(
+        Array.from({ length: 10 }, (_, i) => ({
+          id: `logo${i + 1}`,
+          correct_answer: 'Barcelona',
+          explanation: '',
+          difficulty: 'medium',
+          image_url: 'x',
+          original_image_url: 'y',
+        })),
+      ),
       fuzzyMatch: jest.fn().mockReturnValue(true),
     };
 
@@ -263,16 +260,14 @@ describe('createGame', () => {
   });
 
   it('calls recordBoardHistory fire-and-forget for standard gameType', async () => {
-    const drawnQuestions = [
-      {
-        id: 'q1',
-        question_text: 'Q1',
-        correct_answer: 'A1',
-        explanation: '',
-        category: 'H',
-        difficulty: 'medium',
-      },
-    ];
+    const drawnQuestions = Array.from({ length: 10 }, (_, i) => ({
+      id: `q${i + 1}`,
+      question_text: `Q${i + 1}`,
+      correct_answer: 'A1',
+      explanation: '',
+      category: 'H',
+      difficulty: 'medium',
+    }));
     questionPool.drawForDuel.mockResolvedValue(drawnQuestions);
 
     const generatedRow = makeRow({
@@ -298,7 +293,7 @@ describe('createGame', () => {
     };
     await flushMicrotasks();
     expect(questionPool.recordBoardHistory).toHaveBeenCalledWith(
-      ['q1'],
+      Array.from({ length: 10 }, (_, i) => `q${i + 1}`),
       ['host-user'],
     );
   });
