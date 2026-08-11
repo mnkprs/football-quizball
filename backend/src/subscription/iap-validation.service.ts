@@ -4,6 +4,7 @@ import { createPrivateKey } from 'crypto';
 import * as jose from 'jose';
 import { google } from 'googleapis';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
+import { createGoogleAuth } from './google-auth.util';
 import { normalizePrivateKeyPem } from './pem.util';
 import {
   AppStoreServerAPIClient,
@@ -501,27 +502,8 @@ export class IapValidationService {
   }
 
   private async getGoogleAuthClient() {
-    if (!this.googleServiceAccountKey) {
-      throw new Error('Google service account key not configured');
-    }
-
-    let credentials: any;
-    try {
-      // Try parsing as JSON string first (env var)
-      credentials = JSON.parse(this.googleServiceAccountKey);
-    } catch {
-      // If not JSON, treat as file path
-      const fs = await import('fs');
-      const raw = fs.readFileSync(this.googleServiceAccountKey, 'utf-8');
-      credentials = JSON.parse(raw);
-    }
-
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ['https://www.googleapis.com/auth/androidpublisher'],
-    });
-
-    return auth;
+    // Shared with VoidedPurchasesService — see google-auth.util.ts.
+    return createGoogleAuth(this.googleServiceAccountKey);
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────
