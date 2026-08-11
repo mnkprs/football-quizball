@@ -39,6 +39,22 @@ import { XP_VALUES } from '../xp/xp.constants';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { PowersService } from '../powers/powers.service';
 
+/**
+ * ENABLE_QUESTION_ELO_LOOP gates BOTH directions of the question-Elo loop
+ * (adversarial-sweep fix, PR #358 finding 2): the write-back AND the
+ * learned-rating read path. While the loop ships dark, half-written
+ * provisional ratings must not steer player ELO — the draw payload carries
+ * no elo_games, so a read has no way to shrink immature values.
+ */
+function questionEloLoopEnabled(configService?: {
+  get<T>(key: string): T | undefined;
+}): boolean {
+  return (
+    (configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
+      process.env.ENABLE_QUESTION_ELO_LOOP) === 'true'
+  );
+}
+
 const SESSION_TTL = 7200; // 2h
 
 /**
@@ -550,8 +566,14 @@ export class SoloService {
     const eloBefore = session.currentElo;
     const totalQuestionsAnswered =
       session.profileQuestionsAnswered + session.questionsAnswered;
+    // Learned ratings apply only when the loop flag is ON — see
+    // questionEloLoopEnabled. Maturity shrinkage for provisional ratings
+    // (< 30 games) is still an open design item for the flag-ON rollout.
     const effectiveQuestionElo =
-      question.question_elo ?? DIFFICULTY_ELO[question.difficulty];
+      questionEloLoopEnabled(this.configService) &&
+      question.question_elo != null
+        ? question.question_elo
+        : DIFFICULTY_ELO[question.difficulty];
     const eloChange = this.eloService.calculateWithQuestionElo(
       eloBefore,
       effectiveQuestionElo,
@@ -617,9 +639,7 @@ export class SoloService {
     // only (synthetic 'solo-' ids resolve to null questionPoolId).
     // Timeouts carry no difficulty signal; the RPC's own guard is authoritative,
     // this skip just saves the round trip.
-    const eloLoopEnabled =
-      (this.configService?.get<string>('ENABLE_QUESTION_ELO_LOOP') ??
-        process.env.ENABLE_QUESTION_ELO_LOOP) === 'true';
+    const eloLoopEnabled = questionEloLoopEnabled(this.configService);
     if (eloLoopEnabled && questionPoolId && !timedOut) {
       void this.supabaseService.updateQuestionElo(
         questionPoolId,

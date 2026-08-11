@@ -33,7 +33,7 @@
  *   npx ts-node backend/scripts/report-difficulty-calibration.ts --include-logo
  */
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../src/app.module';
+import { CalibrationStandaloneModule } from './calibration-standalone.module';
 import { SupabaseService } from '../src/supabase/supabase.service';
 import { EloService } from '../src/solo/elo.service';
 import {
@@ -248,7 +248,12 @@ async function main() {
   const maxRows = getIntArg('--max-rows', 200000);
   const includeLogo = hasFlag('--include-logo');
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+  // CalibrationStandaloneModule, NOT AppModule: the full app context starts
+  // schedulers and pregeneration — a "read-only" report must not mutate prod.
+  const app = await NestFactory.createApplicationContext(
+    CalibrationStandaloneModule,
+    { logger: false },
+  );
   const supabase = app.get(SupabaseService);
   const elo = new EloService(); // no constructor deps
 
