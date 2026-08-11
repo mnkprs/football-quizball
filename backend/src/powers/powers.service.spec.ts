@@ -51,6 +51,14 @@ describe('PowersService', () => {
       hashStore.set(key, map);
       return Promise.resolve(true);
     }),
+    // Unconditional field write — publish-after-pay overwrites the pending
+    // claim sentinel with the paid-for effect.
+    hSet: jest.fn((key: string, field: string, value: unknown) => {
+      const map = hashStore.get(key) ?? new Map<string, string>();
+      map.set(field, JSON.stringify(value));
+      hashStore.set(key, map);
+      return Promise.resolve();
+    }),
     hDel: jest.fn((key: string, field: string) => {
       hashStore.get(key)?.delete(field);
       return Promise.resolve();
@@ -292,7 +300,7 @@ describe('PowersService', () => {
 
   // ── W0.7 — money-path races (double-tap / concurrent-power atomicity) ──────
 
-  it('a double-tapped 2x arm consumes exactly ONE charge (SET NX claim)', async () => {
+  it('a double-tapped 2x arm nets exactly ONE charge (pay-then-arm + refund on lost race)', async () => {
     rpc.mockResolvedValue({ data: { success: true, charges: 1 }, error: null });
 
     const [a, b] = await Promise.all([
@@ -300,10 +308,38 @@ describe('PowersService', () => {
       service.usePower('u1', 'double_points', 'solo'),
     ]);
 
-    // Both taps land armed, but only the NX winner paid.
+    // Both taps land armed. Pay-before-publish means both racers consume and
+    // the SET NX loser refunds — net exactly one charge, and the arm never
+    // exists unpaid (the old arm-then-pay order let a zero-charge racer fire
+    // an arm whose payment then failed).
     expect(a.doubleActive).toBe(true);
     expect(b.doubleActive).toBe(true);
-    expect(rpc).toHaveBeenCalledTimes(1);
+    const consumes = rpc.mock.calls.filter(
+      (c) => c[0] === 'consume_power_charge',
+    ).length;
+    const refunds = rpc.mock.calls.filter(
+      (c) => c[0] === 'refund_power_charge',
+    ).length;
+    expect(consumes).toBe(2);
+    expect(refunds).toBe(1);
+    expect(consumes - refunds).toBe(1); // the net-one-charge invariant
+  });
+
+  it('a zero-charge user can never end up armed (payment precedes the arm)', async () => {
+    rpc.mockResolvedValue({
+      data: { success: false, error: 'no_charges' },
+      error: null,
+    });
+
+    await Promise.all([
+      expect(
+        service.usePower('u1', 'double_points', 'solo'),
+      ).rejects.toBeInstanceOf(ConflictException),
+      expect(
+        service.usePower('u1', 'double_points', 'solo'),
+      ).rejects.toBeInstanceOf(ConflictException),
+    ]);
+    expect(redisStore.has('power:2x:u1:solo')).toBe(false);
   });
 
   it('a failed consume rolls the 2x arm back so the player is not armed for free', async () => {
@@ -323,21 +359,37 @@ describe('PowersService', () => {
     expect(retry.doubleActive).toBe(true);
   });
 
-  it('a double-tapped fifty_fifty consumes ONE charge and both taps see the same effect', async () => {
+  it('a double-tapped fifty_fifty pays once; the loser retries into the SAME paid effect', async () => {
     maybeSingle.mockResolvedValue({
       data: { question: { wrong_choices: ['A', 'B', 'C'], correct_answer: 'X' } },
       error: null,
     });
     rpc.mockResolvedValue({ data: { success: true, charges: 4 }, error: null });
 
-    const [a, b] = await Promise.all([
+    // Publish-after-pay: while the winner's payment is in flight the loser
+    // must NOT receive the effect (the old claim-time publish handed a
+    // possibly-never-paid assist to the loser). It gets a clean retry signal.
+    const [a, b] = await Promise.allSettled([
       service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
       service.usePower('u1', 'fifty_fifty', 'solo', 'q9'),
     ]);
+    const winner = a.status === 'fulfilled' ? a : b;
+    const loser = a.status === 'fulfilled' ? b : a;
+    expect(winner.status).toBe('fulfilled');
+    expect(loser.status).toBe('rejected');
+    expect(
+      (loser as PromiseRejectedResult).reason,
+    ).toBeInstanceOf(ConflictException);
 
     expect(rpc).toHaveBeenCalledTimes(1); // exactly one payer
-    expect(a.removed).toEqual(b.removed); // loser got the winner's effect
-    expect(a.choices).toEqual(b.choices);
+
+    // The loser's retry lands on the published effect, idempotent + unpaid.
+    const retry = await service.usePower('u1', 'fifty_fifty', 'solo', 'q9');
+    const won = (winner as PromiseFulfilledResult<Awaited<ReturnType<typeof service.usePower>>>).value;
+    expect(retry.removed).toEqual(won.removed);
+    expect(retry.choices).toEqual(won.choices);
+    expect(retry.charges).toBe(-1); // no second charge
+    expect(rpc).toHaveBeenCalledTimes(1); // still one payer
   });
 
   it('a failed fifty_fifty consume frees the claim for a clean retry', async () => {

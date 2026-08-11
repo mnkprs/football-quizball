@@ -529,28 +529,18 @@ describe('DuelService.joinQueue', () => {
     expect(releaseToken).toBe(token);
   });
 
-  it('proceeds without crashing when Redis lock acquire fails', async () => {
+  it('FAILS CLOSED when the Redis lock cannot be acquired — no unlocked matchmaking', async () => {
+    // Adversarial-sweep fix (PR #373 finding 1): the old behavior entered the
+    // search/create critical section without the lock, which is exactly how
+    // two callers both saw an empty queue and both inserted waiting rows.
     mocks.redis.client.set.mockRejectedValueOnce(new Error('redis down'));
 
-    const insertedRow = makeRow({
-      id: 'fallback-nolock',
-      host_id: 'u1',
-      status: 'waiting',
-      invite_code: null,
+    await expect(
+      service.joinQueue('u1', { gameType: 'standard' }),
+    ).rejects.toMatchObject({
+      response: { error: 'matchmaking_busy' },
     });
-
-    let callCount = 0;
-    mocks.supabase.client.from = jest.fn().mockImplementation(() => {
-      callCount++;
-      if (callCount === 1) return makeChainable({ data: null, error: null }); // singleton
-      if (callCount === 2) return makeChainable({ data: [], error: null }); // candidates
-      return makeChainable({ data: insertedRow, error: null }); // insert
-    });
-
-    // Should not throw — the catch logs and falls through
-    const result = await service.joinQueue('u1', { gameType: 'standard' });
-    expect(result.id).toBe('fallback-nolock');
-    // Lock was never acquired so the compare-and-delete must NOT run
+    // Lock was never acquired so the compare-and-delete must NOT run.
     expect(mocks.redis.client.eval).not.toHaveBeenCalled();
   });
 });

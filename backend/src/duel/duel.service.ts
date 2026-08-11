@@ -415,7 +415,10 @@ export class DuelService {
     // delete on a per-acquire token, so a holder whose TTL expired can no
     // longer delete the next holder's lock.
     const lockKey = `duel:queue:${gameType}`;
-    const lockTtlSeconds = 5;
+    // 10s: the locked section is only the candidate scan + claim/insert (the
+    // draw already happened above), so the TTL is pure headroom — a short TTL
+    // under load was exactly what reopened the double-match race.
+    const lockTtlSeconds = 10;
     const lockWaitMaxMs = 3000;
     const lockPollIntervalMs = 50;
     let lockToken: string | null = null;
@@ -431,6 +434,28 @@ export class DuelService {
       }
       if (lockToken) break;
       await new Promise((r) => setTimeout(r, lockPollIntervalMs));
+    }
+
+    // FAIL CLOSED (adversarial-sweep fix, PR #373 finding 1): entering the
+    // search/create section without the lock is how two callers both saw an
+    // empty queue and both inserted waiting rows — the lock was a "safe
+    // unlock", not a fence. No token → no matchmaking; the pre-drawn deck
+    // goes back to the pool and the client retries a moment later.
+    if (!lockToken) {
+      const preDrawnIds = questions.map((q) => q.id).filter(Boolean);
+      if (preDrawnIds.length > 0) {
+        void this.questionPoolService
+          .returnUnansweredToPool(preDrawnIds)
+          .catch((err: Error) =>
+            this.logger.warn(
+              `[joinQueue] returnUnansweredToPool failed for locked-out deck: ${err?.message}`,
+            ),
+          );
+      }
+      throw new ServiceUnavailableException({
+        error: 'matchmaking_busy',
+        message: 'Matchmaking is busy — try again in a moment.',
+      });
     }
 
     try {

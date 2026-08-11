@@ -190,6 +190,25 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return won === 1;
   }
 
+  /** HSET + EXPIRE in one Lua round trip (unconditional field write). Used to
+   *  overwrite a pending claim with its paid-for effect — publish-after-pay
+   *  (the claim holder is the only writer, so no CAS is needed). */
+  async hSet<T>(
+    key: string,
+    field: string,
+    value: T,
+    ttlSeconds: number,
+  ): Promise<void> {
+    await this.client.eval(
+      "redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]); redis.call('EXPIRE', KEYS[1], ARGV[3])",
+      1,
+      key,
+      field,
+      JSON.stringify(value),
+      ttlSeconds,
+    );
+  }
+
   async hGet<T>(key: string, field: string): Promise<T | undefined> {
     const raw = await this.client.hget(key, field);
     if (raw === null) return undefined;
