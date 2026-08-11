@@ -396,8 +396,8 @@ export class SubscriptionService {
     // Credit happens exclusively via validate-receipt; the only server-side
     // action here is the refund clawback. Consumptions are keyed by
     // purchaseToken (the id this notification carries) for this lookup.
-    // The Voided Purchases API poller remains a known follow-up — this
-    // handles the RTDN path.
+    // This handles the RTDN path; VoidedPurchasesService polls the Voided
+    // Purchases API as the safety net for voids that never arrive here.
     if (sku && POINTS_PACKS[sku] !== undefined) {
       if (notificationType === 2) {
         // CANCELED (voided/refunded) → claw the Points back.
