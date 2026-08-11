@@ -44,7 +44,7 @@
  *   npx ts-node backend/scripts/recalibrate-question-elo-bands.ts --category=HISTORY --apply
  */
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../src/app.module';
+import { CalibrationStandaloneModule } from './calibration-standalone.module';
 import { SupabaseService } from '../src/supabase/supabase.service';
 import { EloService } from '../src/solo/elo.service';
 import {
@@ -153,7 +153,12 @@ async function main() {
   const verbose = hasFlag('--verbose');
   const categoryFilter = getArgValue('--category')?.toUpperCase();
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+  // CalibrationStandaloneModule, NOT AppModule: the full app context starts
+  // schedulers and pregeneration — a recalibration pass must not run crons.
+  const app = await NestFactory.createApplicationContext(
+    CalibrationStandaloneModule,
+    { logger: false },
+  );
   const supabase = app.get(SupabaseService);
   const elo = new EloService();
 
