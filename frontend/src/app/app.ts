@@ -116,6 +116,16 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Wired BEFORE the landing early-return below, and deliberately so: the SW
+    // is registered for every non-native web build (app.config.ts keys only off
+    // Capacitor), marketing host included. While this sat below the return,
+    // stepover.xyz installed a service worker and then served its cached shell
+    // forever — so once a deploy renamed the hashed chunks, that stale shell's
+    // lazy imports 404'd and the route died on "Failed to fetch dynamically
+    // imported module" (JAVASCRIPT-ANGULAR-5, /privacy). Activating the staged
+    // version is what keeps the marketing origin current.
+    this.registerSwUpdates();
+
     // Landing context (marketing host like stepover.xyz, or an explicit landing
     // build): render the landing + legal pages and skip the full app's bootstrap
     // — ad init, the unconditional /api/config + feature-flag fetches, update
@@ -162,18 +172,28 @@ export class App implements OnInit, OnDestroy {
         this.isLandingRoute.set(isLandingUrl(e.urlAfterRedirects));
       });
 
-    if (this.swUpdate?.isEnabled) {
-      this.swUpdate.versionUpdates
-        .pipe(filter(e => e.type === 'VERSION_READY'))
-        .subscribe(() => {
-          this.swUpdate!.activateUpdate().then(() => location.reload());
-        });
-      this.swUpdate.checkForUpdate();
-    }
     this.initSplash();
     this.scheduleIdlePrewarm();
     this.configureNativeKeyboard();
     this.keyboardLayout.init();
+  }
+
+  /** Activate and reload onto a new build as soon as ngsw has one staged.
+   *  `checkForUpdate()` rejects when the SW is unreachable — it must not take
+   *  the rest of ngOnInit down with it. */
+  private registerSwUpdates(): void {
+    if (!this.swUpdate?.isEnabled) return;
+    this.swUpdate.versionUpdates
+      .pipe(filter(e => e.type === 'VERSION_READY'))
+      .subscribe(() => {
+        this.swUpdate!.activateUpdate().then(
+          () => location.reload(),
+          () => { /* activation lost a race with another tab — next boot retries */ },
+        );
+      });
+    void this.swUpdate.checkForUpdate().catch(() => {
+      /* SW unreachable — the chunk-load recovery path is the remaining net */
+    });
   }
 
   /**
