@@ -1,4 +1,5 @@
 import { Injectable, signal, computed } from '@angular/core';
+import { Subject } from 'rxjs';
 import { createClient, SupabaseClient, Session, User } from '@supabase/supabase-js';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -14,6 +15,15 @@ export class AuthService {
   readonly user = this._user.asReadonly();
   readonly isLoggedIn = computed(() => !!this._user());
   readonly accessToken = computed(() => this._session()?.access_token ?? null);
+
+  /**
+   * Emits once per actual sign-in action (email, OTP, Google, Apple) — NOT on
+   * session restore at boot (INITIAL_SESSION) and NOT on token refreshes.
+   * Supabase can re-fire SIGNED_IN for the same session (e.g. on tab refocus),
+   * so emissions are deduped by user id until a SIGNED_OUT resets the guard.
+   */
+  readonly freshSignIn$: Subject<User> = new Subject<User>();
+  private lastFreshSignInUserId: string | null = null;
 
   /** Resolves when the initial session has been restored from storage (e.g. after refresh). */
   readonly sessionReady: Promise<void>;
@@ -53,9 +63,15 @@ export class AuthService {
       this._user.set(data.session?.user ?? null);
     }).then(() => undefined);
     // Listen for auth changes
-    this.supabase.auth.onAuthStateChange((_event, session) => {
+    this.supabase.auth.onAuthStateChange((event, session) => {
       this._session.set(session);
       this._user.set(session?.user ?? null);
+      if (event === 'SIGNED_OUT') {
+        this.lastFreshSignInUserId = null;
+      } else if (event === 'SIGNED_IN' && session?.user && session.user.id !== this.lastFreshSignInUserId) {
+        this.lastFreshSignInUserId = session.user.id;
+        this.freshSignIn$.next(session.user);
+      }
     });
 
     this.bindNativeAutoRefreshLifecycle();

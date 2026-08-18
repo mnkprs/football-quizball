@@ -1,4 +1,4 @@
-<div class="board-page min-h-screen flex flex-col bg-background pt-16 px-3 pb-3">
+<div class="board-page min-h-screen flex flex-col bg-background px-3">
   <h1 class="sr-only">{{ lang.t().gameBoardHeading }}</h1>
 
   <!-- Score bar -->
@@ -23,29 +23,35 @@
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[0]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(0) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(0) && isLocalPlayer(0) && !players()[0]?.doubleUsed) {
-            @if (store.doubleArmed()) {
-              <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
-            } @else {
-              <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
-            }
-          }
-        </div>
-
-        <!-- Stat combo -->
-        @if (store.currentStreak()[0] > 0 || store.totalAnswered()[0] > 0) {
-          <div class="board-stat-combo">
-            @if (store.currentStreak()[0] > 0) {
-              <span class="board-stat-streak">{{ store.currentStreak()[0] }}🔥</span>
-            }
-            @if (store.currentStreak()[0] > 0 && store.totalAnswered()[0] > 0) {
-              <span class="board-stat-sep">·</span>
-            }
-            @if (store.totalAnswered()[0] > 0) {
-              <span>{{ store.accuracy()[0] }}%</span>
+          <!-- Slot is always rendered so the card height doesn't jump when the
+               USE 2X button hops to the other player's card on turn change. -->
+          <div class="board-use-double-slot">
+            @if (isActivePlayer(0) && isLocalPlayer(0) && !players()[0]?.doubleUsed) {
+              @if (store.doubleArmed()) {
+                <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
+              } @else {
+                <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
+              }
             }
           </div>
-        }
+        </div>
+
+        <!-- Stat combo (slot always rendered — no height jump on first answer) -->
+        <div class="board-stat-slot">
+          @if (store.currentStreak()[0] > 0 || store.totalAnswered()[0] > 0) {
+            <div class="board-stat-combo">
+              @if (store.currentStreak()[0] > 0) {
+                <span class="board-stat-streak">{{ store.currentStreak()[0] }}🔥</span>
+              }
+              @if (store.currentStreak()[0] > 0 && store.totalAnswered()[0] > 0) {
+                <span class="board-stat-sep">·</span>
+              }
+              @if (store.totalAnswered()[0] > 0) {
+                <span>{{ store.accuracy()[0] }}%</span>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
 
@@ -74,29 +80,35 @@
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.lifelineUsed ? 'board-powerup--used' : '')">50/50</span>
             <span [class]="'board-powerup text-sm font-semibold px-2.5 py-1.5 ' + (players()[1]?.doubleUsed ? 'board-powerup--used' : (isActivePlayer(1) && store.doubleArmed() ? 'board-powerup-armed' : ''))">2x</span>
           </div>
-          @if (isActivePlayer(1) && isLocalPlayer(1) && !players()[1]?.doubleUsed) {
-            @if (store.doubleArmed()) {
-              <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
-            } @else {
-              <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
-            }
-          }
-        </div>
-
-        <!-- Stat combo -->
-        @if (store.currentStreak()[1] > 0 || store.totalAnswered()[1] > 0) {
-          <div class="board-stat-combo">
-            @if (store.currentStreak()[1] > 0) {
-              <span class="board-stat-streak">{{ store.currentStreak()[1] }}🔥</span>
-            }
-            @if (store.currentStreak()[1] > 0 && store.totalAnswered()[1] > 0) {
-              <span class="board-stat-sep">·</span>
-            }
-            @if (store.totalAnswered()[1] > 0) {
-              <span>{{ store.accuracy()[1] }}%</span>
+          <!-- Slot is always rendered so the card height doesn't jump when the
+               USE 2X button hops to the other player's card on turn change. -->
+          <div class="board-use-double-slot">
+            @if (isActivePlayer(1) && isLocalPlayer(1) && !players()[1]?.doubleUsed) {
+              @if (store.doubleArmed()) {
+                <button (click)="disarmDouble()" class="board-use-double board-use-double--cancel w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().cancel2x }}</button>
+              } @else {
+                <button (click)="armDouble()" class="board-use-double w-full text-sm px-2.5 py-1.5 transition pressable">{{ lang.t().use2x }}</button>
+              }
             }
           </div>
-        }
+        </div>
+
+        <!-- Stat combo (slot always rendered — no height jump on first answer) -->
+        <div class="board-stat-slot">
+          @if (store.currentStreak()[1] > 0 || store.totalAnswered()[1] > 0) {
+            <div class="board-stat-combo">
+              @if (store.currentStreak()[1] > 0) {
+                <span class="board-stat-streak">{{ store.currentStreak()[1] }}🔥</span>
+              }
+              @if (store.currentStreak()[1] > 0 && store.totalAnswered()[1] > 0) {
+                <span class="board-stat-sep">·</span>
+              }
+              @if (store.totalAnswered()[1] > 0) {
+                <span>{{ store.accuracy()[1] }}%</span>
+              }
+            </div>
+          }
+        </div>
       </div>
     </div>
   </div>

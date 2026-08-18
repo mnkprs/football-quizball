@@ -75,8 +75,9 @@ test.describe('so-queue-widget — visual contract (driven via __queueDebug)', (
     // Countdown format: "10s" (initial value)
     await expect(widget.locator('.so-queue-widget__countdown')).toContainText(/^\d+s$/);
 
-    // Tap to Play CTA
-    await expect(widget.locator('so-button')).toContainText('TAP TO PLAY');
+    // Tap to Play CTA — DOM text is sentence-case ("Tap to play"); so-button's
+    // internal `uppercase` class does the shouting, so match case-insensitively.
+    await expect(widget.locator('so-button')).toContainText(/tap to play/i);
 
     // ARIA shifts to assertive during reserved (interrupts screen reader)
     await expect(widget).toHaveAttribute('aria-live', 'assertive');

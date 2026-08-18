@@ -12,8 +12,8 @@ import type { EventQuizConfig } from '../event-quiz/event-quiz.config';
  */
 export const UCL_2026: EventQuizConfig = {
   id: 'ucl_2026',
-  modeLabel: 'CHAMPIONS LEAGUE 2026',
-  title: 'Champions League 2026',
+  modeLabel: 'UCL 2026',
+  title: 'UCL 2026',
   subtitle: 'PSG, Arsenal & the road to Budapest — limited-time quiz',
   heroImage: '/ucl2026.webp',
   badge: 'LIMITED TIME',
