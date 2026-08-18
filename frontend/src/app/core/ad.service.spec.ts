@@ -240,26 +240,43 @@ describe('AdService — initialize()', () => {
   });
 
   it('arms a one-shot foreground retry when iOS drops the prompt (status stays notDetermined)', async () => {
-    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
-    mockAdMob.trackingAuthorizationStatus
-      .mockResolvedValueOnce({ status: 'notDetermined' })
-      .mockResolvedValueOnce({ status: 'notDetermined' });
-    const { service } = configureTestBed();
-    await service.initialize();
-    expect(CapacitorApp.addListener).toHaveBeenCalledWith(
-      'appStateChange',
-      expect.any(Function),
-    );
+    // Real timers here previously raced the un-mocked ATT_PROMPT_SETTLE_MS
+    // delay against wall-clock CI scheduling (#394 CI flake). Fake timers pin
+    // it deterministically, matching the "hung consent-info" test above.
+    vi.useFakeTimers();
+    try {
+      (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+      mockAdMob.trackingAuthorizationStatus
+        .mockResolvedValueOnce({ status: 'notDetermined' })
+        .mockResolvedValueOnce({ status: 'notDetermined' });
+      const { service } = configureTestBed();
+      const init = service.initialize();
+      await vi.advanceTimersByTimeAsync(1000);
+      await init;
+      expect(CapacitorApp.addListener).toHaveBeenCalledWith(
+        'appStateChange',
+        expect.any(Function),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not arm the foreground retry when the prompt resolved (authorized)', async () => {
-    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
-    mockAdMob.trackingAuthorizationStatus
-      .mockResolvedValueOnce({ status: 'notDetermined' })
-      .mockResolvedValueOnce({ status: 'authorized' });
-    const { service } = configureTestBed();
-    await service.initialize();
-    expect(CapacitorApp.addListener).not.toHaveBeenCalled();
+    vi.useFakeTimers();
+    try {
+      (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+      mockAdMob.trackingAuthorizationStatus
+        .mockResolvedValueOnce({ status: 'notDetermined' })
+        .mockResolvedValueOnce({ status: 'authorized' });
+      const { service } = configureTestBed();
+      const init = service.initialize();
+      await vi.advanceTimersByTimeAsync(1000);
+      await init;
+      expect(CapacitorApp.addListener).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
