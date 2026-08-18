@@ -122,8 +122,12 @@
   opacity: 0.55;
 }
 
+/* Both buttons are position:fixed (template), so left/right are viewport-relative.
+   The max() keeps them aligned with the centered max-w-md (28rem) game column on
+   wide screens while hugging the safe-area edge on phones. */
+
 .game-leave-btn {
-  left: calc(env(safe-area-inset-left, 0px) + 0.5rem) !important;
+  left: max(calc(env(safe-area-inset-left, 0px) + 0.5rem), calc(50vw - 14rem + 0.5rem)) !important;
   /* Red text carries the destructive semantic — no surface fill needed.
      `--color-error-light` (#f87171) hits 7.1:1 against the #131313 base
      background, well past WCAG AA for ≥14px text. */
@@ -135,7 +139,7 @@
 }
 
 .game-end-btn {
-  right: calc(env(safe-area-inset-right, 0px) + 0.5rem) !important;
+  right: max(calc(env(safe-area-inset-right, 0px) + 0.5rem), calc(50vw - 14rem + 0.5rem)) !important;
   /* Default foreground — same readability and visual weight as Leave so the
      two read as a paired set, just with different semantics carried in hue. */
   color: var(--color-fg);
