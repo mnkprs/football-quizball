@@ -16,7 +16,11 @@ export interface OnboardingBody {
 
 export interface OnboardingInput {
   username: string;
-  country_code: string;
+  /**
+   * Optional (App Store guideline 5.1.1(v): country is not necessary for the
+   * app to function, so it must not be required). null = not provided.
+   */
+  country_code: string | null;
   bio: string | null;
   /**
    * Explicit opt-in to publishing username/country/scores on the public
@@ -45,15 +49,23 @@ export function validateOnboardingBody(body: OnboardingBody): OnboardingInput {
   const moderationError = rejectUsername(username);
   if (moderationError) throw new BadRequestException(moderationError);
 
-  // country_code
-  if (typeof body.country_code !== 'string' || body.country_code.length === 0) {
-    throw new BadRequestException('country_code is required');
+  // country_code — OPTIONAL (guideline 5.1.1(v)): absent/null/'' all mean
+  // "not provided" and store null; when provided it must be valid.
+  if (
+    body.country_code !== undefined &&
+    body.country_code !== null &&
+    typeof body.country_code !== 'string'
+  ) {
+    throw new BadRequestException('country_code must be a string or null');
   }
-  if (!COUNTRY_PATTERN.test(body.country_code)) {
+  const rawCountry =
+    typeof body.country_code === 'string' ? body.country_code : null;
+  if (rawCountry !== null && rawCountry !== '' && !COUNTRY_PATTERN.test(rawCountry)) {
     throw new BadRequestException(
       'country_code must be a 2-character uppercase string (ISO 3166-1 alpha-2)',
     );
   }
+  const country_code = rawCountry === '' ? null : rawCountry;
 
   // bio
   if (body.bio !== null && typeof body.bio !== 'string') {
@@ -76,5 +88,5 @@ export function validateOnboardingBody(body: OnboardingBody): OnboardingInput {
   }
   const leaderboard_consent = body.leaderboard_consent === true;
 
-  return { username, country_code: body.country_code, bio, leaderboard_consent };
+  return { username, country_code, bio, leaderboard_consent };
 }

@@ -194,11 +194,22 @@ describe('ProfileController — setCountry', () => {
     );
   });
 
-  it('throws BadRequestException when country_code is missing', async () => {
-    const { controller } = await buildController();
-    await expect(
-      controller.setCountry({ country_code: '' }, buildReq()),
-    ).rejects.toThrow(BadRequestException);
+  it('empty string clears the country (guideline 5.1.1(v): country is optional)', async () => {
+    const { controller, mockSupabase } = await buildController();
+    await controller.setCountry({ country_code: '' }, buildReq());
+    expect(mockSupabase.updateCountryCode).toHaveBeenCalledWith(
+      'user-uuid-1',
+      null,
+    );
+  });
+
+  it('null clears the country', async () => {
+    const { controller, mockSupabase } = await buildController();
+    await controller.setCountry({ country_code: null }, buildReq());
+    expect(mockSupabase.updateCountryCode).toHaveBeenCalledWith(
+      'user-uuid-1',
+      null,
+    );
   });
 
   it('throws BadRequestException when country_code is lowercase', async () => {

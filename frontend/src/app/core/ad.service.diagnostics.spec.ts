@@ -66,6 +66,20 @@ vi.mock('@capacitor/core', () => {
   return g.__capacitorMock;
 });
 
+// ad.service's ATT flow imports @capacitor/app statically; with @capacitor/core
+// partial-mocked above, the real @capacitor/app would crash on registerPlugin.
+//
+// #275 (App variant): must return the SAME globalThis-cached object seeded in
+// test-setup.ts — a private factory here would win the module cache for
+// sibling files sharing a worker and make their addListener() assertions see
+// zero calls for a spy the service actually called.
+vi.mock('@capacitor/app', () => {
+  const g = globalThis as unknown as {
+    __capacitorAppMock?: { App: { getState: unknown; addListener: unknown } };
+  };
+  return g.__capacitorAppMock!;
+});
+
 import { Capacitor } from '@capacitor/core';
 
 const TEST_REWARDED_ANDROID = 'ca-app-pub-3940256099942544/5224354917';

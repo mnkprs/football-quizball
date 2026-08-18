@@ -91,16 +91,18 @@ export class ProfileController {
   @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async setCountry(
-    @Body() body: { country_code: string },
+    @Body() body: { country_code: string | null },
     @Request() req: { user: { id: string } },
   ): Promise<void> {
     const { country_code } = body;
 
-    if (!country_code || typeof country_code !== 'string') {
-      throw new BadRequestException('country_code is required');
+    // Country is optional (guideline 5.1.1(v)): null/'' clears it.
+    if (country_code === null || country_code === undefined || country_code === '') {
+      await this.supabaseService.updateCountryCode(req.user.id, null);
+      return;
     }
 
-    if (!/^[A-Z]{2}$/.test(country_code)) {
+    if (typeof country_code !== 'string' || !/^[A-Z]{2}$/.test(country_code)) {
       throw new BadRequestException(
         'country_code must be a 2-character uppercase string (ISO 3166-1 alpha-2)',
       );

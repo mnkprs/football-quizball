@@ -38,9 +38,15 @@ beforeEach(() => {
   (__cap.isPluginAvailable as ReturnType<typeof vi.fn>).mockReturnValue(false);
 });
 
-vi.mock('@capacitor/app', () => ({
-  App: { addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }) },
-}));
+// #275 (App variant): must return the SAME globalThis-cached object seeded in
+// test-setup.ts — a private factory here would win the module cache for
+// sibling files sharing a worker.
+vi.mock('@capacitor/app', () => {
+  const g = globalThis as unknown as {
+    __capacitorAppMock?: { App: { getState: unknown; addListener: unknown } };
+  };
+  return g.__capacitorAppMock!;
+});
 
 vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({

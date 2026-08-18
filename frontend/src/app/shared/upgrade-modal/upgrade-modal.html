@@ -184,6 +184,18 @@
             </button>
           </div>
 
+          <!-- Functional legal links are required ON the paywall for
+               auto-renewable subscriptions (App Review 3.1.2(c)) — keep both. -->
+          <div class="um__footer um__footer--legal">
+            <button type="button" class="um__link" (click)="openLegal('/privacy')" [disabled]="state() === 'purchasing'">
+              Privacy Policy
+            </button>
+            <span class="um__link-dot" aria-hidden="true"></span>
+            <button type="button" class="um__link" (click)="openLegal('/terms')" [disabled]="state() === 'purchasing'">
+              Terms of Use
+            </button>
+          </div>
+
         </div>
       </div>
     }

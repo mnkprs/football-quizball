@@ -1885,7 +1885,7 @@ export class SupabaseService {
     if (error) throw error;
   }
 
-  async updateCountryCode(userId: string, countryCode: string): Promise<void> {
+  async updateCountryCode(userId: string, countryCode: string | null): Promise<void> {
     const { error } = await this.client
       .from('profiles')
       .update({ country_code: countryCode })
@@ -1897,7 +1897,7 @@ export class SupabaseService {
     userId: string,
     input: {
       username: string;
-      country_code: string;
+      country_code: string | null;
       bio: string | null;
       leaderboard_consent?: boolean;
     },

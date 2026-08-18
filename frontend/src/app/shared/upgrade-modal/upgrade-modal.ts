@@ -130,11 +130,13 @@ export class UpgradeModalComponent implements OnInit {
     const rows: PlanRow[] = [];
     const monthly = this.monthlyProduct();
     const yearly = this.yearlyProduct();
+    // Subscription rows must state the auto-renewing term in-app (App Review
+    // 3.1.2(c): title, length, price + legal links on the paywall itself).
     if (monthly) {
       rows.push({
         id: 'monthly',
         name: 'Monthly',
-        sub: 'Cancel anytime',
+        sub: 'Auto-renews every month · cancel anytime',
         badge: '',
         price: monthly.price ?? '',
       });
@@ -143,7 +145,7 @@ export class UpgradeModalComponent implements OnInit {
       rows.push({
         id: 'yearly',
         name: 'Yearly',
-        sub: 'Cancel anytime',
+        sub: 'Auto-renews every year · cancel anytime',
         badge: this.yearlySavingsBadge(),
         price: yearly.price ?? '',
       });
@@ -539,6 +541,17 @@ export class UpgradeModalComponent implements OnInit {
       default:
         break;
     }
+  }
+
+  /**
+   * Functional Privacy Policy / Terms of Use links on the paywall — required
+   * in-app for auto-renewable subscriptions (App Review 3.1.2(c) / Schedule 2).
+   * Closes the sheet first so the legal page is actually visible.
+   */
+  openLegal(path: '/privacy' | '/terms'): void {
+    if (this.state() === 'purchasing') return;
+    this.close();
+    void this.router.navigate([path]);
   }
 
   close(): void {

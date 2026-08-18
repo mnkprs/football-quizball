@@ -49,3 +49,32 @@ beforeEach(() => {
   cap['getPlatform'].mockReturnValue('web');
   cap['isPluginAvailable'].mockReturnValue(false);
 });
+
+// ── Canonical @capacitor/app mock (#275, same bleed as @capacitor/core) ──────
+// @capacitor/app is also force-inlined and hit the identical symptom: the
+// service's addListener() call landed on a different vi.fn() instance than
+// the one a spec asserted against, so a real call showed up as zero calls.
+// Same fix — one shared mock, seeded here, per-test state reset. Spec-local
+// vi.mock('@capacitor/app') factories MUST return this same cached object.
+const gApp = globalThis as unknown as {
+  __capacitorAppMock?: {
+    App: {
+      getState: ReturnType<typeof vi.fn>;
+      addListener: ReturnType<typeof vi.fn>;
+    };
+  };
+};
+gApp.__capacitorAppMock ??= {
+  App: {
+    getState: vi.fn().mockResolvedValue({ isActive: true }),
+    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  },
+};
+
+vi.mock('@capacitor/app', () => gApp.__capacitorAppMock!);
+
+beforeEach(() => {
+  const app = gApp.__capacitorAppMock!.App;
+  app.getState.mockResolvedValue({ isActive: true });
+  app.addListener.mockResolvedValue({ remove: vi.fn() });
+});

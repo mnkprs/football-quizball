@@ -1,5 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import type { RewardAdOptions, AdmobConsentInfo } from '@capacitor-community/admob';
 import { ProService } from './pro.service';
 import { AnalyticsService } from './analytics.service';
@@ -83,6 +85,30 @@ const FORCE_TEST_ADS_KEY = 'stepovr_force_test_ads';
  * a hang must not block ATT + ad serving. Generous so only a true hang trips it.
  */
 const UMP_CONSENT_FORM_TIMEOUT_MS = 15000;
+
+/**
+ * Max wait for UMP's requestConsentInfo() network call. It is awaited before
+ * the ATT request, so a hang here (offline device, blocked network on a review
+ * device) would otherwise starve the ATT prompt entirely — the exact symptom
+ * App Review reported ("unable to locate the ATT permission request"). On
+ * timeout we skip consent and fall through to ATT + init.
+ */
+const UMP_CONSENT_INFO_TIMEOUT_MS = 10000;
+
+/**
+ * Max wait for the app to reach the foreground/active state before requesting
+ * ATT. iOS silently drops requestTrackingAuthorization() when it is called
+ * pre-foreground (the cold-start race: initialize() is fired fire-and-forget
+ * from app.ts ngOnInit, which can run before applicationDidBecomeActive).
+ */
+const APP_ACTIVE_WAIT_TIMEOUT_MS = 10000;
+
+/**
+ * Small settle delay between "app became active" and presenting the ATT
+ * prompt: presenting in the same runloop tick as activation is another known
+ * way iOS drops the prompt without error.
+ */
+const ATT_PROMPT_SETTLE_MS = 250;
 
 /** Why an ad impression was suppressed without showing. */
 type SuppressReason = 'not_initialized' | 'not_supported';
@@ -199,23 +225,33 @@ export class AdService {
       // whole block is try/caught so any consent failure still falls through to
       // ad init (where AdMob serves non-personalized ads).
       try {
-        const info = await AdMob.requestConsentInfo();
-        this.applyConsentInfo(info, captureBoot);
-        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
-          const after = await this.raceTimeout(
-            AdMob.showConsentForm(),
-            UMP_CONSENT_FORM_TIMEOUT_MS,
-          );
-          if (after) {
-            this.applyConsentInfo(after, captureBoot);
-            this.analytics.track('ump_consent_result', { status: after.status });
-          } else {
-            this.analytics.track('ump_consent_timeout', {});
+        // Timeout-raced: this runs BEFORE the ATT request, so a hung consent
+        // lookup must fail open rather than swallow the ATT prompt (App Review
+        // 2.1 — the reviewer could not find the ATT request).
+        const info = await this.raceTimeout(
+          AdMob.requestConsentInfo(),
+          UMP_CONSENT_INFO_TIMEOUT_MS,
+        );
+        if (info) {
+          this.applyConsentInfo(info, captureBoot);
+          if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+            const after = await this.raceTimeout(
+              AdMob.showConsentForm(),
+              UMP_CONSENT_FORM_TIMEOUT_MS,
+            );
+            if (after) {
+              this.applyConsentInfo(after, captureBoot);
+              this.analytics.track('ump_consent_result', { status: after.status });
+            } else {
+              this.analytics.track('ump_consent_timeout', {});
+            }
           }
+          // No event on the common NOT_REQUIRED/OBTAINED path: it would fire on
+          // every launch for non-EEA users with no signal beyond geo. The status
+          // is still captured into diagnostics via applyConsentInfo above.
+        } else {
+          this.analytics.track('ump_consent_info_timeout', {});
         }
-        // No event on the common NOT_REQUIRED/OBTAINED path: it would fire on
-        // every launch for non-EEA users with no signal beyond geo. The status
-        // is still captured into diagnostics via applyConsentInfo above.
       } catch {
         this.analytics.track('ump_consent_error', {});
       }
@@ -233,11 +269,17 @@ export class AdService {
           // iOS bug), the panel still shows status='notDetermined' + bootInitOk=null.
           if (captureBoot) this.bootAttStatus = status;
           if (status === 'notDetermined') {
-            await AdMob.requestTrackingAuthorization();
-            const { status: result } = await AdMob.trackingAuthorizationStatus();
-            this.attStatus = result;
-            if (captureBoot) this.bootAttStatus = result;
-            this.analytics.track('att_prompt_result', { status: result });
+            // iOS silently drops the prompt when it is requested before the app
+            // is active (App Review 2.1: "unable to locate the ATT permission
+            // request"). Wait for the foreground, let the scene settle, request,
+            // and — if the prompt was still dropped (status unchanged) — retry
+            // exactly once on the next foreground transition.
+            await this.waitForAppActive(APP_ACTIVE_WAIT_TIMEOUT_MS);
+            await this.delay(ATT_PROMPT_SETTLE_MS);
+            const result = await this.requestAttPrompt(captureBoot);
+            if (result === 'notDetermined') {
+              this.scheduleAttRetryOnResume(captureBoot);
+            }
           } else {
             this.analytics.track('att_prompt_skipped', { status });
           }
@@ -494,6 +536,88 @@ export class AdService {
       p,
       new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
     ]);
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Resolve once the native app is foreground/active, or after `timeoutMs`.
+   * iOS drops the ATT prompt when presentation is attempted pre-foreground, so
+   * the ATT request waits on this. Fails open: a plugin error or the timeout
+   * resolves rather than blocking init.
+   */
+  private async waitForAppActive(timeoutMs: number): Promise<void> {
+    try {
+      const state = await CapacitorApp.getState();
+      if (state.isActive) return;
+    } catch {
+      return; // App plugin unavailable (web/tests) — fail open
+    }
+    await new Promise<void>((resolve) => {
+      let done = false;
+      let handle: PluginListenerHandle | undefined;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        void handle?.remove();
+        resolve();
+      };
+      void CapacitorApp.addListener('appStateChange', (s) => {
+        if (s.isActive) finish();
+      }).then((h) => {
+        handle = h;
+        if (done) void h.remove();
+      });
+      setTimeout(finish, timeoutMs);
+    });
+  }
+
+  /**
+   * Fire the ATT prompt and record the resulting status into live + boot
+   * diagnostics and analytics. Returns the post-request status.
+   */
+  private async requestAttPrompt(captureBoot: boolean): Promise<string> {
+    const { AdMob } = await this.loadAdMob();
+    await AdMob.requestTrackingAuthorization();
+    const { status } = await AdMob.trackingAuthorizationStatus();
+    this.attStatus = status;
+    if (captureBoot) this.bootAttStatus = status;
+    this.analytics.track('att_prompt_result', { status });
+    return status;
+  }
+
+  /** Guard so the dropped-prompt recovery below is armed at most once. */
+  private attRetryScheduled = false;
+
+  /**
+   * One-shot recovery for a dropped cold-start ATT prompt: when the request
+   * completed but the status is still notDetermined (iOS presented nothing),
+   * re-request on the next background→foreground transition, when presentation
+   * is reliable.
+   */
+  private scheduleAttRetryOnResume(captureBoot: boolean): void {
+    if (this.attRetryScheduled) return;
+    this.attRetryScheduled = true;
+    let handle: PluginListenerHandle | undefined;
+    let fired = false;
+    void CapacitorApp.addListener('appStateChange', (state) => {
+      if (!state.isActive || fired) return;
+      fired = true;
+      void handle?.remove();
+      void (async () => {
+        try {
+          await this.delay(ATT_PROMPT_SETTLE_MS);
+          await this.requestAttPrompt(captureBoot);
+        } catch {
+          this.analytics.track('att_prompt_error', {});
+        }
+      })();
+    }).then((h) => {
+      handle = h;
+      if (fired) void h.remove();
+    });
   }
 
   private suppressRewarded(trigger: string, reason: SuppressReason): false {

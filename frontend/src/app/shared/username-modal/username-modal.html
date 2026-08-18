@@ -32,28 +32,18 @@
       </p>
     </div>
 
-    <!-- Country field -->
+    <!-- Country field — OPTIONAL (App Store guideline 5.1.1(v): country is not
+         necessary for the app to function, so it must never be required). -->
     <div class="um-field">
-      <label for="um-country" class="um-label">Country</label>
-      <select
-        id="um-country"
-        class="um-select"
-        [class.um-input--error]="countryError()"
-        [(ngModel)]="countryCode"
-        name="country"
-        required
-        (change)="onCountryChange()"
-        [attr.aria-invalid]="countryError() ? 'true' : null"
-        [attr.aria-describedby]="countryError() ? 'um-country-hint' : null"
-      >
-        <option value="" disabled>Select your country</option>
+      <label for="um-country" class="um-label">
+        Country <span class="um-optional">(optional)</span>
+      </label>
+      <select id="um-country" class="um-select" [(ngModel)]="countryCode" name="country">
+        <option value="">Prefer not to say</option>
         @for (c of countries; track c.code) {
           <option [value]="c.code">{{ c.name }}</option>
         }
       </select>
-      @if (countryError()) {
-        <p id="um-country-hint" class="um-hint um-hint--error">{{ countryError() }}</p>
-      }
     </div>
 
     <!-- Bio field -->
@@ -92,8 +82,8 @@
           aria-describedby="um-consent-hint"
         />
         <span class="um-consent-text">
-          I agree that my username, country, and scores will be shown on the public
-          leaderboard, as described in the
+          I agree that my username, country (if set), and scores will be shown on the
+          public leaderboard, as described in the
           <a routerLink="/privacy" class="um-consent-link">Privacy Policy</a>.
         </span>
       </label>
