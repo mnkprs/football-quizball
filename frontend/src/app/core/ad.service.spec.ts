@@ -73,12 +73,19 @@ vi.mock('@capacitor/core', () => {
 // The service's ATT flow gates on the app being foreground/active before
 // requesting the prompt (iOS drops pre-foreground ATT requests). Default the
 // mock to "already active" so the request proceeds immediately in tests.
-vi.mock('@capacitor/app', () => ({
-  App: {
-    getState: vi.fn().mockResolvedValue({ isActive: true }),
-    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
-  },
-}));
+//
+// #275 (App variant): @capacitor/app is force-inlined and spec files can
+// share a worker (CI low-core / coverage). Every file's factory MUST return
+// the SAME globalThis-cached object (seeded in test-setup.ts) — a private
+// factory here would otherwise win the module cache for sibling files and
+// make this file's addListener() assertions see zero calls for a spy the
+// service never actually called through.
+vi.mock('@capacitor/app', () => {
+  const g = globalThis as unknown as {
+    __capacitorAppMock?: { App: { getState: unknown; addListener: unknown } };
+  };
+  return g.__capacitorAppMock!;
+});
 
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
