@@ -65,11 +65,21 @@ export class App implements OnInit, OnDestroy {
    *  landing renders full-bleed. */
   isLandingRoute = signal(false);
   private lastUsernameCheckUserId: string | null = null;
+  private freshSignInSub?: ReturnType<typeof this.auth.freshSignIn$.subscribe>;
 
   showSplash = signal(true);
   splashFading = signal(false);
 
   constructor() {
+    // First-run onboarding is shown AFTER the user logs in (once per device),
+    // not on first visit — freshSignIn$ only fires on actual sign-in actions,
+    // never on session restore or token refresh, so returning users who already
+    // completed it (flag set) or merely reopen the app are never hijacked.
+    this.freshSignInSub = this.auth.freshSignIn$.subscribe(() => {
+      if (!localStorage.getItem('onboarding_done')) {
+        this.router.navigate(['/onboarding']);
+      }
+    });
     effect(() => {
       const user = this.auth.user();
       if (user) {
@@ -129,7 +139,9 @@ export class App implements OnInit, OnDestroy {
     // Landing context (marketing host like stepover.xyz, or an explicit landing
     // build): render the landing + legal pages and skip the full app's bootstrap
     // — ad init, the unconditional /api/config + feature-flag fetches, update
-    // check, deep links, onboarding redirect, splash, prewarm, native keyboard.
+    // check, deep links, splash, prewarm, native keyboard. (The post-login
+    // onboarding redirect lives in the constructor's freshSignIn$ subscription;
+    // it stays dormant here because the landing origin has no auth session.)
     // The root component boots regardless of which routes are active, so without
     // this guard those calls (the unconditional /api/config ones in particular)
     // fire on the marketing origin and CORS-fail against the Railway backend.
@@ -358,13 +370,11 @@ export class App implements OnInit, OnDestroy {
       // hideNativeSplashOnce on the success path and by ngOnDestroy if the
       // root component is torn down before either fires.
       this.splashBackstopTimer = setTimeout(() => this.hideNativeSplashOnce(), 4000);
-      this.checkOnboarding();
       return;
     }
 
     if (this.router.url !== '/' && this.router.url !== '') {
       this.showSplash.set(false);
-      this.checkOnboarding();
       return;
     }
 
@@ -372,13 +382,13 @@ export class App implements OnInit, OnDestroy {
       this.splashFading.set(true);
       setTimeout(() => {
         this.showSplash.set(false);
-        this.checkOnboarding();
       }, 600);
     }, 2000);
   }
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    this.freshSignInSub?.unsubscribe();
     void this.backButton.unregister();
     if (this.splashBackstopTimer !== undefined) {
       clearTimeout(this.splashBackstopTimer);
@@ -390,12 +400,6 @@ export class App implements OnInit, OnDestroy {
     }
     this.firstGestureCleanup?.();
     this.firstGestureCleanup = undefined;
-  }
-
-  private checkOnboarding(): void {
-    if (!localStorage.getItem('onboarding_done')) {
-      this.router.navigate(['/onboarding']);
-    }
   }
 
   private registerDeepLinkListener(): void {
