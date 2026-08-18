@@ -63,9 +63,9 @@
           class="so-queue-widget__countdown so-text-numeric"
           [class.so-queue-widget__countdown--urgent]="queue.countdownSeconds() <= 5"
           aria-hidden="true"
-        >
-          {{ queue.countdownSeconds() }}<span class="so-queue-widget__countdown-unit">s</span>
-        </span>
+          ><!-- flush with the tag: template line-break whitespace collapses to a
+               rendered leading space ("␣10s") and breaks the visual contract
+        -->{{ queue.countdownSeconds() }}<span class="so-queue-widget__countdown-unit">s</span></span>
         @if (queue.iAccepted()) {
           <span class="so-queue-widget__status" role="status">Waiting for opponent</span>
         } @else {
