@@ -126,6 +126,12 @@ beforeEach(() => {
   (CapacitorApp.addListener as ReturnType<typeof vi.fn>).mockResolvedValue({ remove: vi.fn() });
   mockAdMob.showRewardVideoAd.mockResolvedValue({ type: 'coin', amount: 1 });
   mockAdMob.prepareRewardVideoAd.mockResolvedValue(undefined);
+  // clearAllMocks() clears call history but NOT a queued mockResolvedValueOnce
+  // backlog — an ATT test that queues but doesn't fully consume its once()
+  // values would otherwise leak them into a later test. mockReset() drops the
+  // queue before re-arming the default.
+  mockAdMob.trackingAuthorizationStatus.mockReset().mockResolvedValue({ status: 'authorized' });
+  mockAdMob.requestTrackingAuthorization.mockReset().mockResolvedValue(undefined);
   mockAdMob.requestConsentInfo.mockResolvedValue({
     status: 'NOT_REQUIRED',
     isConsentFormAvailable: false,
