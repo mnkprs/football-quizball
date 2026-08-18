@@ -29,7 +29,8 @@ export class ProfileApiService {
     leaderboard_consent,
   }: {
     username: string;
-    country_code: string;
+    /** Optional (guideline 5.1.1(v)) — null when the user skipped it. */
+    country_code: string | null;
     bio: string | null;
     /** Explicit leaderboard-publication opt-in (guideline 5.1.2). */
     leaderboard_consent: boolean;

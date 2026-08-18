@@ -82,6 +82,15 @@ vi.mock('@capacitor/core', () => {
 // Instead we mutate the real environment object (a const-exported, shared
 // reference) per-test in beforeEach and restore it in afterEach, so the prod
 // contract always reaches the service and no dev-env sibling is disturbed.
+// ad.service's ATT flow imports @capacitor/app statically; with @capacitor/core
+// partial-mocked above, the real @capacitor/app would crash on registerPlugin.
+vi.mock('@capacitor/app', () => ({
+  App: {
+    getState: vi.fn().mockResolvedValue({ isActive: true }),
+    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  },
+}));
+
 import { Capacitor } from '@capacitor/core';
 import { environment } from '../../environments/environment';
 import { AdService } from './ad.service';

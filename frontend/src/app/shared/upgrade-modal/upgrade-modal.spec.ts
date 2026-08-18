@@ -67,6 +67,16 @@ vi.mock('@capacitor/core', () => {
   return g.__capacitorMock;
 });
 
+// ad.service (pulled in by the component) imports @capacitor/app statically;
+// with @capacitor/core partial-mocked above, the real @capacitor/app would
+// crash on registerPlugin — stub the surface the service touches.
+vi.mock('@capacitor/app', () => ({
+  App: {
+    getState: vi.fn().mockResolvedValue({ isActive: true }),
+    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  },
+}));
+
 import { Capacitor } from '@capacitor/core';
 
 // Re-assert this file's platform contract before every test: a sibling ad

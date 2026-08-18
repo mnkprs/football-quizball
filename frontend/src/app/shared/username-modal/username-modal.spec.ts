@@ -124,7 +124,7 @@ describe('UsernameModalComponent — isValid()', () => {
     expect(component.isValid()).toBe(false);
   });
 
-  it('returns false when username is valid but country is empty', () => {
+  it('returns true when username is valid and country is empty — country is OPTIONAL (guideline 5.1.1(v))', () => {
     // Arrange
     const { component } = buildComponent();
     component.username = 'validuser';
@@ -132,7 +132,7 @@ describe('UsernameModalComponent — isValid()', () => {
     component.bio = '';
 
     // Assert
-    expect(component.isValid()).toBe(false);
+    expect(component.isValid()).toBe(true);
   });
 
   it('returns false when country is lowercase (gr)', () => {
@@ -457,22 +457,6 @@ describe('UsernameModalComponent — submit() guard', () => {
 // Validation handlers
 // ---------------------------------------------------------------------------
 
-describe('UsernameModalComponent — onCountryChange()', () => {
-  afterEach(() => TestBed.resetTestingModule());
-
-  it('clears countryError', () => {
-    // Arrange
-    const { component } = buildComponent();
-    component.countryError.set('Please select a country');
-
-    // Act
-    component.onCountryChange();
-
-    // Assert
-    expect(component.countryError()).toBeNull();
-  });
-});
-
 describe('UsernameModalComponent — onBioInput()', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -564,15 +548,15 @@ describe('UsernameModalComponent — onInput()', () => {
 });
 
 // ---------------------------------------------------------------------------
-// H1: countryError signal is set on submit with blank countryCode
+// Country is OPTIONAL (App Store guideline 5.1.1(v))
 // ---------------------------------------------------------------------------
 
-describe('UsernameModalComponent — countryError on submit', () => {
+describe('UsernameModalComponent — optional country (guideline 5.1.1(v))', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('sets countryError when submit is attempted with blank countryCode', async () => {
+  it('submits with a blank country and sends country_code: null', async () => {
     // Arrange
-    const { component } = buildComponent();
+    const { component, profileApi } = buildComponent();
     component.username = 'validuser';
     component.countryCode = '';
     component.bio = '';
@@ -580,90 +564,36 @@ describe('UsernameModalComponent — countryError on submit', () => {
     // Act
     await component.submit();
 
-    // Assert
-    expect(component.countryError()).not.toBeNull();
-    expect(component.countryError()).toMatch(/country/i);
+    // Assert — the request went out, with an explicit null (not '').
+    expect(profileApi.setProfileSetup).toHaveBeenCalledWith(
+      expect.objectContaining({ country_code: null }),
+    );
   });
 
-  it('clears countryError when a country is subsequently selected', async () => {
+  it('the country select is not marked required', () => {
     // Arrange
-    const { component } = buildComponent();
-    component.username = 'validuser';
-    component.countryCode = '';
-    component.bio = '';
-    await component.submit();
-    expect(component.countryError()).not.toBeNull(); // pre-condition
-
-    // Act
-    component.countryCode = 'GR';
-    component.onCountryChange();
-
-    // Assert
-    expect(component.countryError()).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// H2: aria-describedby on country select is conditional
-// ---------------------------------------------------------------------------
-
-describe('UsernameModalComponent — aria-describedby on country select', () => {
-  afterEach(() => TestBed.resetTestingModule());
-
-  it('aria-describedby is null when countryError is null', () => {
-    // Arrange
-    const { fixture, component } = buildComponent();
-    component.countryError.set(null);
-    fixture.detectChanges();
-
-    // Act
-    const select = fixture.debugElement.query(By.css('#um-country'))
-      ?.nativeElement as HTMLSelectElement | null;
-
-    // Assert
-    expect(select).not.toBeNull();
-    expect(select!.getAttribute('aria-describedby')).toBeNull();
-  });
-
-  it('aria-describedby is "um-country-hint" when countryError is set', () => {
-    // Arrange
-    const { fixture, component } = buildComponent();
-    fixture.detectChanges();
-
-    // Act
-    component.countryError.set('Please select a country');
+    const { fixture } = buildComponent();
     fixture.detectChanges();
 
     // Assert
     const select = fixture.debugElement.query(By.css('#um-country'))
       ?.nativeElement as HTMLSelectElement | null;
     expect(select).not.toBeNull();
-    expect(select!.getAttribute('aria-describedby')).toBe('um-country-hint');
+    expect(select!.hasAttribute('required')).toBe(false);
   });
 
-  it('country hint paragraph is absent when countryError is null', () => {
+  it('offers a selectable "Prefer not to say" empty option', () => {
     // Arrange
-    const { fixture, component } = buildComponent();
-    component.countryError.set(null);
+    const { fixture } = buildComponent();
     fixture.detectChanges();
 
-    // Assert
-    const hint = fixture.debugElement.query(By.css('[id="um-country-hint"]'));
-    expect(hint).toBeNull();
-  });
-
-  it('country hint paragraph is present when countryError is non-null', () => {
-    // Arrange
-    const { fixture, component } = buildComponent();
-    fixture.detectChanges();
-
-    // Act
-    component.countryError.set('Please select a country');
-    fixture.detectChanges();
-
-    // Assert
-    const hint = fixture.debugElement.query(By.css('[id="um-country-hint"]'));
-    expect(hint).not.toBeNull();
+    // Assert — the empty option must NOT be disabled, so a user who picked a
+    // country can still revert to "no country" before saving.
+    const select = fixture.debugElement.query(By.css('#um-country'))
+      ?.nativeElement as HTMLSelectElement | null;
+    const emptyOption = Array.from(select?.options ?? []).find(o => o.value === '');
+    expect(emptyOption).toBeTruthy();
+    expect(emptyOption!.disabled).toBe(false);
   });
 });
 

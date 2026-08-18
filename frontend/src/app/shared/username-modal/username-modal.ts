@@ -32,6 +32,8 @@ export class UsernameModalComponent {
   private analytics = inject(AnalyticsService);
 
   username = '';
+  // Optional (App Store guideline 5.1.1(v): country must not be required).
+  // '' = not provided → sent as null.
   countryCode = '';
   bio = '';
   // Leaderboard-consent gate (App Store guideline 5.1.2): the user must
@@ -43,7 +45,6 @@ export class UsernameModalComponent {
   loading = signal(false);
   fieldError = signal<string | null>(null);
   serverError = signal<string | null>(null);
-  countryError = signal<string | null>(null);
   bioError = signal<string | null>(null);
   consentError = signal<string | null>(null);
 
@@ -67,10 +68,6 @@ export class UsernameModalComponent {
     }
   }
 
-  onCountryChange(): void {
-    this.countryError.set(null);
-  }
-
   onBioInput(): void {
     if (this.bio.length > BIO_MAX_LENGTH) {
       this.bioError.set(`Bio must be ${BIO_MAX_LENGTH} characters or fewer`);
@@ -89,20 +86,14 @@ export class UsernameModalComponent {
       v.length >= USERNAME_MIN_LENGTH &&
       v.length <= USERNAME_MAX_LENGTH &&
       USERNAME_PATTERN.test(v);
-    const countryOk = COUNTRY_PATTERN.test(this.countryCode);
+    // Country is optional: empty is fine, but a set value must be a valid code.
+    const countryOk = this.countryCode === '' || COUNTRY_PATTERN.test(this.countryCode);
     const bioOk = this.bio.trim().length <= BIO_MAX_LENGTH;
     return usernameOk && countryOk && bioOk && this.consent;
   }
 
   async submit(): Promise<void> {
     if (this.loading()) return;
-
-    // Validate country explicitly so countryError fires even when username is also invalid.
-    // isValid() is kept side-effect-free for the disabled-button binding.
-    if (!COUNTRY_PATTERN.test(this.countryCode)) {
-      this.countryError.set('Please select a country');
-      return;
-    }
 
     // Consent is required before any profile/score upload (guideline 5.1.2).
     // Guarded here too so the flow can never write a profile without it, even
@@ -120,7 +111,7 @@ export class UsernameModalComponent {
       const trimmed = this.username.trim();
       await this.profileApi.setProfileSetup({
         username: trimmed,
-        country_code: this.countryCode,
+        country_code: this.countryCode || null,
         bio: this.bio.trim() || null,
         // Carries the ticked consent to the server, which stamps
         // profiles.leaderboard_consent_at. Every public leaderboard query
@@ -131,7 +122,7 @@ export class UsernameModalComponent {
       });
       this.analytics.track('username_set', {
         has_bio: this.bio.trim().length > 0,
-        country: this.countryCode,
+        country: this.countryCode || null,
       });
 
       // Refresh both signals the header binds to so it updates without a page reload:

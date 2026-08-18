@@ -66,6 +66,15 @@ vi.mock('@capacitor/core', () => {
   return g.__capacitorMock;
 });
 
+// ad.service's ATT flow imports @capacitor/app statically; with @capacitor/core
+// partial-mocked above, the real @capacitor/app would crash on registerPlugin.
+vi.mock('@capacitor/app', () => ({
+  App: {
+    getState: vi.fn().mockResolvedValue({ isActive: true }),
+    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  },
+}));
+
 import { Capacitor } from '@capacitor/core';
 
 const TEST_REWARDED_ANDROID = 'ca-app-pub-3940256099942544/5224354917';

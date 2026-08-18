@@ -70,7 +70,18 @@ vi.mock('@capacitor/core', () => {
   return g.__capacitorMock;
 });
 
+// The service's ATT flow gates on the app being foreground/active before
+// requesting the prompt (iOS drops pre-foreground ATT requests). Default the
+// mock to "already active" so the request proceeds immediately in tests.
+vi.mock('@capacitor/app', () => ({
+  App: {
+    getState: vi.fn().mockResolvedValue({ isActive: true }),
+    addListener: vi.fn().mockResolvedValue({ remove: vi.fn() }),
+  },
+}));
+
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -111,6 +122,8 @@ beforeEach(() => {
   localStorage.clear();
   (Capacitor.isNativePlatform as ReturnType<typeof vi.fn>).mockReturnValue(true);
   (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('android');
+  (CapacitorApp.getState as ReturnType<typeof vi.fn>).mockResolvedValue({ isActive: true });
+  (CapacitorApp.addListener as ReturnType<typeof vi.fn>).mockResolvedValue({ remove: vi.fn() });
   mockAdMob.showRewardVideoAd.mockResolvedValue({ type: 'coin', amount: 1 });
   mockAdMob.prepareRewardVideoAd.mockResolvedValue(undefined);
   mockAdMob.requestConsentInfo.mockResolvedValue({
@@ -194,6 +207,53 @@ describe('AdService — initialize()', () => {
     await service.initialize();
     expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
     expect(analytics.track).toHaveBeenCalledWith('att_prompt_error', {});
+  });
+
+  // App Review 2.1 (round of 2026-08-12): the reviewer could not locate the ATT
+  // prompt on iPadOS. Two hardenings are pinned here: a hung UMP consent lookup
+  // must not starve the ATT request, and a silently-dropped prompt must arm a
+  // one-shot foreground retry.
+  it('a hung consent-info lookup fails open and still reaches ATT + init', async () => {
+    vi.useFakeTimers();
+    try {
+      (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+      mockAdMob.requestConsentInfo.mockReturnValue(new Promise(() => undefined));
+      mockAdMob.trackingAuthorizationStatus
+        .mockResolvedValueOnce({ status: 'notDetermined' })
+        .mockResolvedValueOnce({ status: 'authorized' });
+      const { service, analytics } = configureTestBed();
+      const init = service.initialize();
+      await vi.advanceTimersByTimeAsync(11000);
+      await init;
+      expect(analytics.track).toHaveBeenCalledWith('ump_consent_info_timeout', {});
+      expect(mockAdMob.requestTrackingAuthorization).toHaveBeenCalledTimes(1);
+      expect(mockAdMob.initialize).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('arms a one-shot foreground retry when iOS drops the prompt (status stays notDetermined)', async () => {
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+    mockAdMob.trackingAuthorizationStatus
+      .mockResolvedValueOnce({ status: 'notDetermined' })
+      .mockResolvedValueOnce({ status: 'notDetermined' });
+    const { service } = configureTestBed();
+    await service.initialize();
+    expect(CapacitorApp.addListener).toHaveBeenCalledWith(
+      'appStateChange',
+      expect.any(Function),
+    );
+  });
+
+  it('does not arm the foreground retry when the prompt resolved (authorized)', async () => {
+    (Capacitor.getPlatform as ReturnType<typeof vi.fn>).mockReturnValue('ios');
+    mockAdMob.trackingAuthorizationStatus
+      .mockResolvedValueOnce({ status: 'notDetermined' })
+      .mockResolvedValueOnce({ status: 'authorized' });
+    const { service } = configureTestBed();
+    await service.initialize();
+    expect(CapacitorApp.addListener).not.toHaveBeenCalled();
   });
 });
 

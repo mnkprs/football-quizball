@@ -133,15 +133,30 @@ describe('validateOnboardingBody — username errors', () => {
 // country_code validation
 // ---------------------------------------------------------------------------
 
-describe('validateOnboardingBody — country_code errors', () => {
-  it('throws BadRequestException when country_code is missing (empty string)', () => {
-    expect(() => validateOnboardingBody(valid({ country_code: '' }))).toThrow(
-      BadRequestException,
-    );
+describe('validateOnboardingBody — country_code (optional, guideline 5.1.1(v))', () => {
+  it('empty string means "not provided" and returns country_code: null', () => {
+    const result = validateOnboardingBody(valid({ country_code: '' }));
+    expect(result.country_code).toBeNull();
   });
 
-  it('throws BadRequestException when country_code is not a string', () => {
-    expect(() => validateOnboardingBody(valid({ country_code: null }))).toThrow(
+  it('null returns country_code: null', () => {
+    const result = validateOnboardingBody(valid({ country_code: null }));
+    expect(result.country_code).toBeNull();
+  });
+
+  it('missing key returns country_code: null', () => {
+    const { country_code: _omitted, ...body } = valid();
+    const result = validateOnboardingBody(body as never);
+    expect(result.country_code).toBeNull();
+  });
+
+  it('a valid code is passed through', () => {
+    const result = validateOnboardingBody(valid({ country_code: 'BR' }));
+    expect(result.country_code).toBe('BR');
+  });
+
+  it('throws BadRequestException when country_code is a non-string (number)', () => {
+    expect(() => validateOnboardingBody(valid({ country_code: 42 }))).toThrow(
       BadRequestException,
     );
   });
