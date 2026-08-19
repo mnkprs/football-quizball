@@ -222,11 +222,14 @@ describe('LogoQuizService.submitAnswer — timeout verdict trusts the client, no
     expect(result.correct).toBe(true);
   });
 
-  it('honors client timed_out=true (the presentation-anchored 30s timer fired) — answer is not scored', async () => {
-    // The client's 30s timer is the deadline authority. If it reports the
-    // timer fired, the round is a timeout regardless of server elapsed: the
-    // answer is not validated even if it would have matched.
-    const servedAt = Date.now() - 2_000;
+  it('grades a timed-out submit on merit: correct typed answer auto-submitted by the timer scores (the "typed Feyenoord, never tapped the suggestion" fix)', async () => {
+    // The client auto-submits whatever the player had typed when its 30s
+    // timer fires. A fully typed correct club name must count — previously
+    // timed_out=true force-failed the answer without ever matching it, so
+    // the reveal showed "YOUR ANSWER: Feyenoord / CORRECT: Feyenoord" marked
+    // wrong. A correct buzzer-beater is a plain correct answer: timed_out
+    // comes back false and no timeout ELO penalty applies.
+    const servedAt = Date.now() - 31_000; // timer ran the full 30s
     const { service } = buildService({ redisGet: async () => servedAt });
 
     const result = await service.submitAnswer(
@@ -237,8 +240,63 @@ describe('LogoQuizService.submitAnswer — timeout verdict trusts the client, no
       false,
     );
 
-    expect(result.timed_out).toBe(true);
+    expect(result.correct).toBe(true);
+    expect(result.timed_out).toBe(false);
+  });
+
+  it('keeps the timeout verdict when the timed-out typed answer is wrong', async () => {
+    const servedAt = Date.now() - 31_000;
+    const { service } = buildService({ redisGet: async () => servedAt });
+
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Feyenoord', // wrong — correct is Arsenal
+      true,
+      false,
+    );
+
     expect(result.correct).toBe(false);
+    expect(result.timed_out).toBe(true);
+  });
+
+  it('keeps the timeout verdict for the bare TIMEOUT sentinel (nothing typed)', async () => {
+    const servedAt = Date.now() - 31_000;
+    const { service } = buildService({ redisGet: async () => servedAt });
+
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'TIMEOUT',
+      true,
+      false,
+    );
+
+    expect(result.correct).toBe(false);
+    expect(result.timed_out).toBe(true);
+  });
+
+  it('rejects an instant timed_out=true submit as too fast (merit grading must not bypass the min-think gate)', async () => {
+    // Before timed-out answers could score, skipping the too-fast check on
+    // timeouts was safe (they were always wrong). Now a bot claiming
+    // timed_out=true with a real answer would otherwise dodge MIN_THINK_MS
+    // and farm graded answers at speed — the gate must cover it. A
+    // legitimate timeout auto-submit arrives ≥30s after serve, far above
+    // any threshold, so this only ever fires on forged submissions.
+    const servedAt = Date.now() - 100; // way below MIN_THINK_MS.EASY (400ms)
+    const { service } = buildService({ redisGet: async () => servedAt });
+
+    const result = await service.submitAnswer(
+      'user-1',
+      'q-abc',
+      'Arsenal',
+      true,
+      false,
+    );
+
+    expect(result.rejected_too_fast).toBe(true);
+    expect(result.correct).toBe(false);
+    expect(result.correct_answer).toBe(''); // answer withheld from the bot
   });
 
   it('accepts a normal active submit (client timed_out=false) and scores it on merit', async () => {

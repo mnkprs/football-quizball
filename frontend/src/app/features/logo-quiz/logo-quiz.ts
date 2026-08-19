@@ -775,7 +775,7 @@ export class LogoQuizComponent implements OnDestroy {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
       );
-      this.applyAnswerResult(result, answer, false);
+      this.applyAnswerResult(result, answer);
     } catch (err: unknown) {
       await this.recoverFromSubmitFailure(err, false);
     } finally {
@@ -805,7 +805,7 @@ export class LogoQuizComponent implements OnDestroy {
       const result = await firstValueFrom(
         this.api.submitAnswer(q.id, payload, true, this.hardcoreMode()),
       );
-      this.applyAnswerResult(result, hasTyped ? typed : undefined, true);
+      this.applyAnswerResult(result, hasTyped ? typed : undefined);
     } catch (err: unknown) {
       await this.recoverFromSubmitFailure(err, true);
     } finally {
@@ -888,7 +888,9 @@ export class LogoQuizComponent implements OnDestroy {
       correct,
       correct_answer: entry.correct_answer,
       user_answer: userAnswer,
-      timed_out: timedOut || undefined,
+      // A correct buzzer-beater is a plain correct answer — same downgrade
+      // the backend applies (effectiveTimedOut = verdict && !correct).
+      timed_out: (timedOut && !correct) || undefined,
       elo_change: 0,
       elo_after: 0,
       original_image_url: entry.original_image_url,
@@ -904,7 +906,6 @@ export class LogoQuizComponent implements OnDestroy {
   private applyAnswerResult(
     result: Awaited<ReturnType<LogoQuizApiService['submitAnswer']> extends import('rxjs').Observable<infer R> ? R : never>,
     userAnswer: string | undefined,
-    timedOut: boolean,
   ): void {
     this.questionsAnswered.update(v => v + 1);
     if (result.correct) {
@@ -919,7 +920,9 @@ export class LogoQuizComponent implements OnDestroy {
       correct: result.correct,
       correct_answer: result.correct_answer,
       user_answer: userAnswer,
-      timed_out: timedOut || undefined,
+      // Server verdict, not the local flag: a timed-out auto-submit whose
+      // typed text was correct comes back timed_out=false (graded on merit).
+      timed_out: result.timed_out || undefined,
       elo_change: result.elo_change,
       elo_after: result.elo_after,
       // Revealed by the server only on the POST /answer response — it is

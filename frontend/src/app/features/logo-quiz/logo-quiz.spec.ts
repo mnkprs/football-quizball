@@ -599,6 +599,41 @@ describe('LogoQuizComponent — round flow (anon)', () => {
       // questionsAnswered must not increment again
       expect(component.questionsAnswered()).toBe(beforeCount);
     });
+
+    it('scores a fully typed correct answer on timeout (buzzer-beater) — correct, no timed_out flag', async () => {
+      // The "typed Feyenoord but never tapped the suggestion" bug: the timer
+      // auto-submits whatever is typed, and a correct answer must count as a
+      // plain correct answer (timeout verdict downgraded when correct).
+      const { component, fixture } = setup();
+      fixture.detectChanges();
+      await component.startPlaying();
+      fixture.detectChanges();
+
+      const servedId = component.currentQuestion()!.id;
+      const correct = ANON_POOL.find(e => e.id === servedId)!.correct_answer;
+      component.onTypedAnswerChanged(correct);
+      await component.onTimeout();
+      fixture.detectChanges();
+
+      expect(component.revealing()).toBe(true);
+      expect(component.revealResultData()!.correct).toBe(true);
+      expect(component.revealResultData()!.timed_out).toBeUndefined();
+      expect(component.correctAnswers()).toBe(1);
+    });
+
+    it('keeps the timeout verdict when the typed answer at timeout is wrong', async () => {
+      const { component, fixture } = setup();
+      fixture.detectChanges();
+      await component.startPlaying();
+      fixture.detectChanges();
+
+      component.onTypedAnswerChanged('Wrong FC');
+      await component.onTimeout();
+      fixture.detectChanges();
+
+      expect(component.revealResultData()!.correct).toBe(false);
+      expect(component.revealResultData()!.timed_out).toBe(true);
+    });
   });
 
   // ── 8. modeLabel computed ─────────────────────────────────────────────────
@@ -779,6 +814,92 @@ describe('LogoQuizComponent — submit failure recovery (authed)', () => {
     expect(component.phase()).not.toBe('finished');
     expect(component.loading()).toBe(false);
     expect(stubs.toastStub.show).toHaveBeenCalledWith(expect.any(String), 'error');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Authed timeout auto-submit (buzzer-beater)
+//
+// When the 30s timer fires, onTimeout submits whatever the player had typed
+// (timed_out=true) instead of the bare 'TIMEOUT' sentinel. The backend grades
+// it on merit, so the reveal must reflect the SERVER's verdict — a correct
+// buzzer-beater comes back correct with timed_out=false.
+// ---------------------------------------------------------------------------
+
+describe('LogoQuizComponent — timeout auto-submit (authed)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const SERVED: LogoQuestionResponse = {
+    id: 'q-served',
+    difficulty: 'EASY',
+    image_url: '/logos/q-served.png',
+  };
+
+  it('POSTs the typed text with timed_out=true and mirrors the server verdict (correct, not timed out)', async () => {
+    const { component, stubs } = setup({ authed: true });
+    component.currentQuestion.set(SERVED);
+    component.phase.set('question');
+    component.onTypedAnswerChanged('Feyenoord');
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of({
+        correct: true,
+        timed_out: false, // server downgraded the timeout: graded on merit
+        correct_answer: 'Feyenoord',
+        original_image_url: '/logos/q-served-orig.png',
+        elo_before: 1000,
+        elo_after: 1010,
+        elo_change: 10,
+      } satisfies LogoAnswerResponse),
+    );
+    stubs.logoApiStub.getQuestion.mockReturnValue(of(SERVED)); // prefetch
+
+    await component.onTimeout();
+
+    expect(stubs.logoApiStub.submitAnswer).toHaveBeenCalledWith(
+      'q-served',
+      'Feyenoord',
+      true,
+      false,
+    );
+    expect(component.revealing()).toBe(true);
+    expect(component.revealResultData()!.correct).toBe(true);
+    expect(component.revealResultData()!.timed_out).toBeUndefined();
+    expect(component.correctAnswers()).toBe(1);
+  });
+
+  it('falls back to the TIMEOUT sentinel when nothing was typed', async () => {
+    const { component, stubs } = setup({ authed: true });
+    component.currentQuestion.set(SERVED);
+    component.phase.set('question');
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of({
+        correct: false,
+        timed_out: true,
+        correct_answer: 'Feyenoord',
+        original_image_url: '/logos/q-served-orig.png',
+        elo_before: 1000,
+        elo_after: 990,
+        elo_change: -10,
+      } satisfies LogoAnswerResponse),
+    );
+    stubs.logoApiStub.getQuestion.mockReturnValue(of(SERVED)); // prefetch
+
+    await component.onTimeout();
+
+    expect(stubs.logoApiStub.submitAnswer).toHaveBeenCalledWith(
+      'q-served',
+      'TIMEOUT',
+      true,
+      false,
+    );
+    expect(component.revealResultData()!.correct).toBe(false);
+    expect(component.revealResultData()!.timed_out).toBe(true);
   });
 });
 
