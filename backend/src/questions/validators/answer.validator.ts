@@ -192,11 +192,24 @@ export class AnswerValidator {
    *   9  fuzzy first word (≤1 dist)  ("Kevim", length > 4)
    *
    * Adaptive fuzzy threshold for tier 6:
-   *   length ≤ 6 → 1, length ≤ 12 → 2, otherwise 3.
+   *   length ≤ 2 → 0 (exact only), length ≤ 6 → 1, length ≤ 12 → 2,
+   *   otherwise 3.
+   *
+   * Purely numeric candidates ("5", "1993") bypass every tier: exact match
+   * or no match. Digits are all within edit distance 1 of each other, so any
+   * fuzzy tolerance would accept wrong numbers (regression 2026-08-19:
+   * correct "5" accepted "6").
    */
   private scoreCandidate(candidate: string, normalSubmitted: string): number {
     const normalFull = this.normalize(candidate);
     if (!normalFull || !normalSubmitted) return Infinity;
+
+    // Purely numeric answers ("5", "1993") admit no fuzzy proximity — every
+    // digit is within edit distance 1 of every other digit, so the adaptive
+    // threshold in tier 6 would accept any near-miss. Exact match only.
+    if (/^\d+$/.test(normalFull)) {
+      return normalFull === normalSubmitted ? 0 : Infinity;
+    }
 
     const parts = normalFull.split(' ');
     const lastName = parts[parts.length - 1];
@@ -239,10 +252,17 @@ export class AnswerValidator {
       }
     }
 
-    // Tier 6: fuzzy full name (adaptive Levenshtein threshold)
+    // Tier 6: fuzzy full name (adaptive Levenshtein threshold; ≤2-char
+    // answers get no tolerance — a 1-char edit there is a different answer)
     const fullDist = Levenshtein.get(normalFull, normalSubmitted);
     const fullThreshold =
-      normalFull.length <= 6 ? 1 : normalFull.length <= 12 ? 2 : 3;
+      normalFull.length <= 2
+        ? 0
+        : normalFull.length <= 6
+          ? 1
+          : normalFull.length <= 12
+            ? 2
+            : 3;
     if (fullDist <= fullThreshold) return 6;
 
     // Tier 7: fuzzy compound suffix
