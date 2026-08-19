@@ -2,8 +2,10 @@ import { LogoQuizService } from './logo-quiz.service';
 import type { LogoQuestion } from './logo-quiz.types';
 
 /**
- * Tests for isEffectivelyTimedOut — the timeout verdict that drives
- * `correct = !effectiveTimedOut && fuzzyMatch(...)` in submitAnswer.
+ * Tests for isEffectivelyTimedOut — the RAW "did the clock run out?" verdict.
+ * submitAnswer grades every non-sentinel answer on merit regardless of this
+ * verdict (a correct typed buzzer-beater scores); the verdict only survives
+ * into the result/ELO as `effectiveTimedOut = verdict && !correct`.
  *
  * Why this exists: logo-quiz PREFETCHES the next question while the user reads
  * the previous reveal, so the server's served-at timestamp is set at prefetch

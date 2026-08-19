@@ -62,8 +62,11 @@ export class LogoQuizService {
    * (a correct answer marked wrong + ELO penalty). The client's own 30s timer
    * starts at presentation and is the only accurate deadline signal, so the
    * timeout verdict trusts the client `timed_out` flag (see
-   * isEffectivelyTimedOut). Anti-cheat backstops remain: the served-at binding
-   * (forgery/replay), the MIN_THINK too-fast check, and the anomaly flagger.
+   * isEffectivelyTimedOut) — and even then, a typed answer auto-submitted by
+   * that timer is still graded on merit (a correct buzzer-beater counts).
+   * Anti-cheat backstops remain: the served-at binding (forgery/replay), the
+   * MIN_THINK too-fast check (which covers timed-out submits too), and the
+   * anomaly flagger.
    */
   /**
    * Telemetry-only threshold (NOT used in the scoring verdict). Marks the
@@ -356,7 +359,7 @@ export class LogoQuizService {
     // is stamped at prefetch time (see the MAX_THINK note + SERVED_KEY_TTL_SEC
     // above). elapsedMs is still computed for the too-fast guard and telemetry.
     const elapsedMs = Date.now() - Number(servedAt);
-    const effectiveTimedOut = LogoQuizService.isEffectivelyTimedOut(
+    const timedOutVerdict = LogoQuizService.isEffectivelyTimedOut(
       answer,
       timedOut,
     );
@@ -384,11 +387,16 @@ export class LogoQuizService {
     }
 
     // Speed check: too-fast submissions are rejected with correct_answer
-    // withheld so the bot gains no information. Skipped on timeouts. NOTE:
-    // elapsedMs is measured from (prefetch) serve time, so for a prefetched
-    // question it is large and this never fires — by design it only catches an
-    // instant answer on the first, non-prefetched question of a session.
-    if (!effectiveTimedOut) {
+    // withheld so the bot gains no information. Applies to every submission
+    // that will be merit-graded — including timed-out ones, now that a typed
+    // buzzer-beater can score (without this, timed_out=true would be a free
+    // bypass of the min-think gate). Only the bare no-answer sentinel skips
+    // it (never graded, so there is nothing to farm). NOTE: elapsedMs is
+    // measured from (prefetch) serve time, so for a prefetched question it is
+    // large and this never fires — by design it only catches an instant
+    // answer on the first, non-prefetched question of a session; a legitimate
+    // timeout auto-submit arrives ≥30s after serve and can never trip it.
+    if (answer !== 'TIMEOUT') {
       const threshold =
         LogoQuizService.MIN_THINK_MS[difficulty === 'HARD' ? 'HARD' : 'EASY'];
       if (elapsedMs < threshold) {
@@ -414,8 +422,15 @@ export class LogoQuizService {
       }
     }
 
-    const correct =
-      !effectiveTimedOut && this.fuzzyMatch(answer, correctAnswer);
+    // Grade on merit even when the clock ran out: the client auto-submits
+    // whatever the player had typed when the 30s timer fires, and a fully
+    // typed correct club name deserves the point ("Feyenoord" typed but the
+    // suggestion never tapped). A correct buzzer-beater therefore counts as
+    // a plain correct answer — no timeout ELO penalty — mirroring solo's
+    // 3s-grace behavior and the anon path (applyAnonAnswer). Only a wrong or
+    // empty answer keeps the timeout verdict + penalty.
+    const correct = answer !== 'TIMEOUT' && this.fuzzyMatch(answer, correctAnswer);
+    const effectiveTimedOut = timedOutVerdict && !correct;
 
     // Invalidate the served-at key now so a replay of the same question_id
     // fails the binding check above. Fire-and-forget; replay protection
@@ -879,7 +894,7 @@ export class LogoQuizService {
   }
 
   /**
-   * Timeout verdict for a logo-quiz submission.
+   * RAW timeout verdict for a logo-quiz submission — "did the clock run out?"
    *
    * Pure function of the submitted answer and the CLIENT's `timed_out` flag.
    * The client's 30s timer starts when the question is presented, so its flag
@@ -890,7 +905,13 @@ export class LogoQuizService {
    *
    *   • `'TIMEOUT'` sentinel → true  (player let the clock run out, no answer)
    *   • client timed_out     → true  (the presentation-anchored 30s timer fired)
-   *   • otherwise            → false (submitted in time; validate the answer)
+   *   • otherwise            → false (submitted in time)
+   *
+   * This verdict alone does NOT force the answer wrong: submitAnswer grades
+   * every non-sentinel answer on merit, and a correct typed answer that the
+   * timer auto-submitted overrides the timeout (no ELO timeout penalty). The
+   * verdict downgrades to the effective one only when the graded answer is
+   * wrong or absent.
    */
   private static isEffectivelyTimedOut(
     answer: string,
