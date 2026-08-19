@@ -1,0 +1,31 @@
+<div class="so-shelf">
+  <div #scroller
+       class="so-shelf__scroller"
+       [class.so-shelf__scroller--snap]="scrollable()"
+       [attr.data-no-swipe]="scrollable() ? '' : null">
+    @for (item of items(); track item.id) {
+      <so-quiz-tile
+        [item]="item"
+        [stretch]="items().length === 1 && !browseAllLabel()"
+        [style.--so-tile-delay]="tileDelay($index)"
+        (pressed)="itemPressed.emit(item)"
+      />
+    }
+    @if (browseAllLabel()) {
+      <button type="button" class="so-shelf__terminal"
+              [style.--so-tile-delay]="tileDelay(items().length)"
+              (click)="browseAllPressed.emit()">
+        <span class="material-symbols-outlined so-shelf__terminal-icon" aria-hidden="true">grid_view</span>
+        <span class="so-shelf__terminal-label">{{ browseAllLabel() }}</span>
+        @if (browseAllSub()) { <span class="so-shelf__terminal-sub">{{ browseAllSub() }}</span> }
+      </button>
+    }
+  </div>
+  @if (scrollable()) {
+    <div class="so-shelf__track" aria-hidden="true">
+      <div class="so-shelf__thumb"
+           [style.width.%]="thumbWidthPct()"
+           [style.margin-left.%]="thumbOffsetPct()"></div>
+    </div>
+  }
+</div>

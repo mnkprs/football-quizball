@@ -13,6 +13,13 @@ export interface SoMpCta {
   icon?: string;
 }
 
+/** Card layout: 'default' = badge/title/sub stack + so-button CTAs (~215px);
+ *  'compact' = 128px title-row + two bespoke 46px CTAs (home-redesign contract). */
+export type SoMpSize = 'default' | 'compact';
+/** Which CTA slot carries the accent-gradient emphasis (compact only). The
+ *  resume state flips it to 'secondary' (Local becomes the loud one). */
+export type SoMpEmphasis = 'primary' | 'secondary';
+
 @Component({
   selector: 'so-multiplayer-card',
   standalone: true,
@@ -31,6 +38,8 @@ export class SoMultiplayerCardComponent {
   accent = input<string>('var(--color-accent)');
   primary = input.required<SoMpCta>();
   secondary = input.required<SoMpCta>();
+  size = input<SoMpSize>('default');
+  emphasis = input<SoMpEmphasis>('primary');
 
   primaryPressed = output<void>();
   secondaryPressed = output<void>();

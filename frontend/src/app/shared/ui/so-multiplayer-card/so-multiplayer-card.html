@@ -3,64 +3,108 @@
   Generalizes the bespoke .two-player-card pattern from the old home.html.
 
   Inputs:
-    title, subtitle      — copy
-    badge                — optional chip label (e.g. LOCAL MULTIPLAYER)
+    title, subtitle      — copy (subtitle is default-size only)
+    badge                — optional chip label (e.g. LOCAL DERBY)
     badgeVariant         — chip variant ('accent' | 'gold' | 'danger' | 'default')
     image                — background image url (ngSrc, fill)
     primary / secondary  — { label, sub, icon } for each CTA button
     accent               — CSS color used for active-press glow on buttons
+    size                 — 'default' (~215px stack) | 'compact' (128px, home-redesign)
+    emphasis             — compact only: which CTA gets the accent gradient
 
   Outputs:
     primaryPressed, secondaryPressed
 -->
-<div class="so-mp-card"
-     role="group"
-     [attr.aria-label]="title()">
+@if (size() === 'compact') {
 
-  @if (image()) {
-    <img class="so-mp-card__bg" [ngSrc]="image()!" alt="" aria-hidden="true" fill priority />
-    <span class="so-mp-card__overlay" aria-hidden="true"></span>
-  }
+  <div class="so-mp-card so-mp-card--compact" role="group" [attr.aria-label]="title()">
+    @if (image()) {
+      <img class="so-mp-card__bg" [ngSrc]="image()!" alt="" aria-hidden="true" fill priority />
+      <span class="so-mp-card__overlay so-mp-card__overlay--compact" aria-hidden="true"></span>
+    }
 
-  @if (badge()) {
-    <span class="so-mp-card__badge">
-      <so-chip [variant]="badgeVariant()" size="xs">{{ badge() }}</so-chip>
-    </span>
-  }
+    <div class="so-mp-card__head">
+      <h3 class="so-mp-card__title-compact">{{ title() }}</h3>
+      @if (badge()) { <so-chip variant="glass" size="xs">{{ badge() }}</so-chip> }
+    </div>
 
-  <h3 class="so-mp-card__title">{{ title() }}</h3>
-  @if (subtitle()) {
-    <p class="so-mp-card__sub type-body-md">{{ subtitle() }}</p>
-  }
-
-  <div class="so-mp-card__actions">
-    <so-button
-      class="so-mp-card__cta"
-      variant="secondary"
-      [accent]="accent()"
-      [fullWidth]="true"
-      (pressed)="primaryPressed.emit()">
-      @if (primary().icon) {
-        <span leading class="material-icons">{{ primary().icon }}</span>
-      }
-      {{ primary().label }}
-      @if (primary().sub) {
-        <span sub>{{ primary().sub }}</span>
-      }
-    </so-button>
-    <so-button
-      class="so-mp-card__cta"
-      variant="secondary"
-      [accent]="accent()"
-      [fullWidth]="true"
-      (pressed)="secondaryPressed.emit()">
-      @if (secondary().icon) {
-        <span leading class="material-icons">{{ secondary().icon }}</span>
-      }
-      {{ secondary().label }}
-      @if (secondary().sub) {
-        <span sub>{{ secondary().sub }}</span>
-      }
-    </so-button>
+    <div class="so-mp-card__actions so-mp-card__actions--compact">
+      <button type="button" class="so-mp-cta"
+              [class.so-mp-cta--accent]="emphasis() === 'primary'"
+              [class.so-mp-cta--glass]="emphasis() !== 'primary'"
+              (click)="primaryPressed.emit()">
+        <span class="so-mp-cta__row">
+          @if (primary().icon) {
+            <span class="material-symbols-outlined so-mp-cta__icon" aria-hidden="true">{{ primary().icon }}</span>
+          }
+          {{ primary().label }}
+        </span>
+        @if (primary().sub) { <span class="so-mp-cta__sub">{{ primary().sub }}</span> }
+      </button>
+      <button type="button" class="so-mp-cta"
+              [class.so-mp-cta--accent]="emphasis() === 'secondary'"
+              [class.so-mp-cta--glass]="emphasis() !== 'secondary'"
+              (click)="secondaryPressed.emit()">
+        <span class="so-mp-cta__row">
+          @if (secondary().icon) {
+            <span class="material-symbols-outlined so-mp-cta__icon" aria-hidden="true">{{ secondary().icon }}</span>
+          }
+          {{ secondary().label }}
+        </span>
+        @if (secondary().sub) { <span class="so-mp-cta__sub">{{ secondary().sub }}</span> }
+      </button>
+    </div>
   </div>
-</div>
+
+} @else {
+
+  <div class="so-mp-card" role="group" [attr.aria-label]="title()">
+    @if (image()) {
+      <img class="so-mp-card__bg" [ngSrc]="image()!" alt="" aria-hidden="true" fill priority />
+      <span class="so-mp-card__overlay" aria-hidden="true"></span>
+    }
+
+    @if (badge()) {
+      <span class="so-mp-card__badge">
+        <so-chip [variant]="badgeVariant()" size="xs">{{ badge() }}</so-chip>
+      </span>
+    }
+
+    <h3 class="so-mp-card__title">{{ title() }}</h3>
+    @if (subtitle()) {
+      <p class="so-mp-card__sub type-body-md">{{ subtitle() }}</p>
+    }
+
+    <div class="so-mp-card__actions">
+      <so-button
+        class="so-mp-card__cta"
+        variant="secondary"
+        [accent]="accent()"
+        [fullWidth]="true"
+        (pressed)="primaryPressed.emit()">
+        @if (primary().icon) {
+          <span leading class="material-icons">{{ primary().icon }}</span>
+        }
+        {{ primary().label }}
+        @if (primary().sub) {
+          <span sub>{{ primary().sub }}</span>
+        }
+      </so-button>
+      <so-button
+        class="so-mp-card__cta"
+        variant="secondary"
+        [accent]="accent()"
+        [fullWidth]="true"
+        (pressed)="secondaryPressed.emit()">
+        @if (secondary().icon) {
+          <span leading class="material-icons">{{ secondary().icon }}</span>
+        }
+        {{ secondary().label }}
+        @if (secondary().sub) {
+          <span sub>{{ secondary().sub }}</span>
+        }
+      </so-button>
+    </div>
+  </div>
+
+}

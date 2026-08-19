@@ -1,0 +1,67 @@
+/* Full-bleed rail: breaks out of the page's 16px inset so tiles run
+   edge-to-edge, with matching inline padding restoring the gutter. */
+:host { display: block; }
+
+.so-shelf { margin: 0 -16px; overflow: hidden; }
+
+.so-shelf__scroller {
+  display: flex; gap: 10px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* Hide native scrollbars — the 2px progress track below replaces them. */
+  scrollbar-width: none;
+}
+.so-shelf__scroller::-webkit-scrollbar { display: none; }
+.so-shelf__scroller--snap { scroll-snap-type: x mandatory; }
+
+/* Terminal "Browse all" tile — quiet surface, no artwork. */
+.so-shelf__terminal {
+  flex: 0 0 140px; width: 140px; height: 140px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px;
+  border: 0; padding: 12px; cursor: pointer;
+  border-radius: 14px;
+  background: var(--color-surface-low);
+  color: rgba(255, 255, 255, 0.7);
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  animation: so-tile-in 250ms var(--ease-out-quart) forwards;
+  animation-delay: var(--so-tile-delay, 0ms);
+}
+.so-shelf__terminal:active { transform: scale(0.98); }
+.so-shelf__terminal-icon { font-size: 24px; color: var(--color-accent-light); }
+.so-shelf__terminal-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 13px; color: #fff;
+}
+.so-shelf__terminal-sub {
+  font-family: 'Lexend', sans-serif;
+  font-size: 9px; color: rgba(255, 255, 255, 0.5);
+}
+@keyframes so-tile-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Scroll-position progress bar. */
+.so-shelf__track {
+  margin: 8px 16px 0;
+  height: 2px; border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.so-shelf__thumb {
+  height: 100%; border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .so-shelf__scroller--snap { scroll-behavior: auto; }
+  .so-shelf__terminal {
+    animation: so-tile-fade 200ms ease-out forwards;
+  }
+  .so-shelf__terminal:active { transform: none; }
+  @keyframes so-tile-fade { from { opacity: 0; } to { opacity: 1; } }
+}

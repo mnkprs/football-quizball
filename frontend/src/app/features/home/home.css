@@ -1,6 +1,7 @@
 /* ============================================
    Home — layout only. All visual styling lives
-   in <so-*> components + tokens.
+   in <so-*> components + tokens. Shelf-first
+   structure per the claude-design contract.
    ============================================ */
 
 @keyframes bg-drift {
@@ -38,10 +39,10 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: clamp(1rem, 3vw, 1.5rem);
+  gap: 14px;
 }
 
-/* Stagger reveal */
+/* Stagger reveal — up to 8 direct children (resume strip → soon strip). */
 .home-content > * {
   opacity: 0;
   animation: anim-stagger-in 300ms var(--ease-out-quart) forwards;
@@ -51,6 +52,9 @@
 .home-content > *:nth-child(3) { animation-delay: 120ms; }
 .home-content > *:nth-child(4) { animation-delay: 180ms; }
 .home-content > *:nth-child(5) { animation-delay: 240ms; }
+.home-content > *:nth-child(6) { animation-delay: 300ms; }
+.home-content > *:nth-child(7) { animation-delay: 360ms; }
+.home-content > *:nth-child(8) { animation-delay: 420ms; }
 
 @keyframes anim-stagger-in {
   from { opacity: 0; transform: translateY(8px); }
@@ -58,44 +62,95 @@
 }
 
 /* ═══════════════════════════════════════════════
- * Football Quizzes — stacked themed-quiz cards
- * (capped preview; full list lives on /quizzes)
+ * Football Quizzes — category filter chips
+ * (render only with 5+ entries AND 2+ categories)
  * ═══════════════════════════════════════════════ */
-.quiz-modes-tier {
+.quiz-chips {
   display: flex;
-  flex-direction: column;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quiz-chip {
+  border: 0;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-family: 'Lexend', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  background: var(--glass-bg-subtle);
+  color: rgba(255, 255, 255, 0.6);
+  -webkit-tap-highlight-color: transparent;
+}
+.quiz-chip--active {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-light);
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════
+ * Guest banner — logged-out pitch between the
+ * shelf and the Ranked section
+ * ═══════════════════════════════════════════════ */
+.guest-banner {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--glass-bg-default);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
+.guest-banner__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--color-accent-bg);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.guest-banner__icon .material-symbols-outlined {
+  font-size: 20px;
+  color: var(--color-accent-light);
+}
+.guest-banner__text { flex: 1; min-width: 0; }
+.guest-banner__title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: #fff;
+}
+.guest-banner__sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  margin-top: 1px;
+}
+.guest-banner__cta {
+  border: 0;
+  cursor: pointer;
+  background: var(--color-accent);
+  color: #fff;
+  font-family: 'Lexend', sans-serif;
+  font-weight: 600;
+  font-size: 11px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.guest-banner__cta:active { transform: scale(0.96); }
 
 /* ═══════════════════════════════════════════════
- * Pro Arena — stacked mode rows, gold glass ambient
+ * Ranked — Duel + Solo rows
  * ═══════════════════════════════════════════════ */
-.pro-arena-tier {
+.ranked-tier {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  animation: pro-arena-breathe 4s ease-in-out infinite;
+  gap: 8px;
 }
-.pro-arena-tier > so-mode-row {
-  opacity: 0;
-  animation: anim-stagger-in 250ms var(--ease-out-quart) forwards;
-}
-.pro-arena-tier > so-mode-row:nth-child(1) { animation-delay: 200ms; }
-.pro-arena-tier > so-mode-row:nth-child(2) { animation-delay: 280ms; }
-.pro-arena-tier > so-mode-row:nth-child(3) { animation-delay: 360ms; }
-.pro-arena-tier > so-mode-row:nth-child(4) { animation-delay: 440ms; }
-
-@keyframes pro-arena-breathe {
-  0%, 100% { border-color: rgba(230,168,0,0.1);  box-shadow: 0 0 0   rgba(230,168,0,0);    }
-  50%      { border-color: rgba(230,168,0,0.2);  box-shadow: 0 0 24px rgba(230,168,0,0.06); }
-}
-
-/* ═══════════════════════════════════════════════
- * REMOVED from previous version:
- *   .so-section-header  (→ so-section-header component)
- *   .logo-modes-tier    (→ deleted; lobby handles sub-mode picking)
- *   .two-player-card*   (→ so-multiplayer-card component)
- * ═══════════════════════════════════════════════ */
 
 /* Tablet / desktop */
 @media (min-width: 768px) {
@@ -104,17 +159,15 @@
 }
 @media (min-width: 1024px) {
   .home-content { max-width: 56rem; }
-  .pro-arena-tier {
+  .ranked-tier {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 12px;
-    padding: 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home-page::before { animation: none; }
   .home-content > *  { animation: none; opacity: 1; }
-  .pro-arena-tier    { animation: none; }
-  .pro-arena-tier > so-mode-row { animation: none; opacity: 1; }
+  .guest-banner__cta:active { transform: none; }
 }

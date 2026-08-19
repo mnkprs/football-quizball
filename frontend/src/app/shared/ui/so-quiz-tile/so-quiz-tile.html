@@ -1,0 +1,27 @@
+<button type="button"
+        class="so-tile"
+        [class.so-tile--stretch]="stretch()"
+        [class.so-tile--locked]="item().locked"
+        [style.background-image]="item().image ? 'url(' + item().image + ')' : null"
+        [attr.aria-label]="item().locked
+          ? item().title + (item().cost != null ? ' — locked, costs ' + item().cost + ' Stepover Points' : ' — locked')
+          : item().title"
+        (click)="pressed.emit()">
+  <div class="so-tile__content">
+    <div class="so-tile__top">
+      @if (item().badge) {
+        <span class="so-tile__badge" [class]="'so-tile__badge--' + (item().tone ?? 'red')">{{ item().badge }}</span>
+      }
+      @if (item().locked) {
+        <span class="so-tile__lock">
+          <span class="material-symbols-outlined so-tile__lock-icon" aria-hidden="true">lock</span>
+          @if (item().cost != null) { {{ item().cost }} }
+        </span>
+      }
+    </div>
+    <div>
+      <div class="so-tile__title">{{ item().title }}</div>
+      @if (item().subtitle) { <div class="so-tile__sub">{{ item().subtitle }}</div> }
+    </div>
+  </div>
+</button>

@@ -9,17 +9,37 @@ import { ProfileStore } from '../../core/profile-store.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { OnlineGameApiService } from '../../core/online-game-api.service';
 import { QuizUnlockService } from '../../core/quiz-unlock.service';
+import { AuthModalService } from '../../core/auth-modal.service';
 import {
   SoModeCardComponent,
   SoModeRowComponent,
   SoMultiplayerCardComponent,
   SoSectionHeaderComponent,
+  SoQuizShelfComponent,
+  SoResumeStripComponent,
+  SoSoonStripComponent,
+  type SoQuizShelfItem,
+  type SoQuizTileTone,
+  type SoMpEmphasis,
 } from '@app/shared/ui';
 import {
   THEMED_QUIZZES,
   HOME_QUIZ_PREVIEW_COUNT,
+  QUIZ_CATEGORY_ORDER,
+  type QuizCategory,
   type ThemedQuiz,
 } from '../quizzes/themed-quizzes';
+
+/** From this many catalog entries the shelf gains its scaling chrome:
+ *  header count, category filter chips, and the "Browse all" terminal tile. */
+const SHELF_SCALE_THRESHOLD = 5;
+
+/** Category → tile badge color pair (home-redesign contract). */
+const CATEGORY_TONE: Record<QuizCategory, SoQuizTileTone> = {
+  event: 'red',
+  competition: 'cyan',
+  club: 'mint',
+};
 
 @Component({
   selector: 'app-home',
@@ -31,6 +51,9 @@ import {
     SoModeRowComponent,
     SoMultiplayerCardComponent,
     SoSectionHeaderComponent,
+    SoQuizShelfComponent,
+    SoResumeStripComponent,
+    SoSoonStripComponent,
   ],
   templateUrl: './home.html',
   styleUrl: './home.css',
@@ -45,43 +68,119 @@ export class HomeComponent implements OnInit {
   private analytics = inject(AnalyticsService);
   private onlineApi = inject(OnlineGameApiService);
   private quizUnlock = inject(QuizUnlockService);
+  private authModal = inject(AuthModalService);
 
   /** Live count of players currently in a ranked online game. null = unknown / not loaded. */
   onlinePlayers = signal<number | null>(null);
 
-  /** Sub-copy for the Online primary CTA. Surfaces live count when known, falls back otherwise. */
+  /** True once the restored auth session has been checked — gates the guest
+   *  banner so it can't flash for logged-in users during session restore. */
+  sessionChecked = signal(false);
+
+  /** Saved local 2-player game exists (read once per visit — the component is
+   *  recreated on every navigation, so this stays current). */
+  hasSavedLocalGame = signal(false);
+
+  /** Sub-copy for the Online CTA: live count when known, honest fallbacks otherwise. */
   onlineSub = computed(() => {
+    const t = this.lang.t();
+    if (!this.auth.isLoggedIn()) return t.loginRequired;
     const n = this.onlinePlayers();
-    return n != null && n > 0 ? `${n} online · ranked` : 'Play ranked';
+    return n != null && n > 0 ? `${n} ${t.onlineCountSuffix}` : t.playRanked;
   });
 
-  /** Themed event-quiz catalog (UCL 2026, …): capped preview on home; the full
-   *  grouped list lives on /quizzes (the "See all" target). */
-  readonly homeQuizzes: readonly ThemedQuiz[] = THEMED_QUIZZES.slice(0, HOME_QUIZ_PREVIEW_COUNT);
+  localSub = computed(() => {
+    const t = this.lang.t();
+    return this.auth.isLoggedIn() ? t.sameDevice : t.noAccountNeeded;
+  });
+
+  /** Resume state flips the accent gradient onto the Local CTA. */
+  mpEmphasis = computed<SoMpEmphasis>(() => (this.hasSavedLocalGame() ? 'secondary' : 'primary'));
+
+  localCta = computed(() => {
+    const t = this.lang.t();
+    return this.hasSavedLocalGame()
+      ? { label: t.resumeLabel, sub: t.sameDevice, icon: 'resume' }
+      : { label: t.localLabel, sub: this.localSub(), icon: 'smartphone' };
+  });
+
+  heroSubtitle = computed(() => {
+    const t = this.lang.t();
+    return this.auth.isLoggedIn() ? t.logoQuizHeroSubtitle : t.logoQuizHeroSubtitleGuest;
+  });
+
+  /** Themed event-quiz catalog (UCL 2026, …). The shelf shows ALL entries —
+   *  it grows sideways, so there is no vertical preview cap anymore. */
+  readonly quizCatalog: readonly ThemedQuiz[] = THEMED_QUIZZES;
+  /** "See all" appears once the catalog outgrows the old stacked preview. */
   readonly hasMoreQuizzes = THEMED_QUIZZES.length > HOME_QUIZ_PREVIEW_COUNT;
 
-  private userElo(): number { return this.store.elo(); }
-  private eloRank(): string {
-    const r = this.store.rank();
-    return r != null ? String(r) : '—';
+  /** Categories that actually have entries, in canonical display order. */
+  readonly populatedCategories: readonly QuizCategory[] = QUIZ_CATEGORY_ORDER.filter((c) =>
+    THEMED_QUIZZES.some((q) => q.category === c),
+  );
+
+  /** Active category chip ('all' = no filter). */
+  chipFilter = signal<'all' | QuizCategory>('all');
+
+  /** Scaling chrome (count, chips, Browse-all tile) from 5+ entries. */
+  readonly showScaleChrome = THEMED_QUIZZES.length >= SHELF_SCALE_THRESHOLD;
+  readonly showChips = this.showScaleChrome && this.populatedCategories.length >= 2;
+  readonly quizCount = this.showScaleChrome ? THEMED_QUIZZES.length : null;
+
+  shelfItems = computed<SoQuizShelfItem[]>(() => {
+    const t = this.lang.t();
+    const badgeFallback: Record<QuizCategory, string> = {
+      event: t.badgeEvent,
+      competition: t.badgeCompetition,
+      club: t.badgeClub,
+    };
+    const filter = this.chipFilter();
+    const entries = filter === 'all' ? this.quizCatalog : this.quizCatalog.filter((q) => q.category === filter);
+    return entries.map((q) => ({
+      id: q.config.id,
+      title: q.config.title,
+      subtitle: q.config.subtitle,
+      image: q.config.heroImage,
+      badge: q.config.badge ?? badgeFallback[q.category],
+      tone: CATEGORY_TONE[q.category],
+      locked: !this.store.isQuizUnlocked(q.quizKey),
+      cost: q.unlockCost,
+    }));
+  });
+
+  chipLabel(category: QuizCategory): string {
+    const t = this.lang.t();
+    const labels: Record<QuizCategory, string> = {
+      event: t.chipEvents,
+      competition: t.chipCompetitions,
+      club: t.chipClubs,
+    };
+    return labels[category];
   }
 
-  soloHint = computed(() => {
+  setChip(filter: 'all' | QuizCategory): void {
+    this.chipFilter.set(filter);
+  }
+
+  private userElo(): number { return this.store.elo(); }
+
+  soloSub = computed(() => {
     const t = this.lang.t();
-    if (!this.auth.isLoggedIn()) return `${t.btnSoloDesc} · ${t.loginRequired}`;
-    return `${t.soloStatsHint} ${this.userElo()} · ${t.rankLabel} #${this.eloRank()}`;
+    return this.auth.isLoggedIn() ? t.soloSubRanked : t.soloSubLoggedOut;
   });
 
   duelHint = computed(() => {
-    if (!this.auth.isLoggedIn()) return '1v1 · Login required';
-    if (this.pro.isPro()) return '1v1 · Unlimited';
+    const t = this.lang.t();
+    if (!this.auth.isLoggedIn()) return t.duelSubLoggedOut;
+    if (this.pro.isPro()) return `${t.duelSub} · ${t.duelUnlimited}`;
     const left = this.duelQuota.dailyDuelsRemaining();
-    return left > 0 ? `1v1 · ${left} free today` : '1v1 · Come back tomorrow';
+    return left > 0 ? `${t.duelSub} · ${left} ${t.duelFreeToday}` : `${t.duelSub} · ${t.duelComeBack}`;
   });
 
   soloBadge = computed(() => {
     if (!this.auth.isLoggedIn() || !this.store.profile()) return undefined;
-    return `ELO ${this.userElo()}`;
+    return `${this.lang.t().soloStatsHint} ${this.userElo()}`;
   });
 
   duelBadge = computed(() => {
@@ -92,14 +191,13 @@ export class HomeComponent implements OnInit {
     return `${ds.wins}W · ${ds.losses}L`;
   });
 
-  battleRoyaleBadge = computed(() => {
-    if (!this.auth.isLoggedIn() || this.pro.isPro()) return undefined;
-    const n = this.pro.trialBattleRoyaleRemaining();
-    return n > 0 ? `${n} free` : undefined;
-  });
+  showGuestBanner = computed(() => this.sessionChecked() && !this.auth.isLoggedIn());
 
   ngOnInit(): void {
+    this.hasSavedLocalGame.set(this.readSavedLocalGame());
+
     this.auth.sessionReady.then(() => {
+      this.sessionChecked.set(true);
       if (this.auth.isLoggedIn()) {
         this.store.loadProfile();
         this.pro.ensureLoaded();
@@ -115,7 +213,7 @@ export class HomeComponent implements OnInit {
     });
   }
 
-  hasActive2PlayerGame(): boolean {
+  private readSavedLocalGame(): boolean {
     try { return !!localStorage.getItem('quizball_game_id'); } catch { return false; }
   }
 
@@ -135,8 +233,12 @@ export class HomeComponent implements OnInit {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'logo_quiz' });
     this.router.navigate(['/logo-quiz']);
   }
-  /** Navigate to a themed quiz (UCL 2026, …) from the "Football Quizzes" section.
-   *  Owned quizzes open directly; locked ones open the Stepover Points unlock modal. */
+  /** Shelf tile tap: owned quizzes open directly; locked ones open the
+   *  Stepover Points unlock modal (never navigates). */
+  onShelfItem(item: SoQuizShelfItem): void {
+    const quiz = this.quizCatalog.find((q) => q.config.id === item.id);
+    if (quiz) this.goQuiz(quiz);
+  }
   goQuiz(quiz: ThemedQuiz): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: quiz.config.id });
     if (this.store.isQuizUnlocked(quiz.quizKey)) {
@@ -145,18 +247,17 @@ export class HomeComponent implements OnInit {
       this.quizUnlock.open(quiz);
     }
   }
-  /** "See all" → the full themed-quiz catalog page. */
+  /** "See all" / "Browse all" → the full themed-quiz catalog page. */
   goQuizzes(): void {
     this.analytics.track('select_content', { content_type: 'home_section', item_id: 'quizzes_see_all' });
     this.router.navigate(['/quizzes']);
-  }
-  goBattleRoyale(): void {
-    this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'battle_royale' });
-    this.router.navigate(['/battle-royale']);
   }
   goDuel(): void {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: 'duel' });
     this.router.navigate(['/duel']);
   }
-  goBlitz(): void { /* locked — noop */ }
+  openLogin(): void {
+    this.analytics.track('select_content', { content_type: 'home_section', item_id: 'guest_login' });
+    this.authModal.open('default');
+  }
 }

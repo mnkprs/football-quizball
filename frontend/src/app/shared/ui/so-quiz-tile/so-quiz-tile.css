@@ -1,0 +1,96 @@
+:host { display: contents; }
+
+.so-tile {
+  position: relative; overflow: hidden;
+  flex: 0 0 232px; width: 232px; height: 140px;
+  border: 0; padding: 0; cursor: pointer; text-align: left;
+  border-radius: 14px;
+  background-color: var(--color-surface-low);
+  background-size: cover; background-position: center;
+  color: #fff;
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+.so-tile:active { transform: scale(0.98); }
+
+/* Single-entry fallback: fill the rail, no snap needed. */
+.so-tile--stretch { flex: 1 1 auto; width: 100%; }
+
+/* Art scrim — lighter than mode-card's so 140px of art stays legible. */
+.so-tile::after {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(10, 10, 14, 0.12) 0%,
+    rgba(10, 10, 14, 0.25) 45%,
+    rgba(10, 10, 14, 0.90) 100%);
+}
+
+/* Locked: dim, don't hide — the artwork keeps selling the quiz. */
+.so-tile--locked::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: rgba(8, 12, 20, 0.4);
+}
+
+.so-tile__content {
+  position: relative; z-index: 2;
+  height: 100%; padding: 12px; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.so-tile__top {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+}
+
+.so-tile__badge {
+  font-family: 'Lexend', sans-serif;
+  font-weight: 600; font-size: 9px; letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 8px; border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.so-tile__badge--red  { background: var(--color-tag-red-bg);  color: var(--color-tag-red); }
+.so-tile__badge--cyan { background: var(--color-tag-cyan-bg); color: var(--color-tag-cyan); }
+.so-tile__badge--mint { background: var(--color-tag-mint-bg); color: var(--color-tag-mint); }
+
+.so-tile__lock {
+  display: inline-flex; align-items: center; gap: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 11px;
+  padding: 4px 9px; border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.so-tile__lock-icon { font-size: 13px; }
+
+.so-tile__title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 16px; letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #fff;
+}
+.so-tile__sub {
+  font-size: 11px; line-height: 1.35;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 2px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Horizontal entrance stagger — the shelf sets --so-tile-delay per index
+   (custom props inherit through the display:contents host). */
+.so-tile {
+  opacity: 0;
+  animation: so-tile-in 250ms var(--ease-out-quart) forwards;
+  animation-delay: var(--so-tile-delay, 0ms);
+}
+@keyframes so-tile-in {
+  from { opacity: 0; transform: translateX(12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .so-tile:active { transform: none; }
+  .so-tile { animation: so-tile-fade 200ms ease-out forwards; }
+  @keyframes so-tile-fade { from { opacity: 0; } to { opacity: 1; } }
+}
