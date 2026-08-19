@@ -1,10 +1,11 @@
 <!--
-  home.html — shelf-first home (claude-design "Home Redesign" contract, 2026-08-19)
+  home.html — shelf-first home (claude-design "Home Redesign" contract,
+  2026-08-19; Ranked carousel per Turn 3 boards 3a/3b)
   ─────────────────────────────────────────────────────────────────────────────
   Slot order: resume strip (conditional) → FEATURED hero (168px) → Football
   Quizzes shelf (horizontal, grows sideways) → guest banner (logged out) →
-  Ranked rows (Duel + Solo) → compact 2-Player split card (128px) → coming-soon
-  strip. The whole default page fits one 844pt viewport; new themed quizzes
+  Ranked shelf (Duel · Solo · SOON tiles) → compact 2-Player split card
+  (128px). The whole default page fits one 844pt viewport; new themed quizzes
   cost zero vertical pixels.
 -->
 <div class="home-page" #homePage>
@@ -78,34 +79,15 @@
       </div>
     }
 
-    <!-- ─── RANKED ───────────────────────────────── -->
+    <!-- ─── RANKED (horizontal shelf, Turn 3) ────── -->
+    <!-- Same rail mechanics as Football Quizzes: 232×140 tiles, snap,
+         progress bar, data-no-swipe. Battle Royale + Blitz ride the end
+         of the rail as dimmed SOON tiles instead of a separate strip. -->
     <so-section-header [label]="lang.t().sectionRanked" [tight]="true" />
-    <div class="ranked-tier">
-      <so-mode-row
-        [title]="lang.t().modeDuel"
-        [subtitle]="duelHint()"
-        image="/duel-mode.png"
-        materialIcon="swords"
-        [iconBg]="'rgba(239,68,68,0.15)'"
-        [iconColor]="'var(--color-destructive)'"
-        [badge]="duelBadge()"
-        chipVariant="tag-red"
-        accent="var(--color-destructive)"
-        (pressed)="goDuel()"
-      />
-      <so-mode-row
-        [title]="lang.t().btnSolo"
-        [subtitle]="soloSub()"
-        image="/solo-mode.png"
-        materialIcon="emoji_events"
-        [iconBg]="'rgba(230,168,0,0.15)'"
-        [iconColor]="'var(--color-pro)'"
-        [badge]="soloBadge()"
-        chipVariant="tag-gold"
-        accent="var(--color-pro)"
-        (pressed)="goSolo()"
-      />
-    </div>
+    <so-quiz-shelf
+      [items]="rankedItems()"
+      (itemPressed)="onRankedItem($event)"
+    />
 
     <!-- ─── 2-PLAYER (compact split card) ────────── -->
     <so-multiplayer-card
@@ -119,12 +101,6 @@
       [secondary]="localCta()"
       (primaryPressed)="goOnline()"
       (secondaryPressed)="go2Player()"
-    />
-
-    <!-- ─── COMING SOON ──────────────────────────── -->
-    <so-soon-strip
-      [label]="lang.t().comingSoon"
-      [chips]="[lang.t().comingSoonRoyale, lang.t().comingSoonBlitz]"
     />
 
   </div>

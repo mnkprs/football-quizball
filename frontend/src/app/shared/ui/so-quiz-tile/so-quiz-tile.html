@@ -1,18 +1,25 @@
 <button type="button"
         class="so-tile"
         [class.so-tile--stretch]="stretch()"
-        [class.so-tile--locked]="item().locked"
+        [class.so-tile--locked]="item().locked && !item().disabled"
+        [class.so-tile--soon]="item().disabled"
+        [disabled]="item().disabled"
+        [attr.aria-disabled]="item().disabled ? 'true' : null"
         [style.background-image]="item().image ? 'url(' + item().image + ')' : null"
-        [attr.aria-label]="item().locked
-          ? item().title + (item().cost != null ? ' — locked, costs ' + item().cost + ' Stepover Points' : ' — locked')
-          : item().title"
-        (click)="pressed.emit()">
+        [attr.aria-label]="item().disabled
+          ? item().title + ' — coming soon'
+          : item().locked
+            ? item().title + (item().cost != null ? ' — locked, costs ' + item().cost + ' Stepover Points' : ' — locked')
+            : item().title"
+        (click)="onClick()">
   <div class="so-tile__content">
     <div class="so-tile__top">
       @if (item().badge) {
         <span class="so-tile__badge" [class]="'so-tile__badge--' + (item().tone ?? 'red')">{{ item().badge }}</span>
       }
-      @if (item().locked) {
+      @if (item().stat) {
+        <span class="so-tile__stat" [class]="'so-tile__stat--' + (item().statTone ?? 'red')">{{ item().stat }}</span>
+      } @else if (item().locked && !item().disabled) {
         <span class="so-tile__lock">
           <span class="material-symbols-outlined so-tile__lock-icon" aria-hidden="true">lock</span>
           @if (item().cost != null) { {{ item().cost }} }

@@ -12,12 +12,10 @@ import { QuizUnlockService } from '../../core/quiz-unlock.service';
 import { AuthModalService } from '../../core/auth-modal.service';
 import {
   SoModeCardComponent,
-  SoModeRowComponent,
   SoMultiplayerCardComponent,
   SoSectionHeaderComponent,
   SoQuizShelfComponent,
   SoResumeStripComponent,
-  SoSoonStripComponent,
   type SoQuizShelfItem,
   type SoQuizTileTone,
   type SoMpEmphasis,
@@ -48,12 +46,10 @@ const CATEGORY_TONE: Record<QuizCategory, SoQuizTileTone> = {
   imports: [
     CommonModule,
     SoModeCardComponent,
-    SoModeRowComponent,
     SoMultiplayerCardComponent,
     SoSectionHeaderComponent,
     SoQuizShelfComponent,
     SoResumeStripComponent,
-    SoSoonStripComponent,
   ],
   templateUrl: './home.html',
   styleUrl: './home.css',
@@ -190,6 +186,58 @@ export class HomeComponent implements OnInit {
     if (ds.wins === 0 && ds.losses === 0) return undefined;
     return `${ds.wins}W · ${ds.losses}L`;
   });
+
+  /** Ranked shelf (Turn 3 contract): Duel + Solo as stat-chip tiles, then the
+   *  SOON tiles (Battle Royale, Blitz) always last — dimmed, non-interactive. */
+  rankedItems = computed<SoQuizShelfItem[]>(() => {
+    const t = this.lang.t();
+    return [
+      {
+        id: 'duel',
+        title: t.modeDuel,
+        subtitle: this.duelHint(),
+        image: '/duel-mode.png',
+        badge: t.badgeRanked,
+        tone: 'red',
+        stat: this.duelBadge(),
+        statTone: 'red',
+      },
+      {
+        id: 'solo',
+        title: t.btnSolo,
+        subtitle: this.soloSub(),
+        image: '/solo-mode.png',
+        badge: t.badgeRanked,
+        tone: 'gold',
+        stat: this.soloBadge(),
+        statTone: 'gold',
+      },
+      {
+        id: 'battle_royale',
+        title: t.comingSoonRoyale,
+        subtitle: t.royaleSoonSub,
+        image: '/royale.png',
+        badge: t.comingSoon,
+        tone: 'soon',
+        disabled: true,
+      },
+      {
+        id: 'blitz',
+        title: t.comingSoonBlitz,
+        subtitle: t.blitzSoonSub,
+        image: '/blitz-mode.png',
+        badge: t.comingSoon,
+        tone: 'soon',
+        disabled: true,
+      },
+    ];
+  });
+
+  /** Ranked shelf tap: SOON tiles never emit (disabled at the tile level). */
+  onRankedItem(item: SoQuizShelfItem): void {
+    if (item.id === 'duel') this.goDuel();
+    else if (item.id === 'solo') this.goSolo();
+  }
 
   showGuestBanner = computed(() => this.sessionChecked() && !this.auth.isLoggedIn());
 
