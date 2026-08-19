@@ -258,6 +258,11 @@ export class PowersStoreService {
     }
   }
 
+  /** True while the power-recharge rewarded ad is on screen. The fullscreen
+   *  creative covers the running question, so hosts freeze their game timer on
+   *  this — otherwise a 30s ad guarantees the question times out behind it. */
+  readonly adShowing = signal(false);
+
   /**
    * Show the rewarded ad for an already-registered intent. The intent id rides
    * SSV customData when the plugin can carry it; the backend falls back to the
@@ -265,13 +270,18 @@ export class PowersStoreService {
    * watched to the end (the grant itself still arrives async via SSV).
    */
   async showPowerRechargeAd(intentId: string): Promise<boolean> {
-    return this.ad.showRewardedAd('power_charge', {
-      ssvUserId: this.auth.user()?.id,
-      ssvCustomData: intentId,
-      // The dedicated unit whose SSV URL is /api/ads/ssv/power — NEVER the
-      // Points unit, whose callback would grant the wrong reward.
-      purpose: 'power',
-    });
+    this.adShowing.set(true);
+    try {
+      return await this.ad.showRewardedAd('power_charge', {
+        ssvUserId: this.auth.user()?.id,
+        ssvCustomData: intentId,
+        // The dedicated unit whose SSV URL is /api/ads/ssv/power — NEVER the
+        // Points unit, whose callback would grant the wrong reward.
+        purpose: 'power',
+      });
+    } finally {
+      this.adShowing.set(false);
+    }
   }
 
   /**

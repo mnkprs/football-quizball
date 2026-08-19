@@ -192,6 +192,7 @@ function buildComponent(overrides: {
           ensureLoaded: () => Promise.resolve(),
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
+          adShowing: signal(false),
         } },
       { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
@@ -380,6 +381,7 @@ describe('SoloComponent — in-round flow', () => {
           ensureLoaded: () => Promise.resolve(),
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
+          adShowing: signal(false),
         } },
       { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
@@ -501,6 +503,7 @@ describe('SoloComponent — end flow', () => {
           ensureLoaded: () => Promise.resolve(),
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
+          adShowing: signal(false),
         } },
       { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
@@ -557,6 +560,7 @@ describe('SoloComponent — end flow', () => {
           ensureLoaded: () => Promise.resolve(),
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
+          adShowing: signal(false),
         } },
       { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 

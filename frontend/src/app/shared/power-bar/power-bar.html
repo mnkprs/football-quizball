@@ -91,7 +91,12 @@
                "instantly". Hidden in duels/hardcore and when no ad is loaded.
                At zero balance the free route is the hero action. -->
           <div class="pb-sheet__ad-block">
-            @if (adPhase() === 'pending') {
+            @if (adPhase() === 'starting') {
+              <p class="pb-sheet__ad-pending" role="status">
+                <span class="pb-sheet__spinner" aria-hidden="true"></span>
+                Loading ad…
+              </p>
+            } @else if (adPhase() === 'pending') {
               <p class="pb-sheet__ad-pending" role="status">
                 <span class="pb-sheet__spinner" aria-hidden="true"></span>
                 Verifying your reward…

@@ -202,6 +202,152 @@ describe('GameTimer — stop()', () => {
 });
 
 // ---------------------------------------------------------------------------
+// pause / resume
+// ---------------------------------------------------------------------------
+
+describe('GameTimer — pause() and resume()', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('freezes timeLeft and suppresses expiry while paused', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Act — pause 3s into a 10s run, then let far more than 10s elapse
+    timer.start(10, onExpire);
+    vi.advanceTimersByTime(3000); // timeLeft = 7
+    timer.pause();
+    vi.advanceTimersByTime(60000);
+
+    // Assert — frozen at 7, no expiry
+    expect(timer.timeLeft()).toBe(7);
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  it('resume() continues from the remaining time and expires on schedule', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Act — 10s run, pause at 4s (6s left), long gap, resume
+    timer.start(10, onExpire);
+    vi.advanceTimersByTime(4000);
+    timer.pause();
+    vi.advanceTimersByTime(30000); // the ad plays — clock must not count this
+    timer.resume();
+
+    // Assert — one second short of the remaining 6s: still alive
+    vi.advanceTimersByTime(5000);
+    expect(onExpire).not.toHaveBeenCalled();
+    expect(timer.timeLeft()).toBe(1);
+
+    // The final second expires it exactly once
+    vi.advanceTimersByTime(1000);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+    expect(timer.timeLeft()).toBe(0);
+  });
+
+  it('pause() before start(), after stop(), and after expiry are safe no-ops', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Never started
+    expect(() => timer.pause()).not.toThrow();
+
+    // After stop
+    timer.start(5, onExpire);
+    timer.stop();
+    expect(() => timer.pause()).not.toThrow();
+
+    // After expiry
+    timer.start(2, onExpire);
+    vi.advanceTimersByTime(2000);
+    expect(() => timer.pause()).not.toThrow();
+
+    // A no-op pause must not arm resume() into restarting a dead timer
+    timer.resume();
+    vi.advanceTimersByTime(10000);
+    expect(onExpire).toHaveBeenCalledTimes(1); // only the natural expiry above
+  });
+
+  it('resume() without a preceding pause() is a no-op', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Act — resume mid-run must not reset the countdown
+    timer.start(10, onExpire);
+    vi.advanceTimersByTime(3000); // timeLeft = 7
+    timer.resume();
+    vi.advanceTimersByTime(2000);
+
+    // Assert — countdown continued undisturbed: 10 - 5 = 5
+    expect(timer.timeLeft()).toBe(5);
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  it('double pause() keeps the first freeze; a later resume() honors it', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Act
+    timer.start(10, onExpire);
+    vi.advanceTimersByTime(3000); // 7s left
+    timer.pause();
+    timer.pause(); // second pause must not discard the frozen remainder
+    timer.resume();
+    vi.advanceTimersByTime(7000);
+
+    // Assert
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  it('start() clears a paused state — resume() afterwards is a no-op', () => {
+    // Arrange
+    const timer = buildTimer();
+    const firstExpire = vi.fn();
+    const secondExpire = vi.fn();
+
+    // Act — pause the first run, replace it with a fresh start, then resume
+    timer.start(10, firstExpire);
+    vi.advanceTimersByTime(2000);
+    timer.pause();
+    timer.start(3, secondExpire);
+    timer.resume(); // must not clobber the fresh run with the stale remainder
+    vi.advanceTimersByTime(3000);
+
+    // Assert — only the fresh run expires
+    expect(secondExpire).toHaveBeenCalledTimes(1);
+    expect(firstExpire).not.toHaveBeenCalled();
+  });
+
+  it('stop() while paused clears the paused state', () => {
+    // Arrange
+    const timer = buildTimer();
+    const onExpire = vi.fn();
+
+    // Act
+    timer.start(10, onExpire);
+    vi.advanceTimersByTime(3000);
+    timer.pause();
+    timer.stop();
+    timer.resume(); // nothing to resume
+    vi.advanceTimersByTime(60000);
+
+    // Assert
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // destroy
 // ---------------------------------------------------------------------------
 

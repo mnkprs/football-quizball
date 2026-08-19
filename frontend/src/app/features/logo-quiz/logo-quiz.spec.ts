@@ -242,6 +242,7 @@ function setup(opts: { authed?: boolean } = {}) {
           ensureLoaded: () => Promise.resolve(),
           use: () => Promise.resolve(null),
           recharge: () => Promise.resolve(null),
+          adShowing: signal(false),
         } },
       { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
 
