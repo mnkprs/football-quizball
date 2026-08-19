@@ -143,15 +143,6 @@
 }
 .guest-banner__cta:active { transform: scale(0.96); }
 
-/* ═══════════════════════════════════════════════
- * Ranked — Duel + Solo rows
- * ═══════════════════════════════════════════════ */
-.ranked-tier {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 /* Tablet / desktop */
 @media (min-width: 768px) {
   .home-page { padding: 5.5rem 1.5rem 0; }
@@ -159,11 +150,6 @@
 }
 @media (min-width: 1024px) {
   .home-content { max-width: 56rem; }
-  .ranked-tier {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

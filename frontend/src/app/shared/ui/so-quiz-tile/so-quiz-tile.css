@@ -31,6 +31,16 @@
   background: rgba(8, 12, 20, 0.4);
 }
 
+/* SOON tile: slightly deeper dim, muted title, no press affordance —
+   it teases the roadmap with real art but never navigates. */
+.so-tile--soon { cursor: default; }
+.so-tile--soon::before {
+  content: ''; position: absolute; inset: 0; z-index: 1;
+  background: rgba(8, 12, 20, 0.5);
+}
+.so-tile--soon:active { transform: none; }
+.so-tile--soon .so-tile__title { color: rgba(255, 255, 255, 0.85); }
+
 .so-tile__content {
   position: relative; z-index: 2;
   height: 100%; padding: 12px; box-sizing: border-box;
@@ -50,6 +60,20 @@
 .so-tile__badge--red  { background: var(--color-tag-red-bg);  color: var(--color-tag-red); }
 .so-tile__badge--cyan { background: var(--color-tag-cyan-bg); color: var(--color-tag-cyan); }
 .so-tile__badge--mint { background: var(--color-tag-mint-bg); color: var(--color-tag-mint); }
+.so-tile__badge--gold { background: var(--color-gold-bg);     color: var(--color-gold-light); }
+.so-tile__badge--soon { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.6); }
+
+/* Stat chip — same dark-glass shell as the lock chip, mode-colored text. */
+.so-tile__stat {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 11px;
+  padding: 4px 9px; border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+.so-tile__stat--red  { color: var(--color-tag-red); }
+.so-tile__stat--gold { color: var(--color-gold-light); }
 
 .so-tile__lock {
   display: inline-flex; align-items: center; gap: 3px;

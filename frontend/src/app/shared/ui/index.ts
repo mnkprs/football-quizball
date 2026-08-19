@@ -18,7 +18,6 @@ export * from './so-section-header/so-section-header';
 export * from './so-quiz-tile/so-quiz-tile';
 export * from './so-quiz-shelf/so-quiz-shelf';
 export * from './so-resume-strip/so-resume-strip';
-export * from './so-soon-strip/so-soon-strip';
 export * from './so-history-row/so-history-row';
 export * from './so-progress-card/so-progress-card';
 export * from './so-toggle-row/so-toggle-row';

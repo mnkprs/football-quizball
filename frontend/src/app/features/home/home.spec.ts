@@ -154,6 +154,45 @@ describe('HomeComponent (shelf-first redesign)', () => {
     expect(component.showGuestBanner()).toBe(false);
   });
 
+  it('builds the Ranked shelf: Duel + Solo stat tiles, SOON tiles always last', () => {
+    const { component } = setup({ loggedIn: true });
+    const items = component.rankedItems();
+    expect(items.map((i) => i.id)).toEqual(['duel', 'solo', 'battle_royale', 'blitz']);
+    const [duel, solo, royale, blitz] = items;
+    expect(duel.badge).toBe('Ranked');
+    expect(duel.tone).toBe('red');
+    expect(duel.stat).toBe('4W · 2L');
+    expect(solo.tone).toBe('gold');
+    expect(solo.stat).toBe('ELO 1240');
+    for (const soon of [royale, blitz]) {
+      expect(soon.disabled).toBe(true);
+      expect(soon.tone).toBe('soon');
+      expect(soon.badge).toBe('Coming soon');
+      expect(soon.stat).toBeUndefined();
+    }
+  });
+
+  it('hides Ranked stat chips when logged out', () => {
+    const { component } = setup({ loggedIn: false });
+    const [duel, solo] = component.rankedItems();
+    expect(duel.stat).toBeUndefined();
+    expect(solo.stat).toBeUndefined();
+    expect(duel.subtitle).toBe('Ranked 1v1 · log in to play');
+    expect(solo.subtitle).toBe('Weekly ladder · log in to track ELO');
+  });
+
+  it('routes Ranked shelf taps to the mode lobbies; SOON ids are inert', () => {
+    const { component, routerMock } = setup({ loggedIn: true });
+    const items = component.rankedItems();
+    component.onRankedItem(items[0]);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/duel']);
+    component.onRankedItem(items[1]);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/solo']);
+    routerMock.navigate.mockClear();
+    component.onRankedItem(items[2]);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
   it('uses logged-out copy for Ranked subs and the Online CTA', () => {
     const { component } = setup({ loggedIn: false });
     expect(component.duelHint()).toBe('Ranked 1v1 · log in to play');
