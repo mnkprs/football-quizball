@@ -52,6 +52,21 @@ export class AnswerValidator {
   }
 
   /**
+   * A normalized string that is nothing but digits and spaces ("5", "1993",
+   * "71" from "7-1", "4 4 2" from "4-4-2"). Numeric answers are matched by
+   * value, never by fuzzy proximity \u2014 every digit is within edit distance 1
+   * of every other digit.
+   */
+  private isNumericAnswer(normal: string): boolean {
+    return /\d/.test(normal) && /^[\d\s]+$/.test(normal);
+  }
+
+  /** Canonical digit string: spaces removed, leading zeros dropped. */
+  private canonicalNumeric(normal: string): string {
+    return normal.replace(/\s+/g, '').replace(/^0+(?=\d)/, '');
+  }
+
+  /**
    * Single-answer fuzzy validation. Delegates to the unified tier scorer so
    * default-category questions (HISTORY, GEOGRAPHY, GENERAL_KNOWLEDGE, etc.)
    * apply the same matching rules as TOP_5 and PLAYER_ID. See
@@ -156,6 +171,13 @@ export class AnswerValidator {
     // Skip LLM judge for deterministic categories
     if (SKIP_JUDGE_CATEGORIES.has(question.category)) return false;
 
+    // Numeric answers are deterministic in every category — never consult
+    // the judge. fuzzyScore below has no numeric guard, so a wrong number
+    // ("97" vs "96" scores 0.5) would otherwise land in the judge window.
+    if (this.isNumericAnswer(this.normalize(question.correct_answer))) {
+      return false;
+    }
+
     // Only invoke judge if fuzzy score is in the borderline range
     const score = this.fuzzyScore(question.correct_answer, submittedAnswer);
     if (score < JUDGE_MIN_SCORE || score >= JUDGE_MAX_SCORE) return false;
@@ -195,20 +217,25 @@ export class AnswerValidator {
    *   length ≤ 2 → 0 (exact only), length ≤ 6 → 1, length ≤ 12 → 2,
    *   otherwise 3.
    *
-   * Purely numeric candidates ("5", "1993") bypass every tier: exact match
-   * or no match. Digits are all within edit distance 1 of each other, so any
-   * fuzzy tolerance would accept wrong numbers (regression 2026-08-19:
+   * Numeric candidates ("5", "1993", "7-1") bypass every tier: they match
+   * only when the canonical digit strings are equal (spaces removed, leading
+   * zeros dropped). Digits are all within edit distance 1 of each other, so
+   * any fuzzy tolerance would accept wrong numbers (regression 2026-08-19:
    * correct "5" accepted "6").
    */
   private scoreCandidate(candidate: string, normalSubmitted: string): number {
     const normalFull = this.normalize(candidate);
     if (!normalFull || !normalSubmitted) return Infinity;
 
-    // Purely numeric answers ("5", "1993") admit no fuzzy proximity — every
-    // digit is within edit distance 1 of every other digit, so the adaptive
-    // threshold in tier 6 would accept any near-miss. Exact match only.
-    if (/^\d+$/.test(normalFull)) {
-      return normalFull === normalSubmitted ? 0 : Infinity;
+    // Numeric answers match by canonical value only ("7-1" ≡ "7 1" ≡ "71",
+    // "07" ≡ "7") — the tier-6 adaptive threshold would otherwise accept any
+    // near-digit ("6" for "5").
+    if (this.isNumericAnswer(normalFull)) {
+      return this.isNumericAnswer(normalSubmitted) &&
+        this.canonicalNumeric(normalFull) ===
+          this.canonicalNumeric(normalSubmitted)
+        ? 0
+        : Infinity;
     }
 
     const parts = normalFull.split(' ');
