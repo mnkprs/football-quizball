@@ -449,6 +449,14 @@ export class LogoQuizComponent implements OnDestroy {
       this.shellUi.showTopNavBar.set(inLobby);
     });
 
+    // The power-recharge rewarded ad covers the whole game fullscreen —
+    // freeze the question clock while it plays or the question times out
+    // behind the creative. resume() no-ops unless pause() froze a run.
+    effect(() => {
+      if (this.powersStore.adShowing()) this.timer.pause();
+      else this.timer.resume();
+    });
+
     // Endscreen — freeze the session clock the moment we transition to finished
     // so the displayed time doesn't tick after the run is over.
     effect(() => {

@@ -207,6 +207,37 @@ describe('PowerBarComponent', () => {
       expect(built.component.adPhase()).toBe('idle');
     });
 
+    it('spam-tapping while the flow is starting registers exactly ONE intent', async () => {
+      const built = build({ charges: {} });
+      // Hold the intent POST open so the extra taps land mid-flight — each
+      // tap that got past the guard would mint (and burn) a daily intent.
+      let release!: (v: { intentId: string; remainingToday: number }) => void;
+      built.storeStub.requestPowerAdIntent.mockReturnValue(
+        new Promise((resolve) => { release = resolve; }),
+      );
+      await openSheet(built);
+
+      const first = built.component.onWatchAd();
+      expect(built.component.adPhase()).toBe('starting'); // claimed before any await
+      const second = built.component.onWatchAd();
+      const third = built.component.onWatchAd();
+      release({ intentId: 'intent-1', remainingToday: 2 });
+      await Promise.all([first, second, third]);
+
+      expect(built.storeStub.requestPowerAdIntent).toHaveBeenCalledTimes(1);
+      expect(built.storeStub.showPowerRechargeAd).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed intent POST re-opens the flow for a retry tap', async () => {
+      const built = build({ charges: {}, adIntent: null });
+      await openSheet(built);
+
+      await built.component.onWatchAd();
+
+      expect(built.component.adPhase()).toBe('idle'); // guard released
+      expect(built.component.rechargeError()).toContain("Couldn't start");
+    });
+
     it('cap_reached from the intent POST flips the row to the disabled cap state', async () => {
       const built = build({ charges: {}, adIntent: 'cap_reached' });
       await openSheet(built);

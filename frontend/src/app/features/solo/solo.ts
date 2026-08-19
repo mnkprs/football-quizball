@@ -118,6 +118,13 @@ export class SoloComponent implements OnDestroy {
       this.shellUi.hideBottomNav.set(!inLobby);
       this.shellUi.showTopNavBar.set(inLobby);
     });
+    // The power-recharge rewarded ad covers the whole game fullscreen —
+    // freeze the question clock while it plays or the question times out
+    // behind the creative. resume() no-ops unless pause() froze a run.
+    effect(() => {
+      if (this.powersStore.adShowing()) this.timer.pause();
+      else this.timer.resume();
+    });
     // a11y: pull screen-reader focus onto the finished-session heading when
     // phase transitions question -> finished. Without this, focus sits on the
     // now-removed answer button and falls to <body>, losing context.

@@ -112,8 +112,9 @@ export class PowerBarComponent {
   readonly adAvailable = signal(false);
   /** "(N left today)" — null until lazily fetched when the sheet opens. */
   readonly adRemaining = signal<number | null>(null);
-  /** idle → pending (SSV verification poll) → timeout (grant still en route). */
-  readonly adPhase = signal<'idle' | 'pending' | 'timeout'>('idle');
+  /** idle → starting (intent POST + ad load/display) → pending (SSV
+   *  verification poll) → timeout (grant still en route). */
+  readonly adPhase = signal<'idle' | 'starting' | 'pending' | 'timeout'>('idle');
 
   readonly visible = computed(
     () => this.hardcoreBadge() || this.store.powersEnabledFor(this.mode()),
@@ -284,19 +285,26 @@ export class PowerBarComponent {
     if (!power || this.adPhase() !== 'idle') return;
     if ((this.adRemaining() ?? 0) <= 0) return;
     this.rechargeError.set('');
+    // Claim the flow BEFORE the first await: every tap that got past the
+    // guard mints a server-side intent, so a spam-tapped button would burn
+    // the daily allowance (and the rate limit) on a single ad.
+    this.adPhase.set('starting');
 
     const intent = await this.store.requestPowerAdIntent(power);
     if (intent === 'cap_reached') {
+      this.adPhase.set('idle');
       this.adRemaining.set(0);
       return;
     }
     if (!intent) {
+      this.adPhase.set('idle');
       this.rechargeError.set("Couldn't start the ad. Please try again.");
       return;
     }
 
     const watched = await this.store.showPowerRechargeAd(intent.intentId);
     if (!watched) {
+      this.adPhase.set('idle');
       this.rechargeError.set('No ad available right now. Please try again.');
       return;
     }
