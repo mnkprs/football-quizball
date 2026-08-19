@@ -7,6 +7,18 @@
   border-left: 3px solid transparent;
 }
 .so-card::after { z-index: 0; }
+
+/* Flagship (FEATURED hero) treatment: the only card with the floodlit glow,
+   and a lighter overlay so the artwork stays vivid above the fold. */
+.so-card--glow { box-shadow: var(--floodlit-glow); }
+.so-card--glow .so-content { padding: 16px; }
+.so-card--glow .so-sub { font-size: 12px; margin-top: 5px; }
+.so-card--glow::after {
+  background: linear-gradient(180deg,
+    rgba(10, 10, 14, 0.15) 0%,
+    rgba(10, 10, 14, 0.30) 40%,
+    rgba(10, 10, 14, 0.90) 100%);
+}
 .so-content {
   position: relative; z-index: 1;
   padding: 20px; height: 100%;

@@ -5,7 +5,7 @@ import { UCL_2026 } from '../ucl-2026/ucl-2026.config';
 /**
  * Catalog of themed event-quiz modes (UCL 2026, Mundial 2026, Premier League,
  * Real Madrid, …). Shared by:
- *   • the home page  → "Football Quizzes" section (capped preview + "See all")
+ *   • the home page  → "Football Quizzes" horizontal shelf (all entries + "See all")
  *   • the /quizzes page → full list, grouped by category
  *
  * This is the deliberately-lightweight catalog chosen over a full data-driven
@@ -54,5 +54,7 @@ export const THEMED_QUIZZES: readonly ThemedQuiz[] = [
   { config: UCL_2026, route: '/ucl2026', category: 'event', quizKey: 'ucl2026', unlockCost: 50 },
 ];
 
-/** How many quizzes the home "Football Quizzes" section shows before "See all". */
+/** "See all" threshold for the home shelf: the header action appears once the
+ *  catalog outgrows this count. (The shelf itself shows every entry — since the
+ *  2026-08 shelf-first home redesign it grows sideways, not vertically.) */
 export const HOME_QUIZ_PREVIEW_COUNT = 3;

@@ -95,15 +95,68 @@
  * inside .so-mp-card__actions makes them split the row evenly. */
 .so-mp-card__cta { flex: 1; min-width: 0; }
 
+/* ── Compact variant (home-redesign contract): 128px, title row up top,
+ *    two bespoke 46px CTAs at the bottom. `emphasis` decides which CTA is
+ *    the accent-gradient one (resume state flips it to Local). ─────────── */
+.so-mp-card--compact {
+  justify-content: space-between;
+  min-height: 0;
+  height: 128px;
+  padding: 14px;
+}
+.so-mp-card__overlay--compact {
+  background: linear-gradient(180deg, rgba(10, 10, 14, 0.35) 0%, rgba(10, 10, 14, 0.88) 100%);
+}
+.so-mp-card__head {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 8px;
+}
+.so-mp-card__title-compact {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-style: italic;
+  font-size: 19px; letter-spacing: -0.02em;
+  color: #fff;
+}
+.so-mp-card__actions--compact { margin-top: 0; }
+
+.so-mp-cta {
+  flex: 1; min-width: 0; height: 46px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  border: 0; padding: 0; cursor: pointer;
+  border-radius: 12px;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.so-mp-cta:active { transform: scale(0.97); }
+.so-mp-cta--accent {
+  background: linear-gradient(135deg, var(--color-accent-light), var(--color-accent));
+  box-shadow: var(--neon-glow);
+}
+.so-mp-cta--glass {
+  background: var(--glass-bg-default);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.so-mp-cta__row {
+  display: flex; align-items: center; gap: 5px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 13px;
+}
+.so-mp-cta__icon { font-size: 15px; }
+.so-mp-cta__sub { font-size: 9px; color: rgba(255, 255, 255, 0.6); }
+.so-mp-cta--accent .so-mp-cta__sub { color: rgba(255, 255, 255, 0.8); }
+
 /* Tablet */
 @media (min-width: 768px) {
-  .so-mp-card { min-height: 14rem; padding: 1.75rem; }
+  .so-mp-card:not(.so-mp-card--compact) { min-height: 14rem; padding: 1.75rem; }
 }
 @media (min-width: 1024px) {
-  .so-mp-card { min-height: 16rem; padding: 2rem; }
+  .so-mp-card:not(.so-mp-card--compact) { min-height: 16rem; padding: 2rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .so-mp-card,
   .so-mp-card__bg { transition: none; }
+  .so-mp-cta:active { transform: none; }
 }

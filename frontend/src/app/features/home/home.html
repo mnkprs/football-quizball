@@ -1,125 +1,131 @@
 <!--
-  home.html — drop-in replacement for frontend/src/app/features/home/home.html
-  ───────────────────────────────────────────────────────────────────────────
-  Changes vs. previous home.html:
-    • Logo Quiz hero NO LONGER followed by 3 sub-mode rows — the lobby now
-      handles Solo/Duel/Royale sub-mode picking. Saves ~40 lines.
-    • `.two-player-card` replaced by <so-multiplayer-card> (new DS component).
-    • Section labels use <so-section-header> (new DS component) instead of
-      ad-hoc .so-section-header div + class.
-    • "Pro Arena" label kept — but section now reads as a single unified list.
-    • Navigation handlers unchanged.
+  home.html — shelf-first home (claude-design "Home Redesign" contract, 2026-08-19)
+  ─────────────────────────────────────────────────────────────────────────────
+  Slot order: resume strip (conditional) → FEATURED hero (168px) → Football
+  Quizzes shelf (horizontal, grows sideways) → guest banner (logged out) →
+  Ranked rows (Duel + Solo) → compact 2-Player split card (128px) → coming-soon
+  strip. The whole default page fits one 844pt viewport; new themed quizzes
+  cost zero vertical pixels.
 -->
 <div class="home-page" #homePage>
   <div class="home-content page-stagger">
 
+    <!-- ─── RESUME (only with a saved local game) ── -->
+    @if (hasSavedLocalGame()) {
+      <so-resume-strip
+        [title]="lang.t().resumeStripTitle"
+        [subtitle]="lang.t().resumeStripSub"
+        (pressed)="go2Player()"
+      />
+    }
+
     <!-- ─── FEATURED ─────────────────────────────── -->
     <so-mode-card
       title="Logo Quiz"
-      [subtitle]="lang.t().logoQuizHeroSubtitle"
+      [subtitle]="heroSubtitle()"
       badge="FEATURED"
+      badgeVariant="accent-glass"
       image="/gemini-logo.png"
-      [height]="220"
+      [height]="168"
+      [glow]="true"
       accent=""
       (pressed)="goLogoQuiz()"
     />
 
-    <!-- ─── MULTIPLAYER ──────────────────────────── -->
-    <!-- CRO: Online promoted to primary CTA (target audience = ranked-ELO chasers).
-         Live online-count surfaced in primary sub-text as social proof. -->
-    <so-multiplayer-card
-      [title]="hasActive2PlayerGame() ? lang.t().btn2PlayerResume : lang.t().btn2Player"
-      [subtitle]="lang.t().btn2PlayerHint"
-      [badge]="lang.t().localMultiplayer"
-      badgeVariant="accent"
-      image="/2-player-mode.png"
-      accent="var(--color-accent)"
-      [primary]="{ label: 'Online', sub: onlineSub(), icon: 'public' }"
-      [secondary]="{ label: 'Local', sub: 'Same device', icon: 'smartphone' }"
-      (primaryPressed)="goOnline()"
-      (secondaryPressed)="go2Player()"
-    />
+    <!-- ─── FOOTBALL QUIZZES (horizontal shelf) ──── -->
+    <!-- Section unrenders entirely at 0 entries. Scaling chrome (count,
+         category chips, Browse-all tile) appears from 5+ entries. -->
+    @if (quizCatalog.length > 0) {
+      <so-section-header
+        [label]="lang.t().sectionQuizzes"
+        [count]="quizCount"
+        [action]="hasMoreQuizzes ? lang.t().seeAll : ''"
+        [tight]="true"
+        (actionClicked)="goQuizzes()"
+      />
+      @if (showChips) {
+        <div class="quiz-chips">
+          <button type="button" class="quiz-chip"
+                  [class.quiz-chip--active]="chipFilter() === 'all'"
+                  (click)="setChip('all')">{{ lang.t().chipAll }}</button>
+          @for (category of populatedCategories; track category) {
+            <button type="button" class="quiz-chip"
+                    [class.quiz-chip--active]="chipFilter() === category"
+                    (click)="setChip(category)">{{ chipLabel(category) }}</button>
+          }
+        </div>
+      }
+      <so-quiz-shelf
+        [items]="shelfItems()"
+        [browseAllLabel]="showScaleChrome ? lang.t().browseAll + ' ' + quizCatalog.length : undefined"
+        [browseAllSub]="lang.t().groupedByCategory"
+        (itemPressed)="onShelfItem($event)"
+        (browseAllPressed)="goQuizzes()"
+      />
+    }
 
-    <!-- ─── PRO ARENA ────────────────────────────── -->
-    <so-section-header [label]="lang.t().proArena" />
+    <!-- ─── GUEST BANNER (logged out only) ───────── -->
+    @if (showGuestBanner()) {
+      <div class="guest-banner">
+        <span class="guest-banner__icon" aria-hidden="true">
+          <span class="material-symbols-outlined">person</span>
+        </span>
+        <div class="guest-banner__text">
+          <div class="guest-banner__title">{{ lang.t().guestBannerTitle }}</div>
+          <div class="guest-banner__sub">{{ lang.t().guestBannerSub }}</div>
+        </div>
+        <button type="button" class="guest-banner__cta" (click)="openLogin()">{{ lang.t().logIn }}</button>
+      </div>
+    }
 
-    <div class="section-modes pro-arena-tier">
-
+    <!-- ─── RANKED ───────────────────────────────── -->
+    <so-section-header [label]="lang.t().sectionRanked" [tight]="true" />
+    <div class="ranked-tier">
       <so-mode-row
-        title="Duel"
+        [title]="lang.t().modeDuel"
         [subtitle]="duelHint()"
         image="/duel-mode.png"
         materialIcon="swords"
         [iconBg]="'rgba(239,68,68,0.15)'"
         [iconColor]="'var(--color-destructive)'"
         [badge]="duelBadge()"
-        chipVariant="error"
+        chipVariant="tag-red"
         accent="var(--color-destructive)"
         (pressed)="goDuel()"
       />
       <so-mode-row
         [title]="lang.t().btnSolo"
-        [subtitle]="soloHint()"
+        [subtitle]="soloSub()"
         image="/solo-mode.png"
         materialIcon="emoji_events"
         [iconBg]="'rgba(230,168,0,0.15)'"
         [iconColor]="'var(--color-pro)'"
         [badge]="soloBadge()"
-        chipVariant="gold"
+        chipVariant="tag-gold"
         accent="var(--color-pro)"
         (pressed)="goSolo()"
       />
-      <so-mode-row
-        title="Battle Royale"
-        subtitle="Coming soon"
-        image="/royale.png"
-        materialIcon="military_tech"
-        [iconBg]="'rgba(230,168,0,0.15)'"
-        [iconColor]="'var(--color-pro)'"
-        badge="SOON"
-        accent="var(--color-pro)"
-        [disabled]="true"
-        (pressed)="goBattleRoyale()"
-      />
-      <so-mode-row
-        title="Blitz"
-        subtitle="Coming soon"
-        image="/blitz-mode.png"
-        materialIcon="bolt"
-        [iconBg]="'rgba(255,149,0,0.15)'"
-        [iconColor]="'var(--color-warning)'"
-        accent="var(--color-warning)"
-        badge="SOON"
-        [disabled]="true"
-        (pressed)="goBlitz()"
-      />
     </div>
 
-    <!-- ─── FOOTBALL QUIZZES ─────────────────────── -->
-    <!-- Themed event-quiz modes (UCL 2026, Mundial 2026, leagues, clubs).
-         Capped preview; the full grouped list is the "See all" target at
-         /quizzes. Add/remove a mode via features/quizzes/themed-quizzes.ts. -->
-    @if (homeQuizzes.length > 0) {
-      <so-section-header
-        label="Football Quizzes"
-        [action]="hasMoreQuizzes ? 'See all' : ''"
-        (actionClicked)="goQuizzes()"
-      />
-      <div class="quiz-modes-tier">
-        @for (quiz of homeQuizzes; track quiz.config.id) {
-          <so-mode-card
-            [title]="quiz.config.title"
-            [subtitle]="quiz.config.subtitle"
-            [badge]="quiz.config.badge ?? ''"
-            [image]="quiz.config.heroImage"
-            [locked]="!store.isQuizUnlocked(quiz.quizKey)"
-            [cost]="quiz.unlockCost"
-            accent="var(--color-accent)"
-            (pressed)="goQuiz(quiz)"
-          />
-        }
-      </div>
-    }
+    <!-- ─── 2-PLAYER (compact split card) ────────── -->
+    <so-multiplayer-card
+      size="compact"
+      [emphasis]="mpEmphasis()"
+      [title]="lang.t().btn2Player"
+      [badge]="lang.t().localMultiplayer"
+      image="/2-player-mode.png"
+      accent="var(--color-accent)"
+      [primary]="{ label: lang.t().onlineLabel, sub: onlineSub(), icon: 'public' }"
+      [secondary]="localCta()"
+      (primaryPressed)="goOnline()"
+      (secondaryPressed)="go2Player()"
+    />
+
+    <!-- ─── COMING SOON ──────────────────────────── -->
+    <so-soon-strip
+      [label]="lang.t().comingSoon"
+      [chips]="[lang.t().comingSoonRoyale, lang.t().comingSoonBlitz]"
+    />
 
   </div>
 </div>

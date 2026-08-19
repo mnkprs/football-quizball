@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SoChipComponent } from '../so-chip/so-chip';
+import { SoChipComponent, SoChipVariant } from '../so-chip/so-chip';
 
 @Component({
   selector: 'so-mode-card',
@@ -14,9 +14,14 @@ export class SoModeCardComponent {
   title    = input.required<string>();
   subtitle = input<string>();
   badge    = input<string>();
+  /** Chip style for the badge. The FEATURED hero uses 'accent-glass'. */
+  badgeVariant = input<SoChipVariant>('overlay');
   image    = input<string>();
   accent   = input<string>('var(--color-accent)');
   height   = input<number>(180);
+  /** Flagship treatment: floodlit glow + lighter art overlay. Home hero only —
+   *  the one element on the page allowed to carry --floodlit-glow. */
+  glow     = input<boolean>(false);
   /** Show a locked affordance (lock chip + dim). Card still emits `pressed` so the
    *  parent decides what to do — e.g. open the Stepover Points unlock modal. */
   locked   = input<boolean>(false);
