@@ -36,6 +36,8 @@ export class AnswerValidator {
           question.correct_answer,
           submittedAnswer,
         );
+      case 'CLUB_COMBO':
+        return this.validateClubCombo(question, submittedAnswer);
       default:
         return this.validateFuzzy(question.correct_answer, submittedAnswer);
     }
@@ -88,6 +90,25 @@ export class AnswerValidator {
    */
   private validatePlayerName(correct: string, submitted: string): boolean {
     return this.scoreCandidate(correct, this.normalize(submitted)) !== Infinity;
+  }
+
+  /**
+   * CLUB_COMBO: any player on the generated valid_answers list counts as
+   * correct — this is a multi-answer category by design (any of the
+   * clubs' shared players is a right answer), unlike single-answer
+   * categories that fall through to `validateFuzzy`.
+   */
+  private validateClubCombo(
+    question: GeneratedQuestion,
+    submitted: string,
+  ): boolean {
+    const candidates = question.valid_answers?.length
+      ? question.valid_answers
+      : [question.correct_answer];
+    const normalSubmitted = this.normalize(submitted);
+    return candidates.some(
+      (c) => this.scoreCandidate(c, normalSubmitted) !== Infinity,
+    );
   }
 
   private validateScore(correct: string, submitted: string): boolean {
@@ -178,6 +199,17 @@ export class AnswerValidator {
       return false;
     }
 
+    // CLUB_COMBO: our valid_answers list is inherently non-exhaustive (an LLM
+    // can't enumerate every player who ever crossed two clubs), so a wrong
+    // guess may still name a real, unlisted player. Fuzzy-scoring against the
+    // single correct_answer (the generic gate below) would reject those
+    // outright — a totally different but valid name scores near 0 similarity.
+    // Skip the string-similarity gate and ask the judge to check the fact
+    // directly instead.
+    if (question.category === 'CLUB_COMBO') {
+      return this.validateClubComboWithJudge(question, submittedAnswer);
+    }
+
     // Only invoke judge if fuzzy score is in the borderline range
     const score = this.fuzzyScore(question.correct_answer, submittedAnswer);
     if (score < JUDGE_MIN_SCORE || score >= JUDGE_MAX_SCORE) return false;
@@ -190,6 +222,47 @@ export class AnswerValidator {
       question.correct_answer,
       submittedAnswer,
     );
+  }
+
+  /**
+   * CLUB_COMBO judge: checks the open-domain fact ("did this player play for
+   * both clubs?") instead of comparing against our possibly-incomplete
+   * valid_answers list. A cheap shape check on the input avoids spending an
+   * LLM call on empty/garbage submissions.
+   */
+  private validateClubComboWithJudge(
+    question: GeneratedQuestion,
+    submitted: string,
+  ): Promise<boolean> {
+    const trimmed = submitted.trim();
+    if (
+      trimmed.length < 2 ||
+      trimmed.length > 60 ||
+      !/[a-zA-Z]/.test(trimmed)
+    ) {
+      return Promise.resolve(false);
+    }
+    const clubs = question.meta?.clubs as [string, string] | undefined;
+    const [clubA, clubB] = clubs ?? [];
+    if (!clubA || !clubB) return Promise.resolve(false);
+
+    const systemPrompt =
+      'You are a football fact-checking judge. Reply with only "yes" or "no".';
+    const userPrompt = `Did the footballer "${trimmed}" play a competitive match for BOTH "${clubA}" AND "${clubB}" at any point in their career (loan spells count)? Answer strictly from real-world facts — say "no" if unsure.`;
+
+    const judgePromise = this.llmService
+      .generateStructuredJson<{ answer: string }>(
+        systemPrompt,
+        `${userPrompt}\nReturn JSON: {"answer": "yes"} or {"answer": "no"}`,
+        1,
+      )
+      .then((r) => r.answer?.toLowerCase().trim() === 'yes')
+      .catch(() => false);
+
+    const timeoutPromise = new Promise<false>((resolve) =>
+      setTimeout(() => resolve(false), JUDGE_TIMEOUT_MS),
+    );
+    return Promise.race([judgePromise, timeoutPromise]);
   }
 
   /**

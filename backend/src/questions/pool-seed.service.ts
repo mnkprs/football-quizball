@@ -33,7 +33,10 @@ import {
   DUPLICATE_RETRY_ATTEMPTS,
   SEED_CATEGORY_CONCURRENCY,
 } from './config/pool.config';
-import { RAW_THRESHOLD_EASY, RAW_THRESHOLD_MEDIUM } from './config/difficulty-scoring.config';
+import {
+  RAW_THRESHOLD_EASY,
+  RAW_THRESHOLD_MEDIUM,
+} from './config/difficulty-scoring.config';
 import { GENERATION_VERSION } from './config/generation-version.config';
 import { LIVE_CATEGORIES } from './config/category.config';
 import type {
@@ -124,14 +127,24 @@ export class PoolSeedService {
    * Runs passes until target count is reached (not batched across categories).
    * @param slotKey Format: CATEGORY/DIFFICULTY (NEWS not allowed — use ingest cron).
    */
-  async seedSlot(slotKey: string, count: number, force = false): Promise<{ slot: string; added: number; questions?: string[] }> {
+  async seedSlot(
+    slotKey: string,
+    count: number,
+    force = false,
+  ): Promise<{ slot: string; added: number; questions?: string[] }> {
     const { category, difficulty } = parseSlotKey(slotKey);
 
     const toAdd = Math.min(500, Math.max(1, count));
     const run = async () => {
       const key = `${category}/${difficulty}`;
-      this.logger.debug(`[seedSlot] ${key}: adding ${toAdd} questions (batch logic)`);
-      const { added, questionIds } = await this.seedSlotPasses(category, difficulty, toAdd);
+      this.logger.debug(
+        `[seedSlot] ${key}: adding ${toAdd} questions (batch logic)`,
+      );
+      const { added, questionIds } = await this.seedSlotPasses(
+        category,
+        difficulty,
+        toAdd,
+      );
       return { slot: key, added, questions: questionIds };
     };
     return force ? run() : this.withRefillLock(run);
@@ -146,14 +159,24 @@ export class PoolSeedService {
     count: number,
     force = false,
     options?: { minDrawable?: number },
-  ): Promise<{ results: { slot: string; added: number }[]; sessionId: string | null; questionIds: string[] }> {
+  ): Promise<{
+    results: { slot: string; added: number }[];
+    sessionId: string | null;
+    questionIds: string[];
+  }> {
     const passes = Math.min(500, Math.max(1, count));
     const minDrawable = options?.minDrawable;
     const runSeedPool = async () => {
       const results: { slot: string; added: number }[] = [];
       const allQuestionIds: string[] = [];
       let completed = false;
-      this.logger.debug(JSON.stringify({ event: 'seed_pool_start', passes, minDrawable: minDrawable ?? null }));
+      this.logger.debug(
+        JSON.stringify({
+          event: 'seed_pool_start',
+          passes,
+          minDrawable: minDrawable ?? null,
+        }),
+      );
 
       try {
         let categories = this.getLiveCategories();
@@ -171,10 +194,14 @@ export class PoolSeedService {
           categories = categories.filter((c) => belowThreshold.has(c));
           const skipped = before - categories.length;
           if (skipped > 0) {
-            this.logger.debug(`[seedPool] minDrawable=${minDrawable}: skipped ${skipped} categories already at/above threshold`);
+            this.logger.debug(
+              `[seedPool] minDrawable=${minDrawable}: skipped ${skipped} categories already at/above threshold`,
+            );
           }
           if (categories.length === 0) {
-            this.logger.debug(`[seedPool] All categories at or above ${minDrawable} drawable_unanswered — nothing to seed`);
+            this.logger.debug(
+              `[seedPool] All categories at or above ${minDrawable} drawable_unanswered — nothing to seed`,
+            );
           }
         }
 
@@ -185,22 +212,37 @@ export class PoolSeedService {
           const batch = categories.slice(i, i + SEED_CATEGORY_CONCURRENCY);
           const batchResults = await Promise.all(
             batch.map(async (category) => {
-              this.logger.debug(`[seedPool] Starting ${category}: ${passes} pass${passes === 1 ? '' : 'es'}`);
-              const { addedTotals, questionIds } = await this.seedCategoryPasses(category, passes);
-              const totalAdded = Object.values(addedTotals).reduce((sum, value) => sum + value, 0);
-              this.logger.debug(`[seedPool] Finished ${category}: added ${totalAdded} questions`);
+              this.logger.debug(
+                `[seedPool] Starting ${category}: ${passes} pass${passes === 1 ? '' : 'es'}`,
+              );
+              const { addedTotals, questionIds } =
+                await this.seedCategoryPasses(category, passes);
+              const totalAdded = Object.values(addedTotals).reduce(
+                (sum, value) => sum + value,
+                0,
+              );
+              this.logger.debug(
+                `[seedPool] Finished ${category}: added ${totalAdded} questions`,
+              );
               return { category, addedTotals, questionIds };
             }),
           );
           for (const { category, addedTotals, questionIds } of batchResults) {
             allQuestionIds.push(...questionIds);
-            for (const [difficulty, added] of Object.entries(addedTotals) as Array<[Difficulty, number]>) {
+            for (const [difficulty, added] of Object.entries(
+              addedTotals,
+            ) as Array<[Difficulty, number]>) {
               results.push({ slot: `${category}/${difficulty}`, added });
             }
           }
         }
         completed = true;
-        this.logger.debug(JSON.stringify({ event: 'seed_pool_end', questionsAdded: allQuestionIds.length }));
+        this.logger.debug(
+          JSON.stringify({
+            event: 'seed_pool_end',
+            questionsAdded: allQuestionIds.length,
+          }),
+        );
       } finally {
         // Always store a session record so every run appears in the admin panel,
         // even when 0 questions were added or run was cancelled/failed.
@@ -223,9 +265,14 @@ export class PoolSeedService {
   async refillIfNeeded(): Promise<void> {
     const counts = await this.getPoolCounts();
 
-    this.logger.debug(`[refill] Pool counts (unanswered per slot): ${JSON.stringify(counts)}`);
+    this.logger.debug(
+      `[refill] Pool counts (unanswered per slot): ${JSON.stringify(counts)}`,
+    );
 
-    const needsByCategory = new Map<QuestionCategory, Partial<Record<Difficulty, number>>>();
+    const needsByCategory = new Map<
+      QuestionCategory,
+      Partial<Record<Difficulty, number>>
+    >();
     for (const { category, difficulty } of this.getUniqueSlots()) {
       if (category === 'NEWS') continue;
       const key = `${category}/${difficulty}`;
@@ -240,15 +287,28 @@ export class PoolSeedService {
     }
 
     if (needsByCategory.size === 0) {
-      this.logger.debug(`[refill] All slots at or above target (${DEFAULT_POOL_TARGET}), skipping — no LLM calls`);
+      this.logger.debug(
+        `[refill] All slots at or above target (${DEFAULT_POOL_TARGET}), skipping — no LLM calls`,
+      );
       return;
     }
 
-    this.logger.debug(JSON.stringify({ event: 'pool_refill_start', categories: needsByCategory.size }));
+    this.logger.debug(
+      JSON.stringify({
+        event: 'pool_refill_start',
+        categories: needsByCategory.size,
+      }),
+    );
     await this.withRefillLock(async () => {
       const sorted = [...needsByCategory.entries()].sort((a, b) => {
-        const totalA = Object.values(a[1]).reduce<number>((s, value) => s + (value ?? 0), 0);
-        const totalB = Object.values(b[1]).reduce<number>((s, value) => s + (value ?? 0), 0);
+        const totalA = Object.values(a[1]).reduce<number>(
+          (s, value) => s + (value ?? 0),
+          0,
+        );
+        const totalB = Object.values(b[1]).reduce<number>(
+          (s, value) => s + (value ?? 0),
+          0,
+        );
         return totalB - totalA;
       });
 
@@ -279,7 +339,9 @@ export class PoolSeedService {
       .select('id')
       .single();
     if (error) {
-      this.logger.warn(`[storeSeedPoolSession] Failed to store session: ${error.message}`);
+      this.logger.warn(
+        `[storeSeedPoolSession] Failed to store session: ${error.message}`,
+      );
       return null;
     }
     return (data as { id: string })?.id ?? null;
@@ -288,11 +350,21 @@ export class PoolSeedService {
   private async seedCategoryPasses(
     category: BoardCategory,
     passes: number,
-  ): Promise<{ addedTotals: Record<Difficulty, number>; questionIds: string[] }> {
-    const addedTotals: Record<Difficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0, EXPERT: 0 };
+  ): Promise<{
+    addedTotals: Record<Difficulty, number>;
+    questionIds: string[];
+  }> {
+    const addedTotals: Record<Difficulty, number> = {
+      EASY: 0,
+      MEDIUM: 0,
+      HARD: 0,
+      EXPERT: 0,
+    };
     const questionIds: string[] = [];
     const existingKeys = await this.getExistingQuestionKeys(category);
-    const uniqueDifficulties = [...new Set(CATEGORY_DIFFICULTY_SLOTS[category])] as Difficulty[];
+    const uniqueDifficulties = [
+      ...new Set(CATEGORY_DIFFICULTY_SLOTS[category]),
+    ] as Difficulty[];
 
     for (let pass = 0; pass < passes; pass += 1) {
       // Refresh avoid list each pass so questions added in previous passes are excluded
@@ -302,91 +374,116 @@ export class PoolSeedService {
       for (const difficulty of uniqueDifficulties) {
         // eslint-disable-next-line no-await-in-loop
         await (async () => {
-        let accepted: GeneratedQuestion[] = [];
-        let attempt = 0;
+          let accepted: GeneratedQuestion[] = [];
+          let attempt = 0;
 
-        while (attempt <= DUPLICATE_RETRY_ATTEMPTS) {
-          const plan = await this.steeringService.planBatch(category, difficulty);
-          this.logSteering('seedPool', category, difficulty, plan);
-          const batch = await this.questionsService.generateBatch(category, {
-            questionCount: CATEGORY_BATCH_SIZES[category] ?? GENERATION_BATCH_SIZE,
-            targetDifficulty: difficulty,
-            avoidQuestions,
-            concept: plan.concept
-              ? { id: plan.concept.id, samples: plan.concept.samples }
-              : undefined,
-            entityTargets: plan.entityTargets,
-          });
-          const candidates = batch.filter(
-            (q) =>
-              q.difficulty === difficulty || q.allowedDifficulties?.includes(difficulty),
-          );
-          const validatorRejected = candidates.filter((q) => !this.questionValidator.validate(q).valid);
-          let afterValidator = candidates.filter((q) => this.questionValidator.validate(q).valid);
-          afterValidator = await this.filterByIntegrity(afterValidator);
-          afterValidator = await this.semanticDedup(afterValidator, category);
-          accepted = afterValidator.filter((q) => {
-            const key = `${q.question_text}|||${q.correct_answer}`;
-            if (existingKeys.has(key)) return false;
-            existingKeys.add(key);
-            return true;
-          });
+          while (attempt <= DUPLICATE_RETRY_ATTEMPTS) {
+            const plan = await this.steeringService.planBatch(
+              category,
+              difficulty,
+            );
+            this.logSteering('seedPool', category, difficulty, plan);
+            const batch = await this.questionsService.generateBatch(category, {
+              questionCount:
+                CATEGORY_BATCH_SIZES[category] ?? GENERATION_BATCH_SIZE,
+              targetDifficulty: difficulty,
+              avoidQuestions,
+              concept: plan.concept
+                ? { id: plan.concept.id, samples: plan.concept.samples }
+                : undefined,
+              entityTargets: plan.entityTargets,
+            });
+            const candidates = batch.filter(
+              (q) =>
+                q.difficulty === difficulty ||
+                q.allowedDifficulties?.includes(difficulty),
+            );
+            const validatorRejected = candidates.filter(
+              (q) => !this.questionValidator.validate(q).valid,
+            );
+            let afterValidator = candidates.filter(
+              (q) => this.questionValidator.validate(q).valid,
+            );
+            afterValidator = await this.filterByIntegrity(afterValidator);
+            afterValidator = await this.semanticDedup(afterValidator, category);
+            accepted = afterValidator.filter((q) => {
+              const key = `${q.question_text}|||${q.correct_answer}`;
+              if (existingKeys.has(key)) return false;
+              existingKeys.add(key);
+              return true;
+            });
 
-          if (accepted.length > 0) break;
+            if (accepted.length > 0) break;
 
-          if (afterValidator.length === 0 && candidates.length === 0 && batch.length > 0) {
-            accepted = this.takeClosestByRawScore(batch, difficulty, existingKeys);
-            if (accepted.length > 0) {
-              this.logger.warn(
-                `[seedPool] ${category}/${difficulty} pass ${pass + 1}: using ${accepted.length} closest-by-raw (no exact match)`,
+            if (
+              afterValidator.length === 0 &&
+              candidates.length === 0 &&
+              batch.length > 0
+            ) {
+              accepted = this.takeClosestByRawScore(
+                batch,
+                difficulty,
+                existingKeys,
               );
+              if (accepted.length > 0) {
+                this.logger.warn(
+                  `[seedPool] ${category}/${difficulty} pass ${pass + 1}: using ${accepted.length} closest-by-raw (no exact match)`,
+                );
+                break;
+              }
+            }
+
+            const dupCount = afterValidator.length;
+            const allDuplicates =
+              validatorRejected.length === 0 && dupCount > 0;
+            const reason =
+              validatorRejected.length > 0
+                ? `${validatorRejected.length} validator rejected, ${dupCount} duplicates`
+                : dupCount > 0
+                  ? `all ${dupCount} duplicates (already in pool)`
+                  : 'no matching difficulty';
+
+            this.logger.warn(
+              `[seedPool] ${category}/${difficulty} pass ${pass + 1}: no accepted (${reason})`,
+            );
+            if (dupCount > 0 && afterValidator.length > 0) {
+              this.logger.warn(
+                `[seedPool] Sample duplicate: "${afterValidator[0].question_text?.slice(0, 60)}..." → ${afterValidator[0].correct_answer}`,
+              );
+            }
+
+            if (allDuplicates && attempt < DUPLICATE_RETRY_ATTEMPTS) {
+              attempt += 1;
+              this.logger.debug(
+                `[seedPool] ${category}/${difficulty}: retrying (attempt ${attempt}/${DUPLICATE_RETRY_ATTEMPTS})`,
+              );
+              await new Promise((resolve) =>
+                setTimeout(resolve, BATCH_THROTTLE_MS),
+              );
+            } else {
               break;
             }
           }
 
-          const dupCount = afterValidator.length;
-          const allDuplicates = validatorRejected.length === 0 && dupCount > 0;
-          const reason =
-            validatorRejected.length > 0
-              ? `${validatorRejected.length} validator rejected, ${dupCount} duplicates`
-              : dupCount > 0
-                ? `all ${dupCount} duplicates (already in pool)`
-                : 'no matching difficulty';
-
-          this.logger.warn(
-            `[seedPool] ${category}/${difficulty} pass ${pass + 1}: no accepted (${reason})`,
-          );
-          if (dupCount > 0 && afterValidator.length > 0) {
-            this.logger.warn(
-              `[seedPool] Sample duplicate: "${afterValidator[0].question_text?.slice(0, 60)}..." → ${afterValidator[0].correct_answer}`,
+          if (accepted.length > 0) {
+            const difficultyOverride = accepted.some(
+              (q) => q.difficulty !== difficulty,
+            )
+              ? difficulty
+              : undefined;
+            const inserted = await this.persistQuestionsToPool(
+              category,
+              accepted,
+              difficultyOverride,
             );
-          }
-
-          if (allDuplicates && attempt < DUPLICATE_RETRY_ATTEMPTS) {
-            attempt += 1;
+            for (const q of inserted) {
+              addedTotals[difficulty] += 1;
+              questionIds.push(q.id);
+            }
             this.logger.debug(
-              `[seedPool] ${category}/${difficulty}: retrying (attempt ${attempt}/${DUPLICATE_RETRY_ATTEMPTS})`,
+              `[seedPool] ${category}/${difficulty} pass ${pass + 1}: inserted ${inserted.length}/${accepted.length} question${inserted.length === 1 ? '' : 's'}${inserted.length < accepted.length ? ` (${accepted.length - inserted.length} dropped by insert guard)` : ''}`,
             );
-            await new Promise((resolve) => setTimeout(resolve, BATCH_THROTTLE_MS));
-          } else {
-            break;
           }
-        }
-
-        if (accepted.length > 0) {
-          const difficultyOverride = accepted.some((q) => q.difficulty !== difficulty)
-            ? difficulty
-            : undefined;
-          const inserted = await this.persistQuestionsToPool(category, accepted, difficultyOverride);
-          for (const q of inserted) {
-            addedTotals[difficulty] += 1;
-            questionIds.push(q.id);
-          }
-          this.logger.debug(
-            `[seedPool] ${category}/${difficulty} pass ${pass + 1}: inserted ${inserted.length}/${accepted.length} question${inserted.length === 1 ? '' : 's'}${inserted.length < accepted.length ? ` (${accepted.length - inserted.length} dropped by insert guard)` : ''}`,
-          );
-        }
-
         })();
       }
     }
@@ -394,9 +491,15 @@ export class PoolSeedService {
     // Retry: if any level unfilled, rerun targeted generation for those slots
     const missing = uniqueDifficulties.filter((d) => addedTotals[d] === 0);
     if (missing.length > 0) {
-      this.logger.debug(`[seedPool] ${category}: retry for unfilled levels: ${missing.join(', ')}`);
+      this.logger.debug(
+        `[seedPool] ${category}: retry for unfilled levels: ${missing.join(', ')}`,
+      );
       for (const difficulty of missing) {
-        const { added, questionIds: retryIds } = await this.seedSlotPasses(category, difficulty, 1);
+        const { added, questionIds: retryIds } = await this.seedSlotPasses(
+          category,
+          difficulty,
+          1,
+        );
         addedTotals[difficulty] += added;
         questionIds.push(...retryIds);
       }
@@ -456,7 +559,9 @@ export class PoolSeedService {
       if (validatorRejected.length > 0) {
         this.logger.warn(
           `[seedSlot] Validator rejected ${validatorRejected.length}: ` +
-            validatorRejected.map((r) => `"${r.question}..." → ${r.reason}`).join('; '),
+            validatorRejected
+              .map((r) => `"${r.question}..." → ${r.reason}`)
+              .join('; '),
         );
       }
       let accepted = afterValidator
@@ -468,8 +573,16 @@ export class PoolSeedService {
         })
         .slice(0, targetCount - added);
 
-      if (accepted.length === 0 && candidates.length === 0 && batch.length > 0) {
-        const fallback = this.takeClosestByRawScore(batch, difficulty, existingKeys);
+      if (
+        accepted.length === 0 &&
+        candidates.length === 0 &&
+        batch.length > 0
+      ) {
+        const fallback = this.takeClosestByRawScore(
+          batch,
+          difficulty,
+          existingKeys,
+        );
         accepted = fallback.slice(0, targetCount - added);
         if (accepted.length > 0) {
           this.logger.warn(
@@ -489,10 +602,16 @@ export class PoolSeedService {
         continue;
       }
 
-      const difficultyOverride = accepted.some((q) => q.difficulty !== difficulty)
+      const difficultyOverride = accepted.some(
+        (q) => q.difficulty !== difficulty,
+      )
         ? difficulty
         : undefined;
-      const inserted = await this.persistQuestionsToPool(category, accepted, difficultyOverride);
+      const inserted = await this.persistQuestionsToPool(
+        category,
+        accepted,
+        difficultyOverride,
+      );
       for (const q of inserted) {
         added += 1;
         questionIds.push(q.id);
@@ -526,12 +645,17 @@ export class PoolSeedService {
         await new Promise((r) => setTimeout(r, BATCH_THROTTLE_MS));
       }
       const validated = results
-        .filter((r): r is PromiseFulfilledResult<GeneratedQuestion> => r.status === 'fulfilled')
+        .filter(
+          (r): r is PromiseFulfilledResult<GeneratedQuestion> =>
+            r.status === 'fulfilled',
+        )
         .map((r) => r.value)
         .filter((q) => {
           const { valid, reason } = this.questionValidator.validate(q);
           if (!valid) {
-            this.logger.debug(`[fillSlot] Rejected invalid question: ${reason}`);
+            this.logger.debug(
+              `[fillSlot] Rejected invalid question: ${reason}`,
+            );
             return false;
           }
           return true;
@@ -549,7 +673,9 @@ export class PoolSeedService {
     const filtered = candidates.filter((q) => {
       const key = `${q.question_text}|||${q.correct_answer}`;
       if (existingKeys.has(key)) {
-        this.logger.debug(`[fillSlot] Skipping duplicate — LLM output: "${q.question_text}"`);
+        this.logger.debug(
+          `[fillSlot] Skipping duplicate — LLM output: "${q.question_text}"`,
+        );
         return false;
       }
       existingKeys.add(key);
@@ -557,19 +683,29 @@ export class PoolSeedService {
     });
 
     if (filtered.length === 0) {
-      this.logger.warn(`[fillSlot] All ${candidates.length} generated questions were duplicates for ${category}/${difficulty}`);
+      this.logger.warn(
+        `[fillSlot] All ${candidates.length} generated questions were duplicates for ${category}/${difficulty}`,
+      );
       return [];
     }
 
     const semanticFiltered = await this.semanticDedup(filtered, category);
     if (semanticFiltered.length === 0) {
-      this.logger.warn(`[fillSlot] All ${filtered.length} questions removed by semantic dedup for ${category}/${difficulty}`);
+      this.logger.warn(
+        `[fillSlot] All ${filtered.length} questions removed by semantic dedup for ${category}/${difficulty}`,
+      );
       return [];
     }
 
     try {
-      const inserted = await this.persistQuestionsToPool(category, semanticFiltered, difficulty);
-      this.logger.debug(`[fillSlot] Inserted ${inserted.length}/${candidates.length} questions for ${category}/${difficulty} (${candidates.length - inserted.length} duplicates/near-dups skipped)`);
+      const inserted = await this.persistQuestionsToPool(
+        category,
+        semanticFiltered,
+        difficulty,
+      );
+      this.logger.debug(
+        `[fillSlot] Inserted ${inserted.length}/${candidates.length} questions for ${category}/${difficulty} (${candidates.length - inserted.length} duplicates/near-dups skipped)`,
+      );
       return inserted.map((q) => q.question_text);
     } catch (err) {
       this.logger.error(`[fillSlot] ${(err as Error).message}`);
@@ -581,12 +717,20 @@ export class PoolSeedService {
     category: QuestionCategory,
     needs: Partial<Record<Difficulty, number>>,
   ): Promise<Record<Difficulty, number>> {
-    const addedTotals: Record<Difficulty, number> = { EASY: 0, MEDIUM: 0, HARD: 0, EXPERT: 0 };
+    const addedTotals: Record<Difficulty, number> = {
+      EASY: 0,
+      MEDIUM: 0,
+      HARD: 0,
+      EXPERT: 0,
+    };
     const existingKeys = await this.getExistingQuestionKeys(category);
     const avoidQuestions = await this.getPoolSampleTexts(category);
     let attempts = 0;
 
-    while (this.hasRemainingNeeds(needs) && attempts < MAX_CATEGORY_BATCH_ATTEMPTS) {
+    while (
+      this.hasRemainingNeeds(needs) &&
+      attempts < MAX_CATEGORY_BATCH_ATTEMPTS
+    ) {
       attempts += 1;
       let anyAccepted = false;
 
@@ -615,10 +759,13 @@ export class PoolSeedService {
             q.difficulty === difficulty ||
             q.allowedDifficulties?.includes(difficulty),
         );
-        let afterValidator = candidates.filter((q) => this.questionValidator.validate(q).valid);
+        let afterValidator = candidates.filter(
+          (q) => this.questionValidator.validate(q).valid,
+        );
         afterValidator = await this.filterByIntegrity(afterValidator);
         afterValidator = await this.semanticDedup(afterValidator, category);
-        let accepted = afterValidator.filter((q) => {
+        let accepted = afterValidator
+          .filter((q) => {
             const key = `${q.question_text}|||${q.correct_answer}`;
             if (existingKeys.has(key)) return false;
             existingKeys.add(key);
@@ -626,8 +773,16 @@ export class PoolSeedService {
           })
           .slice(0, needed);
 
-        if (accepted.length === 0 && candidates.length === 0 && batch.length > 0) {
-          const fallback = this.takeClosestByRawScore(batch, difficulty, existingKeys);
+        if (
+          accepted.length === 0 &&
+          candidates.length === 0 &&
+          batch.length > 0
+        ) {
+          const fallback = this.takeClosestByRawScore(
+            batch,
+            difficulty,
+            existingKeys,
+          );
           accepted = fallback.slice(0, needed);
           if (accepted.length > 0) {
             this.logger.warn(
@@ -637,12 +792,21 @@ export class PoolSeedService {
         }
 
         if (accepted.length > 0) {
-          const difficultyOverride = accepted.some((q) => q.difficulty !== difficulty)
+          const difficultyOverride = accepted.some(
+            (q) => q.difficulty !== difficulty,
+          )
             ? difficulty
             : undefined;
-          const inserted = await this.persistQuestionsToPool(category, accepted, difficultyOverride);
+          const inserted = await this.persistQuestionsToPool(
+            category,
+            accepted,
+            difficultyOverride,
+          );
           if (inserted.length > 0) anyAccepted = true;
-          needs[difficulty] = Math.max(0, (needs[difficulty] ?? 0) - inserted.length);
+          needs[difficulty] = Math.max(
+            0,
+            (needs[difficulty] ?? 0) - inserted.length,
+          );
           addedTotals[difficulty] += inserted.length;
           if (inserted.length < accepted.length) {
             this.logger.debug(
@@ -712,7 +876,10 @@ export class PoolSeedService {
       const difficulty = difficultyOverride ?? q.difficulty;
       let allowedDifficulties = q.allowedDifficulties ?? [difficulty];
       // When forcing a question into a slot (difficultyOverride), ensure it can be drawn for that slot.
-      if (difficultyOverride && !allowedDifficulties.includes(difficultyOverride)) {
+      if (
+        difficultyOverride &&
+        !allowedDifficulties.includes(difficultyOverride)
+      ) {
         allowedDifficulties = [...allowedDifficulties, difficultyOverride];
       }
       const tax = taxonomyByQuestion.get(q.id);
@@ -739,8 +906,13 @@ export class PoolSeedService {
         analytics_tags: _qAnalytics,
         ...questionPayload
       } = q;
-      void _qId; void _qCategory; void _qDifficulty; void _qPoints;
-      void _qRawScore; void _qAllowed; void _qAnalytics;
+      void _qId;
+      void _qCategory;
+      void _qDifficulty;
+      void _qPoints;
+      void _qRawScore;
+      void _qAllowed;
+      void _qAnalytics;
       return {
         id: q.id,
         category,
@@ -755,7 +927,8 @@ export class PoolSeedService {
         raw_score: q.raw_score ?? null,
         // Non-null assertion is safe: the loop above already verified every
         // row carries `_embedding`. Kept declarative for clarity.
-        embedding: (q as GeneratedQuestion & { _embedding?: number[] })._embedding!,
+        embedding: (q as GeneratedQuestion & { _embedding?: number[] })
+          ._embedding!,
         // league_tier and competition_type are auto-populated by the
         // sync_question_pool_competition_meta trigger based on competition_id.
         // era is a generated column (derived from event_year), no longer writable.
@@ -781,7 +954,8 @@ export class PoolSeedService {
         // + LLM-provided secondary mentions. Single queryable bag for entity-scoped
         // modes. See migration 20260615000000.
         tags: (() => {
-          const nationality = q.analytics_tags?.nationality ?? tax?.nationality ?? null;
+          const nationality =
+            q.analytics_tags?.nationality ?? tax?.nationality ?? null;
           const union = [
             tax?.subject_id ?? null,
             tax?.competition_id ?? null,
@@ -793,9 +967,13 @@ export class PoolSeedService {
       };
     });
 
-    const { error } = await this.supabaseService.client.from('question_pool').insert(rows);
+    const { error } = await this.supabaseService.client
+      .from('question_pool')
+      .insert(rows);
     if (error) {
-      throw new Error(`[persistQuestionsToPool] Insert error for ${category}: ${error.message}`);
+      throw new Error(
+        `[persistQuestionsToPool] Insert error for ${category}: ${error.message}`,
+      );
     }
     return embeddedQuestions;
   }
@@ -809,7 +987,10 @@ export class PoolSeedService {
    * Strips LLM hallucination where correctedMeta is wrapped in a category-named key
    * e.g. { "PLAYER_ID": { "career": [...] } } → { "career": [...] }
    */
-  private sanitizeCorrectedMeta(correctedMeta: Record<string, unknown>, category: string): Record<string, unknown> {
+  private sanitizeCorrectedMeta(
+    correctedMeta: Record<string, unknown>,
+    category: string,
+  ): Record<string, unknown> {
     const keys = Object.keys(correctedMeta);
     if (
       keys.length === 1 &&
@@ -822,8 +1003,11 @@ export class PoolSeedService {
     return correctedMeta;
   }
 
-  private async filterByIntegrity(questions: GeneratedQuestion[]): Promise<GeneratedQuestion[]> {
-    if (!this.questionIntegrity.isEnabled || questions.length === 0) return questions;
+  private async filterByIntegrity(
+    questions: GeneratedQuestion[],
+  ): Promise<GeneratedQuestion[]> {
+    if (!this.questionIntegrity.isEnabled || questions.length === 0)
+      return questions;
 
     const passed: GeneratedQuestion[] = [];
     const rejectedReasons: string[] = [];
@@ -835,12 +1019,39 @@ export class PoolSeedService {
       if (!vr.valid) {
         rejectedReasons.push(vr.reason ?? 'unknown');
       } else {
-        const { correctedAnswer, correctedTop5, correctedQuestionText, correctedExplanation, correctedMeta, sourceUrl } = vr;
-        const sanitizedMeta = correctedMeta && Object.keys(correctedMeta).length > 0 ? this.sanitizeCorrectedMeta(correctedMeta, q.category) : correctedMeta;
-        const baseMeta = sanitizedMeta && Object.keys(sanitizedMeta).length > 0 ? { ...q.meta, ...sanitizedMeta } : q.meta;
-        const finalMeta = correctedTop5 && q.category === 'TOP_5' ? { ...baseMeta, top5: correctedTop5 } : baseMeta;
-        const top5Desc = correctedTop5 ? correctedTop5.map((e, i) => `${i + 1}. ${e.name} (${e.stat})`).join(', ') : null;
-        const hasCorrection = correctedAnswer || correctedTop5 || correctedQuestionText || correctedExplanation || correctedMeta;
+        const {
+          correctedAnswer,
+          correctedTop5,
+          correctedValidAnswers,
+          correctedQuestionText,
+          correctedExplanation,
+          correctedMeta,
+          sourceUrl,
+        } = vr;
+        const sanitizedMeta =
+          correctedMeta && Object.keys(correctedMeta).length > 0
+            ? this.sanitizeCorrectedMeta(correctedMeta, q.category)
+            : correctedMeta;
+        const baseMeta =
+          sanitizedMeta && Object.keys(sanitizedMeta).length > 0
+            ? { ...q.meta, ...sanitizedMeta }
+            : q.meta;
+        const finalMeta =
+          correctedTop5 && q.category === 'TOP_5'
+            ? { ...baseMeta, top5: correctedTop5 }
+            : baseMeta;
+        const top5Desc = correctedTop5
+          ? correctedTop5
+              .map((e, i) => `${i + 1}. ${e.name} (${e.stat})`)
+              .join(', ')
+          : null;
+        const hasCorrection =
+          correctedAnswer ||
+          correctedTop5 ||
+          correctedValidAnswers ||
+          correctedQuestionText ||
+          correctedExplanation ||
+          correctedMeta;
 
         if (!hasCorrection && !sourceUrl) {
           passed.push(q);
@@ -849,16 +1060,29 @@ export class PoolSeedService {
           if (correctedExplanation) {
             explanation = correctedExplanation;
           } else if (top5Desc) {
-            explanation = q.explanation?.replace(/^The answers were: .+$/s, `The answers were: ${top5Desc}`) ?? `The answers were: ${top5Desc}`;
+            explanation =
+              q.explanation?.replace(
+                /^The answers were: .+$/s,
+                `The answers were: ${top5Desc}`,
+              ) ?? `The answers were: ${top5Desc}`;
           }
           const correctAnswer =
-            correctedAnswer ?? (correctedTop5 && q.category === 'TOP_5' ? correctedTop5.map((e) => e.name).join(', ') : undefined);
+            correctedAnswer ??
+            (correctedTop5 && q.category === 'TOP_5'
+              ? correctedTop5.map((e) => e.name).join(', ')
+              : undefined);
           const hasMetaChange =
-            (correctedMeta && Object.keys(correctedMeta).length > 0) || (correctedTop5 && q.category === 'TOP_5');
+            (correctedMeta && Object.keys(correctedMeta).length > 0) ||
+            (correctedTop5 && q.category === 'TOP_5');
           passed.push({
             ...q,
             ...(correctAnswer && { correct_answer: correctAnswer }),
-            ...(correctedQuestionText && { question_text: correctedQuestionText }),
+            ...(correctedValidAnswers?.length && {
+              valid_answers: correctedValidAnswers,
+            }),
+            ...(correctedQuestionText && {
+              question_text: correctedQuestionText,
+            }),
             ...(explanation !== q.explanation && { explanation }),
             ...(hasMetaChange && { meta: finalMeta }),
             ...(sourceUrl && { source_url: sourceUrl }),
@@ -868,7 +1092,9 @@ export class PoolSeedService {
     }
 
     if (rejectedReasons.length > 0) {
-      this.logger.debug(`[fillSlot] Integrity rejected ${rejectedReasons.length}: ${rejectedReasons.join('; ')}`);
+      this.logger.debug(
+        `[fillSlot] Integrity rejected ${rejectedReasons.length}: ${rejectedReasons.join('; ')}`,
+      );
     }
     return passed;
   }
@@ -900,9 +1126,13 @@ export class PoolSeedService {
       }
       const isDup = await this.isNearDuplicate(emb, category);
       if (isDup) {
-        this.logger.debug(`[semanticDedup] Near-duplicate skipped: "${candidates[i].question_text?.slice(0, 60)}"`);
+        this.logger.debug(
+          `[semanticDedup] Near-duplicate skipped: "${candidates[i].question_text?.slice(0, 60)}"`,
+        );
       } else {
-        (candidates[i] as GeneratedQuestion & { _embedding?: number[] })._embedding = emb;
+        (
+          candidates[i] as GeneratedQuestion & { _embedding?: number[] }
+        )._embedding = emb;
         results.push(candidates[i]);
       }
     }
@@ -922,7 +1152,8 @@ export class PoolSeedService {
   ): Promise<GeneratedQuestion[]> {
     const missing: Array<{ idx: number; text: string }> = [];
     questions.forEach((q, idx) => {
-      const emb = (q as GeneratedQuestion & { _embedding?: number[] })._embedding;
+      const emb = (q as GeneratedQuestion & { _embedding?: number[] })
+        ._embedding;
       if (!emb) missing.push({ idx, text: q.question_text });
     });
 
@@ -932,7 +1163,9 @@ export class PoolSeedService {
       `[persistQuestionsToPool] Embedding ${missing.length}/${questions.length} questions inline (fallback path)`,
     );
 
-    const embeddings = await this.llmService.embedTexts(missing.map((m) => m.text));
+    const embeddings = await this.llmService.embedTexts(
+      missing.map((m) => m.text),
+    );
     const dropped = new Set<number>();
 
     for (let i = 0; i < missing.length; i++) {
@@ -952,17 +1185,25 @@ export class PoolSeedService {
         dropped.add(idx);
         continue;
       }
-      (questions[idx] as GeneratedQuestion & { _embedding?: number[] })._embedding = emb;
+      (
+        questions[idx] as GeneratedQuestion & { _embedding?: number[] }
+      )._embedding = emb;
     }
 
     return questions.filter((_, idx) => !dropped.has(idx));
   }
 
-  private async isNearDuplicate(embedding: number[], category: QuestionCategory): Promise<boolean> {
-    const { data, error } = await this.supabaseService.client.rpc('find_near_duplicate_in_pool', {
-      query_embedding: `[${embedding.join(',')}]`,
-      p_category: category,
-    });
+  private async isNearDuplicate(
+    embedding: number[],
+    category: QuestionCategory,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'find_near_duplicate_in_pool',
+      {
+        query_embedding: `[${embedding.join(',')}]`,
+        p_category: category,
+      },
+    );
     if (error) {
       this.logger.warn(`[isNearDuplicate] RPC error — ${error.message}`);
       return false;
@@ -977,7 +1218,9 @@ export class PoolSeedService {
    * last 200 was invisible to exact-text dedup — an obvious leak once a
    * category crossed 200 rows.
    */
-  private async getExistingQuestionKeys(category: QuestionCategory): Promise<Set<string>> {
+  private async getExistingQuestionKeys(
+    category: QuestionCategory,
+  ): Promise<Set<string>> {
     const PAGE_SIZE = 1000;
     const MAX_KEYS = 5000;
     const keys = new Set<string>();
@@ -991,7 +1234,9 @@ export class PoolSeedService {
         .range(offset, offset + PAGE_SIZE - 1);
 
       if (error) {
-        this.logger.error(`[getExistingQuestionKeys] Query error: ${error.message}`);
+        this.logger.error(
+          `[getExistingQuestionKeys] Query error: ${error.message}`,
+        );
         return keys;
       }
 
@@ -1018,7 +1263,10 @@ export class PoolSeedService {
    * Returns up to 25 randomly sampled question texts from the pool for a category.
    * Used to nudge the LLM away from topics already covered without blowing token budget.
    */
-  private async getPoolSampleTexts(category: QuestionCategory, limit = 25): Promise<string[]> {
+  private async getPoolSampleTexts(
+    category: QuestionCategory,
+    limit = 25,
+  ): Promise<string[]> {
     const { data, error } = await this.supabaseService.client
       .from('question_pool')
       .select('question->question_text')
@@ -1041,7 +1289,9 @@ export class PoolSeedService {
   }
 
   private async getPoolCounts(): Promise<Record<string, number>> {
-    const { data, error } = await this.supabaseService.client.rpc('get_seed_pool_stats');
+    const { data, error } = await this.supabaseService.client.rpc(
+      'get_seed_pool_stats',
+    );
 
     if (error) {
       this.logger.error(`[getPoolCounts] RPC error: ${error.message}`);
@@ -1056,7 +1306,10 @@ export class PoolSeedService {
     return counts;
   }
 
-  private getUniqueSlots(): Array<{ category: QuestionCategory; difficulty: Difficulty }> {
+  private getUniqueSlots(): Array<{
+    category: QuestionCategory;
+    difficulty: Difficulty;
+  }> {
     const seen = new Set<string>();
     return DRAW_REQUIREMENTS.filter(({ category, difficulty }) => {
       const key = `${category}/${difficulty}`;
@@ -1106,28 +1359,38 @@ export class PoolSeedService {
           ? [...nonDup].sort((a, b) => (b.raw_score ?? 0) - (a.raw_score ?? 0))
           : [...nonDup].sort(
               (a, b) =>
-                Math.abs((a.raw_score ?? mid) - mid) - Math.abs((b.raw_score ?? mid) - mid),
+                Math.abs((a.raw_score ?? mid) - mid) -
+                Math.abs((b.raw_score ?? mid) - mid),
             );
     return sorted;
   }
 
   /** Runs fn with an exclusive DB-level advisory lock, shared across all replicas. */
   private async withRefillLock<T>(fn: () => Promise<T>): Promise<T> {
-    const { data: locked } = await this.supabaseService.client
-      .rpc('try_advisory_lock', { lock_key: REFILL_ADVISORY_LOCK_KEY });
+    const { data: locked } = await this.supabaseService.client.rpc(
+      'try_advisory_lock',
+      { lock_key: REFILL_ADVISORY_LOCK_KEY },
+    );
     if (!locked) {
-      throw new Error('Pool refill already running on another instance — skipping');
+      throw new Error(
+        'Pool refill already running on another instance — skipping',
+      );
     }
     try {
       return await fn();
     } finally {
-      await this.supabaseService.client
-        .rpc('advisory_unlock', { lock_key: REFILL_ADVISORY_LOCK_KEY });
+      await this.supabaseService.client.rpc('advisory_unlock', {
+        lock_key: REFILL_ADVISORY_LOCK_KEY,
+      });
     }
   }
 
-  private hasRemainingNeeds(needs: Partial<Record<Difficulty, number>>): boolean {
-    return (needs.EASY ?? 0) > 0 || (needs.MEDIUM ?? 0) > 0 || (needs.HARD ?? 0) > 0;
+  private hasRemainingNeeds(
+    needs: Partial<Record<Difficulty, number>>,
+  ): boolean {
+    return (
+      (needs.EASY ?? 0) > 0 || (needs.MEDIUM ?? 0) > 0 || (needs.HARD ?? 0) > 0
+    );
   }
 
   /** Emits a structured log line describing the steering plan for one batch. */
@@ -1141,13 +1404,18 @@ export class PoolSeedService {
       ? `concept=${plan.concept.id}(tier=${plan.concept.tier},cov=${plan.concept.existingCoverage},samples=${plan.concept.samples.length})`
       : 'concept=none';
     const targetPart = `targets=${plan.entityTargets.length}${plan.entityTargets.length > 0 ? `[${plan.entityTargets.slice(0, 3).join('|')}${plan.entityTargets.length > 3 ? '...' : ''}]` : ''}`;
-    this.logger.debug(`[${tag}] ${category}/${difficulty} steering: ${conceptPart} ${targetPart}`);
+    this.logger.debug(
+      `[${tag}] ${category}/${difficulty} steering: ${conceptPart} ${targetPart}`,
+    );
   }
 
   /** Fetches seed pool stats (used by seedPool minDrawable filter). */
   private async getSeedPoolStats(): Promise<SeedPoolStatsRow[]> {
-    const { data, error } = await this.supabaseService.client.rpc('get_seed_pool_stats');
-    if (error) throw new Error(`[getSeedPoolStats] RPC error: ${error.message}`);
+    const { data, error } = await this.supabaseService.client.rpc(
+      'get_seed_pool_stats',
+    );
+    if (error)
+      throw new Error(`[getSeedPoolStats] RPC error: ${error.message}`);
     return (data ?? []) as SeedPoolStatsRow[];
   }
 }

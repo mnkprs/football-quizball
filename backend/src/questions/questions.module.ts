@@ -19,6 +19,7 @@ import { HigherOrLowerGenerator } from './generators/higher-or-lower.generator';
 import { GuessScoreGenerator } from './generators/guess-score.generator';
 import { Top5Generator } from './generators/top5.generator';
 import { GeographyGenerator } from './generators/geography.generator';
+import { ClubComboGenerator } from './generators/club-combo.generator';
 import { GossipGenerator } from './generators/gossip.generator';
 import { MigratePoolDifficultyService } from './migrate-pool-difficulty.service';
 import { SteeringModule } from './steering';
@@ -46,6 +47,7 @@ import { LlmModule } from '../llm/llm.module';
     GuessScoreGenerator,
     Top5Generator,
     GeographyGenerator,
+    ClubComboGenerator,
     GossipGenerator,
     MigratePoolDifficultyService,
   ],

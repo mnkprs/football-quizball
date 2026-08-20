@@ -1,4 +1,8 @@
-import type { QuestionCategory, BoardCategory, Difficulty } from '../../common/interfaces/question.interface';
+import type {
+  QuestionCategory,
+  BoardCategory,
+  Difficulty,
+} from '../../common/interfaces/question.interface';
 
 /**
  * Categories that support live generation (excludes NEWS, which is ingested).
@@ -9,7 +13,7 @@ export const LIVE_CATEGORIES: BoardCategory[] = [
   'HIGHER_OR_LOWER',
   'GUESS_SCORE',
   'TOP_5',
-  'GEOGRAPHY',
+  'CLUB_COMBO',
 ];
 
 /**
@@ -18,7 +22,7 @@ export const LIVE_CATEGORIES: BoardCategory[] = [
 export const DUEL_CATEGORIES: QuestionCategory[] = [
   'HISTORY',
   'PLAYER_ID',
-  'GEOGRAPHY',
+  'CLUB_COMBO',
   'LOGO_QUIZ',
   'GUESS_SCORE',
 ];
@@ -29,7 +33,7 @@ export const DUEL_CATEGORIES: QuestionCategory[] = [
 export const SOLO_DRAW_CATEGORY_ORDER: QuestionCategory[] = [
   'HISTORY',
   'PLAYER_ID',
-  'GEOGRAPHY',
+  'CLUB_COMBO',
   'LOGO_QUIZ',
   'HIGHER_OR_LOWER',
   'GUESS_SCORE',
@@ -40,24 +44,26 @@ export const SOLO_DRAW_CATEGORY_ORDER: QuestionCategory[] = [
  * are text MCQs with wrong_choices AND whose frontend rendering falls through
  * to the generic MC body. PLAYER_ID / LOGO_QUIZ / HIGHER_OR_LOWER /
  * GUESS_SCORE have specialized non-MC bodies (career path, crest, stat,
- * scoreline) and are excluded.
+ * scoreline) and are excluded. CLUB_COMBO is free-text with multiple valid
+ * answers (no wrong_choices are ever generated for it — see
+ * club-combo.generator.ts) so it is excluded too.
  */
-export const SOLO_NORMAL_MC_CATEGORY_ORDER: QuestionCategory[] = [
-  'HISTORY',
-  'GEOGRAPHY',
-];
+export const SOLO_NORMAL_MC_CATEGORY_ORDER: QuestionCategory[] = ['HISTORY'];
 
 /**
  * Number of questions per difficulty slot for each category.
-   * Used to build the board layout and pool requirements.
+ * Used to build the board layout and pool requirements.
  */
-export const CATEGORY_DIFFICULTY_SLOTS: Record<BoardCategory, readonly Difficulty[]> = {
+export const CATEGORY_DIFFICULTY_SLOTS: Record<
+  BoardCategory,
+  readonly Difficulty[]
+> = {
   HISTORY: ['EASY', 'MEDIUM', 'HARD'],
   PLAYER_ID: ['MEDIUM', 'MEDIUM'],
   HIGHER_OR_LOWER: ['MEDIUM', 'MEDIUM'],
   GUESS_SCORE: ['EASY', 'MEDIUM', 'HARD'],
   TOP_5: ['HARD', 'HARD'],
-  GEOGRAPHY: ['EASY', 'MEDIUM', 'HARD'],
+  CLUB_COMBO: ['MEDIUM', 'MEDIUM'],
   LOGO_QUIZ: ['EASY', 'EASY', 'HARD'],
 };
 
@@ -70,16 +76,19 @@ export const CATEGORY_BATCH_SIZES: Partial<Record<QuestionCategory, number>> = {
   HIGHER_OR_LOWER: 5,
   GUESS_SCORE: 5,
   TOP_5: 5,
-  GEOGRAPHY: 5,
+  CLUB_COMBO: 5,
 };
 
 /**
  * Categories with fixed difficulty (LLM output is overridden).
  */
-export const CATEGORY_FIXED_DIFFICULTY: Partial<Record<QuestionCategory, Difficulty>> = {
+export const CATEGORY_FIXED_DIFFICULTY: Partial<
+  Record<QuestionCategory, Difficulty>
+> = {
   PLAYER_ID: 'MEDIUM',
   HIGHER_OR_LOWER: 'MEDIUM',
   TOP_5: 'HARD',
+  CLUB_COMBO: 'MEDIUM',
 };
 
 /**

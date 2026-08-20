@@ -14,6 +14,7 @@ export const CATEGORY_MODIFIERS: Record<QuestionCategory, number> = {
   PLAYER_ID: 0.02,
   HISTORY: 0.04,
   TOP_5: 0.12,
+  CLUB_COMBO: 0.02,
   GUESS_SCORE: 0.04,
   NEWS: -0.05,
   MAYHEM: 0.15,
@@ -21,9 +22,12 @@ export const CATEGORY_MODIFIERS: Record<QuestionCategory, number> = {
 };
 
 /** Minimum raw score for certain categories. Removed TOP_5 so actual computed raw is stored; difficulty stays HARD via CATEGORY_FIXED_DIFFICULTY. */
-export const CATEGORY_RAW_FLOORS: Partial<Record<QuestionCategory, number>> = {};
+export const CATEGORY_RAW_FLOORS: Partial<Record<QuestionCategory, number>> =
+  {};
 
 /** Bonus for multi-answer questions (e.g. TOP_5 list). */
-export const CATEGORY_MULTI_ANSWER_BONUSES: Partial<Record<QuestionCategory, number>> = {
+export const CATEGORY_MULTI_ANSWER_BONUSES: Partial<
+  Record<QuestionCategory, number>
+> = {
   TOP_5: 0.08,
 };

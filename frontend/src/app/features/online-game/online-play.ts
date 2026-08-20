@@ -302,7 +302,7 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     if (!key) return '❓';
     const icons: Record<string, string> = {
       HISTORY: '📜', PLAYER_ID: '🕵️', HIGHER_OR_LOWER: '📊',
-      GUESS_SCORE: '⚽', TOP_5: '🏆', GEOGRAPHY: '🌍', LOGO_QUIZ: '🛡️',
+      GUESS_SCORE: '⚽', TOP_5: '🏆', CLUB_COMBO: '🔀', LOGO_QUIZ: '🛡️',
     };
     return icons[key] ?? '❓';
   }

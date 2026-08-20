@@ -5,6 +5,8 @@ export interface ValidationResult {
   correctedAnswer?: string;
   /** For TOP_5: when answer is wrong but question valid — use this to correct the full list. */
   correctedTop5?: Array<{ name: string; stat: string }>;
+  /** For CLUB_COMBO: complete corrected list of every player who played for both clubs. */
+  correctedValidAnswers?: string[];
   /** Corrected question text when it contains wrong info (e.g. wrong date, wrong teams). */
   correctedQuestionText?: string;
   /** Corrected explanation when it contains wrong facts. */

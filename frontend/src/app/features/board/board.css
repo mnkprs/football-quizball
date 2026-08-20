@@ -323,7 +323,7 @@
 .board-category-row[data-category="LOGO_QUIZ"]::before       { background: var(--color-accent-dim); }
 .board-category-row[data-category="HIGHER_OR_LOWER"]::before { background: #c97064; } /* dusty red */
 .board-category-row[data-category="GUESS_SCORE"]::before     { background: #5b9b9b; } /* slate teal */
-.board-category-row[data-category="GEOGRAPHY"]::before       { background: #6b9b6b; } /* moss */
+.board-category-row[data-category="CLUB_COMBO"]::before      { background: #7a86c9; } /* dusty indigo */
 .board-category-row[data-category="GOSSIP"]::before          { background: #c47fa5; } /* dusty pink */
 .board-category-row[data-category="TOP_5"]::before           { background: #b8985a; } /* old gold */
 .board-category-row[data-category="NEWS"]::before            { background: #a8855e; } /* sienna */

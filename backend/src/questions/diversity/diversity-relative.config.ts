@@ -3,7 +3,9 @@ import type { QuestionCategory } from '../../common/interfaces/question.interfac
 /**
  * Shared context types for batch relativity (questions in a batch share context type, not object).
  */
-export const RELATIVE_CONTEXTS: Partial<Record<QuestionCategory, readonly string[]>> = {
+export const RELATIVE_CONTEXTS: Partial<
+  Record<QuestionCategory, readonly string[]>
+> = {
   HISTORY: [
     'domestic cup finals',
     'title deciders',
@@ -34,6 +36,12 @@ export const RELATIVE_CONTEXTS: Partial<Record<QuestionCategory, readonly string
     'major tournament host contexts',
     'stadium and city contexts',
     'club geography within well-known leagues',
+  ],
+  CLUB_COMBO: [
+    'domestic transfers within the same country',
+    'cross-border transfers between well-known leagues',
+    'loan-then-permanent-move pairs',
+    'youth-academy-to-senior-club crossover pairs',
   ],
   GOSSIP: [
     'transfer sagas',

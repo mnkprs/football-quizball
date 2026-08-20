@@ -11,7 +11,10 @@ import { LIVE_CATEGORIES } from './config/category.config';
 import { minorityScaleForDifficulty } from './diversity-hints';
 import { AnswerTypeModifierService } from './answer-type-modifier.service';
 import { DifficultyScorer } from './difficulty-scorer.service';
-import { GeneratorOptions, GeneratorBatchOptions } from './generators/base-generator';
+import {
+  GeneratorOptions,
+  GeneratorBatchOptions,
+} from './generators/base-generator';
 import { colorize, colorRawScoreOrNa, ANSI } from './utils/logger-colors';
 import { HistoryGenerator } from './generators/history.generator';
 import { PlayerIdGenerator } from './generators/player-id.generator';
@@ -19,6 +22,7 @@ import { HigherOrLowerGenerator } from './generators/higher-or-lower.generator';
 import { GuessScoreGenerator } from './generators/guess-score.generator';
 import { Top5Generator } from './generators/top5.generator';
 import { GeographyGenerator } from './generators/geography.generator';
+import { ClubComboGenerator } from './generators/club-combo.generator';
 import { GossipGenerator } from './generators/gossip.generator';
 
 @Injectable()
@@ -34,6 +38,7 @@ export class QuestionsService {
     private readonly guessScoreGenerator: GuessScoreGenerator,
     private readonly top5Generator: Top5Generator,
     private readonly geographyGenerator: GeographyGenerator,
+    private readonly clubComboGenerator: ClubComboGenerator,
     private readonly gossipGenerator: GossipGenerator,
   ) {}
 
@@ -42,17 +47,28 @@ export class QuestionsService {
    * Matches generated questions to slots by category and difficulty.
    */
   async generateBoard(): Promise<GeneratedQuestion[]> {
-    const tasks: Promise<GeneratedQuestion[]>[] = LIVE_CATEGORIES.map((category) =>
-      this.generateBatch(category, {
-        questionCount: CATEGORY_BATCH_SIZES[category] ?? 2,
-      }),
+    const tasks: Promise<GeneratedQuestion[]>[] = LIVE_CATEGORIES.map(
+      (category) =>
+        this.generateBatch(category, {
+          questionCount: CATEGORY_BATCH_SIZES[category] ?? 2,
+        }),
     );
     const results = await Promise.allSettled(tasks);
-    const scored: Array<{ question: GeneratedQuestion; difficulty: Difficulty; points: number; index: number }> = [];
+    const scored: Array<{
+      question: GeneratedQuestion;
+      difficulty: Difficulty;
+      points: number;
+      index: number;
+    }> = [];
     results.forEach((result, i) => {
       if (result.status === 'fulfilled') {
         for (const q of result.value) {
-          scored.push({ question: q, difficulty: q.difficulty, points: q.points, index: i });
+          scored.push({
+            question: q,
+            difficulty: q.difficulty,
+            points: q.points,
+            index: i,
+          });
         }
       } else {
         this.logger.error(`Candidate generation failed: ${result.reason}`);
@@ -76,7 +92,11 @@ export class QuestionsService {
         if (matchIdx !== -1) {
           usedIndices.add(matchIdx);
           const { question, difficulty: d } = scored[matchIdx];
-          board.push({ ...question, difficulty: d, points: resolveQuestionPoints(question.category, d) });
+          board.push({
+            ...question,
+            difficulty: d,
+            points: resolveQuestionPoints(question.category, d),
+          });
         } else {
           const fallbackIdx = scored.findIndex(
             (s, i) => !usedIndices.has(i) && s.question.category === category,
@@ -85,9 +105,15 @@ export class QuestionsService {
           if (fallbackIdx !== -1) {
             usedIndices.add(fallbackIdx);
             const { question } = scored[fallbackIdx];
-            board.push({ ...question, difficulty, points: resolveQuestionPoints(question.category, difficulty) });
+            board.push({
+              ...question,
+              difficulty,
+              points: resolveQuestionPoints(question.category, difficulty),
+            });
           } else {
-            this.logger.error(`No candidates available for ${category}/${difficulty}`);
+            this.logger.error(
+              `No candidates available for ${category}/${difficulty}`,
+            );
           }
         }
       }
@@ -106,7 +132,8 @@ export class QuestionsService {
     difficulty: Difficulty,
     options?: GeneratorOptions,
   ): Promise<GeneratedQuestion> {
-    const scale = options?.minorityScale ?? minorityScaleForDifficulty(difficulty);
+    const scale =
+      options?.minorityScale ?? minorityScaleForDifficulty(difficulty);
     const question = await this.generateRawWithRetry(category, {
       ...options,
       minorityScale: scale,
@@ -146,7 +173,9 @@ export class QuestionsService {
         return question;
       } catch (err) {
         lastError = err as Error;
-        this.logger.warn(`Attempt ${attempt} for ${category} failed: ${lastError.message}`);
+        this.logger.warn(
+          `Attempt ${attempt} for ${category} failed: ${lastError.message}`,
+        );
       }
     }
 
@@ -158,7 +187,10 @@ export class QuestionsService {
     options?: GeneratorOptions,
   ): Promise<GeneratedQuestion> {
     const genOpts =
-      options?.avoidAnswers?.length || options?.slotIndex !== undefined || options?.minorityScale !== undefined || options?.targetDifficulty !== undefined
+      options?.avoidAnswers?.length ||
+      options?.slotIndex !== undefined ||
+      options?.minorityScale !== undefined ||
+      options?.targetDifficulty !== undefined
         ? {
             avoidAnswers: options.avoidAnswers,
             slotIndex: options.slotIndex,
@@ -167,16 +199,32 @@ export class QuestionsService {
           }
         : undefined;
     switch (category) {
-      case 'HISTORY':         return this.historyGenerator.generate(genOpts);
-      case 'PLAYER_ID':       return this.playerIdGenerator.generate(genOpts);
-      case 'HIGHER_OR_LOWER': return this.higherOrLowerGenerator.generate(genOpts);
-      case 'GUESS_SCORE':     return this.guessScoreGenerator.generate(genOpts);
-      case 'TOP_5':           return this.top5Generator.generate(genOpts);
-      case 'GEOGRAPHY':       return this.geographyGenerator.generate(genOpts);
-      case 'GOSSIP':          return this.gossipGenerator.generate(genOpts);
-      case 'NEWS':            throw new Error('NEWS has no live generator — use news ingestion service');
-      case 'LOGO_QUIZ':       throw new Error('LOGO_QUIZ has no live generator — seed via logo scripts');
-      default:                throw new Error(`Unknown category: ${category}`);
+      case 'HISTORY':
+        return this.historyGenerator.generate(genOpts);
+      case 'PLAYER_ID':
+        return this.playerIdGenerator.generate(genOpts);
+      case 'HIGHER_OR_LOWER':
+        return this.higherOrLowerGenerator.generate(genOpts);
+      case 'GUESS_SCORE':
+        return this.guessScoreGenerator.generate(genOpts);
+      case 'TOP_5':
+        return this.top5Generator.generate(genOpts);
+      case 'GEOGRAPHY':
+        return this.geographyGenerator.generate(genOpts);
+      case 'CLUB_COMBO':
+        return this.clubComboGenerator.generate(genOpts);
+      case 'GOSSIP':
+        return this.gossipGenerator.generate(genOpts);
+      case 'NEWS':
+        throw new Error(
+          'NEWS has no live generator — use news ingestion service',
+        );
+      case 'LOGO_QUIZ':
+        throw new Error(
+          'LOGO_QUIZ has no live generator — seed via logo scripts',
+        );
+      default:
+        throw new Error(`Unknown category: ${category}`);
     }
   }
 
@@ -197,12 +245,18 @@ export class QuestionsService {
         return this.top5Generator.generateBatch(options);
       case 'GEOGRAPHY':
         return this.geographyGenerator.generateBatch(options);
+      case 'CLUB_COMBO':
+        return this.clubComboGenerator.generateBatch(options);
       case 'GOSSIP':
         return this.gossipGenerator.generateBatch(options);
       case 'NEWS':
-        throw new Error('NEWS has no live generator — use news ingestion service');
+        throw new Error(
+          'NEWS has no live generator — use news ingestion service',
+        );
       case 'LOGO_QUIZ':
-        throw new Error('LOGO_QUIZ has no live generator — seed via logo scripts');
+        throw new Error(
+          'LOGO_QUIZ has no live generator — seed via logo scripts',
+        );
       default:
         throw new Error(`Unknown category: ${category}`);
     }
@@ -239,9 +293,15 @@ export class QuestionsService {
     const result = this.difficultyScorer.score(factors);
     void this.answerTypeModifierService
       .ensureAnswerType(factors.answer_type, factors.category)
-      .catch((err) => this.logger.warn(`[scoreQuestion] ensureAnswerType failed: ${err?.message}`));
+      .catch((err) =>
+        this.logger.warn(
+          `[scoreQuestion] ensureAnswerType failed: ${err?.message}`,
+        ),
+      );
     if (result.rejected) {
-      this.logger.debug(`[scoreQuestion] Rejected ${question.category}: ${result.rejectReason}`);
+      this.logger.debug(
+        `[scoreQuestion] Rejected ${question.category}: ${result.rejectReason}`,
+      );
       return {
         scored: null,
         rejectReason: result.rejectReason ?? 'scorer rejected',
@@ -262,7 +322,9 @@ export class QuestionsService {
       const factorsStr = [
         `fame=${f.fame_score ?? 'n/a'}`,
         `spec=${f.specificity_score ?? 'n/a'}`,
-        f.combinational_thinking_score != null ? `comb=${f.combinational_thinking_score}` : null,
+        f.combinational_thinking_score != null
+          ? `comb=${f.combinational_thinking_score}`
+          : null,
         `year=${f.event_year ?? 'n/a'}`,
         `raw=${colorRawScoreOrNa(result.raw)}`,
       ]
@@ -290,10 +352,18 @@ export class QuestionsService {
   /**
    * Finds a question by ID and strips server-only fields (difficulty_factors, raw_score).
    */
-  getQuestionById(questions: GeneratedQuestion[], id: string): GeneratedQuestion | undefined {
+  getQuestionById(
+    questions: GeneratedQuestion[],
+    id: string,
+  ): GeneratedQuestion | undefined {
     const question = questions.find((q) => q.id === id);
     if (!question) return undefined;
-    const { difficulty_factors, raw_score, allowedDifficulties, ...safeQuestion } = question;
+    const {
+      difficulty_factors,
+      raw_score,
+      allowedDifficulties,
+      ...safeQuestion
+    } = question;
     return safeQuestion;
   }
 }

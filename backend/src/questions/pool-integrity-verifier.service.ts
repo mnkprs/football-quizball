@@ -1,11 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionIntegrityService } from './validators/question-integrity.service';
-import {
-  GeneratedQuestion,
-  QuestionCategory,
-  Difficulty,
-} from './config';
+import { GeneratedQuestion, QuestionCategory, Difficulty } from './config';
 
 @Injectable()
 export class PoolIntegrityVerifierService {
@@ -33,7 +29,12 @@ export class PoolIntegrityVerifierService {
     fixed: number;
     failed: number;
     deleted: number;
-    corrections: Array<{ id: string; from: string; to: string; fields?: string[] }>;
+    corrections: Array<{
+      id: string;
+      from: string;
+      to: string;
+      fields?: string[];
+    }>;
     failures: Array<{ id: string; reason: string; question: string }>;
   }> {
     if (!this.questionIntegrity.isEnabled) {
@@ -44,8 +45,14 @@ export class PoolIntegrityVerifierService {
 
     const THROTTLE_MS = 3000;
     const limit = options.limit ?? 10_000;
-    const failures: Array<{ id: string; reason: string; question: string }> = [];
-    const corrections: Array<{ id: string; from: string; to: string; fields?: string[] }> = [];
+    const failures: Array<{ id: string; reason: string; question: string }> =
+      [];
+    const corrections: Array<{
+      id: string;
+      from: string;
+      to: string;
+      fields?: string[];
+    }> = [];
     let scanned = 0;
 
     let query = this.supabaseService.client
@@ -71,7 +78,12 @@ export class PoolIntegrityVerifierService {
       throw new Error(`[verifyPoolIntegrity] Fetch error: ${error.message}`);
     }
 
-    const poolRows = (rows ?? []) as Array<{ id: string; category: string; difficulty: string; question: GeneratedQuestion }>;
+    const poolRows = (rows ?? []) as Array<{
+      id: string;
+      category: string;
+      difficulty: string;
+      question: GeneratedQuestion;
+    }>;
 
     for (let i = 0; i < poolRows.length; i++) {
       const row = poolRows[i];
@@ -90,26 +102,38 @@ export class PoolIntegrityVerifierService {
           reason: vr.reason ?? 'Unknown',
           question: q.question_text?.slice(0, 80) ?? '',
         });
-        this.logger.warn(`[verifyPoolIntegrity] Failed: ${row.id} — ${vr.reason}`);
+        this.logger.warn(
+          `[verifyPoolIntegrity] Failed: ${row.id} — ${vr.reason}`,
+        );
       } else if (
         vr.correctedAnswer ||
         vr.correctedTop5 ||
+        vr.correctedValidAnswers?.length ||
         vr.correctedQuestionText ||
         vr.correctedExplanation ||
         (vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0) ||
         vr.sourceUrl
       ) {
         const from = q.correct_answer ?? '';
-        const to = vr.correctedAnswer ?? (vr.correctedTop5 ? vr.correctedTop5.map((e) => e.name).join(', ') : from);
+        const to =
+          vr.correctedAnswer ??
+          (vr.correctedTop5
+            ? vr.correctedTop5.map((e) => e.name).join(', ')
+            : from);
         const fields = [
           from !== to && 'answer',
+          vr.correctedValidAnswers?.length && 'valid_answers',
           vr.correctedQuestionText && 'question_text',
           vr.correctedExplanation && 'explanation',
-          vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0 && 'meta',
+          vr.correctedMeta &&
+            Object.keys(vr.correctedMeta).length > 0 &&
+            'meta',
           vr.sourceUrl && 'source_url',
         ].filter(Boolean) as string[];
         corrections.push({ id: row.id, from, to, fields });
-        this.logger.debug(`[verifyPoolIntegrity] Fix: ${row.id} — ${fields.join(', ')} (answer: "${from}" → "${to}")`);
+        this.logger.debug(
+          `[verifyPoolIntegrity] Fix: ${row.id} — ${fields.join(', ')} (answer: "${from}" → "${to}")`,
+        );
 
         if (options.apply) {
           const baseMeta = { ...(q.meta ?? {}) };
@@ -118,13 +142,17 @@ export class PoolIntegrityVerifierService {
               ? this.sanitizeCorrectedMeta(vr.correctedMeta, row.category)
               : vr.correctedMeta;
           const mergedMeta =
-            sanitizedCorrectedMeta && Object.keys(sanitizedCorrectedMeta).length > 0
+            sanitizedCorrectedMeta &&
+            Object.keys(sanitizedCorrectedMeta).length > 0
               ? { ...baseMeta, ...sanitizedCorrectedMeta }
               : baseMeta;
           const finalMeta =
-            vr.correctedTop5 && row.category === 'TOP_5' ? { ...mergedMeta, top5: vr.correctedTop5 } : mergedMeta;
+            vr.correctedTop5 && row.category === 'TOP_5'
+              ? { ...mergedMeta, top5: vr.correctedTop5 }
+              : mergedMeta;
           const hasMetaChange =
-            (vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0) || (vr.correctedTop5 && row.category === 'TOP_5');
+            (vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0) ||
+            (vr.correctedTop5 && row.category === 'TOP_5');
 
           // Phase 2D: source_url was promoted to a top-level column and
           // stripped from jsonb. Writing source_url into the jsonb payload
@@ -135,11 +163,21 @@ export class PoolIntegrityVerifierService {
           const updatedQuestion: GeneratedQuestion = {
             ...row.question,
             ...(to && { correct_answer: to }),
-            ...(vr.correctedQuestionText && { question_text: vr.correctedQuestionText }),
-            ...(vr.correctedExplanation && { explanation: vr.correctedExplanation }),
+            ...(vr.correctedValidAnswers?.length && {
+              valid_answers: vr.correctedValidAnswers,
+            }),
+            ...(vr.correctedQuestionText && {
+              question_text: vr.correctedQuestionText,
+            }),
+            ...(vr.correctedExplanation && {
+              explanation: vr.correctedExplanation,
+            }),
             ...(hasMetaChange && { meta: finalMeta }),
           };
-          const updatePayload: { question: GeneratedQuestion; source_url?: string } = {
+          const updatePayload: {
+            question: GeneratedQuestion;
+            source_url?: string;
+          } = {
             question: updatedQuestion,
           };
           if (vr.sourceUrl) updatePayload.source_url = vr.sourceUrl;
@@ -148,7 +186,9 @@ export class PoolIntegrityVerifierService {
             .update(updatePayload)
             .eq('id', row.id);
           if (updErr) {
-            this.logger.error(`[verifyPoolIntegrity] Update error ${row.id}: ${updErr.message}`);
+            this.logger.error(
+              `[verifyPoolIntegrity] Update error ${row.id}: ${updErr.message}`,
+            );
           }
         }
       }
@@ -170,22 +210,30 @@ export class PoolIntegrityVerifierService {
           .delete()
           .in('id', batch);
         if (delErr) {
-          this.logger.error(`[verifyPoolIntegrity] Delete error (batch ${i / BATCH_SIZE + 1}): ${delErr.message}`);
+          this.logger.error(
+            `[verifyPoolIntegrity] Delete error (batch ${i / BATCH_SIZE + 1}): ${delErr.message}`,
+          );
           deleteErrors.push(delErr.message);
           continue;
         }
         deleted += batch.length;
       }
       if (deleted > 0) {
-        this.logger.debug(`[verifyPoolIntegrity] Deleted ${deleted} hallucinated questions`);
+        this.logger.debug(
+          `[verifyPoolIntegrity] Deleted ${deleted} hallucinated questions`,
+        );
       }
       if (deleteErrors.length > 0) {
-        this.logger.warn(`[verifyPoolIntegrity] ${deleteErrors.length} delete batch(es) failed — some hallucinated questions may remain`);
+        this.logger.warn(
+          `[verifyPoolIntegrity] ${deleteErrors.length} delete batch(es) failed — some hallucinated questions may remain`,
+        );
       }
     }
 
     if (options.apply && corrections.length > 0) {
-      this.logger.debug(`[verifyPoolIntegrity] Fixed ${corrections.length} questions with wrong answers`);
+      this.logger.debug(
+        `[verifyPoolIntegrity] Fixed ${corrections.length} questions with wrong answers`,
+      );
     }
 
     return {
@@ -202,7 +250,10 @@ export class PoolIntegrityVerifierService {
    * Strips LLM hallucination where correctedMeta is wrapped in a category-named key
    * e.g. { "PLAYER_ID": { "career": [...] } } → { "career": [...] }
    */
-  private sanitizeCorrectedMeta(correctedMeta: Record<string, unknown>, category: string): Record<string, unknown> {
+  private sanitizeCorrectedMeta(
+    correctedMeta: Record<string, unknown>,
+    category: string,
+  ): Record<string, unknown> {
     const keys = Object.keys(correctedMeta);
     if (
       keys.length === 1 &&

@@ -48,7 +48,7 @@ const CATEGORIES_ORDER = [
   'HIGHER_OR_LOWER',
   'GUESS_SCORE',
   'TOP_5',
-  'GEOGRAPHY',
+  'CLUB_COMBO',
   'LOGO_QUIZ',
 ] as const;
 
