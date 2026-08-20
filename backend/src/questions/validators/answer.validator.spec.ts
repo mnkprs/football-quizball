@@ -163,6 +163,60 @@ describe('AnswerValidator', () => {
     });
   });
 
+  describe('validate — numeric and very short answers', () => {
+    it.each([
+      // Regression 2026-08-19: correct="5" accepted submitted="6" — with the
+      // adaptive Levenshtein threshold (1 for ≤6-char answers) every digit is
+      // within distance 1 of every other digit, so any single character
+      // counted as correct. Purely numeric answers must match exactly.
+      ['5', '5', true],
+      ['5', ' 5 ', true],
+      ['5', '6', false],
+      ['5', '3', false],
+      ['5', 'x', false],
+      ['5', '55', false],
+      ['96', '97', false],
+      ['1993', '1993', true],
+      ['1993', '1994', false], // digit swap sat within the old len-4 threshold
+      // canonical value matching: formatting differences are not wrongness
+      ['7-1', '7-1', true],
+      ['7-1', '7 1', true],
+      ['7-1', '71', true],
+      ['7-1', '7-2', false],
+      ['7-1', '17', false],
+      ['07', '7', true], // leading zeros dropped
+      ['5', '05', true],
+      ['4-4-2', '4 4 2', true],
+      // ≤2-char non-numeric answers get no fuzzy tolerance either
+      ['OK', 'ok', true],
+      ['OK', 'ox', false],
+    ])('correct="%s" submitted="%s" → %s', (correct, submitted, expected) => {
+      const q = makeQuestion(correct, 'HISTORY');
+      expect(validator.validate(q, submitted)).toBe(expected);
+    });
+
+    it('keeps word-tier matching for answers that merely contain digits', () => {
+      const q = makeQuestion('1860 Munich', 'HISTORY');
+      expect(validator.validate(q, '1860')).toBe(true); // tier 2: first word
+      expect(validator.validate(q, 'Munich')).toBe(true); // tier 1: last word
+    });
+
+    it('validateAsync never consults the LLM judge for numeric answers', async () => {
+      // "97" vs "96" fuzzy-scores 0.5 — inside the judge window. Even with a
+      // judge that would approve anything, the answer must stay wrong.
+      llmGenerateJson.mockResolvedValue({ answer: 'yes' });
+      const q = makeQuestion('96', 'HISTORY');
+      await expect(validator.validateAsync(q, '97')).resolves.toBe(false);
+      expect(llmGenerateJson).not.toHaveBeenCalled();
+    });
+
+    it('validateAsync still accepts numeric answers the sync path accepts', async () => {
+      const q = makeQuestion('7-1', 'HISTORY');
+      await expect(validator.validateAsync(q, '7 1')).resolves.toBe(true);
+      expect(llmGenerateJson).not.toHaveBeenCalled();
+    });
+  });
+
   // ── validateAsync — LLM judge flow ────────────────────────────────────
 
   describe('validateAsync', () => {
