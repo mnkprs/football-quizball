@@ -9,6 +9,7 @@ interface IntegrityCheckPayload {
   reason?: string;
   correctedAnswer?: string;
   correctedTop5?: Array<{ name: string; stat: string }>;
+  correctedValidAnswers?: string[];
   correctedQuestionText?: string;
   correctedExplanation?: string;
   correctedMeta?: Record<string, unknown>;
@@ -65,7 +66,7 @@ When these sources conflict with the given data, trust them and provide correcti
 
 CRITICAL: You MUST respond with ONLY a valid JSON object. No markdown, no code blocks, no explanation, no other text.
 Optional correction fields (include ONLY fields that need fixing):
-{ "valid": boolean, "reason"?: string, "correctedAnswer"?: string, "correctedTop5"?: [{ "name": string, "stat": string }], "correctedQuestionText"?: string, "correctedExplanation"?: string, "correctedMeta"?: object }
+{ "valid": boolean, "reason"?: string, "correctedAnswer"?: string, "correctedTop5"?: [{ "name": string, "stat": string }], "correctedValidAnswers"?: string[], "correctedQuestionText"?: string, "correctedExplanation"?: string, "correctedMeta"?: object }
 
 MOST IMPORTANT — When the QUESTION is valid (asks about something real) but some data is wrong:
   → Return valid: true and provide corrections for ANY wrong field. We will FIX and SAVE the question.
@@ -77,6 +78,7 @@ MOST IMPORTANT — When the QUESTION is valid (asks about something real) but so
     - GUESS_SCORE: when the score or match details are wrong, include ALL of: { "home_team": "...", "away_team": "...", "home_score": N, "away_score": N, "date": "...", "competition": "..." }. The correct_answer (X-Y format) must match home_score-away_score. ALWAYS also provide correctedQuestionText and correctedExplanation when fixing a GUESS_SCORE — they typically contain the wrong score/teams and must be updated to match the corrected data.
     - PLAYER_ID: ALWAYS search Transfermarkt or Wikipedia for the player's CURRENT club and full career. The question generator may have stale training data — web search is the source of truth. If the career array is outdated (e.g. last entry shows "Real Madrid" but player now plays for "AC Milan") OR incomplete (missing early clubs, wrong dates), return { "career": [{ "club": "...", "from": "YYYY", "to": "YYYY or Present" }] } with the complete, up-to-date career.
     - HIGHER_OR_LOWER: { "player": "...", "real_value": N, "season": "..." } when stat/player is wrong
+  → correctedValidAnswers: for CLUB_COMBO, the COMPLETE list of every player who played competitively (senior squad, loans count) for BOTH named clubs — include correctedAnswer/the existing correct_answer in this list. Provide this whenever the stored list is missing a player you're confident about OR contains a player who did NOT play for both clubs.
   → Do NOT reject (valid: false) when only the answer or context is wrong. Fix it instead.
 
 REJECT (valid: false) ONLY when the QUESTION itself is invalid:
@@ -171,15 +173,20 @@ ACCEPT (valid: true, no correction) when both question and answer are correct AN
           result.correctedExplanation.trim() !== question.explanation?.trim();
         const hasMetaCorrection =
           finalCorrectedMeta && Object.keys(finalCorrectedMeta).length > 0;
+        const hasValidAnswersCorrection =
+          question.category === 'CLUB_COMBO' &&
+          Array.isArray(result.correctedValidAnswers) &&
+          result.correctedValidAnswers.length > 0;
 
         if (
           hasAnswerCorrection ||
           hasTextCorrection ||
           hasExplanationCorrection ||
-          hasMetaCorrection
+          hasMetaCorrection ||
+          hasValidAnswersCorrection
         ) {
           this.logger.debug(
-            `[integrity] Corrections: ${hasAnswerCorrection ? `answer→${correctedAnswer}` : ''} ${hasTextCorrection ? 'question_text' : ''} ${hasExplanationCorrection ? 'explanation' : ''} ${hasMetaCorrection ? 'meta' : ''}${sourceUrl ? ' source_url' : ''}`,
+            `[integrity] Corrections: ${hasAnswerCorrection ? `answer→${correctedAnswer}` : ''} ${hasTextCorrection ? 'question_text' : ''} ${hasExplanationCorrection ? 'explanation' : ''} ${hasMetaCorrection ? 'meta' : ''}${hasValidAnswersCorrection ? ' valid_answers' : ''}${sourceUrl ? ' source_url' : ''}`,
           );
           return {
             valid: true,
@@ -188,6 +195,9 @@ ACCEPT (valid: true, no correction) when both question and answer are correct AN
               question.category === 'TOP_5' && {
                 correctedTop5: result.correctedTop5,
               }),
+            ...(hasValidAnswersCorrection && {
+              correctedValidAnswers: result.correctedValidAnswers,
+            }),
             ...(hasTextCorrection && {
               correctedQuestionText: result.correctedQuestionText!.trim(),
             }),
@@ -276,6 +286,17 @@ ACCEPT (valid: true, no correction) when both question and answer are correct AN
         `IMPORTANT: Search Transfermarkt/Wikipedia for "${question.correct_answer}" right now to check their CURRENT club. If the stored career is missing clubs or has wrong end dates, return correctedMeta with the full up-to-date career.`,
       );
       if (question.source_url) parts.push(`Source URL: ${question.source_url}`);
+    }
+
+    if (question.category === 'CLUB_COMBO' && question.meta?.clubs) {
+      const clubs = question.meta.clubs as [string, string];
+      const stored = question.valid_answers ?? [question.correct_answer];
+      parts.push(
+        `Clubs: "${clubs[0]}" and "${clubs[1]}". Stored valid_answers (may be incomplete or contain an error — verify via web search): ${stored.join(', ')}.`,
+      );
+      parts.push(
+        `IMPORTANT: Search Transfermarkt/Wikipedia to confirm EVERY listed player actually played competitively for BOTH clubs. Also search for any OTHER well-known player who played for both and is missing from the list. Return the complete corrected list as correctedValidAnswers if the stored list needs any change.`,
+      );
     }
 
     if (question.category === 'GUESS_SCORE' && question.meta) {

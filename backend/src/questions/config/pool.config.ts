@@ -1,6 +1,9 @@
 import type { SlotRequirement } from '../../common/interfaces/pool.interface';
 import { CATEGORY_DIFFICULTY_SLOTS } from './category.config';
-import type { QuestionCategory, Difficulty } from '../../common/interfaces/question.interface';
+import type {
+  QuestionCategory,
+  Difficulty,
+} from '../../common/interfaces/question.interface';
 
 const CATEGORY_MAP: Record<string, QuestionCategory> = {
   HISTORY: 'HISTORY',
@@ -9,6 +12,7 @@ const CATEGORY_MAP: Record<string, QuestionCategory> = {
   GUESS_SCORE: 'GUESS_SCORE',
   GUESSTHESCORE: 'GUESS_SCORE',
   TOP_5: 'TOP_5',
+  CLUB_COMBO: 'CLUB_COMBO',
   GEOGRAPHY: 'GEOGRAPHY',
   LOGO_QUIZ: 'LOGO_QUIZ',
   NEWS: 'NEWS',
@@ -24,16 +28,23 @@ const DIFFICULTY_MAP: Record<string, Difficulty> = {
  * Parses a slot key (e.g. "GUESS_SCORE/MEDIUM") into category and difficulty.
  * @throws Error if format is invalid or NEWS (filled by cron)
  */
-export function parseSlotKey(slotKey: string): { category: QuestionCategory; difficulty: Difficulty } {
+export function parseSlotKey(slotKey: string): {
+  category: QuestionCategory;
+  difficulty: Difficulty;
+} {
   const parts = slotKey.toUpperCase().split('/');
   if (parts.length !== 2) {
-    throw new Error(`Invalid slot format: ${slotKey}. Use CATEGORY/DIFFICULTY (e.g. GUESS_SCORE/MEDIUM)`);
+    throw new Error(
+      `Invalid slot format: ${slotKey}. Use CATEGORY/DIFFICULTY (e.g. GUESS_SCORE/MEDIUM)`,
+    );
   }
   const [cat, diff] = parts;
   const category = CATEGORY_MAP[cat];
   const difficulty = DIFFICULTY_MAP[diff];
   if (!category || !difficulty) {
-    throw new Error(`Invalid slot: ${slotKey}. Category: ${cat}, Difficulty: ${diff}`);
+    throw new Error(
+      `Invalid slot: ${slotKey}. Category: ${cat}, Difficulty: ${diff}`,
+    );
   }
   if (category === 'NEWS') {
     throw new Error('NEWS is filled by news ingest cron, not pool seed');
@@ -78,8 +89,8 @@ export const SEED_CATEGORY_CONCURRENCY = 3;
  * Builds the list of (category, difficulty, count) slots required for a full board.
  */
 export function buildDrawRequirements(): SlotRequirement[] {
-  return Object.entries(CATEGORY_DIFFICULTY_SLOTS)
-    .flatMap(([category, slots]) => {
+  return Object.entries(CATEGORY_DIFFICULTY_SLOTS).flatMap(
+    ([category, slots]) => {
       const counts = new Map<Difficulty, number>();
       for (const difficulty of slots) {
         counts.set(difficulty, (counts.get(difficulty) ?? 0) + 1);
@@ -89,5 +100,6 @@ export function buildDrawRequirements(): SlotRequirement[] {
         difficulty,
         count,
       }));
-    });
+    },
+  );
 }

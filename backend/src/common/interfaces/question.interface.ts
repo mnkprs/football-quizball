@@ -5,11 +5,21 @@ export type BoardCategory =
   | 'HIGHER_OR_LOWER'
   | 'GUESS_SCORE'
   | 'TOP_5'
-  | 'GEOGRAPHY'
+  | 'CLUB_COMBO'
   | 'LOGO_QUIZ';
 
-/** All question categories, including standalone modes that don't use the shared pool. */
-export type QuestionCategory = BoardCategory | 'NEWS' | 'MAYHEM' | 'GOSSIP';
+/**
+ * All question categories, including standalone modes that don't use the shared pool.
+ * GEOGRAPHY is retired from the board (replaced by CLUB_COMBO, see category.config.ts)
+ * but kept here — existing question_pool rows and CATEGORY_LABELS/CATEGORY_MODIFIERS
+ * entries still reference it. Mirrors GOSSIP's retirement from BoardCategory.
+ */
+export type QuestionCategory =
+  | BoardCategory
+  | 'NEWS'
+  | 'MAYHEM'
+  | 'GOSSIP'
+  | 'GEOGRAPHY';
 
 export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD' | 'EXPERT';
 
@@ -46,6 +56,13 @@ export interface GeneratedQuestion {
   elo_games?: number | null;
   question_text: string;
   correct_answer: string;
+  /**
+   * For multi-answer categories (CLUB_COMBO): every player name that should
+   * validate as correct. correct_answer stays the primary/display answer
+   * (explanation, 50-50 baseline); AnswerValidator checks submissions against
+   * this whole list. Absent/empty for single-answer categories.
+   */
+  valid_answers?: string[];
   wrong_choices?: string[];
   fifty_fifty_hint: string | null;
   fifty_fifty_applicable: boolean;

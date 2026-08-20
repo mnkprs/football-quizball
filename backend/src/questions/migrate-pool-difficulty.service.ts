@@ -109,6 +109,7 @@ function parseSlotFilter(raw: string | undefined): SlotFilter | null {
     GUESSTHESCORE: 'GUESS_SCORE',
     TOP5: 'TOP_5',
     TOP_5: 'TOP_5',
+    CLUB_COMBO: 'CLUB_COMBO',
     GEOGRAPHY: 'GEOGRAPHY',
     GOSSIP: 'GOSSIP',
     NEWS: 'NEWS',
@@ -212,7 +213,8 @@ export class MigratePoolDifficultyService {
     const rowRange = parseRowRange(range);
 
     const rows = await this.fetchRows(slotFilter, rowRange);
-    const { rejectedIds, eloCalibratedIds, updates } = this.collectUpdates(rows);
+    const { rejectedIds, eloCalibratedIds, updates } =
+      this.collectUpdates(rows);
 
     if (apply && updates.length > 0) {
       await this.applyUpdates(updates);
