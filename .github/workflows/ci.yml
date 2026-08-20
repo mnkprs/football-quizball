@@ -125,6 +125,13 @@ jobs:
     # scoped to shell-render assertions or skipped pending backend fixtures.
     name: Frontend E2E (Playwright)
     runs-on: ubuntu-latest
+    # Pinned to the exact @playwright/test version (frontend/package-lock.json)
+    # so image browsers match what the test runner expects. Browsers + OS deps
+    # ship prebaked, so no `playwright install --with-deps` / apt-get here —
+    # that step used to hang for 20+ min whenever GitHub's regional apt mirror
+    # (azure.archive.ubuntu.com) degraded, burning the whole 25 min job budget.
+    container:
+      image: mcr.microsoft.com/playwright:v1.60.0-noble
     timeout-minutes: 25
     defaults:
       run:
@@ -137,11 +144,6 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - name: Install Playwright browsers
-        # Only webkit: the sole project in playwright.config.ts uses
-        # devices['iPhone 14'], which resolves to webkit. Installing all
-        # browsers wastes ~2 min of chromium/firefox downloads per run.
-        run: npx playwright install --with-deps webkit
       - name: Build Angular app
         run: npm run build -- --configuration production
       - name: Serve built app and run Playwright tests
