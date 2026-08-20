@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { QuestionDrawService } from './question-draw.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -37,6 +38,67 @@ async function buildService(rpc: jest.Mock): Promise<QuestionDrawService> {
       QuestionDrawService,
       { provide: SupabaseService, useValue: { client: { rpc } } },
       { provide: QuestionsService, useValue: {} },
+      { provide: RedisService, useValue: {} },
+    ],
+  }).compile();
+  return module.get(QuestionDrawService);
+}
+
+function makeDrawBoardRow(
+  id: string,
+  category: string,
+  slotDifficulty: string,
+) {
+  return {
+    id,
+    category,
+    difficulty: slotDifficulty, // draw_board always returns the SLOT's difficulty, not qp.difficulty
+    question: {
+      question_text: `Q-${id}`,
+      correct_answer: `A-${id}`,
+      explanation: 'because',
+    },
+    translations: {},
+    image_url: null,
+    source_url: null,
+  };
+}
+
+/**
+ * Builds a QuestionDrawService whose supabase client supports both
+ * client.rpc('draw_board', ...) and the read-only follow-up
+ * client.from('question_pool').select('id, difficulty').in('id', ids) lookup
+ * that drawBoardFromDb uses to annotate GeneratedQuestion.actual_difficulty.
+ * QuestionsService is stubbed to resolve LLM fallback slots to nothing so a
+ * partial pool draw (fewer rows than DRAW_REQUIREMENTS) doesn't throw.
+ */
+async function buildBoardService(
+  rpc: jest.Mock,
+  difficultyRows: Array<{ id: string; difficulty: string }> = [],
+  difficultyError: { message: string } | null = null,
+): Promise<QuestionDrawService> {
+  const inMock = jest
+    .fn()
+    .mockResolvedValue({ data: difficultyRows, error: difficultyError });
+  const selectMock = jest.fn().mockReturnValue({ in: inMock });
+  const fromMock = jest.fn().mockReturnValue({ select: selectMock });
+
+  const module: TestingModule = await Test.createTestingModule({
+    providers: [
+      QuestionDrawService,
+      {
+        provide: SupabaseService,
+        useValue: { client: { rpc, from: fromMock } },
+      },
+      {
+        provide: QuestionsService,
+        useValue: {
+          generateBatch: jest.fn().mockResolvedValue([]),
+          generateOne: jest
+            .fn()
+            .mockRejectedValue(new Error('no fallback in test')),
+        },
+      },
       { provide: RedisService, useValue: {} },
     ],
   }).compile();
@@ -140,4 +202,85 @@ describe('QuestionDrawService.drawForDuel — single RPC', () => {
       expect(rpc.mock.calls[0][0]).toBe('draw_duel_board');
     },
   );
+});
+
+/**
+ * drawBoard/drawBoardFromDb: the local 2-player draw path (draw_board RPC).
+ * Board slot-difficulty mismatch bug — draw_board always returns the SLOT's
+ * requested difficulty as `difficulty` (never qp.difficulty), so a row
+ * reachable via allowed_difficulties can satisfy a slot whose label doesn't
+ * match its real difficulty, with nothing in the RPC response to tell the
+ * two apart. drawBoardFromDb now does one read-only follow-up lookup
+ * (question_pool.select('id, difficulty').in('id', ids)) to annotate
+ * GeneratedQuestion.actual_difficulty and log the fallback instead of
+ * losing it silently.
+ */
+describe('QuestionDrawService.drawBoard — actual_difficulty annotation', () => {
+  it('flags a served question whose real difficulty differs from its slot label (allowed_difficulties fallback)', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: [makeDrawBoardRow('q1', 'HISTORY', 'HARD')],
+      error: null,
+    });
+    const service = await buildBoardService(rpc, [
+      { id: 'q1', difficulty: 'EASY' },
+    ]);
+    const warnSpy = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const result = await service.drawBoard(undefined, true, []);
+
+    const q1 = result.questions.find((q) => q.id === 'q1');
+    expect(q1?.difficulty).toBe('HARD'); // slot label stays untouched
+    expect(q1?.actual_difficulty).toBe('EASY'); // real question_pool.difficulty
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Slot HISTORY/HARD served question q1 whose real difficulty is EASY',
+      ),
+    );
+  });
+
+  it('sets actual_difficulty to match when the row matches its slot label (no fallback)', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: [makeDrawBoardRow('q1', 'HISTORY', 'EASY')],
+      error: null,
+    });
+    const service = await buildBoardService(rpc, [
+      { id: 'q1', difficulty: 'EASY' },
+    ]);
+
+    const result = await service.drawBoard(undefined, true, []);
+
+    const q1 = result.questions.find((q) => q.id === 'q1');
+    expect(q1?.difficulty).toBe('EASY');
+    expect(q1?.actual_difficulty).toBe('EASY');
+  });
+
+  it('degrades gracefully when the difficulty lookup errors — the draw still returns its questions', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: [makeDrawBoardRow('q1', 'HISTORY', 'EASY')],
+      error: null,
+    });
+    const service = await buildBoardService(rpc, [], { message: 'boom' });
+
+    const result = await service.drawBoard(undefined, true, []);
+
+    const q1 = result.questions.find((q) => q.id === 'q1');
+    expect(q1).toBeDefined();
+    expect(q1?.actual_difficulty).toBeUndefined();
+  });
+
+  it('leaves actual_difficulty unset for rows the lookup could not find (e.g. NEWS ids, not in question_pool)', async () => {
+    const rpc = jest.fn().mockResolvedValue({
+      data: [makeDrawBoardRow('news1', 'NEWS', 'MEDIUM')],
+      error: null,
+    });
+    // Follow-up lookup finds nothing for 'news1' — it lives in news_questions.
+    const service = await buildBoardService(rpc, []);
+
+    const result = await service.drawBoard(undefined, true, []);
+
+    const news1 = result.questions.find((q) => q.id === 'news1');
+    expect(news1?.actual_difficulty).toBeUndefined();
+  });
 });

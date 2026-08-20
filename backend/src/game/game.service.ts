@@ -111,10 +111,22 @@ export class GameService {
           slotPoints?.[slotIndex] ??
           question?.points ??
           DIFFICULTY_POINTS[difficulty];
+        // question.actual_difficulty is set by QuestionDrawService when an
+        // allowed_difficulties fallback served a question whose real
+        // question_pool.difficulty differs from this slot's label — see
+        // GeneratedQuestion.actual_difficulty. Slot difficulty/points stay
+        // as the served label (a product decision); this just records
+        // reality on the cell instead of losing it silently.
+        const actualDifficulty =
+          question?.actual_difficulty &&
+          question.actual_difficulty !== difficulty
+            ? question.actual_difficulty
+            : undefined;
         return {
           question_id: question?.id || '',
           category,
           difficulty,
+          ...(actualDifficulty ? { actual_difficulty: actualDifficulty } : {}),
           points,
           answered: false,
         };
@@ -668,16 +680,42 @@ export class GameService {
     return false;
   }
 
-  /** Marks the session as FINISHED and returns ALL pool questions back to the pool. */
+  /**
+   * Marks the session as FINISHED and returns only the board's UNANSWERED
+   * pool questions to the pool (mark used=false again).
+   *
+   * This is called on both a genuine completion (submitAnswer/submitTop5Guess/
+   * stopTop5Early, when every cell is answered or the lead is mathematically
+   * won) and an early manual endGame() abandon — finishSession itself can't
+   * tell which happened, so it must not assume "the game just started" the
+   * way duel's separate abandon path can. Filtering to `!cell.answered`
+   * handles both correctly with one rule: a full completion naturally leaves
+   * zero unanswered cells (nothing is recycled — mirrors duel's
+   * finalizeDuelGame, which never recycles a completed match's deck), while
+   * an early end only recycles the cells nobody actually played.
+   *
+   * Previously this recycled session.poolQuestionIds unconditionally —
+   * including cells the players had genuinely answered — so a fully-played,
+   * correctly-answered question could flip back to used=false with its
+   * last_shown_at still stamped from the draw (observed in prod on
+   * bf80aa64-2c3e-445d-9277-9be76359cf6b: times_correct=2 with used=false).
+   * Intersecting with poolQuestionIds also drops the RPC's incidental NEWS
+   * rows and any '' cells from a missed slot, neither of which are real
+   * question_pool ids.
+   */
   private async finishSession(session: GameSession): Promise<void> {
     session.status = 'FINISHED';
-    const poolIds = (session.poolQuestionIds ?? []).filter(Boolean);
-    if (poolIds.length > 0) {
+    const poolIdSet = new Set((session.poolQuestionIds ?? []).filter(Boolean));
+    const unansweredPoolIds = session.board
+      .flat()
+      .filter((cell) => !cell.answered && poolIdSet.has(cell.question_id))
+      .map((cell) => cell.question_id);
+    if (unansweredPoolIds.length > 0) {
       this.logger.debug(
-        `[finishSession] Returning ${poolIds.length} questions to pool`,
+        `[finishSession] Returning ${unansweredPoolIds.length} unanswered questions to pool`,
       );
       await this.questionPoolService
-        .returnUnansweredToPool(poolIds)
+        .returnUnansweredToPool(unansweredPoolIds)
         .catch((err) =>
           this.logger.error(
             `[finishSession] Failed to return questions to pool: ${(err as Error).message}`,
