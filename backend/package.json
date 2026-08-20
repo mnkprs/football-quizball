@@ -40,6 +40,7 @@
     "pool:dedupe-near": "ts-node -r tsconfig-paths/register scripts/dedupe-pool-near-duplicate.ts",
     "pool:extract-competitions": "ts-node -r tsconfig-paths/register scripts/extract-competition-metadata.ts",
     "pool:seed-competitions": "ts-node -r tsconfig-paths/register scripts/seed-competition-metadata.ts",
+    "pool:audit-fifty-fifty": "ts-node -r tsconfig-paths/register scripts/audit-fifty-fifty-hints.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",

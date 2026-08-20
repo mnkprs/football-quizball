@@ -74,6 +74,19 @@ export class QuestionValidator {
       if (normCorrect === normHint) {
         return { valid: false, reason: 'fifty_fifty_hint equals correct_answer' };
       }
+      // MC-4-shaped questions (non-empty wrong_choices): the hint is served
+      // as the lifeline decoy, so it must be a real wrong_choices entry or
+      // the two-option view shows a value the normal four-option view never
+      // does (production regression, question_pool bf80aa64-2c3e-445d-9277-
+      // 9be76359cf6b — hint "6" for wrong_choices ["3","4","2"]).
+      if (Array.isArray(question.wrong_choices) && question.wrong_choices.length > 0) {
+        const hintInWrongChoices = question.wrong_choices.some(
+          (choice) => typeof choice === 'string' && choice.trim().toLowerCase() === normHint,
+        );
+        if (!hintInWrongChoices) {
+          return { valid: false, reason: 'fifty_fifty_hint is not one of wrong_choices' };
+        }
+      }
     }
 
     const answerInQuestion = this.answerAppearsInQuestion(question);

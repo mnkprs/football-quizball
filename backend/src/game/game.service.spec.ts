@@ -283,6 +283,97 @@ describe('GameService — createGame', () => {
 });
 
 // ---------------------------------------------------------------------------
+// GameService — useLifeline (50/50 decoy resolution)
+// ---------------------------------------------------------------------------
+
+describe('GameService — useLifeline', () => {
+  it('returns correct_answer + hint when the stored hint is a valid wrong_choices member', async () => {
+    // Arrange — default fixture: correct "Manchester United", hint "Arsenal" ∈ wrong_choices
+    const session = makeActiveSession();
+    const { service } = buildService(session);
+
+    // Act
+    const result = await service.useLifeline(session.id, {
+      questionId: 'q-001',
+      playerIndex: 0,
+    });
+
+    // Assert
+    expect(result.options.sort()).toEqual(
+      ['Arsenal', 'Manchester United'].sort(),
+    );
+  });
+
+  it('falls back to a wrong_choices entry when the stored hint is NOT a member of wrong_choices (production regression)', async () => {
+    // Arrange — correct "5", wrong_choices ["3","4","2"], hint "6" (bf80aa64 shape)
+    const question = makeGeneratedQuestion({
+      correct_answer: '5',
+      wrong_choices: ['3', '4', '2'],
+      fifty_fifty_hint: '6',
+    });
+    const session = makeActiveSession({
+      questions: [question],
+      board: [
+        [
+          {
+            question_id: question.id,
+            category: 'HISTORY',
+            difficulty: 'MEDIUM',
+            points: 10,
+            answered: false,
+          },
+        ],
+      ],
+    });
+    const { service } = buildService(session);
+
+    // Act
+    const result = await service.useLifeline(session.id, {
+      questionId: question.id,
+      playerIndex: 0,
+    });
+
+    // Assert — never serves the invalid hint; decoy comes from wrong_choices
+    expect(result.options).not.toContain('6');
+    expect(result.options).toContain('5');
+    const decoy = result.options.find((o) => o !== '5');
+    expect(['3', '4', '2']).toContain(decoy);
+  });
+
+  it('throws BadRequestException when no valid decoy exists (hint missing, no wrong_choices)', async () => {
+    // Arrange — free-text-shaped question with a blank hint and no wrong_choices
+    const question = makeGeneratedQuestion({
+      correct_answer: '2-1',
+      wrong_choices: undefined,
+      fifty_fifty_hint: null,
+    });
+    const session = makeActiveSession({
+      questions: [question],
+      board: [
+        [
+          {
+            question_id: question.id,
+            category: 'HISTORY',
+            difficulty: 'MEDIUM',
+            points: 10,
+            answered: false,
+          },
+        ],
+      ],
+    });
+    const { service } = buildService(session);
+
+    // Act & Assert
+    await expect(
+      service.useLifeline(session.id, {
+        questionId: question.id,
+        playerIndex: 0,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // GameService — submitAnswer
 // ---------------------------------------------------------------------------
 
