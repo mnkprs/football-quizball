@@ -11,6 +11,7 @@ import { CacheService } from '../cache/cache.service';
 import { QuestionsService } from '../questions/questions.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { AnswerValidator } from '../questions/validators/answer.validator';
+import { resolveFiftyFiftyDecoy } from '../questions/utils/fifty-fifty.util';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   GeneratedQuestion,
@@ -354,7 +355,13 @@ export class GameService {
       );
     }
 
-    if (!question.fifty_fifty_hint) {
+    // The stored hint is not guaranteed to satisfy the serving invariant
+    // (missing, equal to correct_answer, or — for MC-4-shaped questions —
+    // absent from wrong_choices); resolve a decoy that does, deterministically
+    // falling back to a real wrong_choices entry instead of trusting the hint
+    // verbatim (production regression: hint outside wrong_choices).
+    const decoy = resolveFiftyFiftyDecoy(question);
+    if (!decoy) {
       throw new BadRequestException(
         'No decoy answer available for this question',
       );
@@ -375,7 +382,7 @@ export class GameService {
     await this.cacheService.set(`game:${session.id}`, session, 86400);
 
     // Shuffle correct + decoy so UI order is random
-    const options = [question.correct_answer, question.fifty_fifty_hint];
+    const options = [question.correct_answer, decoy];
     if (Math.random() < 0.5) options.reverse();
 
     return {

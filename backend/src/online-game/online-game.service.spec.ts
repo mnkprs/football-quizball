@@ -856,6 +856,68 @@ describe('OnlineGameService', () => {
         service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('throws BadRequestException when no valid decoy exists (hint missing, no wrong_choices)', async () => {
+      const row = makeGameRow({
+        questions: [
+          makeQuestion({
+            correct_answer: '2-1',
+            wrong_choices: undefined,
+            fifty_fifty_hint: null,
+          }),
+        ],
+      });
+      stubFetchGame(row);
+
+      await expect(
+        service.useLifeline('user-host', 'game-1', { questionId: 'q1' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── useLifeline — decoy resolution ──────────────────────────────────────
+
+  describe('useLifeline — decoy resolution', () => {
+    it('falls back to a wrong_choices entry when the stored hint is NOT a member of wrong_choices (production regression: correct "5" / wrong_choices ["3","4","2"] / hint "6")', async () => {
+      const row = makeGameRow({
+        questions: [
+          makeQuestion({
+            correct_answer: '5',
+            wrong_choices: ['3', '4', '2'],
+            fifty_fifty_hint: '6',
+          }),
+        ],
+      });
+      stubFetchGame(row);
+
+      const result = await service.useLifeline('user-host', 'game-1', {
+        questionId: 'q1',
+      });
+
+      expect(result.options).not.toContain('6');
+      expect(result.options).toContain('5');
+      const decoy = result.options.find((o) => o !== '5');
+      expect(['3', '4', '2']).toContain(decoy);
+    });
+
+    it('returns correct_answer + hint when the stored hint is a valid wrong_choices member', async () => {
+      const row = makeGameRow({
+        questions: [
+          makeQuestion({
+            correct_answer: 'Argentina',
+            wrong_choices: ['France', 'Brazil', 'Germany'],
+            fifty_fifty_hint: 'France',
+          }),
+        ],
+      });
+      stubFetchGame(row);
+
+      const result = await service.useLifeline('user-host', 'game-1', {
+        questionId: 'q1',
+      });
+
+      expect(result.options.sort()).toEqual(['Argentina', 'France'].sort());
+    });
   });
 
   // ── stopTop5Early — guards ──────────────────────────────────────────────
