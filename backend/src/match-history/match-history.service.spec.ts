@@ -33,19 +33,71 @@ function buildMockCache() {
   };
 }
 
+const LOCAL_GAME_ID = 'g-local-1';
+
+function buildLocalMatchPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    player1_id: 'u1',
+    player2_id: null,
+    player1_username: 'Alice',
+    player2_username: 'Bob',
+    winner_id: null,
+    player1_score: 0,
+    player2_score: 0,
+    match_mode: 'local' as const,
+    game_ref_id: LOCAL_GAME_ID,
+    game_ref_type: 'local',
+    ...overrides,
+  };
+}
+
+function buildBoardCell(overrides: Record<string, unknown> = {}) {
+  return {
+    question_id: 'q1',
+    category: 'HISTORY',
+    difficulty: 'easy',
+    points: 2,
+    answered: false,
+    ...overrides,
+  };
+}
+
+/** Minimal but structurally-valid GameSession fixture for the local-game cache. */
+function buildLocalSession(board: unknown[][]) {
+  return {
+    id: LOCAL_GAME_ID,
+    players: [
+      { name: 'Alice', score: 0, lifelineUsed: false, doubleUsed: false },
+      { name: 'Bob', score: 0, lifelineUsed: false, doubleUsed: false },
+    ],
+    currentPlayerIndex: 0,
+    questions: [],
+    board,
+    status: 'FINISHED',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    top5Progress: {},
+    poolQuestionIds: [],
+  };
+}
+
 describe('MatchHistoryService', () => {
   let service: MatchHistoryService;
   let supabase: ReturnType<typeof buildMockSupabase>;
+  let achievements: ReturnType<typeof buildMockAchievements>;
+  let cache: ReturnType<typeof buildMockCache>;
 
   beforeEach(async () => {
     supabase = buildMockSupabase();
+    achievements = buildMockAchievements();
+    cache = buildMockCache();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MatchHistoryService,
         { provide: SupabaseService, useValue: supabase },
-        { provide: AchievementsService, useValue: buildMockAchievements() },
-        { provide: CacheService, useValue: buildMockCache() },
+        { provide: AchievementsService, useValue: achievements },
+        { provide: CacheService, useValue: cache },
       ],
     }).compile();
 
@@ -379,6 +431,129 @@ describe('MatchHistoryService', () => {
       expect(
         (detail as unknown as { question_results?: unknown }).question_results,
       ).toBeUndefined();
+    });
+  });
+
+  describe('saveMatch — abandoned local session guard', () => {
+    // Regression coverage for a production incident: a local session that
+    // reaches "finished" (e.g. via the End Game action) without a single
+    // board cell being answered must NOT be recorded as a match_history row.
+    // Otherwise the player's history shows a 0-0/no-winner entry snapshotting
+    // the pristine, unplayed board — misleading when they immediately start
+    // and actually complete a different local game right after.
+
+    function lastSavedMatch(): Record<string, unknown> {
+      const mock = supabase.saveMatchResult as jest.Mock<
+        Promise<boolean>,
+        [Record<string, unknown>]
+      >;
+      const calls = mock.mock.calls;
+      return calls[calls.length - 1][0];
+    }
+
+    it('skips the save entirely when the local session has zero answered board cells', async () => {
+      cache.get = jest.fn().mockResolvedValue(
+        buildLocalSession([
+          [
+            buildBoardCell({ question_id: 'q1' }),
+            buildBoardCell({ question_id: 'q2' }),
+          ],
+          [
+            buildBoardCell({ question_id: 'q3' }),
+            buildBoardCell({ question_id: 'q4' }),
+          ],
+        ]),
+      );
+
+      await service.saveMatch('u1', buildLocalMatchPayload());
+
+      expect(supabase.saveMatchResult).not.toHaveBeenCalled();
+      // The whole post-save pipeline (achievement/streak checks) must also
+      // be skipped — there was no real match to award progress for.
+      expect(supabase.getMatchWinCount).not.toHaveBeenCalled();
+      expect(supabase.updateDailyStreak).not.toHaveBeenCalled();
+      expect(achievements.checkAndAward).not.toHaveBeenCalled();
+    });
+
+    it('saves normally when at least one board cell was actually answered', async () => {
+      cache.get = jest.fn().mockResolvedValue(
+        buildLocalSession([
+          [
+            buildBoardCell({
+              question_id: 'q1',
+              answered: true,
+              answered_by: 'Alice',
+              points_awarded: 2,
+              given_answer: 'Correct answer',
+            }),
+          ],
+        ]),
+      );
+
+      await service.saveMatch(
+        'u1',
+        buildLocalMatchPayload({
+          winner_id: 'u1',
+          player1_score: 2,
+          player2_score: 0,
+        }),
+      );
+
+      expect(supabase.saveMatchResult).toHaveBeenCalledTimes(1);
+      expect(lastSavedMatch()).toMatchObject({
+        player1_score: 2,
+        detail_snapshot: {
+          players: [
+            { name: 'Alice', score: 0, lifelineUsed: false, doubleUsed: false },
+            { name: 'Bob', score: 0, lifelineUsed: false, doubleUsed: false },
+          ],
+          board: [[{ answered_by: 'Alice', given_answer: 'Correct answer' }]],
+        },
+      });
+
+      // A genuinely played match still runs the full achievement/streak pipeline.
+      expect(supabase.getMatchWinCount).toHaveBeenCalledWith('u1');
+      expect(supabase.updateDailyStreak).toHaveBeenCalledWith('u1');
+      expect(achievements.checkAndAward).toHaveBeenCalled();
+    });
+
+    it('does not consult the cache and saves unconditionally for non-local match modes', async () => {
+      await service.saveMatch(
+        'u1',
+        buildLocalMatchPayload({
+          match_mode: 'duel',
+          game_ref_id: 'g-duel-1',
+          game_ref_type: 'duel',
+        }),
+      );
+
+      expect(cache.get).not.toHaveBeenCalled();
+      expect(supabase.saveMatchResult).toHaveBeenCalledTimes(1);
+      const savedMatch = lastSavedMatch();
+      expect(savedMatch.detail_snapshot).toBeUndefined();
+    });
+
+    it('saves unconditionally when a local match has no game_ref_id (nothing to check progress against)', async () => {
+      await service.saveMatch(
+        'u1',
+        buildLocalMatchPayload({
+          game_ref_id: undefined,
+          game_ref_type: undefined,
+        }),
+      );
+
+      expect(cache.get).not.toHaveBeenCalled();
+      expect(supabase.saveMatchResult).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves unconditionally when the local session is missing from cache (e.g. expired TTL)', async () => {
+      cache.get = jest.fn().mockResolvedValue(null);
+
+      await service.saveMatch('u1', buildLocalMatchPayload());
+
+      expect(supabase.saveMatchResult).toHaveBeenCalledTimes(1);
+      const savedMatch = lastSavedMatch();
+      expect(savedMatch.detail_snapshot).toBeUndefined();
     });
   });
 });
