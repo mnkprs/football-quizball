@@ -189,7 +189,11 @@ export class QuestionDrawService {
    */
   private buildDuelSlotPlan(
     n: number,
-  ): Array<{ category: QuestionCategory; difficulty: Difficulty; count: number }> {
+  ): Array<{
+    category: QuestionCategory;
+    difficulty: Difficulty;
+    count: number;
+  }> {
     const difficulties: Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
     const slots: Array<{
       category: QuestionCategory;
@@ -334,6 +338,7 @@ export class QuestionDrawService {
     });
 
     const poolIds = questions.map((q) => q.id);
+    await this.annotateActualDifficulty(questions);
 
     // Count drawn per slot and compute missing.
     // Deduplicate by question ID first: when allowed_difficulties lets the same row satisfy
@@ -369,6 +374,55 @@ export class QuestionDrawService {
     }
 
     return { questions, poolIds, missingByCategory };
+  }
+
+  /**
+   * Cross-checks each drawn question's slot-reported `difficulty` against
+   * question_pool's own `difficulty` column. draw_board always returns the
+   * SLOT's requested difficulty (`difficulty := _slot.diff` in the RPC) —
+   * by design, so one row with a wide `allowed_difficulties` can satisfy more
+   * than one slot — but that means a HARD slot can silently serve an EASY
+   * question when the pool falls back across difficulties, with nothing in
+   * the RPC response to tell the two apart.
+   *
+   * This is a read-only follow-up lookup (not part of the draw RPC, which
+   * never selects qp.difficulty at all) so a fallback is recorded on the
+   * question instead of disappearing. Sets `actual_difficulty` and logs a
+   * warning when it differs from the slot's `difficulty`; leaves it unset for
+   * rows this couldn't verify (e.g. NEWS ids, which live in news_questions,
+   * not question_pool). Callers decide what to do with the annotation —
+   * slot `difficulty`/`points` stay untouched, matching every other draw path.
+   */
+  private async annotateActualDifficulty(
+    questions: GeneratedQuestion[],
+  ): Promise<void> {
+    const ids = questions.map((q) => q.id).filter(Boolean);
+    if (ids.length === 0) return;
+    const { data, error } = await this.supabaseService.client
+      .from('question_pool')
+      .select('id, difficulty')
+      .in('id', ids);
+    if (error) {
+      this.logger.warn(
+        `[annotateActualDifficulty] Could not verify actual difficulty for drawn rows: ${error.message}`,
+      );
+      return;
+    }
+    const actualById = new Map<string, Difficulty>(
+      ((data ?? []) as Array<{ id: string; difficulty: Difficulty }>).map(
+        (row) => [row.id, row.difficulty],
+      ),
+    );
+    for (const q of questions) {
+      const actual = actualById.get(q.id);
+      if (!actual) continue;
+      q.actual_difficulty = actual;
+      if (actual !== q.difficulty) {
+        this.logger.warn(
+          `[annotateActualDifficulty] Slot ${q.category}/${q.difficulty} served question ${q.id} whose real difficulty is ${actual} — allowed_difficulties fallback.`,
+        );
+      }
+    }
   }
 
   private async drawSlot(

@@ -8,7 +8,9 @@
  *   - submitAnswer: does NOT award points for wrong answer
  *   - submitAnswer: throws on already-answered cell
  *   - submitAnswer: 2x already used → rejects second useDouble
- *   - finishSession: marks session FINISHED and calls returnUnansweredToPool
+ *   - finishSession: marks session FINISHED and recycles only unanswered
+ *     board cells (intersected with poolQuestionIds) — a full completion
+ *     recycles nothing, since every cell was genuinely answered
  *   - finishSession (via endGame): called explicitly and returns FINISHED session
  *   - isMathematicallyWon: game finishes when lead is insurmountable (via submitAnswer)
  *   - overrideAnswer: adjusts score delta correctly
@@ -90,7 +92,10 @@ function makeActiveSession(overrides: Partial<GameSession> = {}): GameSession {
     createdAt: new Date(),
     updatedAt: new Date(),
     top5Progress: {},
-    poolQuestionIds: ['pool-q-001'],
+    // Matches the default board cell's question_id ('q-001') — finishSession
+    // now intersects poolQuestionIds with the board's cells, so a fixture
+    // whose ids don't line up would silently no-op the recycle call.
+    poolQuestionIds: [question.id],
     ...overrides,
   };
 }
@@ -208,6 +213,72 @@ describe('GameService — getQuestion', () => {
     await expect(
       service.getQuestion(session.id, 'q-does-not-exist'),
     ).rejects.toThrow(NotFoundException);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GameService — createGame (board slot-difficulty mismatch)
+// ---------------------------------------------------------------------------
+
+describe('GameService — createGame', () => {
+  it('carries actual_difficulty onto the board cell when a slot serves a question drawn via an allowed_difficulties fallback', async () => {
+    // Arrange — QuestionDrawService already annotated this HISTORY/HARD draw
+    // with actual_difficulty: 'EASY' (see question-draw.service.spec.ts).
+    // Reproduces the prod board mismatch: the Deschamps question
+    // (cdb0cbb7-c328-43dd-9ddd-77ac348cf508, difficulty EASY,
+    // allowed_difficulties [HARD, EXPERT, EASY]) served in a HARD/3-point slot.
+    const fallbackQuestion = makeGeneratedQuestion({
+      id: 'deschamps-id',
+      category: 'HISTORY',
+      difficulty: 'HARD', // slot label the draw returned
+      actual_difficulty: 'EASY', // the row's real question_pool.difficulty
+    });
+    const { service, questionPool } = buildService();
+    (questionPool.drawBoard as jest.Mock).mockResolvedValue({
+      questions: [fallbackQuestion],
+      poolQuestionIds: ['deschamps-id'],
+    });
+
+    // Act
+    const session = await service.createGame({
+      player1Name: 'Alice',
+      player2Name: 'Bob',
+    });
+
+    // Assert — slot difficulty/points stay as served (a product decision);
+    // the cell also records what was actually asked.
+    const cell = session.board
+      .flat()
+      .find((c) => c.question_id === 'deschamps-id');
+    expect(cell).toBeDefined();
+    expect(cell?.difficulty).toBe('HARD');
+    expect(cell?.actual_difficulty).toBe('EASY');
+  });
+
+  it('omits actual_difficulty from the cell when the served question matches its slot label', async () => {
+    // Arrange — no allowed_difficulties fallback occurred.
+    const question = makeGeneratedQuestion({
+      id: 'plain-id',
+      category: 'HISTORY',
+      difficulty: 'HARD',
+      actual_difficulty: 'HARD',
+    });
+    const { service, questionPool } = buildService();
+    (questionPool.drawBoard as jest.Mock).mockResolvedValue({
+      questions: [question],
+      poolQuestionIds: ['plain-id'],
+    });
+
+    // Act
+    const session = await service.createGame({
+      player1Name: 'Alice',
+      player2Name: 'Bob',
+    });
+
+    // Assert
+    const cell = session.board.flat().find((c) => c.question_id === 'plain-id');
+    expect(cell).toBeDefined();
+    expect(cell?.actual_difficulty).toBeUndefined();
   });
 });
 
@@ -449,10 +520,28 @@ describe('GameService — endGame', () => {
     expect(result.status).toBe('FINISHED');
   });
 
-  it('calls returnUnansweredToPool with the session poolQuestionIds', async () => {
-    // Arrange
+  it('calls returnUnansweredToPool with only the still-unanswered board cells', async () => {
+    // Arrange — both cells drawn onto the board, neither answered yet
     const session = makeActiveSession({
       poolQuestionIds: ['pool-q-001', 'pool-q-002'],
+      board: [
+        [
+          {
+            question_id: 'pool-q-001',
+            category: 'HISTORY',
+            difficulty: 'MEDIUM',
+            points: 10,
+            answered: false,
+          },
+          {
+            question_id: 'pool-q-002',
+            category: 'GEOGRAPHY',
+            difficulty: 'EASY',
+            points: 5,
+            answered: false,
+          },
+        ],
+      ],
     });
     const { service, questionPool } = buildService(session);
 
@@ -463,6 +552,77 @@ describe('GameService — endGame', () => {
     expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
       'pool-q-001',
       'pool-q-002',
+    ]);
+  });
+
+  it('does NOT recycle a cell the players already answered before endGame is called (regression)', async () => {
+    // Arrange — pool-q-001 was genuinely answered correctly before the
+    // player quit early; pool-q-002 was drawn onto the board but never
+    // played. Reproduces the prod bug on question_pool row bf80aa64
+    // (times_correct=2, used=false): finishSession used to recycle the
+    // ENTIRE session.poolQuestionIds regardless of answered state, so an
+    // answered question's used flag flipped back to false right along with
+    // the genuinely unplayed ones.
+    const session = makeActiveSession({
+      poolQuestionIds: ['pool-q-001', 'pool-q-002'],
+      board: [
+        [
+          {
+            question_id: 'pool-q-001',
+            category: 'HISTORY',
+            difficulty: 'MEDIUM',
+            points: 10,
+            answered: true,
+            answered_by: 'Alice',
+            points_awarded: 10,
+          },
+          {
+            question_id: 'pool-q-002',
+            category: 'GEOGRAPHY',
+            difficulty: 'EASY',
+            points: 5,
+            answered: false,
+          },
+        ],
+      ],
+    });
+    const { service, questionPool } = buildService(session);
+
+    // Act
+    await service.endGame(session.id);
+
+    // Assert — only the untouched cell goes back to the pool
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
+      'pool-q-002',
+    ]);
+  });
+
+  it('drops poolQuestionIds that never landed on the board (e.g. an RPC-appended NEWS id)', async () => {
+    // Arrange — draw_board's RPC response can include ids (NEWS rows) the
+    // local-mode board never turns into a cell; those must not be recycled
+    // as if they were played board content.
+    const session = makeActiveSession({
+      poolQuestionIds: ['pool-q-001', 'stray-news-id'],
+      board: [
+        [
+          {
+            question_id: 'pool-q-001',
+            category: 'HISTORY',
+            difficulty: 'MEDIUM',
+            points: 10,
+            answered: false,
+          },
+        ],
+      ],
+    });
+    const { service, questionPool } = buildService(session);
+
+    // Act
+    await service.endGame(session.id);
+
+    // Assert
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
+      'pool-q-001',
     ]);
   });
 
@@ -484,7 +644,7 @@ describe('GameService — endGame', () => {
 // ---------------------------------------------------------------------------
 
 describe('GameService — session finishes after last answer', () => {
-  it('sets status to FINISHED and calls returnUnansweredToPool when all cells answered', async () => {
+  it('sets status to FINISHED and does NOT recycle the pool — every cell was genuinely answered', async () => {
     // Arrange — single cell board; one answer finishes the game
     const session = makeActiveSession();
     const { service, cache, questionPool, answerValidator } =
@@ -501,9 +661,13 @@ describe('GameService — session finishes after last answer', () => {
     // Assert
     const persisted = cache._store.get(`game:${session.id}`) as GameSession;
     expect(persisted.status).toBe('FINISHED');
-    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith(
-      session.poolQuestionIds,
-    );
+    // A full, genuine completion recycles nothing — mirrors duel's
+    // finalizeDuelGame, which never returns a completed match's deck to the
+    // pool. This is the fix for the prod bookkeeping bug: previously
+    // finishSession called returnUnansweredToPool with the FULL
+    // poolQuestionIds even though the only cell had just been answered
+    // correctly.
+    expect(questionPool.returnUnansweredToPool).not.toHaveBeenCalled();
   });
 });
 
@@ -541,6 +705,7 @@ describe('GameService — isMathematicallyWon via submitAnswer', () => {
     });
     const session = makeActiveSession({
       questions: [q1, q2, q3],
+      poolQuestionIds: ['q-001', 'q-002', 'q-003'],
       board: [
         [
           {
@@ -586,7 +751,13 @@ describe('GameService — isMathematicallyWon via submitAnswer', () => {
     // Assert
     const persisted = cache._store.get(`game:${session.id}`) as GameSession;
     expect(persisted.status).toBe('FINISHED');
-    expect(questionPool.returnUnansweredToPool).toHaveBeenCalled();
+    // The early mathematical win leaves q-002/q-003 genuinely unplayed (their
+    // content was never shown) — those go back to the pool. q-001 was just
+    // answered correctly and must NOT be recycled alongside them.
+    expect(questionPool.returnUnansweredToPool).toHaveBeenCalledWith([
+      'q-002',
+      'q-003',
+    ]);
   });
 });
 

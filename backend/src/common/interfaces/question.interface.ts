@@ -48,6 +48,17 @@ export interface GeneratedQuestion {
   category: QuestionCategory;
   difficulty: Difficulty;
   allowedDifficulties?: Difficulty[];
+  /**
+   * The question_pool row's own `difficulty` column, when it differs from the
+   * board slot's requested `difficulty` above. Every draw RPC (draw_board,
+   * draw_duel_board, draw_questions) matches `allowed_difficulties` and
+   * returns the SLOT's difficulty as `difficulty` — by design, so a row can
+   * satisfy more than one slot — which means a slot can silently serve a
+   * question whose real difficulty differs from its label/points. Populated
+   * only where the caller looked it up (currently: local 2-player drawBoard);
+   * undefined elsewhere means "not checked", not "matches".
+   */
+  actual_difficulty?: Difficulty;
   points: number;
   raw_score?: number;
   question_elo?: number | null;
@@ -100,6 +111,11 @@ export interface BoardCell {
   question_id: string;
   category: QuestionCategory;
   difficulty: Difficulty;
+  /** The served question's real question_pool.difficulty when an
+   *  allowed_difficulties fallback served a different difficulty than the
+   *  slot's label (see GeneratedQuestion.actual_difficulty). Absent when the
+   *  slot's question matched its label, or the draw didn't check. */
+  actual_difficulty?: Difficulty;
   points: number;
   answered: boolean;
   answered_by?: string;
