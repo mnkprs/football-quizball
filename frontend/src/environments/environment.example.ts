@@ -21,9 +21,9 @@ export const environment = {
   landingMode: false,
   /** App store links + smart-banner ID. Placeholders until launch. */
   stores: {
-    appStoreUrl: 'https://apps.apple.com/app/idXXXXXXXX',
+    appStoreUrl: 'https://apps.apple.com/app/id6762849377',
     playStoreUrl: 'https://play.google.com/store/apps/details?id=com.stepovr.app',
-    appStoreId: 'XXXXXXXX',
+    appStoreId: '6762849377',
   },
   /** Sentry DSN — paste from Sentry → Project Settings → Client Keys (DSN). Leave empty to disable. */
   sentryDsn: '',
