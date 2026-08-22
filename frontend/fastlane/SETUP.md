@@ -104,15 +104,32 @@ Never use Apple ID + password auth — 2FA prompts make it useless for automatio
 ```bash
 cd frontend
 fastlane bump marketing:2.3.6   # or plain `fastlane bump` for a re-upload
-fastlane android beta           # AAB → Play Internal testing
 git add ../VERSION ../MARKETING_VERSION android/app/build.gradle \
         ios/App/App.xcodeproj/project.pbxproj \
         src/environments/environment.ts src/environments/environment.prod.ts \
         src/app/core/build-info.ts
 git commit -m "chore(release): bump test build to $(cat ../VERSION)"
-git tag "test-$(cat ../VERSION)" && git push origin main --tags
-# iOS: App Store Connect → Xcode Cloud → Start Build (still manual, runbook §3a)
+# Open a PR and merge it. Landing the versionCode bump on `main` builds BOTH
+# stores automatically: Xcode Cloud (Branch Changes on main → TestFlight) and
+# the `android-release` GitHub Actions workflow (→ Play Internal testing).
 ```
+
+Both CI paths key off the same push, so a merged bump PR is the whole
+release trigger. Escape hatches, in order of preference:
+
+- **Re-run / one-off upload of a commit that's already on `main`:** push a
+  `test-*` tag at it — `git tag test-$(cat ../VERSION) <sha> && git push
+  origin test-…`. Don't tag a commit whose merge already auto-built; the
+  second run waits on the concurrency group and then fails the Fastfile's
+  duplicate-versionCode guard.
+- **Actions tab → Android release → Run workflow** (same thing, plus the
+  `draft` release-status choice for a never-published app).
+- **Local `fastlane android beta`** — still works as the fallback when CI is
+  down; it needs `~/keystore.jks` + the service-account JSON on this Mac.
+
+A `build.gradle` change that does *not* touch `versionCode` (dependency or
+plugin bump) is skipped by the workflow's `preflight` job — it never reaches
+the Play upload, so it can't leave a failed deployment behind.
 
 > **2026-08 App Review resubmission:** the decided values are
 > `fastlane bump marketing:1.0 build:320` — iOS must exceed ASC build 319 on

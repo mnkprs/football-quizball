@@ -288,6 +288,13 @@ git push origin main --tags
 Why tag: when a tester reports a bug "in the build from yesterday", you want
 `git checkout test-0.10.1.2` to give you the exact bundle they were running.
 
+> ⚙️ **CI note (2026-08):** the `android-release` GitHub Actions workflow
+> builds + uploads on its own whenever a `versionCode` bump lands on `main`
+> (and on any `test-*` tag). If you already uploaded this code from your
+> laptop via §4 above, the CI run will notice the duplicate on Play and end
+> green with "nothing to upload" — that's expected, not a failure. Going
+> forward you rarely need §4 at all: merge the bump PR and both stores build.
+
 ---
 
 ## 6. Smoke test checklist (per build, both platforms)
