@@ -8,11 +8,21 @@ name: Android release
 #
 # iOS stays on Xcode Cloud (needs macOS + Xcode); Android needs neither.
 #
-# Trigger: push a `test-*` tag (the release loop already creates one), or run
-# it by hand from the Actions tab.
+# Triggers (mirrors Xcode Cloud's "Branch Changes on main" for iOS):
+#   - push to `main` that changes android/app/build.gradle — the `preflight`
+#     job then checks the diff actually bumped `versionCode`; a dependency or
+#     plugin edit skips the build instead of failing the Fastfile's
+#     duplicate-versionCode guard and leaving a red Deployment.
+#   - push a `test-*` tag — manual override / re-run path (no versionCode
+#     check; the Fastfile guard still applies).
+#   - run it by hand from the Actions tab.
+# A bump PR merge auto-uploads; do NOT also tag the same commit — the second
+# run would wait on the concurrency group and then fail as a duplicate.
 
 on:
   push:
+    branches: [main]
+    paths: ['frontend/android/app/build.gradle']
     tags: ['test-*']
   workflow_dispatch:
     inputs:
@@ -34,8 +44,42 @@ permissions:
   contents: read
 
 jobs:
+  preflight:
+    name: Did versionCode change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # Tags and manual runs always build; only branch pushes are gated.
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # No checkout needed: read the one line we care about at both SHAs.
+          vc() {
+            gh api "repos/${{ github.repository }}/contents/frontend/android/app/build.gradle?ref=$1" \
+              --jq .content | base64 -d | grep -E '^\s*versionCode\s+[0-9]+' | awk '{print $2}' || true
+          }
+          before=$(vc "$BEFORE"); after=$(vc "$AFTER")
+          echo "versionCode: ${before:-?} -> ${after:-?}"
+          if [ -n "$after" ] && [ "$before" != "$after" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "versionCode unchanged — skipping the Play upload."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   beta:
     name: Build + upload to Play Internal testing
+    needs: preflight
+    if: needs.preflight.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: android-release
@@ -49,6 +93,9 @@ jobs:
       STEPOVER_KEYSTORE_PASSWORD: ${{ secrets.STEPOVER_KEYSTORE_PASSWORD }}
       STEPOVER_KEY_PASSWORD: ${{ secrets.STEPOVER_KEY_PASSWORD }}
       STEPOVER_PLAY_RELEASE_STATUS: ${{ inputs.release_status || 'completed' }}
+      # Duplicate versionCode → green "nothing to upload" instead of a failed
+      # Deployment (see the Fastfile's guard_version_code_unused!).
+      STEPOVER_SKIP_IF_UPLOADED: '1'
     steps:
       - uses: actions/checkout@v7
 
@@ -137,3 +184,6 @@ jobs:
           name: app-release-aab
           path: frontend/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 14
+          # The lane exits early (no AAB) when the versionCode was already on
+          # Play — that's a no-op run, not a failure.
+          if-no-files-found: ignore

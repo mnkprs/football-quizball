@@ -180,7 +180,11 @@ platform :android do
   desc 'Build the signed AAB and upload it to the Play Internal testing track.'
   lane :beta do
     ensure_play_json_key!
-    guard_version_code_unused!
+    if guard_version_code_unused! == :already_on_play
+      UI.important("Nothing to upload — versionCode #{gradle_versions[:code]} is already on Play. " \
+                   'Bump it (`fastlane bump`) when you actually want a new build.')
+      next
+    end
     build
     supply(
       track: 'internal',
@@ -223,6 +227,14 @@ platform :android do
 
   # Fails fast (before the ~5 min build) when the versionCode was already
   # uploaded — the #1 rejection in the runbook's failure-mode table.
+  #
+  # Returns :ok when the code is fresh. With STEPOVER_SKIP_IF_UPLOADED=1
+  # (set only by .github/workflows/android-release.yml) a duplicate returns
+  # :already_on_play instead of raising, so CI re-runs are idempotent — a
+  # `test-*` tag on a commit whose merge already auto-built, or a bump that
+  # was uploaded from a laptop before being merged, ends green with a
+  # "nothing to upload" notice rather than a failed Deployment. Locally the
+  # hard error stays: a duplicate there means you forgot `fastlane bump`.
   def guard_version_code_unused!
     vc = gradle_versions[:code]
     tracks = %w[internal alpha beta production]
@@ -244,8 +256,14 @@ platform :android do
                      'Play Console grant. (This is not the first-upload case: empty tracks return no codes ' \
                      'without erroring.) Fix credentials before burning a 5-minute build.')
     end
-    return if used.empty?
-    return if vc > used.max
+    return :ok if used.empty?
+    return :ok if vc > used.max
+
+    if ENV['STEPOVER_SKIP_IF_UPLOADED'] == '1'
+      UI.important("versionCode #{vc} is not above Play's max #{used.max} " \
+                   "(codes seen: #{used.uniq.sort.join(', ')}) — skipping, not failing.")
+      return :already_on_play
+    end
 
     UI.user_error!("versionCode #{vc} won't be accepted: Play already has #{used.max} " \
                    "(codes seen: #{used.uniq.sort.join(', ')}). Run `fastlane bump`.")
