@@ -57,6 +57,13 @@ type SubMode = 'solo' | 'duel' | 'royale';
 
 /** Per-question countdown for solo logo quiz. */
 const QUESTION_TIME_SECONDS = 30;
+/**
+ * Free-tier logo pool size. Mirrors LogoQuizService.FREE_LOGO_POOL_SIZE on the
+ * backend (the server enforces the cap; this is copy + reminder cadence only).
+ */
+export const FREE_LOGO_POOL_SIZE = 300;
+/** Every N answered logos in a session, non-Pro players get the pool reminder. */
+export const POOL_REMINDER_EVERY = 20;
 
 @Component({
   selector: 'app-logo-quiz',
@@ -231,11 +238,19 @@ export class LogoQuizComponent implements OnDestroy {
   private readonly MASTERY_DISMISSED_KEY = 'logo_mastery_upsell_dismissed';
   private masteryDismissed = signal(false);
 
+  // Free-pool reminder (2026-08): every POOL_REMINDER_EVERY answered logos in a
+  // session, non-Pro players (authed + anon) get a bottom sheet saying they're
+  // drawing from the FREE_LOGO_POOL_SIZE easiest logos and Pro unlocks all of
+  // them. Session-scoped — no localStorage, it recurs at 20/40/60… and resets
+  // on startPlaying(). Pro users never see it.
+  showPoolReminder = signal(false);
+  readonly freePoolSize = FREE_LOGO_POOL_SIZE;
+
   // Hardcore mode
   hardcoreMode = signal(false);
 
   // ─── Anonymous (signed-out) solo play ─────────────────────────────────
-  // Anon users get the 100-logo free pool, recycled. No ELO, no leaderboard,
+  // Anon users get the 300-logo free pool, recycled. No ELO, no leaderboard,
   // no achievements — purely client-side. The pool is fetched once via
   // GET /api/logo-quiz/anon-pool and shuffled per session.
   private anonPool = signal<LogoAnonPoolEntry[]>([]);
@@ -575,6 +590,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.sessionRunId = this.newSessionRunId();
     this.powerRevealed.set(null);
     this.powerDoubleArmed.set(false);
+    this.showPoolReminder.set(false);
     void this.powersStore.ensureLoaded();
     this.previousTier.set(this.eloTier().tier);
     // Endscreen — start the session clock and clear any prior tier-change flags
@@ -595,7 +611,7 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   /**
-   * Bootstrap an anonymous session: lazily load the 100-logo free pool, shuffle
+   * Bootstrap an anonymous session: lazily load the 300-logo free pool, shuffle
    * the play order, and serve the first question. Pool is cached in the API
    * service (shareReplay) so subsequent sessions in the same app run skip the
    * network call.
@@ -896,6 +912,7 @@ export class LogoQuizComponent implements OnDestroy {
       original_image_url: entry.original_image_url,
     });
     this.revealing.set(true);
+    this.maybeShowPoolReminder();
   }
 
   /**
@@ -941,9 +958,42 @@ export class LogoQuizComponent implements OnDestroy {
         this.showMasteryUpsell.set(true);
       }
     }
+    this.maybeShowPoolReminder();
     // Warm the next question while the user reads the reveal — authed path
     // only; anon serves from a local pool and is already instant.
     void this.prefetchNextQuestion();
+  }
+
+  /**
+   * Surface the free-pool reminder sheet on every POOL_REMINDER_EVERY-th
+   * answered logo of the session (20, 40, 60…). Runs during the reveal, so the
+   * question clock is already stopped — dismissing it costs the player nothing.
+   */
+  private maybeShowPoolReminder(): void {
+    if (this.proService.isPro()) return;
+    const answered = this.questionsAnswered();
+    if (answered === 0 || answered % POOL_REMINDER_EVERY !== 0) return;
+    this.showPoolReminder.set(true);
+    this.analytics.track('logo_pool_reminder_shown', {
+      answered,
+      pool_size: FREE_LOGO_POOL_SIZE,
+      anon: this.isAnon(),
+    });
+  }
+
+  dismissPoolReminder(): void {
+    this.showPoolReminder.set(false);
+  }
+
+  /** Reminder CTA: anon players can't buy Pro, so they go to sign-in first. */
+  poolReminderGoPro(): void {
+    this.showPoolReminder.set(false);
+    this.analytics.track('logo_pool_reminder_cta', { anon: this.isAnon() });
+    if (this.isAnon()) {
+      void this.router.navigate(['/login']);
+      return;
+    }
+    this.openProUpgrade();
   }
 
   dismissMasteryUpsell(): void {

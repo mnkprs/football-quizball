@@ -930,3 +930,116 @@ describe('LogoQuizComponent — end-of-session earn pipeline', () => {
     expect(stubs.logoApiStub.checkAchievements).toHaveBeenCalledTimes(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Free-pool reminder — every 20 answered logos, non-Pro only
+// ---------------------------------------------------------------------------
+
+describe('LogoQuizComponent — free-pool reminder (every 20 logos)', () => {
+  /** Drive N full anon rounds (submit → dismiss-if-shown → next). */
+  async function playRounds(
+    component: LogoQuizComponent,
+    fixture: ComponentFixture<LogoQuizComponent>,
+    n: number,
+    onReveal?: (answered: number) => void,
+  ) {
+    for (let i = 0; i < n; i++) {
+      await component.submitAnswer('Wrong Team FC');
+      fixture.detectChanges();
+      onReveal?.(component.questionsAnswered());
+      if (component.showPoolReminder()) component.dismissPoolReminder();
+      await component.nextQuestion();
+      fixture.detectChanges();
+    }
+  }
+
+  it('stays hidden for the first 19 answers', async () => {
+    const { component, fixture } = setup();
+    fixture.detectChanges();
+    await component.startPlaying();
+    fixture.detectChanges();
+
+    const seen: number[] = [];
+    await playRounds(component, fixture, 19, (answered) => {
+      if (component.showPoolReminder()) seen.push(answered);
+    });
+
+    expect(seen).toEqual([]);
+    expect(component.showPoolReminder()).toBe(false);
+  });
+
+  it('shows on the 20th and 40th answer of a session, not in between', async () => {
+    const { component, fixture, stubs } = setup();
+    fixture.detectChanges();
+    await component.startPlaying();
+    fixture.detectChanges();
+
+    const seen: number[] = [];
+    await playRounds(component, fixture, 40, (answered) => {
+      if (component.showPoolReminder()) seen.push(answered);
+    });
+
+    expect(seen).toEqual([20, 40]);
+    expect(stubs.analyticsStub.track).toHaveBeenCalledWith(
+      'logo_pool_reminder_shown',
+      expect.objectContaining({ answered: 20, pool_size: 300, anon: true }),
+    );
+  });
+
+  it('never shows for Pro players', async () => {
+    const { component, fixture, stubs } = setup();
+    stubs.proStub.isPro = () => true;
+    fixture.detectChanges();
+    await component.startPlaying();
+    fixture.detectChanges();
+
+    const seen: number[] = [];
+    await playRounds(component, fixture, 20, (answered) => {
+      if (component.showPoolReminder()) seen.push(answered);
+    });
+
+    expect(seen).toEqual([]);
+  });
+
+  it('resets when a new session starts', async () => {
+    const { component, fixture } = setup();
+    fixture.detectChanges();
+    await component.startPlaying();
+    fixture.detectChanges();
+
+    await playRounds(component, fixture, 19);
+    await component.submitAnswer('Wrong Team FC');
+    fixture.detectChanges();
+    expect(component.showPoolReminder()).toBe(true);
+
+    await component.startPlaying();
+    fixture.detectChanges();
+    expect(component.showPoolReminder()).toBe(false);
+    expect(component.questionsAnswered()).toBe(0);
+  });
+
+  it('CTA sends anon players to /login (they cannot buy Pro signed out)', async () => {
+    const { component, fixture } = setup();
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.showPoolReminder.set(true);
+    component.poolReminderGoPro();
+
+    expect(component.showPoolReminder()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('CTA opens the upgrade modal in the logo context for signed-in players', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    fixture.detectChanges();
+
+    component.showPoolReminder.set(true);
+    component.poolReminderGoPro();
+
+    expect(component.showPoolReminder()).toBe(false);
+    expect(stubs.proStub.triggerContext()).toBe('logo');
+    expect(stubs.proStub.showUpgradeModal()).toBe(true);
+  });
+});

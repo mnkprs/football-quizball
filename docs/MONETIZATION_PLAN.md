@@ -123,7 +123,7 @@ those modes de-quarantine.
 | Feature | Free | Pro |
 |---|---|---|
 | Duels | 1/day (+rewarded top-ups) | Unlimited |
-| Logo pool | 100 easiest (+bonus mechanics) | Full 1,000+ |
+| Logo pool | 300 easiest (+grandfathered bonus) — Pro reminder every 20 logos/session | Full 3,000+ |
 | Analytics | preview | full |
 | Earned-Points bonus | — | +50% |
 | Ads | rewarded-only, opt-in | same (none needed to hit Points ceiling) |

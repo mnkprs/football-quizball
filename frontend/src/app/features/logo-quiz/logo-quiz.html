@@ -93,11 +93,11 @@
 
               @if (isAnon()) {
                 <a routerLink="/login" class="lq-free-hint">
-                  Playing 100 free logos · <span class="lq-free-hint__link">Sign up to track ELO + climb the ladder</span>
+                  Playing {{ freePoolSize }} free logos · <span class="lq-free-hint__link">Sign up to track ELO + climb the ladder</span>
                 </a>
               } @else if (!proService.isPro()) {
                 <button type="button" class="lq-free-hint" (click)="openProUpgrade()">
-                  Playing with 100 free logos · <span class="lq-free-hint__link">Unlock all 1,000+</span>
+                  Playing with {{ freePoolSize }} free logos · <span class="lq-free-hint__link">Unlock all 3,000+</span>
                 </button>
               }
 
@@ -372,5 +372,28 @@
     @if (royaleError()) {
       <p class="lq-sheet__error">{{ royaleError() }}</p>
     }
+  </div>
+}
+
+<!-- Free-pool reminder — every 20 answered logos in a session, non-Pro only.
+     Shown over the reveal (clock already stopped). "3,000+" is pinned to the
+     live pool (3,150 LOGO_QUIZ rows, 2026-08-25) — same claim as the upgrade modal. -->
+@if (showPoolReminder()) {
+  <div class="lq-sheet-backdrop" (click)="dismissPoolReminder()" aria-hidden="true"></div>
+  <div class="lq-sheet lq-pool-reminder" role="dialog" aria-modal="true" aria-labelledby="lq-pool-reminder-title">
+    <div class="lq-sheet__handle"></div>
+    <span class="lq-pool-reminder__eyebrow">{{ questionsAnswered() }} logos in</span>
+    <h2 id="lq-pool-reminder-title" class="lq-sheet__title">You're playing from a {{ freePoolSize }}-logo pool</h2>
+    <p class="lq-sheet__subtitle">
+      Free play draws from the {{ freePoolSize }} easiest club badges. Go Pro to play all 3,000+.
+    </p>
+    <div class="lq-pool-reminder__actions">
+      <so-button variant="primary" size="lg" [fullWidth]="true" (click)="poolReminderGoPro()">
+        {{ isAnon() ? 'Sign in to go Pro' : 'Go Pro' }}
+      </so-button>
+      <so-button variant="ghost" size="sm" [fullWidth]="true" (click)="dismissPoolReminder()">
+        Keep playing
+      </so-button>
+    </div>
   </div>
 }

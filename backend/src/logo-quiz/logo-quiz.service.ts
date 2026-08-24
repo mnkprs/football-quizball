@@ -32,7 +32,13 @@ import type {
 @Injectable()
 export class LogoQuizService {
   private readonly logger = new Logger(LogoQuizService.name);
-  private static readonly FREE_LOGO_POOL_SIZE = 100;
+  /**
+   * Free-tier logo pool: the N easiest LOGO_QUIZ rows by question_elo
+   * (raised 100 → 300 on 2026-08-25; the full pool is ~3,150). The client
+   * mirrors this number in FREE_LOGO_POOL_SIZE (logo-quiz.ts) for copy and
+   * the every-20-logos Pro reminder — keep them in sync.
+   */
+  private static readonly FREE_LOGO_POOL_SIZE = 300;
   private static readonly CUTOFF_CACHE_KEY = 'logo:free_pool_cutoff';
   private static readonly CUTOFF_CACHE_TTL = 3600; // 1 hour
 
@@ -106,8 +112,9 @@ export class LogoQuizService {
     poolSize: number = LogoQuizService.FREE_LOGO_POOL_SIZE,
   ): Promise<number | null> {
     // Cache per pool size. The cutoff is deterministic for a given size, so the
-    // base 100 stays a single shared entry while grandfathered bonus users
-    // (100 + logo_bonus_count) resolve and cache their own widened cutoff.
+    // base pool stays a single shared entry while grandfathered bonus users
+    // (FREE_LOGO_POOL_SIZE + logo_bonus_count) resolve and cache their own
+    // widened cutoff.
     const cacheKey = `${LogoQuizService.CUTOFF_CACHE_KEY}:${poolSize}`;
     const cached = await this.cacheService.get<number>(cacheKey);
     if (cached !== undefined) return cached;
@@ -601,7 +608,9 @@ export class LogoQuizService {
     }
   }
 
-  private static readonly ANON_POOL_CACHE_KEY = 'logo:anon_pool';
+  // Keyed by pool size so a resize invalidates the cached pool at deploy time
+  // instead of serving the old (smaller) set until the TTL runs out.
+  private static readonly ANON_POOL_CACHE_KEY = `logo:anon_pool:${LogoQuizService.FREE_LOGO_POOL_SIZE}`;
   private static readonly ANON_POOL_CACHE_TTL = 3600; // 1 hour
 
   /**
