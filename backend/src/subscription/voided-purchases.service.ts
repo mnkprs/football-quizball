@@ -271,6 +271,12 @@ export class VoidedPurchasesService {
           proLifetimeOwned: false,
           proExpiresAt: null,
         });
+        // Mirror of the RTDN CANCELED welcome clawback (no-op if none).
+        await this.subscriptionService.revokeProWelcome(
+          userId,
+          'lifetime',
+          'voided lifetime',
+        );
         this.logger.warn(
           `voided lifetime revoked: user=${userId} orderId=${voided.orderId ?? 'none'}`,
         );

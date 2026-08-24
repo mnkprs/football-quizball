@@ -88,6 +88,7 @@ function buildStubDeps(
     validateAndroid?: jest.Mock;
     setProStatus?: jest.Mock;
     getProStatus?: jest.Mock;
+    grantPoints?: jest.Mock;
     findUserByTransactionId?: jest.Mock;
     acquireLockToken?: jest.Mock;
     subscriptionService?: any;
@@ -107,6 +108,17 @@ function buildStubDeps(
     setProStatus:
       overrides.setProStatus ?? jest.fn().mockResolvedValue(undefined),
     getProStatus: overrides.getProStatus ?? jest.fn().mockResolvedValue(null),
+    // Pro welcome grant (grant_points RPC wrapper) — echoes the amount so the
+    // response's welcome_points can be asserted against PRO_WELCOME_POINTS.
+    grantPoints:
+      overrides.grantPoints ??
+      jest.fn().mockImplementation((_user: string, amount: number) =>
+        Promise.resolve({
+          success: true,
+          granted: amount,
+          remaining_points: amount,
+        }),
+      ),
     recordIapConsumption: jest.fn().mockResolvedValue({
       success: true,
       idempotent: false,
@@ -401,8 +413,11 @@ describe('SubscriptionController — idempotency (short-circuit)', () => {
       .fn()
       .mockResolvedValueOnce(null) // first call: not yet claimed
       .mockResolvedValueOnce('user-uuid-1'); // second call: already owned by same user
+    // First call: the welcome-eligibility read sees a non-Pro account.
+    // Second call: the short-circuit read sees is_pro=true.
     const getProStatus = jest
       .fn()
+      .mockResolvedValueOnce({ is_pro: false, purchase_type: null })
       .mockResolvedValueOnce({ is_pro: true, purchase_type: 'lifetime' });
     const setProStatusMock = jest.fn().mockResolvedValue(undefined);
     const validateApple = jest.fn().mockResolvedValue(buildValidationResult());
@@ -845,5 +860,199 @@ describe('SubscriptionController — Android consumables keyed by purchaseToken'
       'stepovr_points_100',
       expect.any(Number),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pro welcome grant (Monetization v2 §4 — tiered, once per tier, first
+// activation only). The grant rides the ordinary grant_points ledger RPC with
+// key 'pro_welcome:{user}:{tier}'; it must never fail the purchase.
+// ---------------------------------------------------------------------------
+describe('SubscriptionController — Pro welcome grant', () => {
+  const iosBody = (productId: string, transactionId = 'tx-welcome-001') => ({
+    platform: 'ios' as const,
+    productId,
+    transactionId,
+  });
+
+  it('first lifetime activation credits PRO_WELCOME_POINTS.lifetime under the tier key and reports it', async () => {
+    const { controller, supabaseService } = buildController({
+      getProStatus: jest.fn().mockResolvedValue({ is_pro: false, purchase_type: null }),
+    });
+
+    const result = await controller.validateReceipt(
+      buildReq(),
+      iosBody('stepovr_pro_lifetime_v2'),
+    );
+
+    expect(supabaseService.grantPoints).toHaveBeenCalledTimes(1);
+    expect(supabaseService.grantPoints).toHaveBeenCalledWith(
+      'user-uuid-1',
+      1000,
+      'pro_welcome',
+      'pro_welcome:user-uuid-1:lifetime',
+      'orig-tx-abc-123',
+    );
+    expect(result).toMatchObject({
+      success: true,
+      purchaseType: 'lifetime',
+      welcome_points: 1000,
+      remaining_points: 1000,
+    });
+    // Ledger write happens strictly AFTER the entitlement write.
+    const setOrder = (supabaseService.setProStatus as jest.Mock).mock
+      .invocationCallOrder[0];
+    const grantOrder = (supabaseService.grantPoints as jest.Mock).mock
+      .invocationCallOrder[0];
+    expect(grantOrder).toBeGreaterThan(setOrder);
+  });
+
+  it('subscriptions credit their own tier: yearly → 500, monthly → 100', async () => {
+    for (const [productId, tier, points] of [
+      ['stepovr_pro_yearly', 'yearly', 500],
+      ['stepovr_pro_monthly_v2', 'monthly', 100],
+    ] as const) {
+      const { controller, supabaseService } = buildController({
+        validateApple: jest.fn().mockResolvedValue(
+          buildValidationResult({
+            productId,
+            purchaseType: 'subscription',
+            expiresAt: '2027-01-01T00:00:00.000Z',
+          }),
+        ),
+        getProStatus: jest.fn().mockResolvedValue({ is_pro: false, purchase_type: null }),
+      });
+
+      const result = await controller.validateReceipt(
+        buildReq(),
+        iosBody(productId, `tx-${tier}`),
+      );
+
+      expect(supabaseService.grantPoints).toHaveBeenCalledWith(
+        'user-uuid-1',
+        points,
+        'pro_welcome',
+        `pro_welcome:user-uuid-1:${tier}`,
+        expect.any(String),
+      );
+      expect(result).toMatchObject({ welcome_points: points });
+    }
+  });
+
+  it('a restore / re-validation of a transaction already bound to this profile never re-grants', async () => {
+    // Bound to the caller, but is_pro=false (lapsed) so the short-circuit
+    // does not fire and the full validate → write path runs.
+    const { controller, supabaseService } = buildController({
+      findUserByTransactionId: jest.fn().mockResolvedValue('user-uuid-1'),
+      getProStatus: jest.fn().mockResolvedValue({ is_pro: false, purchase_type: 'lifetime' }),
+    });
+
+    const result = await controller.validateReceipt(
+      buildReq(),
+      iosBody('stepovr_pro_lifetime_v2'),
+    );
+
+    expect(supabaseService.setProStatus).toHaveBeenCalledTimes(1);
+    expect(supabaseService.grantPoints).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: true, welcome_points: 0 });
+  });
+
+  it('an account already holding Pro of the same purchase type (grandfathered restore) gets nothing', async () => {
+    const { controller, supabaseService } = buildController({
+      getProStatus: jest.fn().mockResolvedValue({ is_pro: true, purchase_type: 'lifetime' }),
+    });
+
+    const result = await controller.validateReceipt(
+      buildReq(),
+      iosBody('stepovr_pro_lifetime_v2', 'tx-new-device-restore'),
+    );
+
+    expect(supabaseService.grantPoints).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: true, welcome_points: 0 });
+  });
+
+  it('an active subscriber jumping to lifetime is a NEW tier and does get the lifetime grant', async () => {
+    const { controller, supabaseService } = buildController({
+      getProStatus: jest.fn().mockResolvedValue({ is_pro: true, purchase_type: 'subscription' }),
+    });
+
+    const result = await controller.validateReceipt(
+      buildReq(),
+      iosBody('stepovr_pro_lifetime_v2', 'tx-upgrade-to-lifetime'),
+    );
+
+    expect(supabaseService.grantPoints).toHaveBeenCalledWith(
+      'user-uuid-1',
+      1000,
+      'pro_welcome',
+      'pro_welcome:user-uuid-1:lifetime',
+      expect.any(String),
+    );
+    expect(result).toMatchObject({ welcome_points: 1000 });
+  });
+
+  it('a replayed ledger key (idempotent grant) reports welcome_points=0, never a second credit', async () => {
+    const { controller } = buildController({
+      getProStatus: jest.fn().mockResolvedValue({ is_pro: false, purchase_type: null }),
+      grantPoints: jest.fn().mockResolvedValue({
+        success: true,
+        idempotent: true,
+        granted: 1000,
+        remaining_points: 1000,
+      }),
+    });
+
+    const result = await controller.validateReceipt(
+      buildReq(),
+      iosBody('stepovr_pro_lifetime_v2'),
+    );
+
+    expect(result).toMatchObject({ success: true, welcome_points: 0 });
+  });
+
+  it('a failed or throwing grant never fails the purchase — entitlement stands, welcome_points=0', async () => {
+    for (const grantPoints of [
+      jest.fn().mockResolvedValue({ success: false, error: 'rpc_failed' }),
+      jest.fn().mockRejectedValue(new Error('network')),
+    ]) {
+      const { controller, supabaseService } = buildController({
+        getProStatus: jest.fn().mockResolvedValue({ is_pro: false, purchase_type: null }),
+        grantPoints,
+      });
+
+      const result = await controller.validateReceipt(
+        buildReq(),
+        iosBody('stepovr_pro_lifetime_v2'),
+      );
+
+      expect(supabaseService.setProStatus).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        success: true,
+        purchaseType: 'lifetime',
+        welcome_points: 0,
+      });
+      expect(result).not.toHaveProperty('remaining_points');
+    }
+  });
+
+  it('Points packs are consumables and never touch the welcome grant', async () => {
+    const { controller, supabaseService } = buildController({
+      validateAndroid: jest.fn().mockResolvedValue(
+        buildValidationResult({
+          productId: 'stepovr_points_100',
+          purchaseType: 'consumable' as any,
+        }),
+      ),
+    });
+    const req = buildReq();
+    req.body = {
+      platform: 'android',
+      receipt: 'gpa-token-pack',
+      productId: 'stepovr_points_100',
+    };
+
+    await controller.validateReceipt(req as any, req.body as any);
+
+    expect(supabaseService.grantPoints).not.toHaveBeenCalled();
   });
 });

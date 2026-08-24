@@ -80,6 +80,13 @@ export class IapService {
   readonly products = signal<IAPProduct[]>([]);
   readonly purchasing = signal(false);
   readonly initialized = signal(false);
+  /**
+   * Stepover Points credited by the most recent Pro activation, as reported
+   * by the backend (`welcome_points` on /validate-receipt — 0 on restores and
+   * re-validations, which never re-grant). Display only: the upgrade sheet's
+   * success state reads it; the balance itself comes from ProfileStore.
+   */
+  readonly lastWelcomePoints = signal(0);
 
   private store: any = null;
 
@@ -447,8 +454,13 @@ export class IapService {
         });
       }
 
-      await firstValueFrom(
-        this.http.post(`${this.base}/validate-receipt`, body),
+      const validation = await firstValueFrom(
+        this.http.post<{
+          success?: boolean;
+          purchaseType?: string;
+          /** Pro welcome grant credited by this activation (0 = none). */
+          welcome_points?: number;
+        } | null>(`${this.base}/validate-receipt`, body),
       );
 
       // Funnel event 3/4: backend recorded the validation. Latency measured
@@ -468,6 +480,14 @@ export class IapService {
           product_id: productId,
         });
       } else {
+        // Pro welcome grant (server-decided, once per tier): surface the
+        // amount for the success sheet and refresh the balance it came from.
+        const welcomePoints = validation?.welcome_points ?? 0;
+        this.lastWelcomePoints.set(welcomePoints);
+        if (welcomePoints > 0) {
+          void this.profileStore.refresh();
+        }
+
         // Backend has flipped is_pro — pull the new status before the store
         // finishes the transaction so the success UI sees Pro state.
         await this.pro.refreshStatus();

@@ -41,6 +41,11 @@ Interstitials/banners are deleted, not gated — rewarded video is the only ad f
 Free ceiling ≈ 150–200 Points/day for a maximally-engaged player — deliberately
 generous (Points cost nothing; habit is the product). Pro earns +50% on
 **earned** Points only (never on purchased packs — keeps Pro out of pay-to-win).
+Implemented 2026-08-25 as `pro_faucet_bonus` (ceil(base × 50%)) inside the
+three faucet RPCs, credited as a separate `pro_bonus` row next to the base
+grant so every by-reason cap and the audit stay untouched; cost telemetry is
+`SUM(delta) FROM points_ledger WHERE reason = 'pro_bonus'`. Stacks with the 2x
+power on the drip (base × 2 × 1.5).
 
 ## 2. Powers (charge-based consumables)
 
@@ -125,7 +130,8 @@ those modes de-quarantine.
 | Duels | 1/day (+rewarded top-ups) | Unlimited |
 | Logo pool | 300 easiest (+grandfathered bonus) — Pro reminder every 20 logos/session | Full 3,000+ |
 | Analytics | preview | full |
-| Earned-Points bonus | — | +50% |
+| Earned-Points bonus | — | +50% on every earned faucet (streak claim, rewarded ad, quiz drip) — its own `pro_bonus` ledger row; never on purchased packs. **Shipped 2026-08-25** (`20260825000000_pro_points_bonus.sql`) |
+| Welcome grant (first activation, once per tier) | — | monthly 100 · yearly 500 · lifetime 1,000 Points (`pro_welcome` row, key `pro_welcome:{user}:{tier}`); store refunds claw back exactly the original delta via `revoke_pro_welcome`. Sized under each plan's pack-equivalent so Pro never dominates the pack ladder; the yearly grant is the annual-mix lever. **Shipped 2026-08-25** |
 | Ads | rewarded-only, opt-in | same (none needed to hit Points ceiling) |
 | Season pass (later) | full price | discount |
 

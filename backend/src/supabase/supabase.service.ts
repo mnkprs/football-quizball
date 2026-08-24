@@ -215,6 +215,8 @@ export class SupabaseService {
     claimed: boolean;
     error?: string;
     points_awarded?: number;
+    /** Pro's +50% credited as its own 'pro_bonus' row (0 for free users). */
+    pro_bonus?: number;
     remaining_points?: number;
   }> {
     const { data, error } = await this.client.rpc('claim_daily_streak_reward', {
@@ -229,7 +231,42 @@ export class SupabaseService {
       claimed: boolean;
       error?: string;
       points_awarded?: number;
+      pro_bonus?: number;
       remaining_points?: number;
+    };
+  }
+
+  /**
+   * Store-refund clawback of a Pro welcome grant (revoke_pro_welcome RPC):
+   * revokes exactly the original 'pro_welcome:{user}:{tier}' delta as a
+   * negative ledger row, idempotent per (user, tier). 'not_found' means the
+   * user never received one (grandfathered Pro) — nothing moves. Driven by
+   * store notifications / the voided-purchases poller only, never a client.
+   */
+  async revokeProWelcome(
+    userId: string,
+    tier: 'monthly' | 'yearly' | 'lifetime',
+  ): Promise<{
+    success: boolean;
+    idempotent?: boolean;
+    revoked?: number;
+    remaining_points?: number;
+    error?: string;
+  }> {
+    const { data, error } = await this.client.rpc('revoke_pro_welcome', {
+      p_user_id: userId,
+      p_tier: tier,
+    });
+    if (error) {
+      this.logger.error(`revokeProWelcome RPC failed: ${error.message}`);
+      return { success: false, error: 'rpc_failed' };
+    }
+    return (data ?? { success: false, error: 'unknown' }) as {
+      success: boolean;
+      idempotent?: boolean;
+      revoked?: number;
+      remaining_points?: number;
+      error?: string;
     };
   }
 
@@ -1132,6 +1169,8 @@ export class SupabaseService {
     duplicate?: boolean;
     cap_reached?: boolean;
     amount?: number;
+    /** Pro's +50% credited as its own 'pro_bonus' row (0 for free users). */
+    pro_bonus?: number;
     remaining_points?: number;
     error?: string;
   }> {
@@ -1150,6 +1189,7 @@ export class SupabaseService {
       duplicate?: boolean;
       cap_reached?: boolean;
       amount?: number;
+      pro_bonus?: number;
       remaining_points?: number;
       error?: string;
     };

@@ -70,6 +70,11 @@ function buildMockSupabaseService(
     client: supabaseChain,
     setProStatus: jest.fn().mockResolvedValue(undefined),
     getProStatus: jest.fn().mockResolvedValue(opts.getProStatus ?? null),
+    // Pro welcome clawback (revoke_pro_welcome RPC). 'not_found' is the
+    // normal verdict for a user who never received a welcome grant.
+    revokeProWelcome: jest
+      .fn()
+      .mockResolvedValue({ success: false, error: 'not_found' }),
   };
 }
 
@@ -357,6 +362,80 @@ describe('SubscriptionService — Apple: handleAppleNotification', () => {
     );
   });
 
+  it('REFUND (lifetime): claws the lifetime welcome grant back after revoking Pro', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+      getProStatus: { purchase_type: 'lifetime' },
+      verifyNotificationResult: buildAppleNotificationData({
+        notificationType: 'REFUND',
+      }),
+    });
+
+    await service.handleAppleNotification(buildAppleWebhookPayload());
+
+    expect(supabaseService.revokeProWelcome).toHaveBeenCalledWith(
+      'user-1',
+      'lifetime',
+    );
+    const revokeOrder = (supabaseService.setProStatus as jest.Mock).mock
+      .invocationCallOrder[0];
+    const clawOrder = (supabaseService.revokeProWelcome as jest.Mock).mock
+      .invocationCallOrder[0];
+    expect(clawOrder).toBeGreaterThan(revokeOrder);
+  });
+
+  it('REFUND (subscription): resolves the tier from the refunded productId', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+      getProStatus: { purchase_type: 'subscription' },
+      verifyNotificationResult: buildAppleNotificationData({
+        notificationType: 'REFUND',
+      }),
+      verifyTransactionResult: buildAppleTransactionInfo({
+        productId: 'stepovr_pro_monthly_v2',
+      }),
+    });
+
+    await service.handleAppleNotification(buildAppleWebhookPayload());
+
+    expect(supabaseService.revokeProWelcome).toHaveBeenCalledWith(
+      'user-1',
+      'monthly',
+    );
+  });
+
+  it('EXPIRED: never claws a welcome grant back (the subscription was paid for)', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+      getProStatus: { pro_lifetime_owned: false },
+      verifyNotificationResult: buildAppleNotificationData({
+        notificationType: 'EXPIRED',
+      }),
+    });
+
+    await service.handleAppleNotification(buildAppleWebhookPayload());
+
+    expect(supabaseService.setProStatus).toHaveBeenCalled();
+    expect(supabaseService.revokeProWelcome).not.toHaveBeenCalled();
+  });
+
+  it('revokeProWelcome never throws — a failing clawback RPC is logged, not raised', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+    });
+    (supabaseService.revokeProWelcome as jest.Mock).mockRejectedValueOnce(
+      new Error('boom'),
+    );
+
+    await expect(
+      service.revokeProWelcome('user-1', 'lifetime', 'test'),
+    ).resolves.toBeUndefined();
+    // An unresolvable tier is a no-op (logged), never a throw.
+    await expect(
+      service.revokeProWelcome('user-1', null, 'test'),
+    ).resolves.toBeUndefined();
+  });
+
   it('REFUND: revokes pro without touching proLifetimeOwned when purchase_type=subscription', async () => {
     // Arrange
     const { service, supabaseService } = buildService({
@@ -564,6 +643,49 @@ describe('SubscriptionService — Google: handleGoogleNotification', () => {
     );
   });
 
+  it('subscription type 12 (REVOKED): claws the welcome grant back for the refunded tier', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+      getProStatus: { pro_lifetime_owned: false },
+    });
+    const payload = buildGoogleWebhookPayload({
+      subscriptionNotification: {
+        notificationType: 12,
+        purchaseToken: 'token-revoked-yearly',
+        subscriptionId: 'stepovr_pro_yearly',
+      },
+    });
+
+    await service.handleGoogleNotification(payload);
+
+    expect(supabaseService.revokeProWelcome).toHaveBeenCalledWith(
+      'user-1',
+      'yearly',
+    );
+  });
+
+  it('subscription type 13 (EXPIRED): a paid-for subscription keeps its welcome grant', async () => {
+    const { service, supabaseService } = buildService({
+      profileData: { id: 'user-1' },
+      getProStatus: { pro_lifetime_owned: false },
+    });
+    const payload = buildGoogleWebhookPayload({
+      subscriptionNotification: {
+        notificationType: 13,
+        purchaseToken: 'token-expired',
+        subscriptionId: 'stepovr_pro_monthly_v2',
+      },
+    });
+
+    await service.handleGoogleNotification(payload);
+
+    expect(supabaseService.setProStatus).toHaveBeenCalledWith(
+      'user-1',
+      expect.objectContaining({ isPro: false }),
+    );
+    expect(supabaseService.revokeProWelcome).not.toHaveBeenCalled();
+  });
+
   it('subscription type 12 (REVOKED): stays pro when user owns lifetime', async () => {
     // Arrange
     const { service, supabaseService } = buildService({
@@ -654,6 +776,11 @@ describe('SubscriptionService — Google: handleGoogleNotification', () => {
         isPro: false,
         proLifetimeOwned: false,
       }),
+    );
+    // …and the lifetime welcome grant goes with it.
+    expect(supabaseService.revokeProWelcome).toHaveBeenCalledWith(
+      'user-1',
+      'lifetime',
     );
   });
 

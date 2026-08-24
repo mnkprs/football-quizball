@@ -18,7 +18,11 @@ export type PointsReason =
   | 'duel_bonus'
   | 'pack_purchase'
   | 'refund'
-  | 'admin_adjust';
+  | 'admin_adjust'
+  /** One-time tiered grant when Pro is first activated (20260825 migration). */
+  | 'pro_welcome'
+  /** Pro's +50% on an earned faucet credit — its own row beside the base grant. */
+  | 'pro_bonus';
 
 /** JSONB verdict of grant_points / spend_points. */
 export interface PointsMutationResult {

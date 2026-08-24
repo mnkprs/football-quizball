@@ -37,7 +37,24 @@ describe('StreakService.claimDaily', () => {
     expect(res).toEqual({
       claimed: true,
       points_awarded: 10,
+      pro_bonus: 0,
       remaining_points: 60,
+    });
+  });
+
+  it('passes the Pro +50% bonus through beside the base award (own ledger row, not folded in)', async () => {
+    claim.mockResolvedValue({
+      claimed: true,
+      points_awarded: 10,
+      pro_bonus: 5,
+      remaining_points: 75,
+    });
+    const res = await service.claimDaily('user-1');
+    expect(res).toEqual({
+      claimed: true,
+      points_awarded: 10,
+      pro_bonus: 5,
+      remaining_points: 75,
     });
   });
 

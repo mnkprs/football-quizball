@@ -12,7 +12,12 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { UserIdMatchGuard } from '../auth/user-id-match.guard';
-import { POINTS_PACKS } from '../stepovr/stepovr.constants';
+import {
+  POINTS_PACKS,
+  PRO_WELCOME_POINTS,
+  proTierForProduct,
+  proWelcomeKey,
+} from '../stepovr/stepovr.constants';
 import { SubscriptionService } from './subscription.service';
 import {
   IapValidationService,
@@ -147,9 +152,15 @@ export class SubscriptionController {
     //       calling Apple/Google or re-writing profiles. Reuses the
     //       findUserByTransactionId pattern from the webhook handlers.
     const claimId = platform === 'ios' ? transactionId : receipt;
+    // True when this store transaction is ALREADY bound to the caller's
+    // profile (re-validation / restore of a purchase we have seen before).
+    // The Pro welcome grant is for first activations only, so it is skipped
+    // on this path — a restore of a grandfathered purchase never mints.
+    let boundToThisUser = false;
     if (claimId) {
       const existingOwnerId =
         await this.subscriptionService.findUserByTransactionId(claimId);
+      boundToThisUser = existingOwnerId === req.user.id;
       if (existingOwnerId && existingOwnerId !== req.user.id) {
         this.iapStatsService.incrementValidation('rejected_other');
         this.logger.warn(
@@ -223,6 +234,7 @@ export class SubscriptionController {
         { platform, receipt, transactionId, productId },
         claimId,
         correlationId,
+        boundToThisUser,
       );
     } catch (err) {
       // Failure: release the debounce token (fenced compare-and-delete) so a
@@ -250,6 +262,7 @@ export class SubscriptionController {
     },
     claimId: string | undefined,
     correlationId: string,
+    boundToThisUser = false,
   ) {
     const { platform, receipt, transactionId, productId } = body;
 
@@ -361,6 +374,27 @@ export class SubscriptionController {
     // is the real cross-account guard — the J4 pre-check above is only a
     // fast path and is racy on its own (TOCTOU).
     const isLifetime = result.purchaseType === 'lifetime';
+
+    // ─── Pro welcome grant eligibility (decided BEFORE the write) ───────
+    // First activation only: skip when the transaction is already bound to
+    // this profile (restore / re-validation) or when the account already
+    // holds Pro of the same purchase type (an active monthly re-validating a
+    // renewal receipt, a grandfathered lifetime restoring on a new device).
+    // A monthly → lifetime jump IS a new tier and does grant. The ledger key
+    // 'pro_welcome:{user}:{tier}' is the durable once-per-tier guard behind
+    // all of this — these checks only avoid pointless RPC round-trips.
+    const welcomeTier = proTierForProduct(result.productId);
+    const priorStatus = welcomeTier
+      ? await this.supabaseService.getProStatus(req.user.id)
+      : null;
+    const welcomeEligible =
+      !!welcomeTier &&
+      !boundToThisUser &&
+      !(
+        priorStatus?.is_pro === true &&
+        priorStatus.purchase_type === result.purchaseType
+      );
+
     try {
       await this.supabaseService.setProStatus(req.user.id, {
         isPro: true,
@@ -393,9 +427,50 @@ export class SubscriptionController {
       `validate-receipt success: correlation_id=${correlationId} user=${req.user.id} platform=${platform} purchase_type=${result.purchaseType} product=${result.productId}`,
     );
 
+    // ─── Pro welcome grant (Monetization v2 §4 — tiered, once per tier) ──
+    // Credited AFTER the entitlement write succeeded, through the ordinary
+    // grant_points ledger RPC with the durable key. Never fails the purchase:
+    // the entitlement is already granted and the client must finish the
+    // store transaction; a lost bonus is logged loudly and reconcilable from
+    // the ledger (the key is stable), a lost entitlement would not be.
+    let welcomePoints = 0;
+    let remainingPoints: number | undefined;
+    if (welcomeEligible && welcomeTier) {
+      const amount = PRO_WELCOME_POINTS[welcomeTier];
+      try {
+        const grant = await this.supabaseService.grantPoints(
+          req.user.id,
+          amount,
+          'pro_welcome',
+          proWelcomeKey(req.user.id, welcomeTier),
+          result.originalTransactionId ?? result.transactionId,
+        );
+        if (grant.success) {
+          welcomePoints = grant.idempotent ? 0 : (grant.granted ?? amount);
+          remainingPoints = grant.remaining_points;
+          this.logger.log(
+            `validate-receipt pro welcome: correlation_id=${correlationId} user=${req.user.id} tier=${welcomeTier} points=${welcomePoints} idempotent=${grant.idempotent === true}`,
+          );
+        } else {
+          this.logger.error(
+            `validate-receipt pro welcome NOT credited: correlation_id=${correlationId} user=${req.user.id} tier=${welcomeTier} error=${grant.error ?? 'unknown'}`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.error(
+          `validate-receipt pro welcome threw: correlation_id=${correlationId} user=${req.user.id} tier=${welcomeTier} error=${err?.message ?? err}`,
+        );
+      }
+    }
+
     return {
       success: true,
       purchaseType: result.purchaseType,
+      /** Points credited by this activation (0 on restores / re-validations). */
+      welcome_points: welcomePoints,
+      ...(remainingPoints !== undefined
+        ? { remaining_points: remainingPoints }
+        : {}),
     };
   }
 

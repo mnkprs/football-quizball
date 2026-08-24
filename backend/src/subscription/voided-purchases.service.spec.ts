@@ -101,6 +101,7 @@ function buildService(
   };
   const subscriptionService = {
     findUserByTransactionId: jest.fn().mockResolvedValue(null),
+    revokeProWelcome: jest.fn().mockResolvedValue(undefined),
     ...overrides.subscriptionService,
   };
   const service = new VoidedPurchasesService(
@@ -212,6 +213,12 @@ describe('VoidedPurchasesService', () => {
       proLifetimeOwned: false,
       proExpiresAt: null,
     });
+    // The lifetime welcome grant is clawed back exactly like RTDN CANCELED.
+    expect(subscriptionService.revokeProWelcome).toHaveBeenCalledWith(
+      'user-1',
+      'lifetime',
+      expect.any(String),
+    );
     expect(supabase.setSetting).toHaveBeenCalledWith(
       VOIDED_WATERMARK_SETTING_KEY,
       expect.stringMatching(/^\d+$/),
@@ -231,6 +238,7 @@ describe('VoidedPurchasesService', () => {
       'tok-mystery',
     );
     expect(supabase.setProStatus).not.toHaveBeenCalled();
+    expect(subscriptionService.revokeProWelcome).not.toHaveBeenCalled();
     // Deliberately-skipped items count as processed — window closes.
     expect(supabase.setSetting).toHaveBeenCalledWith(
       VOIDED_WATERMARK_SETTING_KEY,
