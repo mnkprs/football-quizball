@@ -41,7 +41,7 @@ export interface TeamLogoEntry {
 
 /**
  * Anonymous (signed-out) free pool entry. Returned by GET /api/logo-quiz/anon-pool
- * with answers + image URLs baked in so the client can play the 100 free logos
+ * with answers + image URLs baked in so the client can play the 300 free logos
  * entirely offline (no ELO, no leaderboard, no achievements for anon sessions).
  */
 export interface LogoAnonPoolEntry {
@@ -129,7 +129,7 @@ export class LogoQuizApiService {
     return this.teamNames$;
   }
 
-  /** Public 100-logo pool for signed-out solo play. Cached for the app session. */
+  /** Public 300-logo pool for signed-out solo play. Cached for the app session. */
   getAnonPool(): Observable<LogoAnonPoolEntry[]> {
     if (!this.anonPool$) {
       this.anonPool$ = this.http

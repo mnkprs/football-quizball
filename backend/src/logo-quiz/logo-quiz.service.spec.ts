@@ -396,7 +396,7 @@ describe('LogoQuizService.invalidateTeamNamesCache', () => {
     expect(keys).toEqual(
       expect.arrayContaining([
         'logo:team_names',
-        'logo:anon_pool',
+        'logo:anon_pool:300',
         'logo:team_logos',
       ]),
     );

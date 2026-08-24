@@ -116,7 +116,7 @@ export class LogoQuizController {
 
   /**
    * GET /api/logo-quiz/anon-pool
-   * Public endpoint — returns the 100 free-tier logos (with answers + image
+   * Public endpoint — returns the 300 free-tier logos (with answers + image
    * URLs) so signed-out users can play solo entirely client-side. No ELO,
    * leaderboard, or achievements are tracked for anon sessions, so exposing
    * the answer set carries no game-integrity risk.
