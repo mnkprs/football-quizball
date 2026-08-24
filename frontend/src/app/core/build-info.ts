@@ -3,5 +3,5 @@
 // so the bundled value always matches the VERSION at build time.
 export const BUILD_INFO = {
   /** Internal build number from /VERSION (commit-level granularity). */
-  buildNumber: '0.10.1.7',
+  buildNumber: '0.10.1.8',
 } as const;

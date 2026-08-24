@@ -7,7 +7,7 @@
  */
 export const environment = {
   production: false,
-  appVersion: '3.0.2',
+  appVersion: '3.0.3',
   apiUrl: 'http://localhost:3001',
   /** Admin API key for /admin dashboard. Set in .env or environment.ts for local dev. */
   adminApiKey: 'Manos1995' as string | undefined,
