@@ -27,9 +27,22 @@
     </span>
     <span class="srm__reward">
       <span class="so-points-icon srm__reward-icon srm__reward-icon--pts" aria-hidden="true"></span>
-      +{{ dailyPoints }} Points
+      +{{ claimTotal() }} Points
+      @if (proBonus() > 0) {
+        <span class="srm__pro-tag">incl. +{{ proBonus() }} Pro</span>
+      }
     </span>
   </div>
+  <!-- Pro ↔ Points: Pro earns +50% on every earned faucet (server-side, its own
+       ledger row). Members see the split above; free users get one soft line
+       into the paywall — no nag, no modal auto-open. -->
+  @if (!isPro()) {
+    <button type="button" class="srm__pro-line" (click)="openPro()">
+      <span class="material-icons srm__pro-line-icon" aria-hidden="true">workspace_premium</span>
+      Pro earns +{{ proBonusPct }}% Points on every reward
+      <span class="material-icons" aria-hidden="true">chevron_right</span>
+    </button>
+  }
 
   <button type="button" class="srm__balance" (click)="goQuizzes()">
     <span class="srm__balance-text">You have <strong>{{ points() }}</strong> Stepover Points</span>
@@ -60,7 +73,11 @@
   @if (claimedToday() || justClaimed()) {
     <div class="srm__claimed" role="status">
       <span class="material-icons" aria-hidden="true">check_circle</span>
-      Daily reward claimed — back tomorrow
+      @if (justClaimed() && lastClaimTotal(); as total) {
+        +{{ total }} Points claimed — back tomorrow
+      } @else {
+        Daily reward claimed — back tomorrow
+      }
     </div>
     <button type="button" class="srm__cta srm__cta--ghost" (click)="goDaily()">
       Play more
@@ -71,10 +88,10 @@
     }
     <button type="button" class="srm__cta srm__cta--claim" (click)="claim()"
             [disabled]="claiming()">
-      @if (claiming()) { Claiming… } @else { Claim +{{ dailyPoints }} Points }
+      @if (claiming()) { Claiming… } @else { Claim +{{ claimTotal() }} Points }
     </button>
   } @else {
-    <p class="srm__claim-hint">Play today to unlock your +{{ dailyPoints }} Stepover Points.</p>
+    <p class="srm__claim-hint">Play today to unlock your +{{ claimTotal() }} Stepover Points.</p>
     <button type="button" class="srm__cta" (click)="goDaily()">Play today's daily</button>
   }
 </div>

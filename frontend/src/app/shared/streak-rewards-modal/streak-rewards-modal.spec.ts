@@ -5,11 +5,12 @@ import { vi } from 'vitest';
 import { StreakRewardsModalComponent } from './streak-rewards-modal';
 import { ProfileStore } from '../../core/profile-store.service';
 import { StreakApiService } from '../../core/streak-api.service';
+import { ProService } from '../../core/pro.service';
 
 function setup(
   streak = 0,
   points = 0,
-  opts?: { claimable?: boolean; claimedToday?: boolean },
+  opts?: { claimable?: boolean; claimedToday?: boolean; isPro?: boolean },
 ) {
   // Reset first so a test can call setup() several times (e.g. across streak values).
   TestBed.resetTestingModule();
@@ -18,8 +19,16 @@ function setup(
   const claimDaily = vi.fn().mockResolvedValue({
     claimed: true,
     points_awarded: 10,
+    pro_bonus: opts?.isPro ? 5 : 0,
     remaining_points: 60,
   });
+  // ProService stand-in — the sheet reads isPro for the +50% split and opens
+  // the paywall through the two signals; the real service needs auth + HTTP.
+  const proStub = {
+    isPro: signal(opts?.isPro ?? false),
+    showUpgradeModal: signal(false),
+    triggerContext: signal<'duel' | 'battle-royale' | 'general' | 'logo'>('duel'),
+  };
   const storeStub = {
     dailyStreak: signal(streak),
     stepOvrPoints: signal(points),
@@ -33,6 +42,7 @@ function setup(
       { provide: ProfileStore, useValue: storeStub },
       { provide: Router, useValue: { navigate } },
       { provide: StreakApiService, useValue: { claimDaily } },
+      { provide: ProService, useValue: proStub },
     ],
   });
   return {
@@ -40,6 +50,7 @@ function setup(
     navigate,
     refresh,
     claimDaily,
+    proStub,
   };
 }
 
@@ -106,5 +117,34 @@ describe('StreakRewardsModalComponent', () => {
     const { cmp, claimDaily } = setup(3, 50, { claimable: false });
     await cmp.claim();
     expect(claimDaily).not.toHaveBeenCalled();
+  });
+
+  // ── Pro ↔ Points (+50% on the daily claim) ─────────────
+  it('free users see the base amount and no Pro bonus', () => {
+    const { cmp } = setup(3, 50, { isPro: false });
+    expect(cmp.proBonus()).toBe(0);
+    expect(cmp.claimTotal()).toBe(10);
+  });
+
+  it('Pro members see ceil(10 × 50%) = +5 on top of the base claim', () => {
+    const { cmp } = setup(3, 50, { isPro: true });
+    expect(cmp.proBonus()).toBe(5);
+    expect(cmp.claimTotal()).toBe(15);
+  });
+
+  it('a successful claim reports the server-credited total (base + pro_bonus)', async () => {
+    const { cmp } = setup(3, 50, { claimable: true, isPro: true });
+    await cmp.claim();
+    expect(cmp.lastClaimTotal()).toBe(15);
+  });
+
+  it('openPro closes the sheet and opens the paywall in the general context', () => {
+    const { cmp, proStub } = setup(3, 50, { isPro: false });
+    const close = vi.fn();
+    cmp.close.subscribe(close);
+    cmp.openPro();
+    expect(close).toHaveBeenCalled();
+    expect(proStub.showUpgradeModal()).toBe(true);
+    expect(proStub.triggerContext()).toBe('general');
   });
 });

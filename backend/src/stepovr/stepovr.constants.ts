@@ -71,3 +71,63 @@ export const AD_FUNDABLE_POWERS = [
   'letter_reveal',
 ] as const;
 export type AdFundablePower = (typeof AD_FUNDABLE_POWERS)[number];
+
+/**
+ * Pro ↔ Points link (migration 20260825000000_pro_points_bonus.sql).
+ *
+ * PRO_FAUCET_BONUS_PCT is a DISPLAY mirror of the rate baked into the SQL
+ * helper `pro_faucet_bonus` (ceil(base × 50%), applied to streak claim,
+ * rewarded ad and quiz drip as a separate 'pro_bonus' ledger row). Change the
+ * SQL first; this constant only feeds copy and response shaping.
+ */
+export const PRO_FAUCET_BONUS_PCT = 50;
+
+/** Pro plan tiers, keyed the same way the welcome-grant ledger key is. */
+export type ProTier = 'monthly' | 'yearly' | 'lifetime';
+
+/**
+ * One-time Points credited when Pro is FIRST activated on an account, by tier
+ * (Monetization v2 §4 "Pro value fence" + the 2026-08-25 decision to link Pro
+ * to the currency). Server-authoritative — the client never sends an amount.
+ *
+ * Sizing rule: every grant stays UNDER the Points-pack equivalent of the plan
+ * price so Pro never dominates the pack ladder ($2.99/mo → 100 = the $0.99
+ * pack; $14.99/yr → 500 ≈ the $4.99 pack; $29.99 lifetime → 1,000 < the
+ * $9.99 pack). Yearly's larger grant is the deliberate annual-mix lever
+ * (launch gate: ≥60% annual).
+ *
+ * Ledger key 'pro_welcome:{user}:{tier}' — once per user per tier, forever:
+ * a churn-and-return on the same tier never re-grants, an upgrade to a NEW
+ * tier (monthly → lifetime) does. Store refunds claw it back via
+ * revoke_pro_welcome (exactly the original delta, negative row).
+ */
+export const PRO_WELCOME_POINTS: Record<ProTier, number> = {
+  monthly: 100,
+  yearly: 500,
+  lifetime: 1000,
+};
+
+/**
+ * Store product id → welcome tier. Legacy ids stay mapped so a refund
+ * notification for an old SKU still resolves the tier to claw back.
+ */
+export const PRO_PRODUCT_TIERS: Record<string, ProTier> = {
+  stepovr_pro_monthly_v2: 'monthly',
+  stepovr_pro_monthly: 'monthly',
+  stepovr_pro_yearly: 'yearly',
+  stepovr_pro_lifetime_v2: 'lifetime',
+  stepovr_pro_lifetime: 'lifetime',
+};
+
+/** Resolve the welcome tier for a product id (null = not a Pro plan). */
+export function proTierForProduct(
+  productId: string | null | undefined,
+): ProTier | null {
+  if (!productId) return null;
+  return PRO_PRODUCT_TIERS[productId] ?? null;
+}
+
+/** The idempotency key of a user's welcome grant for a tier. */
+export function proWelcomeKey(userId: string, tier: ProTier): string {
+  return `pro_welcome:${userId}:${tier}`;
+}

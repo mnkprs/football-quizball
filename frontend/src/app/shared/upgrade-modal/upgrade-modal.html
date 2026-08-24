@@ -12,6 +12,14 @@
         <span class="material-icons um__crest" aria-hidden="true">workspace_premium</span>
         <h2 class="um__success-headline" id="upgrade-title">Welcome to the Arena</h2>
         <p class="um__success-sub">You've unlocked Stepover Pro</p>
+        <!-- Only what the server actually credited (welcome_points on
+             /validate-receipt) — restores and re-validations report 0 and
+             render nothing, so this line is never a promise. -->
+        @if (welcomePoints() > 0) {
+          <p class="um__success-points" role="status">
+            <span class="so-points-icon" aria-hidden="true"></span>+{{ welcomePoints() }} Points added to your wallet
+          </p>
+        }
 
         <ul class="um__rail um__rail--success">
           @for (f of successFeatures; track f.label) {
@@ -78,6 +86,11 @@
                     }
                   </span>
                   <span class="um__plan-sub">{{ p.sub }}</span>
+                  <!-- Welcome grant — credited once, when Pro is first
+                       activated on the account (server-decided). -->
+                  <span class="um__plan-points">
+                    <span class="so-points-icon" aria-hidden="true"></span>+{{ p.points }} Points when you join
+                  </span>
                 </span>
                 @if (state() === 'loading') {
                   <span class="um__plan-skeleton" aria-hidden="true"></span>

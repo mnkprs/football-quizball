@@ -6,7 +6,10 @@ import { AuthService } from './auth.service';
 
 export interface StreakClaimResult {
   claimed: boolean;
+  /** The base daily amount — what the "Claim +N" button promised. */
   points_awarded: number;
+  /** Pro's +50% on top, credited server-side as its own ledger row (0 for free users). */
+  pro_bonus?: number;
   remaining_points: number;
 }
 

@@ -10,7 +10,10 @@ import { STREAK_FREEZE_COST } from '../cosmetics/cosmetics.constants';
 
 export interface ClaimResult {
   claimed: true;
+  /** The base daily amount (POINTS_VALUES.DAILY_LOGIN) — the promise on the button. */
   points_awarded: number;
+  /** Pro's +50% on top, credited as its own ledger row (0 for free users). */
+  pro_bonus: number;
   remaining_points: number;
 }
 
@@ -51,6 +54,7 @@ export class StreakService {
     return {
       claimed: true,
       points_awarded: res.points_awarded ?? 0,
+      pro_bonus: res.pro_bonus ?? 0,
       remaining_points: res.remaining_points ?? 0,
     };
   }

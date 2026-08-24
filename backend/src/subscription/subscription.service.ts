@@ -3,7 +3,11 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { RedisService } from '../redis/redis.service';
 import { AppleJwsVerifierService } from './apple-jws-verifier.service';
 import { IapStatsService } from './iap-stats.service';
-import { POINTS_PACKS } from '../stepovr/stepovr.constants';
+import {
+  POINTS_PACKS,
+  proTierForProduct,
+  type ProTier,
+} from '../stepovr/stepovr.constants';
 
 @Injectable()
 export class SubscriptionService {
@@ -147,6 +151,14 @@ export class SubscriptionService {
           proExpiresAt: null,
         });
         this.logger.debug(`User ${userId} pro revoked via Apple REFUND`);
+        // Claw back the welcome grant for the refunded plan's tier (exactly
+        // the original delta; no-op when none was ever granted).
+        await this.revokeProWelcome(
+          userId,
+          proTierForProduct(refundedProductId) ??
+            (isLifetimeRefund ? 'lifetime' : null),
+          'Apple REFUND',
+        );
         break;
       }
 
@@ -345,6 +357,15 @@ export class SubscriptionService {
             `User ${userId} pro revoked via Google type=${notificationType}`,
           );
         }
+        // Only a REVOKED (refund/chargeback) claws the welcome grant back —
+        // a plain EXPIRED subscription was paid for and keeps its bonus.
+        if (notificationType === 12) {
+          await this.revokeProWelcome(
+            userId,
+            proTierForProduct(subscriptionId),
+            'Google REVOKED',
+          );
+        }
         break;
       }
 
@@ -463,6 +484,7 @@ export class SubscriptionService {
           proExpiresAt: null,
         });
         this.logger.debug(`User ${userId} lifetime revoked via Google refund`);
+        await this.revokeProWelcome(userId, 'lifetime', 'Google CANCELED');
         break;
 
       default:
@@ -474,6 +496,48 @@ export class SubscriptionService {
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────
+
+  /**
+   * Claw back a Pro welcome grant after a store refund (revoke_pro_welcome:
+   * exactly the original delta, negative ledger row, idempotent per
+   * user+tier). 'not_found' is the normal outcome for a grandfathered Pro who
+   * never received one. Never throws — the entitlement revoke that precedes
+   * this call is the thing that must not be masked by a Points hiccup. Public
+   * so the voided-purchases poller can mirror the RTDN lifetime path.
+   */
+  async revokeProWelcome(
+    userId: string,
+    tier: ProTier | null,
+    source: string,
+  ): Promise<void> {
+    if (!tier) {
+      this.logger.warn(
+        `${source}: could not resolve a Pro tier for user=${userId} — welcome grant NOT clawed back`,
+      );
+      return;
+    }
+    try {
+      const res = await this.supabaseService.revokeProWelcome(userId, tier);
+      if (res.success) {
+        this.logger.warn(
+          `${source}: Pro welcome clawed back user=${userId} tier=${tier} revoked=${res.revoked ?? 0} idempotent=${res.idempotent === true}`,
+        );
+      } else if (res.error === 'not_found') {
+        this.logger.debug(
+          `${source}: no Pro welcome grant to claw back user=${userId} tier=${tier}`,
+        );
+      } else {
+        this.logger.error(
+          `${source}: Pro welcome clawback FAILED user=${userId} tier=${tier} error=${res.error ?? 'unknown'}`,
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(
+        `${source}: Pro welcome clawback threw user=${userId} tier=${tier}: ${msg}`,
+      );
+    }
+  }
 
   /**
    * Find user by IAP original transaction ID.

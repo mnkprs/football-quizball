@@ -127,6 +127,7 @@ function buildIapStub(products: IAPProduct[] = []) {
     getProducts: vi.fn().mockReturnValue(products),
     purchaseLifetime: vi.fn().mockResolvedValue(undefined),
     restore: vi.fn().mockResolvedValue(undefined),
+    lastWelcomePoints: signal(0),
   };
 }
 

@@ -11,6 +11,7 @@ import { AuthModalService } from '../../core/auth-modal.service';
 import { AdService } from '../../core/ad.service';
 import { ProfileStore } from '../../core/profile-store.service';
 import { DuelApiService } from '../../features/duel/duel-api.service';
+import { PRO_FAUCET_BONUS_PCT, PRO_WELCOME_POINTS } from '../../core/pro-points.constants';
 
 /**
  * A Points-priced alternative to purchasing, contextual to why the modal
@@ -36,6 +37,11 @@ interface PlanRow {
   /** Empty string renders no badge. */
   badge: string;
   price: string;
+  /**
+   * Stepover Points credited when Pro is first activated on this plan
+   * (server-authoritative; mirrored from PRO_WELCOME_POINTS for copy only).
+   */
+  points: number;
 }
 
 @Component({
@@ -139,6 +145,7 @@ export class UpgradeModalComponent implements OnInit {
         sub: 'Auto-renews every month · cancel anytime',
         badge: '',
         price: monthly.price ?? '',
+        points: PRO_WELCOME_POINTS.monthly,
       });
     }
     if (yearly) {
@@ -148,6 +155,7 @@ export class UpgradeModalComponent implements OnInit {
         sub: 'Auto-renews every year · cancel anytime',
         badge: this.yearlySavingsBadge(),
         price: yearly.price ?? '',
+        points: PRO_WELCOME_POINTS.yearly,
       });
     }
     // Lifetime always renders — it is the anchor, and it is the only plan
@@ -160,9 +168,20 @@ export class UpgradeModalComponent implements OnInit {
         : 'One-time — keep it forever',
       badge: this.launchOfferActive ? this.launchBadgeLabel : 'BEST VALUE',
       price: this.lifetimeProduct()?.price ?? '',
+      points: PRO_WELCOME_POINTS.lifetime,
     });
     return rows;
   });
+
+  /**
+   * Points credited by the activation that just succeeded — server-reported
+   * on /validate-receipt (0 on restores / re-validations, which never
+   * re-grant), so the success sheet only ever states what actually landed.
+   */
+  readonly welcomePoints = computed(() => this.iap.lastWelcomePoints());
+
+  /** The "+50% Points" rail line — one string, both rails (mirrors the server rate). */
+  readonly proBonusLabel = `+${PRO_FAUCET_BONUS_PCT}% Points on everything you earn`;
 
   /**
    * Yearly-vs-monthly savings badge.
@@ -475,6 +494,14 @@ export class UpgradeModalComponent implements OnInit {
    * (verified 2026-08-05). Re-check that count before raising the claim, and
    * lower it if the pool ever shrinks — an unverified number here is the same
    * failure mode as the two claims removed above.
+   *
+   * "+50% Points on everything you earn" (2026-08-25) is TRUE by construction:
+   * the rate lives in the SQL helper `pro_faucet_bonus` and is credited on
+   * every earned faucet (streak claim, rewarded ad, quiz drip) as its own
+   * ledger row. It never applies to purchased packs — don't word it as
+   * "+50% on all Points". The row counts stay at 4 (duel / BR) and 5
+   * (default) so the CTA stays above the fold; the analytics line moved to
+   * the success rail to make room.
    */
   get contextFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
     switch (this.pro.triggerContext()) {
@@ -482,7 +509,7 @@ export class UpgradeModalComponent implements OnInit {
         return [
           { label: 'Unlimited Duels' },
           { label: 'All 3,000+ Club Logos', gold: true },
-          { label: 'Replay any match, with analytics' },
+          { label: this.proBonusLabel },
           { label: 'Your last 100 matches (free: 10)' },
         ];
       case 'battle-royale':
@@ -490,15 +517,15 @@ export class UpgradeModalComponent implements OnInit {
           { label: 'Battle Royale access' },
           { label: 'Unlimited Duels' },
           { label: 'All 3,000+ Club Logos', gold: true },
-          { label: 'Your last 100 matches (free: 10)' },
+          { label: this.proBonusLabel },
         ];
       default:
         return [
           { label: 'All 3,000+ Club Logos', gold: true, wide: true },
           { label: 'Unlimited Duels & Battle Royale' },
+          { label: this.proBonusLabel },
           { label: 'Your last 100 matches (free: 10)' },
           { label: 'Unlimited online games at once (free: 2)' },
-          { label: 'Replay any match, with analytics' },
         ];
     }
   }
@@ -513,6 +540,7 @@ export class UpgradeModalComponent implements OnInit {
   get successFeatures(): { label: string; gold?: boolean; wide?: boolean }[] {
     return [
       { label: 'All 3,000+ Club Logos unlocked', gold: true },
+      { label: this.proBonusLabel },
       { label: 'Duels & Battle Royale — no limits' },
       { label: 'Full match history' },
       { label: 'Unlimited online games at once' },

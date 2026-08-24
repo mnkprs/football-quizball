@@ -10,7 +10,9 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 import { Router } from '@angular/router';
 import { ProfileStore } from '../../core/profile-store.service';
+import { ProService } from '../../core/pro.service';
 import { StreakApiService } from '../../core/streak-api.service';
+import { PRO_FAUCET_BONUS_PCT, proFaucetBonus } from '../../core/pro-points.constants';
 
 interface StreakMilestone {
   readonly days: number;
@@ -39,6 +41,7 @@ export class StreakRewardsModalComponent {
   private store = inject(ProfileStore);
   private router = inject(Router);
   private streakApi = inject(StreakApiService);
+  private pro = inject(ProService);
 
   readonly close = output<void>();
 
@@ -51,6 +54,8 @@ export class StreakRewardsModalComponent {
   readonly claiming = signal(false);
   readonly justClaimed = signal(false);
   readonly claimError = signal<string | null>(null);
+  /** What the last successful claim actually credited (base + Pro bonus), server-reported. */
+  readonly lastClaimTotal = signal<number | null>(null);
 
   /** Claim today's Stepover Points. Server is authoritative (once/day + play-gated);
    *  on success we refresh so the balance + claimed state update everywhere. */
@@ -59,8 +64,11 @@ export class StreakRewardsModalComponent {
     this.claiming.set(true);
     this.claimError.set(null);
     try {
-      await this.streakApi.claimDaily();
+      const res = await this.streakApi.claimDaily();
       await this.store.refresh();
+      this.lastClaimTotal.set(
+        (res?.points_awarded ?? 0) + (res?.pro_bonus ?? 0),
+      );
       this.justClaimed.set(true);
     } catch (err: any) {
       this.claimError.set(
@@ -75,6 +83,23 @@ export class StreakRewardsModalComponent {
    *  POINTS_VALUES.DAILY_LOGIN). Display only. */
   readonly dailyXp = 25;
   readonly dailyPoints = 10;
+
+  // ── Pro ↔ Points (display mirrors of the server rate) ───
+  readonly isPro = computed(() => this.pro.isPro());
+  readonly proBonusPct = PRO_FAUCET_BONUS_PCT;
+  /** Pro's extra on the daily claim (ceil(10 × 50%) = 5), 0 for free users. */
+  readonly proBonus = computed(() =>
+    this.isPro() ? proFaucetBonus(this.dailyPoints) : 0,
+  );
+  /** What the claim button promises: base + Pro bonus. */
+  readonly claimTotal = computed(() => this.dailyPoints + this.proBonus());
+
+  /** Free users: the +50% line doubles as a soft Pro entry point. */
+  openPro(): void {
+    this.close.emit();
+    this.pro.triggerContext.set('general');
+    this.pro.showUpgradeModal.set(true);
+  }
 
   /** Consistency milestones — mirror the daily_3 / daily_7 / daily_30 achievements. */
   readonly milestones: readonly StreakMilestone[] = [
