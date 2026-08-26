@@ -10,20 +10,25 @@ export type DuelGameType = 'standard' | 'logo';
 
 export interface DuelPublicQuestion {
   index: number;
+  /** question_pool row id — needed to file a problem report. Absent on
+   *  LLM-fallback questions that never came from the pool. */
+  id?: string;
   question_text: string;
   explanation: string;
   category: string;
   difficulty: string;
   image_url?: string;
   original_image_url?: string;
-  /** GUESS_SCORE match card — team names + competition/date (scores stripped
-   *  server-side). Fed to TeamLogosService.buildMatchMeta to render the real
-   *  teams and resolve their crests. */
+  /** Per-category render payload, whitelisted server-side.
+   *   • GUESS_SCORE — team names + competition/date (scores stripped). Fed to
+   *     TeamLogosService.buildMatchMeta to render the real teams + crests.
+   *   • PLAYER_ID — the club career rail <so-body-player-id> draws. */
   meta?: {
-    home_team: string;
-    away_team: string;
-    competition: string;
-    date: string;
+    home_team?: string;
+    away_team?: string;
+    competition?: string;
+    date?: string;
+    career?: Array<{ club: string; from: string; to: string; is_loan?: boolean }>;
   };
 }
 

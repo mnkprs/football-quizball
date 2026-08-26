@@ -18,6 +18,8 @@ import {
   SoloQuestion,
   SoloAnswerResult,
   SoloMode,
+  CareerEntry,
+  SoloMatchMeta,
   TIME_LIMITS,
   MIN_THINK_MS,
   DIFFICULTY_ELO,
@@ -325,6 +327,12 @@ export class SoloService {
     options?: string[];
     /** Normal mode only: running session Score. */
     session_score?: number;
+    /** LOGO_QUIZ crest / PLAYER_ID portrait. */
+    image_url?: string;
+    /** PLAYER_ID — the club career rail the body renders instead of text. */
+    career_path?: CareerEntry[];
+    /** GUESS_SCORE — match card teams + competition/date (never the score). */
+    match_meta?: SoloMatchMeta;
   }> {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
@@ -385,6 +393,44 @@ export class SoloService {
             session_score: session.sessionScore ?? 0,
           }
         : {}),
+      ...this.publicQuestionMeta(question),
+    };
+  }
+
+  /**
+   * Renderable slice of a served question's payload.
+   *
+   * Hardcore draws walk SOLO_DRAW_CATEGORY_ORDER past HISTORY into PLAYER_ID /
+   * LOGO_QUIZ / GUESS_SCORE whenever a difficulty tier is dry, and those
+   * bodies render from `meta` + the crest rather than from `question_text`.
+   * The response previously carried neither, so a PLAYER_ID draw arrived with
+   * an empty career rail and a LOGO_QUIZ draw with no crest.
+   *
+   * Whitelisted field-by-field, never spread: the raw pool `meta` also holds
+   * GUESS_SCORE's `home_score`/`away_score` — the answer — plus PLAYER_ID's
+   * `position`/`nationality` hints the body doesn't show.
+   */
+  private publicQuestionMeta(question: SoloQuestion): {
+    image_url?: string;
+    career_path?: CareerEntry[];
+    match_meta?: SoloMatchMeta;
+  } {
+    const meta = question.meta;
+    const career = Array.isArray(meta?.['career'])
+      ? (meta['career'] as CareerEntry[])
+      : undefined;
+    const matchMeta = meta?.['home_team']
+      ? {
+          home_team: meta['home_team'] as string,
+          away_team: meta['away_team'] as string,
+          competition: meta['competition'] as string,
+          date: meta['date'] as string,
+        }
+      : undefined;
+    return {
+      ...(question.image_url ? { image_url: question.image_url } : {}),
+      ...(career?.length ? { career_path: career } : {}),
+      ...(matchMeta ? { match_meta: matchMeta } : {}),
     };
   }
 

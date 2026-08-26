@@ -5,7 +5,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { OnlineGameStore } from './online-game.store';
 import { ShareService } from '../../core/share.service';
 import { TeamLogosService } from '../../core/team-logos.service';
+import { GameApiService } from '../../core/game-api.service';
+import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { createReportCooldown } from '../../core/report-cooldown';
 import { GAME_STORE_TOKEN } from '../../core/game-store.token';
+import { firstValueFrom } from 'rxjs';
 import { BoardComponent } from '../board/board';
 import {
   GameQuestionComponent,
@@ -44,6 +48,17 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private shareService = inject(ShareService);
   private teamLogos = inject(TeamLogosService);
+  private gameApi = inject(GameApiService);
+  private logoApi = inject(LogoQuizApiService);
+
+  private readonly reportCooldown = createReportCooldown();
+  readonly reportDisabled = this.reportCooldown.disabled;
+  readonly problemReported = this.reportCooldown.reported;
+
+  /** Team names for LOGO_QUIZ autocomplete — the shell filters per keystroke.
+   *  Online boards carry two LOGO_QUIZ cells, and without this the crest
+   *  question was a bare text box while every other mode offers the picker. */
+  readonly teamNames = signal<string[]>([]);
 
   copied = signal(false);
   answer = signal('');
@@ -86,11 +101,15 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
       question_text: q.question_text,
       image_url: q.image_url ?? undefined,
       fifty_fifty_hint: undefined,
-      // GUESS_SCORE team names + crests live under the question's `meta`
-      // (home_team/away_team/competition/date). The backend ships `meta` for
-      // the active player; map it the same way the solo board does so the
-      // match-meta card renders real teams instead of "Home/Away" placeholders.
+      // Category-specific payloads live under the question's `meta`, which the
+      // backend ships whole to the active player. Unpack them the same way the
+      // local 2P board (<app-question>) does:
+      //  • GUESS_SCORE — home_team/away_team/competition/date, so the match
+      //    card renders real teams + crests instead of "Home/Away".
+      //  • PLAYER_ID — the club career rail. Left unmapped, the body fell back
+      //    to bare `question_text` and the question was unanswerable.
       match_meta: this.teamLogos.buildMatchMeta(q.meta),
+      career_path: q.meta?.['career'] as QuestionData['career_path'],
     };
   });
 
@@ -144,6 +163,8 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
     const gameId = this.route.snapshot.params['id'] as string;
     // Warm the team-logo map so GUESS_SCORE crests resolve on the first turn.
     void this.teamLogos.ensureLoaded();
+    // Cached via shareReplay(1) — free once any other screen has loaded it.
+    this.logoApi.getTeamNames().subscribe((names) => this.teamNames.set(names));
     this.store.loadGame(gameId).then(() => {
       this.store.subscribeRealtime(gameId);
     });
@@ -151,8 +172,46 @@ export class OnlinePlayComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.store.unsubscribeRealtime();
+    this.reportCooldown.destroy();
     if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
     if (this.copiedTimer) clearTimeout(this.copiedTimer);
+  }
+
+  /** Chrome's report affordance. The button has always rendered here; it just
+   *  had no `(reported)` handler, so tapping it did nothing. */
+  async onReport(): Promise<void> {
+    if (this.reportCooldown.disabled()) return;
+    const ts = this.store.turnState();
+    const q = ts?.question;
+    if (!q) return;
+
+    this.reportCooldown.start();
+    try {
+      await firstValueFrom(
+        this.gameApi.reportProblem({
+          questionId: q.id,
+          gameId: this.store.gameView()?.id,
+          category: q.category,
+          difficulty: q.difficulty,
+          points:
+            this.store
+              .board()
+              ?.flat()
+              .find((c) => c.question_id === q.id)?.points ?? 0,
+          questionText: q.question_text,
+          fiftyFiftyApplicable: q.fifty_fifty_applicable,
+          imageUrl: q.image_url ?? undefined,
+          meta: q.meta ?? undefined,
+        }),
+      );
+      this.reportCooldown.markReported();
+    } catch {
+      this.reportCooldown.cancel();
+    }
+  }
+
+  dismissProblemReported(): void {
+    this.reportCooldown.dismiss();
   }
 
   /** Reset the wrongFeedback flash after WRONG_FEEDBACK_MS, replacing any

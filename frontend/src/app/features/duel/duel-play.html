@@ -125,7 +125,9 @@
       [modeLabel]="chromeModeLabel()"
       [timer]="timeLeft()"
       [totalTime]="20"
-      (closed)="goBack()">
+      [reportDisabled]="reportDisabled()"
+      (closed)="goBack()"
+      (reported)="onReport()">
 
       <ng-container left>
         @if (isLogoDuel()) {
@@ -239,6 +241,11 @@
           }
           @if (store.lastAnswerResult()?.lostRace) {
             <p class="text-yellow-400 text-xs font-bold text-center">✓ Correct — but opponent was faster!</p>
+          }
+          <!-- Inline rather than the modal the untimed modes use: a duel round
+               is a 20s race, and a full-screen confirmation would eat it. -->
+          @if (problemReported()) {
+            <p class="text-muted-foreground text-xs font-bold text-center">✓ Problem reported — thanks</p>
           }
         </div>
       } @else {

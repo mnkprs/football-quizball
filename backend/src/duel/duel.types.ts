@@ -74,6 +74,14 @@ export interface DuelQuestionResult {
 
 export interface DuelPublicQuestion {
   index: number;
+  /**
+   * question_pool row id. Safe to ship — `question_pool` is RLS-locked with no
+   * client policy, so the id reveals nothing on its own — and the report
+   * endpoint needs it to file against a real row (problem_reports.question_id
+   * is a NOT NULL uuid). Absent on LLM-fallback questions that never hit the
+   * pool.
+   */
+  id?: string;
   question_text: string;
   explanation: string;
   category: string;
@@ -81,16 +89,28 @@ export interface DuelPublicQuestion {
   image_url?: string;
   original_image_url?: string;
   /**
-   * GUESS_SCORE match card data — team names + competition/date so the client
-   * can render the real teams (and resolve their crests). DELIBERATELY omits
-   * `home_score`/`away_score`: both racers see this live question, so the score
-   * is the answer and must never leave the server.
+   * Per-category question payload. Whitelisted field-by-field — the raw pool
+   * `meta` also carries answer-adjacent keys, so only what a body needs to
+   * RENDER the question ships.
+   *
+   *  • GUESS_SCORE — team names + competition/date so the client can render
+   *    the real teams (and resolve their crests). DELIBERATELY omits
+   *    `home_score`/`away_score`: both racers see this live question, so the
+   *    score is the answer and must never leave the server.
+   *  • PLAYER_ID — the club career rail IS the question; without it the body
+   *    falls back to bare `question_text` and the duel is unanswerable.
    */
   meta?: {
-    home_team: string;
-    away_team: string;
-    competition: string;
-    date: string;
+    home_team?: string;
+    away_team?: string;
+    competition?: string;
+    date?: string;
+    career?: Array<{
+      club: string;
+      from: string;
+      to: string;
+      is_loan?: boolean;
+    }>;
   };
 }
 

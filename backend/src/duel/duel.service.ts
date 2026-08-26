@@ -2594,23 +2594,36 @@ export class DuelService {
     // crest is the question; gating on the logo-duel flag dropped it.
     const imageUrl = (q as GeneratedQuestion & { image_url?: string })
       .image_url;
-    // GUESS_SCORE match meta: ship only the non-answer fields so the client
-    // renders real teams + crests. NEVER ship home_score/away_score — both
-    // racers see this live question, so the score is the answer.
+    // Per-category meta, whitelisted field-by-field (see DuelPublicQuestion).
+    //  • GUESS_SCORE: ship only the non-answer fields so the client renders
+    //    real teams + crests. NEVER ship home_score/away_score — both racers
+    //    see this live question, so the score is the answer.
+    //  • PLAYER_ID: the career rail is the question body itself; omitting it
+    //    left <so-body-player-id> on its bare-question_text fallback.
     const rawMeta = (
       q as GeneratedQuestion & { meta?: Record<string, unknown> }
     ).meta;
-    const safeMeta =
-      rawMeta && rawMeta['home_team']
+    type CareerRail = NonNullable<DuelPublicQuestion['meta']>['career'];
+    const career = Array.isArray(rawMeta?.['career'])
+      ? (rawMeta['career'] as CareerRail)
+      : undefined;
+    const safeMeta: DuelPublicQuestion['meta'] | undefined =
+      rawMeta && (rawMeta['home_team'] || career)
         ? {
-            home_team: rawMeta['home_team'] as string,
-            away_team: rawMeta['away_team'] as string,
-            competition: rawMeta['competition'] as string,
-            date: rawMeta['date'] as string,
+            ...(rawMeta['home_team']
+              ? {
+                  home_team: rawMeta['home_team'] as string,
+                  away_team: rawMeta['away_team'] as string,
+                  competition: rawMeta['competition'] as string,
+                  date: rawMeta['date'] as string,
+                }
+              : {}),
+            ...(career ? { career } : {}),
           }
         : undefined;
     return {
       index,
+      id: q.id,
       question_text: q.question_text,
       explanation: '', // revealed only after question is won
       category: q.category,

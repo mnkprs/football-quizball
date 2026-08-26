@@ -5,6 +5,8 @@ import {
   SoloAnswerResult,
   SoloMode,
   SoloScoreAnswerAudit,
+  CareerEntry,
+  SoloMatchMeta,
 } from '../common/interfaces/solo.interface';
 
 export type {
@@ -13,6 +15,8 @@ export type {
   SoloAnswerResult,
   SoloMode,
   SoloScoreAnswerAudit,
+  CareerEntry,
+  SoloMatchMeta,
 };
 
 // ── Normal-mode ±Score engine (Monetization v3 Phase 1, advisory §1) ────────

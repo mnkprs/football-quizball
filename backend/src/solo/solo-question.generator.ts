@@ -71,6 +71,13 @@ export class SoloQuestionGenerator {
         points: fromPool.points,
         question_elo: fromPool.question_elo,
         elo_games: fromPool.elo_games,
+        // SOLO_DRAW_CATEGORY_ORDER reaches past HISTORY into PLAYER_ID /
+        // LOGO_QUIZ / GUESS_SCORE whenever a tier is dry. Those bodies render
+        // from `meta` + the crest, so dropping them here served a career-path
+        // question as bare text. Whitelisted on the way out (see
+        // SoloService.publicQuestionMeta) — this is the raw row.
+        image_url: fromPool.image_url,
+        meta: fromPool.meta,
       };
     }
 

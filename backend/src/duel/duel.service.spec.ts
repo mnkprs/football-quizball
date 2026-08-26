@@ -296,6 +296,26 @@ describe('DuelService.toPublicQuestion', () => {
     expect(result.explanation).toBe('');
   });
 
+  it('PLAYER_ID: ships the career rail — it IS the question body', () => {
+    const career = [
+      { club: 'Sporting CP', from: '2002', to: '2003' },
+      { club: 'Manchester United', from: '2003', to: '2009', is_loan: false },
+    ];
+    const result = toPublic({
+      id: 'q3',
+      category: 'PLAYER_ID',
+      difficulty: 'MEDIUM',
+      question_text: 'Guess the player',
+      explanation: 'secret',
+      meta: { career, position: 'Forward', nationality: 'Portuguese' },
+    });
+
+    expect(result.meta?.career).toEqual(career);
+    // Whitelisted field-by-field — the unshown hints stay server-side.
+    expect(result.meta).not.toHaveProperty('position');
+    expect(result.meta).not.toHaveProperty('nationality');
+  });
+
   it('LOGO_QUIZ: forwards image_url even when the duel is standard (not a logo duel)', () => {
     const result = toPublic({
       id: 'q2',

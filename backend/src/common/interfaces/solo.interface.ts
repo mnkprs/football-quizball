@@ -74,6 +74,22 @@ export interface SoloSession {
   createdAt: Date;
 }
 
+/** One club spell on a PLAYER_ID career rail, as stored in `question.meta.career`. */
+export interface CareerEntry {
+  club: string;
+  from: string;
+  to: string;
+  is_loan?: boolean;
+}
+
+/** GUESS_SCORE match card — the non-answer half of the row's meta. */
+export interface SoloMatchMeta {
+  competition: string;
+  date: string;
+  home_team: string;
+  away_team: string;
+}
+
 export interface SoloQuestion {
   id: string;
   question_text: string;
@@ -94,6 +110,15 @@ export interface SoloQuestion {
   /** Normal mode: the 4 options as served (correct + wrong, shuffled once at
    *  serve time so re-fetches and grading agree on the same order). */
   options?: string[];
+  /** LOGO_QUIZ crest / PLAYER_ID portrait — the pool row's promoted column. */
+  image_url?: string | null;
+  /**
+   * Raw pool `meta` jsonb (PLAYER_ID `career`, GUESS_SCORE match fields, …).
+   * Kept whole on the SERVER session only — never returned to the client as
+   * is; `SoloService.publicQuestionMeta` whitelists the renderable fields
+   * because the raw object also holds answers (GUESS_SCORE home/away_score).
+   */
+  meta?: Record<string, unknown>;
 }
 
 export interface SoloAnswerResult {
