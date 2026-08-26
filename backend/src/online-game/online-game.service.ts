@@ -556,6 +556,12 @@ export class OnlineGameService {
     if (cell.answered)
       throw new BadRequestException('Question already answered');
 
+    // TOP_5 keeps its multi-guess flow; routing it through the one-shot path
+    // below would burn the whole cell on the first miss.
+    if (row.turn_state.phase === 'top5') {
+      throw new BadRequestException('Use the Top 5 guess endpoint');
+    }
+
     const myIndex: 0 | 1 = row.host_id === userId ? 0 : 1;
     const player = row.players[myIndex];
 
@@ -568,37 +574,21 @@ export class OnlineGameService {
       .recordAnswerOutcome(dto.questionId, correct, false, null)
       .catch(() => {});
 
-    if (!correct) {
-      // Append wrong attempt and broadcast via Realtime
-      const updatedAttempts = [...(row.turn_state.attempts ?? []), dto.answer];
-      const updatedTurnState: OnlineTurnState = {
-        ...row.turn_state,
-        attempts: updatedAttempts,
-      };
-
-      const { data, error } = await this.supabaseService.client
-        .from('online_games')
-        .update({
-          turn_state: updatedTurnState,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', gameId)
-        .eq('current_player_index', myIndex) // CAS: prevent stale update on concurrent submits
-        .select('*')
-        .single();
-
-      if (error || !data)
-        throw new BadRequestException('Failed to submit answer');
-      return this.toPublicView(data as OnlineGameRow, userId);
-    }
-
-    // Correct answer — calculate points
+    // ONE answer per question. Online turns are untimed — the only bound on a
+    // multi-attempt turn was the 120s server-side timeout cron, which is
+    // invisible to the player and sweeps up to 5 minutes late, so a wrong
+    // guess left the turn open indefinitely. A wrong answer now burns the
+    // cell exactly like local 2P (GameService.submitAnswer): 0 points, the
+    // armed 2x still consumed, correct answer revealed to both, turn passes.
+    // TOP_5 is the deliberate exception and never reaches here — it has its
+    // own multi-guess flow in submitTop5Guess.
     if (dto.useDouble && player.doubleUsed) {
       throw new BadRequestException('2x multiplier already used this game');
     }
     const doubleApplied = !!dto.useDouble && !player.doubleUsed;
     const lifelineApplied = !!cell.lifeline_applied;
-    const basePoints = cell.points;
+    // cell.points is already reduced to 1 when 50/50 was used on this cell.
+    const basePoints = correct ? cell.points : 0;
     const pointsAwarded = doubleApplied ? basePoints * 2 : basePoints;
 
     // Update players immutably
@@ -621,6 +611,7 @@ export class OnlineGameService {
           answered: true,
           answered_by: player.name,
           points_awarded: pointsAwarded,
+          given_answer: dto.answer,
           double_armed: doubleApplied ? true : c.double_armed,
         };
       }),
@@ -636,7 +627,7 @@ export class OnlineGameService {
 
     const lastResult: OnlineLastResult = {
       questionId: dto.questionId,
-      correct: true,
+      correct,
       correct_answer: question.correct_answer,
       explanation: question.explanation,
       points_awarded: pointsAwarded,
@@ -659,7 +650,15 @@ export class OnlineGameService {
         updated_at: new Date().toISOString(),
       })
       .eq('id', gameId)
-      .eq('current_player_index', myIndex) // CAS: prevent double-score on retry
+      // CAS: prevent double-score on retry. Both legs are load-bearing —
+      // `current_player_index` alone does not fence the game-over write,
+      // which deliberately leaves that column unchanged, so two concurrent
+      // submits that both read the active row would each pass the index
+      // check, clobber last_result, and write match history twice. Gating on
+      // the status the row was READ at closes it: the first write flips it to
+      // 'finished' and the second matches nothing.
+      .eq('current_player_index', myIndex)
+      .eq('status', 'active')
       .select('*')
       .single();
 
@@ -671,7 +670,7 @@ export class OnlineGameService {
         event: 'answer_submitted',
         gameId,
         userId,
-        correct: true,
+        correct,
         pointsAwarded,
         newStatus,
       }),

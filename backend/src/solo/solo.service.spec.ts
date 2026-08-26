@@ -311,6 +311,61 @@ describe('SoloService — getNextQuestion', () => {
       current_elo: expect.any(Number),
     });
   });
+
+  // SOLO_DRAW_CATEGORY_ORDER walks past HISTORY into PLAYER_ID / LOGO_QUIZ /
+  // GUESS_SCORE whenever a difficulty tier is dry, and those bodies render
+  // from `meta` + the crest rather than from question_text. The envelope used
+  // to carry neither, so a PLAYER_ID draw arrived with an empty career rail.
+  it('ships the PLAYER_ID career rail and crest so the body can render', async () => {
+    const career = [
+      { club: 'Ajax', from: '2010', to: '2014', is_loan: false },
+      { club: 'Milan', from: '2014', to: '2018' },
+    ];
+    const store = makeSessionStore(makeSession());
+    const module = await buildModule(store, makeSupabaseService(), {
+      generator: makeGenerator({
+        ...makeQuestion(),
+        category: 'PLAYER_ID' as const,
+        image_url: 'https://cdn.example/portrait.png',
+        meta: { career, position: 'Winger' },
+      }),
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(result.career_path).toEqual(career);
+    expect(result.image_url).toBe('https://cdn.example/portrait.png');
+  });
+
+  it('never leaks the GUESS_SCORE scoreline — the score IS the answer', async () => {
+    const store = makeSessionStore(makeSession());
+    const module = await buildModule(store, makeSupabaseService(), {
+      generator: makeGenerator({
+        ...makeQuestion(),
+        category: 'GUESS_SCORE' as const,
+        meta: {
+          home_team: 'Real Madrid',
+          away_team: 'Liverpool',
+          competition: 'UCL Final',
+          date: '2022-05-28',
+          home_score: 1,
+          away_score: 0,
+        },
+      }),
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const result = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(result.match_meta).toEqual({
+      home_team: 'Real Madrid',
+      away_team: 'Liverpool',
+      competition: 'UCL Final',
+      date: '2022-05-28',
+    });
+    expect(JSON.stringify(result)).not.toContain('home_score');
+  });
 });
 
 // ─── submitAnswer ─────────────────────────────────────────────────────────────

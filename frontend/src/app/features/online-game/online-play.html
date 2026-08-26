@@ -113,7 +113,9 @@
         <so-question-chrome
           modeLabel="YOUR TURN"
           [timer]="null"
-          (closed)="abandon()">
+          [reportDisabled]="reportDisabled()"
+          (closed)="abandon()"
+          (reported)="onReport()">
 
           <ng-container left>
             @if (currentPlayerInfo(); as me) {
@@ -143,6 +145,7 @@
             [doubleArmed]="store.doubleArmed()"
             [showLifeline]="showLifeline()"
             [fiftyFiftyOptions]="store.fiftyFiftyOptions()"
+            [teamNames]="teamNames()"
             [top5State]="top5StateForShell()"
             (answerSubmitted)="onAnswerSubmitted($event)"
             (optionSelected)="onAnswerSubmitted($event)"
@@ -168,26 +171,25 @@
             }
           </div>
 
-          <!-- Wrong attempts list — preserved for the text-answer categories. -->
-          @if (ts.attempts.length > 0) {
-            <div class="p-3 mt-2 rounded-xl bg-card/50 border border-border/50">
-              <p class="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-bold">Your attempts</p>
-              @for (attempt of ts.attempts; track $index) {
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-red-400 text-xs font-bold">✗</span>
-                  <span class="text-red-400/70 text-sm italic">"{{ attempt }}"</span>
-                </div>
-              }
-            </div>
-          }
-
-          <!-- Wrong-answer shake hint — body doesn't expose its own shake on
-               wrong submissions in turn-based mode (no in-screen reveal).
-               Render a brief status line as a fallback. -->
-          @if (wrongFeedback()) {
-            <p class="text-red-400 text-xs font-bold text-center mt-2" role="status">✗ Wrong — try again!</p>
-          }
+          <!-- One answer per question (TOP_5 excepted): a wrong submit burns
+               the cell server-side and hands the turn over, so the turn never
+               renders a retry hint or an attempts feed. -->
         </so-question-chrome>
+
+        @if (problemReported()) {
+          <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+               (click)="dismissProblemReported()">
+            <div class="bg-card rounded-2xl p-8 border border-border shadow-2xl max-w-sm text-center backdrop-blur-xl"
+                 (click)="$event.stopPropagation()">
+              <p class="text-foreground font-semibold text-xl mb-1">Problem reported</p>
+              <p class="text-muted-foreground text-sm mb-6">Thank you for your feedback</p>
+              <button (click)="dismissProblemReported()"
+                      class="px-8 py-3 rounded-xl bg-accent text-accent-foreground font-bold hover:bg-accent-light transition-all duration-300 text-base">
+                OK
+              </button>
+            </div>
+          </div>
+        }
       }
     }
 
@@ -211,19 +213,6 @@
             }
             <p class="text-foreground text-base font-medium">{{ ts.question.question_text }}</p>
           </div>
-
-          <!-- Wrong attempts feed (live from Realtime) -->
-          @if (ts.attempts.length > 0) {
-            <div class="p-3 rounded-xl bg-card/50 border border-border/50">
-              <p class="text-[10px] text-muted-foreground uppercase tracking-wider mb-2 font-bold">Opponent's attempts</p>
-              @for (attempt of ts.attempts; track $index) {
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-red-400 text-xs font-bold">✗</span>
-                  <span class="text-red-400/70 text-sm italic">"{{ attempt }}"</span>
-                </div>
-              }
-            </div>
-          }
 
           <!-- Top 5 live progress -->
           @if (ts.phase === 'top5' && ts.top5Progress) {

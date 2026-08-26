@@ -515,9 +515,34 @@ describe('OnlineGameService', () => {
 
       stubFetchThenUpdate(row, updatedRow);
       validateAsyncMock.mockResolvedValue(true);
+      supabaseChain.update.mockClear();
 
       return { row, updatedRow };
     }
+
+    /**
+     * The `view.*` assertions below read the row Supabase echoes back, which
+     * is fixture data — they pass regardless of what the service computed.
+     * This one reads the payload actually written, so an arithmetic slip in
+     * the scoring branch can't hide behind the stub.
+     */
+    it('writes the cell points to the answering player when no 2x is armed', async () => {
+      setupCorrectAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
+        questionId: 'q1',
+        answer: 'Argentina',
+      });
+
+      const calls = supabaseChain.update.mock.calls;
+      const payload = calls[calls.length - 1][0] as Record<string, unknown>;
+      expect((payload.players as Player[])[0].score).toBe(100);
+      const cell = (payload.board as BoardCell[][])
+        .flat()
+        .find((c) => c.question_id === 'q1');
+      expect(cell?.points_awarded).toBe(100);
+      expect((payload.last_result as { correct: boolean }).correct).toBe(true);
+    });
 
     it('returns a public view with updated scores after correct answer', async () => {
       setupCorrectAnswerScenario();
@@ -560,7 +585,17 @@ describe('OnlineGameService', () => {
   // ── submitAnswer — wrong answer flow ────────────────────────────────────
 
   describe('submitAnswer — wrong answer', () => {
-    it('appends the wrong attempt to turn_state and keeps the game active', async () => {
+    /**
+     * ONE answer per question. Online turns are untimed, so the previous
+     * append-to-`attempts` behavior let a player guess forever: the only bound
+     * was the 120s timeout cron, invisible to the player and up to 5 minutes
+     * late. A wrong answer now burns the cell exactly like local 2P.
+     *
+     * The assertions read the payload handed to `.update()` rather than the
+     * stubbed row Supabase echoes back — the echo is fixture data and would
+     * pass no matter what the service wrote.
+     */
+    function setupWrongAnswerScenario() {
       const turnState: OnlineTurnState = {
         questionId: 'q1',
         question: {
@@ -574,21 +609,130 @@ describe('OnlineGameService', () => {
         phase: 'answering',
       };
 
-      const row = makeGameRow({ turn_state: turnState });
-      const updatedRow = makeGameRow({
-        turn_state: { ...turnState, attempts: ['France'] },
+      // Two cells so the board isn't exhausted by this one answer and the
+      // game stays active — otherwise every wrong answer would also finish it.
+      const row = makeGameRow({
+        turn_state: turnState,
+        board: [[makeCell(), makeCell({ question_id: 'q2' })]],
       });
 
-      stubFetchThenUpdate(row, updatedRow);
+      stubFetchThenUpdate(row, makeGameRow());
       validateAsyncMock.mockResolvedValue(false);
+      supabaseChain.update.mockClear();
+      return { turnState, row };
+    }
 
-      const view = await service.submitAnswer('user-host', 'game-1', {
+    function lastUpdatePayload(): Record<string, unknown> {
+      const calls = supabaseChain.update.mock.calls;
+      return calls[calls.length - 1][0] as Record<string, unknown>;
+    }
+
+    it('burns the cell and awards zero points on a wrong answer', async () => {
+      setupWrongAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
         questionId: 'q1',
         answer: 'France',
       });
 
-      expect(view.status).toBe('active');
-      expect(view.turnState?.attempts).toContain('France');
+      const payload = lastUpdatePayload();
+      const cell = (payload.board as BoardCell[][])
+        .flat()
+        .find((c) => c.question_id === 'q1');
+      expect(cell?.answered).toBe(true);
+      expect(cell?.points_awarded).toBe(0);
+      expect(cell?.given_answer).toBe('France');
+      expect((payload.players as Player[])[0].score).toBe(0);
+    });
+
+    it('passes the turn and clears turn_state so the player cannot retry', async () => {
+      setupWrongAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
+        questionId: 'q1',
+        answer: 'France',
+      });
+
+      const payload = lastUpdatePayload();
+      expect(payload.current_player_index).toBe(1);
+      expect(payload.turn_state).toBeNull();
+      expect(payload.status).toBe('active');
+    });
+
+    it('reveals the correct answer to both players via lastResult', async () => {
+      setupWrongAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
+        questionId: 'q1',
+        answer: 'France',
+      });
+
+      const lastResult = lastUpdatePayload().last_result as {
+        correct: boolean;
+        correct_answer: string;
+        explanation: string;
+        points_awarded: number;
+      };
+      expect(lastResult.correct).toBe(false);
+      expect(lastResult.correct_answer).toBe('Argentina');
+      expect(lastResult.explanation).toBe('Argentina won in Qatar');
+      expect(lastResult.points_awarded).toBe(0);
+    });
+
+    it('consumes an armed 2x even though the answer was wrong', async () => {
+      setupWrongAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
+        questionId: 'q1',
+        answer: 'France',
+        useDouble: true,
+      });
+
+      const payload = lastUpdatePayload();
+      expect((payload.players as Player[])[0].doubleUsed).toBe(true);
+      expect((payload.players as Player[])[0].score).toBe(0);
+    });
+
+    // The game-over write leaves current_player_index untouched, so the index
+    // CAS alone lets two concurrent submits both land — clobbering last_result
+    // and saving match history twice. Status is the leg that fences it.
+    it('fences the finalizing write on status=active, not just the turn index', async () => {
+      setupWrongAnswerScenario();
+
+      await service.submitAnswer('user-host', 'game-1', {
+        questionId: 'q1',
+        answer: 'France',
+      });
+
+      expect(supabaseChain.eq).toHaveBeenCalledWith('status', 'active');
+    });
+
+    it('rejects a TOP_5 turn — it keeps its own multi-guess flow', async () => {
+      const turnState: OnlineTurnState = {
+        questionId: 'q1',
+        question: {
+          id: 'q1',
+          question_text: 'Top 5 scorers',
+          category: 'TOP_5',
+          difficulty: 'HARD',
+        },
+        attempts: [],
+        top5Progress: {
+          filledSlots: [null, null, null, null, null],
+          wrongGuesses: [],
+          complete: false,
+          won: false,
+        },
+        phase: 'top5',
+      };
+      stubFetchGame(makeGameRow({ turn_state: turnState }));
+
+      await expect(
+        service.submitAnswer('user-host', 'game-1', {
+          questionId: 'q1',
+          answer: 'Messi',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

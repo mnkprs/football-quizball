@@ -20,6 +20,8 @@ import { ProService } from '../../core/pro.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ShareService } from '../../core/share.service';
 import { LogoQuizApiService } from '../../core/logo-quiz-api.service';
+import { GameApiService } from '../../core/game-api.service';
+import { createReportCooldown } from '../../core/report-cooldown';
 import { TeamLogosService } from '../../core/team-logos.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AuthService } from '../../core/auth.service';
@@ -123,6 +125,12 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
   teamNames = signal<string[]>([]);
   private teamNamesRequested = false;
 
+  private readonly gameApi = inject(GameApiService);
+  private readonly reportCooldown = createReportCooldown();
+  readonly reportDisabled = this.reportCooldown.disabled;
+  readonly problemReported = this.reportCooldown.reported;
+  private reportToastTimer: ReturnType<typeof setTimeout> | null = null;
+
   /** Adapt store's question shape → shell's `QuestionData`. The store's
    *  category/difficulty come back as bare strings; QuestionData widens
    *  these via `QuestionCategory = string` so direct assignment is safe.
@@ -137,11 +145,14 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
       question_text: q.question_text,
       image_url: q.image_url ?? undefined,
       original_image_url: q.original_image_url ?? undefined,
-      // GUESS_SCORE team names + crests live under the question's `meta`
-      // (home_team/away_team/competition/date — scores stripped server-side).
-      // Map it the same way the solo board does so the match-meta card renders
-      // real teams instead of "Home/Away" placeholders.
+      // Category payloads live under the question's `meta` (whitelisted
+      // server-side). Map them the same way the solo board does:
+      //  • GUESS_SCORE — home_team/away_team/competition/date, so the match
+      //    card renders real teams instead of "Home/Away" placeholders.
+      //  • PLAYER_ID — the club career rail; without it the body fell back to
+      //    bare question_text and the round was unanswerable.
       match_meta: this.teamLogos.buildMatchMeta(q.meta),
+      career_path: q.meta?.career,
     };
   });
 
@@ -547,8 +558,50 @@ export class DuelPlayComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Chrome's report affordance. The button has always rendered here; it just
+   *  had no `(reported)` handler, so tapping it did nothing. */
+  async onReport(): Promise<void> {
+    if (this.reportCooldown.disabled()) return;
+    const q = this.store.currentQuestion();
+    // LLM-fallback questions never hit the pool, so there is no row to file
+    // against (problem_reports.question_id is a NOT NULL uuid FK-shaped id).
+    if (!q?.id) return;
+
+    this.reportCooldown.start();
+    try {
+      await firstValueFrom(
+        this.gameApi.reportProblem({
+          questionId: q.id,
+          category: q.category,
+          difficulty: q.difficulty,
+          points: 0,
+          questionText: q.question_text,
+          imageUrl: q.image_url ?? undefined,
+        }),
+      );
+      this.reportCooldown.markReported();
+      // The inline confirmation has no tap target of its own, so it has to
+      // retire itself. Without this it stayed up under every later question
+      // in the duel, reading as though those had been reported too. The 60s
+      // report cooldown is unaffected — only the toast clears.
+      if (this.reportToastTimer) clearTimeout(this.reportToastTimer);
+      this.reportToastTimer = setTimeout(
+        () => this.reportCooldown.dismiss(),
+        2500,
+      );
+    } catch {
+      this.reportCooldown.cancel();
+    }
+  }
+
+  dismissProblemReported(): void {
+    this.reportCooldown.dismiss();
+  }
+
   ngOnDestroy(): void {
     this.store.unsubscribeRealtime();
+    this.reportCooldown.destroy();
+    if (this.reportToastTimer) clearTimeout(this.reportToastTimer);
     if (this.opponentFlashTimer) clearTimeout(this.opponentFlashTimer);
     if (this.myFlashTimer) clearTimeout(this.myFlashTimer);
     if (this.wrongFeedbackTimer) clearTimeout(this.wrongFeedbackTimer);
