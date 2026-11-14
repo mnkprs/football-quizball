@@ -13,6 +13,7 @@ import {
   loadCanonicalEntities,
 } from './classifiers/canonical-entities';
 import { SteeringService, type BatchSteeringPlan } from './steering';
+import { PoolEmbeddingBackfillService } from './pool-embedding-backfill.service';
 import {
   BoardCategory,
   GeneratedQuestion,
@@ -47,6 +48,15 @@ import type {
 
 const DRAW_REQUIREMENTS = buildDrawRequirements();
 const REFILL_ADVISORY_LOCK_KEY = 987654321;
+/** Pause before the single retry of a failed near-duplicate RPC. */
+const NEAR_DUPLICATE_RPC_RETRY_MS = 250;
+/** Un-embedded pool rows embedded per category at the start of a seed run. */
+const POOL_EMBED_BACKFILL_LIMIT = 500;
+/**
+ * Small batches so a dead embedder is noticed after a handful of rows — the
+ * backfill stops at the first batch that yields no embedding at all.
+ */
+const POOL_EMBED_BACKFILL_BATCH_SIZE = 5;
 
 @Injectable()
 export class PoolSeedService {
@@ -60,6 +70,7 @@ export class PoolSeedService {
     private questionIntegrity: QuestionIntegrityService,
     private questionClassifier: QuestionClassifierService,
     private steeringService: SteeringService,
+    private poolEmbeddingBackfill: PoolEmbeddingBackfillService,
   ) {}
 
   /**
@@ -361,6 +372,7 @@ export class PoolSeedService {
       EXPERT: 0,
     };
     const questionIds: string[] = [];
+    await this.ensurePoolEmbedded(category);
     const existingKeys = await this.getExistingQuestionKeys(category);
     const uniqueDifficulties = [
       ...new Set(CATEGORY_DIFFICULTY_SLOTS[category]),
@@ -518,6 +530,7 @@ export class PoolSeedService {
     difficulty: Difficulty,
     targetCount: number,
   ): Promise<{ added: number; questionIds: string[] }> {
+    await this.ensurePoolEmbedded(category);
     const existingKeys = await this.getExistingQuestionKeys(category);
     const avoidQuestions = await this.getPoolSampleTexts(category);
     const questionIds: string[] = [];
@@ -723,6 +736,7 @@ export class PoolSeedService {
       HARD: 0,
       EXPERT: 0,
     };
+    await this.ensurePoolEmbedded(category);
     const existingKeys = await this.getExistingQuestionKeys(category);
     const avoidQuestions = await this.getPoolSampleTexts(category);
     let attempts = 0;
@@ -1193,22 +1207,102 @@ export class PoolSeedService {
     return questions.filter((_, idx) => !dropped.has(idx));
   }
 
+  /**
+   * Fails CLOSED: a candidate we could not check is never reported as unique.
+   * It used to return false on an RPC error, so a database hiccup inserted the
+   * candidate unchecked. Now the RPC is retried once (a transient blip should
+   * not waste the generation + integrity calls already paid for this batch),
+   * and a second failure throws and aborts the seed run. Aborting rather than
+   * dropping the one candidate is deliberate: with the RPC down for good,
+   * dropping would keep the retry loops paying for LLM batches that can never
+   * be inserted.
+   */
   private async isNearDuplicate(
     embedding: number[],
     category: QuestionCategory,
   ): Promise<boolean> {
-    const { data, error } = await this.supabaseService.client.rpc(
-      'find_near_duplicate_in_pool',
-      {
+    const lookup = () =>
+      this.supabaseService.client.rpc('find_near_duplicate_in_pool', {
         query_embedding: `[${embedding.join(',')}]`,
         p_category: category,
-      },
-    );
+      });
+
+    let { data, error } = await lookup();
     if (error) {
-      this.logger.warn(`[isNearDuplicate] RPC error — ${error.message}`);
-      return false;
+      this.logger.warn(
+        `[isNearDuplicate] RPC error — ${error.message}; retrying once`,
+      );
+      await new Promise((resolve) =>
+        setTimeout(resolve, NEAR_DUPLICATE_RPC_RETRY_MS),
+      );
+      ({ data, error } = await lookup());
+    }
+    if (error) {
+      // Logged here as well as thrown: seedPool's `finally` returns the partial
+      // result, which swallows the exception, so this line is the only trace of
+      // why that session ended as 'cancelled'.
+      this.logger.error(
+        `[isNearDuplicate] ${category}: near-duplicate check failed twice — ${error.message}. Aborting the seed run; nothing is inserted unchecked.`,
+      );
+      throw new Error(
+        `[isNearDuplicate] find_near_duplicate_in_pool failed for ${category} — ${error.message}`,
+      );
     }
     return Array.isArray(data) && data.length > 0;
+  }
+
+  /**
+   * Embeds this category's pool rows that have no embedding before the run
+   * deduplicates against them. `find_near_duplicate_in_pool` skips rows with a
+   * NULL embedding, and rows inserted by SQL (event-quiz seed migrations,
+   * hand-authored refreshes) arrive NULL — without this the generator can
+   * re-create a question that is already in the pool, including one a paid
+   * event mode serves.
+   *
+   * Best effort: whatever could not be embedded is logged and the run goes on.
+   * One row that can never be embedded must not block seeding, and dedup is no
+   * blinder for it than it was before this ran.
+   */
+  private async ensurePoolEmbedded(category: QuestionCategory): Promise<void> {
+    // LOGO_QUIZ rows all share one question_text; embedding them would make
+    // every logo row a "near-duplicate" of every other. Same exclusion as the
+    // backfill's default.
+    if (category === 'LOGO_QUIZ') return;
+
+    try {
+      const { found, ok, failed, skipped, failures } =
+        await this.poolEmbeddingBackfill.backfill({
+          category,
+          limit: POOL_EMBED_BACKFILL_LIMIT,
+          batchSize: POOL_EMBED_BACKFILL_BATCH_SIZE,
+          stopOnFailedBatch: true,
+        });
+      if (found === 0) return;
+
+      this.logger.log(
+        `[ensurePoolEmbedded] ${category}: embedded ${ok}/${found} pool row${found === 1 ? '' : 's'} that had no embedding`,
+      );
+      if (failed + skipped > 0) {
+        const sample = failures
+          .slice(0, 3)
+          .map((f) => `${f.id.slice(0, 8)} (${f.reason})`)
+          .join(', ');
+        this.logger.warn(
+          `[ensurePoolEmbedded] ${category}: ${failed + skipped} row${failed + skipped === 1 ? '' : 's'} still have no embedding and stay invisible to the near-duplicate check` +
+            ` (${failed} failed${sample ? `: ${sample}` : ''}${skipped > 0 ? `; ${skipped} not attempted — embedder unavailable` : ''}).` +
+            ` Retry with: npm run pool:backfill-embeddings -- --apply --category ${category}`,
+        );
+      }
+      if (found >= POOL_EMBED_BACKFILL_LIMIT) {
+        this.logger.warn(
+          `[ensurePoolEmbedded] ${category}: hit the ${POOL_EMBED_BACKFILL_LIMIT}-row cap — more un-embedded rows may remain. Run: npm run pool:backfill-embeddings -- --apply --category ${category}`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `[ensurePoolEmbedded] ${category}: backfill failed (${(err as Error).message}) — seeding continues; un-embedded rows stay invisible to the near-duplicate check`,
+      );
+    }
   }
 
   /**

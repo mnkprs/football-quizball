@@ -4,6 +4,7 @@ import { QuestionsService } from './questions.service';
 import { QuestionPoolService } from './question-pool.service';
 import { QuestionDrawService } from './question-draw.service';
 import { PoolSeedService } from './pool-seed.service';
+import { PoolEmbeddingBackfillService } from './pool-embedding-backfill.service';
 import { PoolAdminService } from './pool-admin.service';
 import { PoolIntegrityVerifierService } from './pool-integrity-verifier.service';
 import { AnswerValidator } from './validators/answer.validator';
@@ -34,6 +35,7 @@ import { LlmModule } from '../llm/llm.module';
     QuestionPoolService,
     QuestionDrawService,
     PoolSeedService,
+    PoolEmbeddingBackfillService,
     PoolAdminService,
     PoolIntegrityVerifierService,
     AnswerValidator,
@@ -56,6 +58,7 @@ import { LlmModule } from '../llm/llm.module';
     QuestionPoolService,
     QuestionDrawService,
     PoolSeedService,
+    PoolEmbeddingBackfillService,
     PoolAdminService,
     PoolIntegrityVerifierService,
     AnswerValidator,

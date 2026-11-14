@@ -8,6 +8,7 @@ import { QuestionValidator } from './validators/question.validator';
 import { QuestionIntegrityService } from './validators/question-integrity.service';
 import { QuestionClassifierService } from './classifiers/question-classifier.service';
 import { SteeringService } from './steering';
+import { PoolEmbeddingBackfillService } from './pool-embedding-backfill.service';
 import { RedisService } from '../redis/redis.service';
 import type { GeneratedQuestion, QuestionCategory } from './config';
 
@@ -40,8 +41,12 @@ async function buildService(overrides: {
   embedTexts?: jest.Mock;
   rpcNearDuplicate?: jest.Mock;
   selectChain?: jest.Mock;
+  backfill?: jest.Mock;
 }): Promise<PrivateAccessor> {
   const embedTexts = overrides.embedTexts ?? jest.fn();
+  const backfill =
+    overrides.backfill ??
+    jest.fn().mockResolvedValue({ found: 0, ok: 0, failed: 0, skipped: 0, failures: [] });
   const rpc = overrides.rpcNearDuplicate ?? jest.fn().mockResolvedValue({ data: [], error: null });
 
   const selectChain = overrides.selectChain ?? jest.fn(() => ({
@@ -68,6 +73,7 @@ async function buildService(overrides: {
       { provide: QuestionIntegrityService, useValue: {} },
       { provide: QuestionClassifierService, useValue: { classify: jest.fn() } },
       { provide: SteeringService, useValue: { planBatch: jest.fn() } },
+      { provide: PoolEmbeddingBackfillService, useValue: { backfill } },
       { provide: RedisService, useValue: {} },
       { provide: ConfigService, useValue: { get: jest.fn() } },
     ],
@@ -117,6 +123,44 @@ describe('PoolSeedService — semanticDedup', () => {
     await expect(
       service["semanticDedup"]([makeQuestion('a')], 'HISTORY'),
     ).rejects.toThrow('429 rate-limit');
+  });
+
+  it('fails closed: a near-duplicate RPC that errors twice rejects (no candidate passes unchecked)', async () => {
+    const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
+    const rpcNearDuplicate = jest
+      .fn()
+      .mockResolvedValue({ data: null, error: { message: 'connection reset' } });
+    const service = await buildService({ embedTexts, rpcNearDuplicate });
+    await expect(
+      service["semanticDedup"]([makeQuestion('a')], 'HISTORY'),
+    ).rejects.toThrow('connection reset');
+    // One call + exactly one retry — not an open-ended loop.
+    expect(rpcNearDuplicate).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a failed near-duplicate RPC once and keeps the candidate when the retry is clean', async () => {
+    const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
+    const rpcNearDuplicate = jest
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'connection reset' } })
+      .mockResolvedValueOnce({ data: [], error: null });
+    const service = await buildService({ embedTexts, rpcNearDuplicate });
+    const result = await service["semanticDedup"]([makeQuestion('a')], 'HISTORY');
+    expect(result.map((q) => q.id)).toEqual(['a']);
+    expect(rpcNearDuplicate).toHaveBeenCalledTimes(2);
+    // Both calls ask the same question.
+    expect(rpcNearDuplicate.mock.calls[1]).toEqual(rpcNearDuplicate.mock.calls[0]);
+  });
+
+  it('a retry that finds a match still drops the candidate', async () => {
+    const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
+    const rpcNearDuplicate = jest
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'connection reset' } })
+      .mockResolvedValueOnce({ data: [{ id: 'existing', similarity: 0.95 }], error: null });
+    const service = await buildService({ embedTexts, rpcNearDuplicate });
+    const result = await service["semanticDedup"]([makeQuestion('a')], 'HISTORY');
+    expect(result).toEqual([]);
   });
 
   it('attaches _embedding to survivors so persist can trust it', async () => {
@@ -177,6 +221,127 @@ describe('PoolSeedService — ensureEmbeddingsAndDedup', () => {
       'HISTORY',
     );
     expect(result.length).toBe(0);
+  });
+});
+
+describe('PoolSeedService — ensureEmbeddingsAndDedup fails closed', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('rejects when the near-duplicate RPC keeps erroring, so persist never reaches the insert', async () => {
+    const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
+    const rpcNearDuplicate = jest
+      .fn()
+      .mockResolvedValue({ data: null, error: { message: 'statement timeout' } });
+    const selectChain = jest.fn();
+    const service = await buildService({ embedTexts, rpcNearDuplicate, selectChain });
+
+    await expect(
+      service["ensureEmbeddingsAndDedup"]([makeQuestion('new', false)], 'HISTORY'),
+    ).rejects.toThrow('statement timeout');
+
+    // Same failure through the real insert path: no question_pool write at all.
+    await expect(
+      service["persistQuestionsToPool"]('HISTORY', [makeQuestion('new2', false)]),
+    ).rejects.toThrow('statement timeout');
+    expect(selectChain).not.toHaveBeenCalled();
+  });
+});
+
+// ─── ensurePoolEmbedded: embed SQL-seeded rows before deduplicating ───────────
+
+describe('PoolSeedService — ensurePoolEmbedded', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('backfills the category it is about to deduplicate against', async () => {
+    const backfill = jest
+      .fn()
+      .mockResolvedValue({ found: 135, ok: 135, failed: 0, skipped: 0, failures: [] });
+    const service = await buildService({ backfill });
+    await service["ensurePoolEmbedded"]('HISTORY');
+    expect(backfill).toHaveBeenCalledTimes(1);
+    expect(backfill).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'HISTORY', limit: 500, stopOnFailedBatch: true }),
+    );
+  });
+
+  it('swallows a rejected backfill — seeding must not be blocked by it', async () => {
+    const backfill = jest.fn().mockRejectedValue(new Error('select failed'));
+    const service = await buildService({ backfill });
+    await expect(service["ensurePoolEmbedded"]('HISTORY')).resolves.toBeUndefined();
+  });
+
+  it('resolves when some rows could not be embedded', async () => {
+    const backfill = jest.fn().mockResolvedValue({
+      found: 3,
+      ok: 1,
+      failed: 1,
+      skipped: 1,
+      failures: [{ id: 'aaaaaaaa-0000', reason: 'null-embedding' }],
+    });
+    const service = await buildService({ backfill });
+    await expect(service["ensurePoolEmbedded"]('HISTORY')).resolves.toBeUndefined();
+  });
+
+  it('never embeds LOGO_QUIZ (every row shares one question_text)', async () => {
+    const backfill = jest.fn();
+    const service = await buildService({ backfill });
+    await service["ensurePoolEmbedded"]('LOGO_QUIZ');
+    expect(backfill).not.toHaveBeenCalled();
+  });
+
+  // The three per-category paths that run dedup. Each is driven with nothing to
+  // do (no passes / no needs), so it performs its setup and returns.
+  function trackOrder() {
+    const order: string[] = [];
+    const backfill = jest.fn().mockImplementation(async () => {
+      order.push('backfill');
+      return { found: 0, ok: 0, failed: 0, skipped: 0, failures: [] };
+    });
+    const selectChain = jest.fn(() => {
+      order.push('pool-read');
+      return {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        order: jest.fn().mockReturnThis(),
+        range: jest.fn().mockResolvedValue({ data: [], error: null }),
+        then: (resolve: (v: unknown) => unknown) =>
+          Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+    });
+    return { order, backfill, selectChain };
+  }
+
+  it('seedSlotPasses embeds the category before reading the pool', async () => {
+    const { order, backfill, selectChain } = trackOrder();
+    const service = await buildService({ backfill, selectChain });
+    await service["seedSlotPasses"]('HISTORY', 'EASY', 0);
+    expect(backfill).toHaveBeenCalledWith(expect.objectContaining({ category: 'HISTORY' }));
+    expect(order[0]).toBe('backfill');
+    expect(order).toContain('pool-read');
+  });
+
+  it('seedCategoryPasses embeds the category before reading the pool', async () => {
+    const { order, backfill, selectChain } = trackOrder();
+    const service = await buildService({ backfill, selectChain });
+    // With zero passes every difficulty counts as unfilled and is handed to
+    // seedSlotPasses — stub it so this test stays on the setup path.
+    jest
+      .spyOn(service as any, 'seedSlotPasses')
+      .mockResolvedValue({ added: 0, questionIds: [] });
+    await service["seedCategoryPasses"]('HISTORY', 0);
+    expect(backfill).toHaveBeenCalledWith(expect.objectContaining({ category: 'HISTORY' }));
+    expect(order[0]).toBe('backfill');
+    expect(order).toContain('pool-read');
+  });
+
+  it('fillCategoryUntilSatisfied (the refill path) embeds the category before reading the pool', async () => {
+    const { order, backfill, selectChain } = trackOrder();
+    const service = await buildService({ backfill, selectChain });
+    await service["fillCategoryUntilSatisfied"]('HISTORY', {});
+    expect(backfill).toHaveBeenCalledWith(expect.objectContaining({ category: 'HISTORY' }));
+    expect(order[0]).toBe('backfill');
+    expect(order).toContain('pool-read');
   });
 });
 

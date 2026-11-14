@@ -11,8 +11,13 @@
  *   1. add an entry here,
  *   2. drop its questions at backend/seed-data/event-quiz/<key>.json
  *      ({ id, question_text, options[4], correct_answer, explanation, difficulty }),
- *   3. `npm run event-quiz:gen-migration <key>` and apply the generated migration.
- * No Vertex — questions are inserted as-is (embedding stays NULL).
+ *   3. `npm run event-quiz:gen-migration <key>` and apply the generated migration,
+ *   4. `npm run pool:backfill-embeddings -- --apply --category <category>`.
+ * No Vertex for the content — questions are inserted as-is. Step 4 is the one
+ * Vertex touch: the migration leaves `embedding` NULL, and a NULL embedding is
+ * invisible to the generator's near-duplicate check, so until the rows are
+ * embedded the general generator can re-create them. (PoolSeedService embeds a
+ * category's missing rows before it deduplicates, as a safety net.)
  */
 export interface EventQuizDbConfig {
   /** Dataset / API key, e.g. 'ucl2026'. */
