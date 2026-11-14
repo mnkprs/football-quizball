@@ -12,6 +12,15 @@ sweep clean (see `pool-refresh-2026-08-v3/README.md` for the shared near-dup swe
 that covered both v2 and v3 against the full live pool). Human-reviewed before
 insert. Rollback: `DELETE FROM question_pool WHERE generation_version = 'pool-refresh-2026-08-v2';`
 
+**Correction (2026-11-14):** the sweep was not clean for this batch. Two rows
+near-duplicate `mundial2026-v1` event questions that were already in `HISTORY` when
+the batch was inserted: `hist-r26b-013` (Enzo Fernandez's red card in the 2026 final,
+cosine distance 0.096) and `hist-r26b-007` (Rodri's Golden Ball, 0.100). The insert
+only ran an exact-text scan, and `pool:dedupe-near` pairs rows only when their
+hand-assigned taxonomy is compatible — these pairs carry different `subject_id` and
+`concept_id`, so it cannot list them. `seed-pool-refresh.ts` now runs the
+near-duplicate check before inserting (see "After vetting").
+
 ## Files
 
 One JSON array per category, playbook shapes. All 100 rows pass
@@ -73,12 +82,15 @@ false-positives on templated categories — every `PLAYER_ID` row (v1 and v2 ali
 shares the literal stem `"Identify the player from their career path:"`, so a
 text-only scan flagged all 16 v2 `PLAYER_ID` rows as "duplicates" of unrelated v1
 players and would have silently dropped them on `--apply`. Fixed the scan to key on
-`question_text` + `correct_answer` instead (`dedupeKey` in `seed-pool-refresh.ts`).
+`question_text` + `correct_answer` instead (`dedupeKey`, now in
+`src/questions/pool-refresh-seeder.ts`).
 A dry run against the live pool (2026-08-07) now reports **0 exact-content
 duplicates, 100/100 rows would insert**. Re-run the dry run yourself
 (`npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v2 --version
 pool-refresh-2026-08-v2`, no `--apply`) after any edit that changes `question_text`
-or `correct_answer`, to reconfirm.
+or `correct_answer`, to reconfirm. (Since 2026-11 the same dry run also embeds each
+row and lists near-duplicates — see "After vetting" below. That check did not exist
+when this batch went in.)
 
 ## Vetting checklist (per question)
 
@@ -112,12 +124,24 @@ or `meta`, re-run `build-pool-refresh-rows.ts` (above) to regenerate
 
 ## After vetting (playbook Steps 3-8)
 
+> This batch was inserted under the previous flow (insert, backfill embeddings, then a
+> separate near-duplicate sweep). The steps below are the current flow — see
+> `docs/question-generation-playbook.md` Steps 6-8 — and are what to follow when
+> this directory is used as the template for a new batch.
+
 1. Re-run the canonical taxonomy build if the drafts changed since the last
    `rows.built.json` (command above).
-2. `npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v2 --version pool-refresh-2026-08-v2 --apply`
-   — inserts via supabase-js with `generation_version = 'pool-refresh-2026-08-v2'`.
-3. `npm run pool:backfill-embeddings -- --apply` (dedup blind spot until done).
-4. Near-duplicate check vs existing pool (`find-similar-questions.ts`) — recent
-   iconic facts may already exist, including in `pool-refresh-2026-08-v1`;
-   delete losers by id.
-5. Parity audit per playbook Step 8.
+2. Dry run — writes nothing:
+   `npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v2 --version pool-refresh-2026-08-v2`
+   It lists exact duplicates and **near-duplicates**: every row within cosine
+   distance 0.12 of a question already in its category (or of an earlier row of
+   this set), with the matched row id, text, answer and distance. Go through that
+   list. Same fact → leave it skipped. Different fact that only reads alike
+   (another season, another match) → note its draft id for `--allow-near-dup`.
+3. `npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08-v2 --version pool-refresh-2026-08-v2 --apply [--allow-near-dup <draft_id>,<draft_id>]`
+   — inserts the rows that passed, each **with its embedding**
+   (`generation_version = 'pool-refresh-2026-08-v2'`). The run stops without inserting if an
+   embedding or the near-duplicate RPC fails. There is no
+   `pool:backfill-embeddings` step and no separate near-duplicate sweep afterwards.
+4. Parity audit per playbook Step 8 — printed by the script after the insert;
+   `rows with NULL embedding` must be 0.

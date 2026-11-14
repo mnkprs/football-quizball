@@ -2,6 +2,24 @@
 
 All notable changes to StepOvr will be documented in this file.
 
+## [Unreleased] - 2026-11-14
+
+### Fixed — Hand-authored pool refreshes can no longer insert near-duplicates
+
+`backend/scripts/seed-pool-refresh.ts` inserted `rows.built.json` after an **exact** `question_text` + `correct_answer` scan only, with `embedding = NULL`, and ended with a `NEXT: npm run pool:backfill-embeddings` reminder — near-duplicate detection depended on someone running the backfill and then `pool:dedupe-near` by hand. Two `pool-refresh-2026-08-v2` rows got in that way as near-duplicates of `mundial2026-v1` event questions (Enzo Fernandez's red card in the final, cosine distance 0.096; Rodri's Golden Ball, 0.100). The script now checks every row before it inserts anything and stores each row with its embedding. No migration.
+
+- **New `PoolRefreshSeeder`** (`backend/src/questions/pool-refresh-seeder.ts`). `plan(rows, …)` is read-only: idempotency guard → exact scan → embed each candidate with `LlmService.embedTexts` (same text and model as the generator, so the vectors share the pool's space) → `find_near_duplicate_in_pool` for the row's category with the 0.12 threshold, the generator's own gate → comparison with the rows accepted earlier in the same set. `insert(plan.inserts)` writes the rows that passed, each with its vector, and refuses a row without one.
+- **Every match is listed, not just the nearest.** The RPC returns one row (`LIMIT 1`). When it flags a candidate, the category's embedded rows are loaded once and all matches under the threshold are reported (id, `generation_version`, text, answer, distance, same/different answer), so a reviewer never waives the nearest match without seeing a real duplicate behind it.
+- **`PLAYER_ID` template stem.** Hand-authored `PLAYER_ID` rows all read "Identify the player from their career path:", so their vectors are identical and a plain vector check would have rejected every one of them (26 such rows are live). A match with the same `question_text` and a different `correct_answer` is treated as a stem collision, in `PLAYER_ID` only; any other match in range still flags the row.
+- **`--allow-near-dup <draft_id>[,…]`.** The vector check has false positives on templated wording ("top 5 goalscorers of the 2023-24 Serie A season" is 0.016 from the 2022-23 question). A reviewed row can be released by id; released rows are printed with the matches that were waived, an id that is not in the set aborts, and an id that was not flagged is reported.
+- **Fail closed.** No embedding for a candidate, an RPC error (after one retry), an unreadable pool row, or pool rows with `embedding IS NULL` in one of the set's categories (invisible to the RPC — the message names the `pool:backfill-embeddings --category` command to run) stop the run before anything is inserted.
+- **Script** — dry run by default and writes nothing; `--apply` inserts and then audits, now including `rows with NULL embedding` (non-zero exits 1). The `NEXT: pool:backfill-embeddings` reminder is gone. It boots a minimal Nest context (`scripts/pool-refresh-standalone.module.ts`: Config, Redis, Supabase, Llm) rather than `AppModule`, whose startup hooks and schedulers write. It therefore needs `REDIS_URL` and Vertex credentials in `backend/.env` in addition to the Supabase pair.
+- **Exact scan is now accent-insensitive** ("Gerd Müller" = "Gerd Muller").
+- **Docs.** `docs/question-generation-playbook.md` Steps 5–8, the column reference and the tooling table, and the "After vetting" steps in the three `backend/seed-data/pool-refresh-2026-08*/README.md` files describe the new flow. The v2 README records the two pairs above.
+- **Tests.** `pool-refresh-seeder.spec.ts` (31 tests) against an in-memory stand-in that mimics the RPC's `LIMIT 1` and its blindness to un-embedded rows: near-duplicate skipped with id/text/distance reported, clean row inserted with its embedding and without `draft_id`, RPC error twice → abort with no insert, plus the embedding-failure, un-embedded-pool, in-set duplicate, stem and allow-list cases.
+
+Not changed: rows already in the pool. `pool:dedupe-near` will not list the two pairs above — it only pairs rows with compatible taxonomy, and those rows were tagged with different `subject_id` and `concept_id`.
+
 ## [0.10.1.1] - 2026-05-20
 
 ### Test — Characterization tests for username moderation, answer-type modifier cache, and difficulty scorer

@@ -77,11 +77,27 @@ combinational), never facts.
 
 ## After vetting (playbook Steps 3-8)
 
-1. Canonical taxonomy pass: `subject_id`/`subject_name`/`tags`/`competition_id`
-   from `classifiers/canonical-entities.cleaned.json` (null when no match).
-2. Insert via supabase-js with a `generation_version` marker
-   (proposed: `pool-refresh-2026-08-v1`) — full column set per the playbook.
-3. `npm run pool:backfill-embeddings -- --apply` (dedup blind spot until done).
-4. Near-duplicate check vs existing pool (`find-similar-questions.ts`) — recent
-   iconic facts may already exist; delete losers by id.
-5. Parity audit per playbook Step 8.
+> This batch was inserted under the previous flow (insert, backfill embeddings, then a
+> separate near-duplicate sweep). The steps below are the current flow — see
+> `docs/question-generation-playbook.md` Steps 6-8 — and are what to follow when
+> this directory is used as the template for a new batch.
+
+1. Canonical taxonomy pass + row build —
+   `npx ts-node scripts/build-pool-refresh-rows.ts --dir pool-refresh-2026-08 --version pool-refresh-2026-08-v1`
+   writes `rows.built.json`: `subject_id`/`subject_name`/`tags`/`competition_id`
+   from `classifiers/canonical-entities.cleaned.json` (null when no match), full
+   column set per the playbook.
+2. Dry run — writes nothing:
+   `npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08 --version pool-refresh-2026-08-v1`
+   It lists exact duplicates and **near-duplicates**: every row within cosine
+   distance 0.12 of a question already in its category (or of an earlier row of
+   this set), with the matched row id, text, answer and distance. Go through that
+   list. Same fact → leave it skipped. Different fact that only reads alike
+   (another season, another match) → note its draft id for `--allow-near-dup`.
+3. `npx ts-node scripts/seed-pool-refresh.ts --dir pool-refresh-2026-08 --version pool-refresh-2026-08-v1 --apply [--allow-near-dup <draft_id>,<draft_id>]`
+   — inserts the rows that passed, each **with its embedding**
+   (`generation_version = 'pool-refresh-2026-08-v1'`). The run stops without inserting if an
+   embedding or the near-duplicate RPC fails. There is no
+   `pool:backfill-embeddings` step and no separate near-duplicate sweep afterwards.
+4. Parity audit per playbook Step 8 — printed by the script after the insert;
+   `rows with NULL embedding` must be 0.
