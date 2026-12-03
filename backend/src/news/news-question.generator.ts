@@ -57,6 +57,7 @@ OUTPUT RULES:
 - Do NOT create "reverse" questions (if you ask "Who scored for Everton?", do not also ask "Which team did the scorer play for?").
 - Avoid questions that go stale in a week ("who is currently manager") — anchor to a date or event ("who was appointed manager in March 2026").
 - The explanation must add NEW context beyond restating the answer — why the fact matters, what record it touches, what the precedent was.
+- Every question is multiple choice: give EXACTLY 3 wrong_choices. Each must be plausible, distinct from the others, and the SAME type and format as correct_answer (name→name, team→team, year→year, score→score). None of them may be a correct answer. NOT descriptions.
 ${getCompactQuestionInstruction()}
 Return ONLY a valid JSON object:
 {
@@ -64,7 +65,7 @@ Return ONLY a valid JSON object:
     {
       "question_text": "the question",
       "correct_answer": "short answer",
-      "fifty_fifty_hint": "plausible wrong answer — SAME type as correct_answer (name→name, team→team, year→year). NOT a description.",
+      "wrong_choices": ["plausible wrong answer", "plausible wrong answer", "plausible wrong answer"],
       "explanation": "the educational context — what makes this fact noteworthy, not just a restatement of the answer",
       "headline_url": "the URL from the headline (copy exactly from input)",
       "headline_index": 1
@@ -79,7 +80,7 @@ Return ONLY a valid JSON object:
         questions: Array<{
           question_text: string;
           correct_answer: string;
-          fifty_fifty_hint: string;
+          wrong_choices?: unknown;
           explanation: string;
           headline_url?: string;
           headline_index?: number;
@@ -94,7 +95,8 @@ Return ONLY a valid JSON object:
 
       return questions
         .filter((q) => q.question_text?.trim() && q.correct_answer?.trim())
-        .map((q) => this.toGeneratedQuestion(q, headlines));
+        .map((q) => this.toGeneratedQuestion(q, headlines))
+        .filter((q): q is GeneratedQuestion => q !== null);
     } catch (err) {
       this.logger.error(`[NewsQuestionGenerator] Failed: ${(err as Error).message}`);
       return [];
@@ -105,12 +107,27 @@ Return ONLY a valid JSON object:
     q: {
       question_text: string;
       correct_answer: string;
-      fifty_fifty_hint?: string;
+      wrong_choices?: unknown;
       explanation?: string;
       headline_url?: string;
     },
     headlines: NewsHeadline[],
-  ): GeneratedQuestion {
+  ): GeneratedQuestion | null {
+    const correctAnswer = q.correct_answer.trim();
+    // Seeded with the correct answer so a distractor equal to it is dropped too.
+    const seen = new Set([correctAnswer.toLowerCase()]);
+    const wrongChoices: string[] = [];
+    for (const raw of Array.isArray(q.wrong_choices) ? q.wrong_choices : []) {
+      const choice = typeof raw === 'string' ? raw.trim() : '';
+      if (!choice || seen.has(choice.toLowerCase())) continue;
+      seen.add(choice.toLowerCase());
+      wrongChoices.push(choice);
+    }
+    if (wrongChoices.length < 3) {
+      this.logger.warn(`[NewsQuestionGenerator] Dropped (fewer than 3 valid wrong_choices): ${q.question_text.trim()}`);
+      return null;
+    }
+
     const id = crypto.randomUUID();
     return {
       id,
@@ -118,8 +135,10 @@ Return ONLY a valid JSON object:
       difficulty: 'MEDIUM',
       points: 2,
       question_text: q.question_text.trim(),
-      correct_answer: q.correct_answer.trim(),
-      fifty_fifty_hint: q.fifty_fifty_hint?.trim() || null,
+      correct_answer: correctAnswer,
+      wrong_choices: wrongChoices.slice(0, 3),
+      // The validator requires the hint to be one of wrong_choices.
+      fifty_fifty_hint: wrongChoices[0],
       fifty_fifty_applicable: true,
       explanation: q.explanation?.trim() || '',
       source_url: typeof q.headline_url === 'string' && q.headline_url.trim() ? q.headline_url.trim() : undefined,

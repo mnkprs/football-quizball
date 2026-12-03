@@ -20,6 +20,8 @@ export interface NewsQuestion {
   fifty_fifty_hint: string | null;
   wrong_choices: string[] | null;
   source_url: string | null;
+  /** Present on multiple-choice rounds; absent on older free-text rounds. */
+  options?: string[] | null;
 }
 
 export interface NewsAnswerResponse {

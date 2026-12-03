@@ -70,6 +70,7 @@ export class NewsModeComponent implements OnInit, OnDestroy {
       question_id: q.id,
       category: 'CLASSIC',
       question_text: q.question_text,
+      options: q.options ?? undefined,
       source_url: q.source_url ?? undefined,
     };
   });
@@ -181,7 +182,7 @@ export class NewsModeComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Triggered by <so-body-classic>'s submit through <app-game-question>. */
+  /** Triggered by <so-body-classic>'s submit or a <so-body-mc> option tap, through <app-game-question>. */
   async onAnswerSubmitted(answer: string): Promise<void> {
     if (!answer.trim() || this.submitting()) return;
     const q = this.currentQuestion();

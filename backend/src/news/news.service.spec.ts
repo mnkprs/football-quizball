@@ -477,6 +477,82 @@ describe('NewsService — getNewsQuestions', () => {
 
     expect(result).toEqual([]);
   });
+
+  async function questionsFor(rows: object[]) {
+    const client = {
+      from: jest.fn().mockImplementation((table: string) =>
+        table === 'user_news_progress'
+          ? {
+              select: () => ({
+                eq: () => ({ in: jest.fn().mockResolvedValue({ data: [] }) }),
+              }),
+            }
+          : {
+              select: () => ({
+                in: jest.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            },
+      ),
+    };
+    const module = await buildModule(
+      client,
+      makeNewsFetcher(),
+      makeNewsGenerator(),
+    );
+    const service = module.get<NewsService>(NewsService);
+    jest
+      .spyOn(service as any, 'getActiveRound')
+      .mockResolvedValue(makeActiveRound());
+    jest.spyOn(service as any, 'getRoundQuestionIds').mockResolvedValue(['q1']);
+    return service.getNewsQuestions('user-1');
+  }
+
+  it('sends 4 shuffled options and hides wrong_choices + hint for a multiple-choice question', async () => {
+    const [q] = await questionsFor([
+      {
+        id: 'q1',
+        question: {
+          question_text: 'Who scored?',
+          correct_answer: 'Messi',
+          wrong_choices: ['Ronaldo', 'Neymar', 'Mbappe'],
+          fifty_fifty_hint: 'Ronaldo',
+          source_url: 'http://example.com/1',
+        },
+      },
+    ]);
+
+    expect(q.options).toHaveLength(4);
+    expect([...q.options!].sort()).toEqual(
+      ['Mbappe', 'Messi', 'Neymar', 'Ronaldo'],
+    );
+    expect(q.wrong_choices).toBeNull();
+    expect(q.fifty_fifty_hint).toBeNull();
+    expect(q).not.toHaveProperty('correct_answer');
+  });
+
+  it('keeps the old free-text shape for a question without wrong choices', async () => {
+    const result = await questionsFor([
+      {
+        id: 'q1',
+        question: {
+          question_text: 'Who scored?',
+          correct_answer: 'Messi',
+          fifty_fifty_hint: 'Ronaldo',
+          source_url: null,
+        },
+      },
+    ]);
+
+    expect(result).toEqual([
+      {
+        id: 'q1',
+        question_text: 'Who scored?',
+        fifty_fifty_hint: 'Ronaldo',
+        wrong_choices: null,
+        source_url: null,
+      },
+    ]);
+  });
 });
 
 // ─── checkNewsAnswer ──────────────────────────────────────────────────────────
@@ -527,5 +603,66 @@ describe('NewsService — checkNewsAnswer', () => {
     // result may be null if the mock chain doesn't provide a question row —
     // the shaped response (not a throw) is what we characterize here.
     expect(() => result).not.toThrow();
+  });
+
+  describe('multiple-choice question', () => {
+    async function check(answer: string, fuzzyResult: boolean) {
+      const client = makeSupabaseClient();
+      const newsQuestions = (client.from as jest.Mock)('news_questions') as {
+        maybeSingle: jest.Mock;
+      };
+      newsQuestions.maybeSingle.mockResolvedValue({
+        data: {
+          question: {
+            correct_answer: 'Lionel Messi',
+            question_text: 'Who scored?',
+            explanation: 'He scored.',
+            wrong_choices: ['Lionel Messi Jr', 'Neymar', 'Mbappe'],
+          },
+          round_id: 'round-1',
+        },
+        error: null,
+      });
+      const module = await buildModule(
+        client,
+        makeNewsFetcher(),
+        makeNewsGenerator(),
+      );
+      const fuzzy = module.get(AnswerValidator).validate as jest.Mock;
+      fuzzy.mockReturnValue(fuzzyResult);
+      const service = module.get<NewsService>(NewsService);
+      const result = await service.checkNewsAnswer('user-1', 'q1', answer);
+      return { result, fuzzy };
+    }
+
+    it('an exact (trimmed, case-insensitive) correct option is correct without fuzzy matching', async () => {
+      const { result, fuzzy } = await check('  lionel messi ', false);
+
+      expect(result).toMatchObject({
+        correct: true,
+        correct_answer: 'Lionel Messi',
+      });
+      expect(fuzzy).not.toHaveBeenCalled();
+    });
+
+    it('an exact wrong choice is wrong even when the fuzzy matcher would accept it', async () => {
+      const { result, fuzzy } = await check('Lionel Messi Jr', true);
+
+      expect(result).toMatchObject({
+        correct: false,
+        correct_answer: 'Lionel Messi',
+      });
+      expect(fuzzy).not.toHaveBeenCalled();
+    });
+
+    it('a typed answer from an old app falls through to the fuzzy matcher', async () => {
+      const { result, fuzzy } = await check('Messi', true);
+
+      expect(result).toMatchObject({ correct: true });
+      expect(fuzzy).toHaveBeenCalledWith(
+        expect.objectContaining({ correct_answer: 'Lionel Messi' }),
+        'Messi',
+      );
+    });
   });
 });
