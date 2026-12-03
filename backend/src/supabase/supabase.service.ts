@@ -19,10 +19,6 @@ import type {
   SoloLeaderboardEntryWithRank,
   SoloWeeklyLeaderboardEntry,
   SoloWeeklyLeaderboardEntryWithRank,
-  LogoQuizLeaderboardEntry,
-  LogoQuizLeaderboardEntryWithRank,
-  LogoQuizHardcoreLeaderboardEntry,
-  LogoQuizHardcoreLeaderboardEntryWithRank,
   DuelLeaderboardEntry,
   DuelLeaderboardEntryWithRank,
   MayhemLeaderboardEntry,
@@ -89,7 +85,7 @@ export class SupabaseService {
     const { data: profile } = await this.client
       .from('profiles')
       .select(
-        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level, logo_bonus_count, stepovr_points',
+        'id, username, elo, logo_quiz_elo, logo_quiz_hardcore_elo, logo_quiz_games_played, logo_quiz_hardcore_games_played, games_played, questions_answered, correct_answers, country_code, max_correct_streak, logo_quiz_correct, logo_quiz_best_streak, logo_quiz_hardcore_best_streak, logo_quiz_normal_correct, logo_quiz_hardcore_correct, duel_wins, logo_duel_wins, br_wins, last_active_date, current_daily_streak, total_questions_all_modes, modes_played, xp, level, logo_bonus_count, stepovr_points',
       )
       .eq('id', userId)
       .maybeSingle();
@@ -119,6 +115,10 @@ export class SupabaseService {
       country_code: null,
       max_correct_streak: 0,
       logo_quiz_correct: 0,
+      logo_quiz_best_streak: 0,
+      logo_quiz_hardcore_best_streak: 0,
+      logo_quiz_normal_correct: 0,
+      logo_quiz_hardcore_correct: 0,
       duel_wins: 0,
       logo_duel_wins: 0,
       br_wins: 0,
@@ -451,52 +451,6 @@ export class SupabaseService {
     return rank;
   }
 
-  /**
-   * Returns 1-based rank by logo_quiz_elo (1 = highest). Cached 60s per user.
-   * Returns null for players who have not played a logo quiz yet
-   * (logo_quiz_games_played = 0) — they are excluded from the leaderboard.
-   */
-  async getLogoQuizRank(
-    userId: string,
-    known?: { logoQuizElo: number; logoQuizGamesPlayed: number },
-  ): Promise<number | null> {
-    const cacheKey = `rank:logo:${userId}`;
-    const cached = await this.redisService.get<number>(cacheKey);
-    if (cached !== undefined) return cached;
-
-    let row: { logo_quiz_elo: number; logo_quiz_games_played: number } | null;
-    if (known) {
-      row = {
-        logo_quiz_elo: known.logoQuizElo,
-        logo_quiz_games_played: known.logoQuizGamesPlayed,
-      };
-    } else {
-      const { data } = await this.client
-        .from('profiles')
-        .select('logo_quiz_elo, logo_quiz_games_played')
-        .eq('id', userId)
-        .maybeSingle();
-      row = data as {
-        logo_quiz_elo: number;
-        logo_quiz_games_played: number;
-      } | null;
-    }
-    if (!row || row.logo_quiz_games_played === 0) return null;
-
-    // Rank parity: consent-visible population + board tie-break (id ASC).
-    const { count } = await this.client
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_games_played', 0)
-      .not('leaderboard_consent_at', 'is', null)
-      .or(
-        `logo_quiz_elo.gt.${row.logo_quiz_elo},and(logo_quiz_elo.eq.${row.logo_quiz_elo},id.lt.${userId})`,
-      );
-    const rank = (count ?? 0) + 1;
-    await this.redisService.set(cacheKey, rank, RANK_TTL);
-    return rank;
-  }
-
   async updateElo(userId: string, newElo: number): Promise<void> {
     await this.client.from('profiles').update({ elo: newElo }).eq('id', userId);
     // Invalidate cached rank so next read is fresh
@@ -640,130 +594,6 @@ export class SupabaseService {
     if (!profile) return null;
     const rank = await this.getSoloRank(userId, profile.elo);
     return { ...profile, rank: rank ?? 0 };
-  }
-
-  async getLogoQuizLeaderboard(
-    limit: number,
-  ): Promise<LogoQuizLeaderboardEntry[]> {
-    return this.getCachedLeaderboard(`logo-quiz:${limit}`, async () => {
-      const cols = 'id, username, logo_quiz_elo, logo_quiz_games_played';
-      // Guideline 5.1.2: only profiles that explicitly consented are published.
-      const { data, error } = await this.client
-        .from('profiles')
-        .select(cols)
-        .gt('logo_quiz_games_played', 0)
-        .not('leaderboard_consent_at', 'is', null)
-        .order('logo_quiz_elo', { ascending: false })
-        .order('id', { ascending: true })
-        .limit(limit);
-
-      // See getLeaderboard — do not cache an error as an empty leaderboard.
-      if (error) {
-        throw new Error(`getLogoQuizLeaderboard failed: ${error.message}`);
-      }
-
-      return (data ?? []) as LogoQuizLeaderboardEntry[];
-    });
-  }
-
-  async getLogoQuizLeaderboardEntryForUser(
-    userId: string,
-    knownProfile?: Profile | null,
-  ): Promise<LogoQuizLeaderboardEntryWithRank | null> {
-    let profile: LogoQuizLeaderboardEntry | null;
-    if (knownProfile !== undefined) {
-      profile = knownProfile
-        ? {
-            id: knownProfile.id,
-            username: knownProfile.username,
-            logo_quiz_elo: knownProfile.logo_quiz_elo,
-            logo_quiz_games_played: knownProfile.logo_quiz_games_played,
-          }
-        : null;
-    } else {
-      const { data: p } = await this.client
-        .from('profiles')
-        .select('id, username, logo_quiz_elo, logo_quiz_games_played')
-        .eq('id', userId)
-        .maybeSingle();
-      profile = p as LogoQuizLeaderboardEntry | null;
-    }
-    if (!profile) return null;
-    if (profile.logo_quiz_games_played === 0) return null;
-
-    const rank = await this.getLogoQuizRank(userId, {
-      logoQuizElo: profile.logo_quiz_elo,
-      logoQuizGamesPlayed: profile.logo_quiz_games_played,
-    });
-    return { ...profile, rank: rank ?? 0 };
-  }
-
-  async getLogoQuizHardcoreLeaderboard(
-    limit: number,
-  ): Promise<LogoQuizHardcoreLeaderboardEntry[]> {
-    return this.getCachedLeaderboard(`logo-quiz-hardcore:${limit}`, async () => {
-      const cols =
-        'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played';
-      // Guideline 5.1.2: only profiles that explicitly consented are published.
-      const { data, error } = await this.client
-        .from('profiles')
-        .select(cols)
-        .gt('logo_quiz_hardcore_games_played', 0)
-        .not('leaderboard_consent_at', 'is', null)
-        .order('logo_quiz_hardcore_elo', { ascending: false })
-        .order('id', { ascending: true })
-        .limit(limit);
-
-      // See getLeaderboard — do not cache an error as an empty leaderboard.
-      if (error) {
-        throw new Error(
-          `getLogoQuizHardcoreLeaderboard failed: ${error.message}`,
-        );
-      }
-
-      return (data ?? []) as LogoQuizHardcoreLeaderboardEntry[];
-    });
-  }
-
-  async getLogoQuizHardcoreLeaderboardEntryForUser(
-    userId: string,
-    knownProfile?: Profile | null,
-  ): Promise<LogoQuizHardcoreLeaderboardEntryWithRank | null> {
-    let profile: LogoQuizHardcoreLeaderboardEntry | null;
-    if (knownProfile !== undefined) {
-      profile = knownProfile
-        ? {
-            id: knownProfile.id,
-            username: knownProfile.username,
-            logo_quiz_hardcore_elo: knownProfile.logo_quiz_hardcore_elo,
-            logo_quiz_hardcore_games_played:
-              knownProfile.logo_quiz_hardcore_games_played,
-          }
-        : null;
-    } else {
-      const { data: p } = await this.client
-        .from('profiles')
-        .select(
-          'id, username, logo_quiz_hardcore_elo, logo_quiz_hardcore_games_played',
-        )
-        .eq('id', userId)
-        .maybeSingle();
-      profile = p as LogoQuizHardcoreLeaderboardEntry | null;
-    }
-    if (!profile) return null;
-    if (profile.logo_quiz_hardcore_games_played === 0) return null;
-
-    // Rank parity: consent-visible population + board tie-break (id ASC).
-    const { count } = await this.client
-      .from('profiles')
-      .select('id', { count: 'exact', head: true })
-      .gt('logo_quiz_hardcore_games_played', 0)
-      .not('leaderboard_consent_at', 'is', null)
-      .or(
-        `logo_quiz_hardcore_elo.gt.${profile.logo_quiz_hardcore_elo},and(logo_quiz_hardcore_elo.eq.${profile.logo_quiz_hardcore_elo},id.lt.${userId})`,
-      );
-
-    return { ...profile, rank: (count ?? 0) + 1 };
   }
 
   async getEloHistory(userId: string, limit: number): Promise<any[]> {

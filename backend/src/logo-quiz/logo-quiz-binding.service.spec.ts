@@ -93,11 +93,6 @@ function buildService(opts: {
       rpc: jest.fn(async () => ({ error: null })),
     } as unknown as StubbedClient,
   };
-  const elo = {
-    calculate: jest.fn(() => 0),
-    calculateWithQuestionElo: jest.fn(() => 0),
-    applyChange: jest.fn((e: number) => e),
-  };
   const achievements = {
     checkAndAward: jest.fn(async () => []),
     getByIds: jest.fn(async () => []),
@@ -124,7 +119,7 @@ function buildService(opts: {
 
   const service = new (LogoQuizService as unknown as new (
     ...args: unknown[]
-  ) => LogoQuizService)(supabase, elo, achievements, cache, redis, xp, powers);
+  ) => LogoQuizService)(supabase, achievements, cache, redis, xp, powers);
   return { service, redis, supabase };
 }
 

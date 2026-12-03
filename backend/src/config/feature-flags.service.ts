@@ -32,9 +32,10 @@ export interface FeatureFlags {
   };
   /**
    * Powers rollout. `normal` gates solo NORMAL (the ±Score mode, where powers
-   * are the core loop — Monetization v3); `ranked` gates the remaining ELO
-   * surface (logo quiz) and stays OFF until anomaly integration is verified in
-   * prod; `duel` gates duel powers and ships dark.
+   * are the core loop — Monetization v3) and normal logo quiz (unrated since
+   * 2026-12); `ranked` is the legacy ELO-surface flag; `duel` gates duel
+   * powers and ships dark. The normal/ranked gates are read by the client
+   * only; the server enforces just the per-mode allowlist and hardcore 403.
    */
   powers: {
     normal: boolean;

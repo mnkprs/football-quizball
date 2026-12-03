@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Controller,
   Get,
+  HttpCode,
   Post,
   Body,
   Req,
@@ -14,6 +16,12 @@ import type { Difficulty } from '../common/interfaces/question.interface';
 
 interface AuthenticatedRequest extends Request {
   user: { id: string; email?: string };
+}
+
+/** Client-generated per-run id; anything else is treated as absent. */
+function validSessionId(raw: unknown): string | undefined {
+  const id = typeof raw === 'string' ? raw.trim() : '';
+  return /^[A-Za-z0-9_-]{8,64}$/.test(id) ? id : undefined;
 }
 
 @Controller('api/logo-quiz')
@@ -34,6 +42,7 @@ export class LogoQuizController {
     @Req() req: AuthenticatedRequest,
     @Query('difficulty') difficulty?: string,
     @Query('hardcore') hardcore?: string,
+    @Query('session_id') sessionId?: string,
   ) {
     const diff = ['EASY', 'HARD'].includes(difficulty?.toUpperCase() ?? '')
       ? (difficulty!.toUpperCase() as Difficulty)
@@ -42,12 +51,13 @@ export class LogoQuizController {
       req.user.id,
       diff,
       hardcore === 'true',
+      validSessionId(sessionId),
     );
   }
 
   /**
    * POST /api/logo-quiz/answer
-   * Body: { question_id, answer, timed_out? }
+   * Body: { question_id, answer, timed_out?, hardcore?, session_id? }
    */
   @Post('answer')
   @UseGuards(AuthGuard)
@@ -60,6 +70,7 @@ export class LogoQuizController {
       answer: string;
       timed_out?: boolean;
       hardcore?: boolean;
+      session_id?: string;
     },
   ) {
     return this.logoQuizService.submitAnswer(
@@ -68,7 +79,27 @@ export class LogoQuizController {
       body.answer,
       body.timed_out ?? false,
       body.hardcore ?? false,
+      validSessionId(body.session_id),
     );
+  }
+
+  /**
+   * POST /api/logo-quiz/streak/save
+   * Body: { session_id }. Buys back the streak the last wrong answer broke
+   * (normal mode, once per run) for STREAK_SAVE_COST Points.
+   * 409 { error: 'no_streak_to_save' | 'insufficient_points' }.
+   */
+  @Post('streak/save')
+  @HttpCode(200)
+  @UseGuards(AuthGuard)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async saveStreak(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: { session_id?: string },
+  ) {
+    const sessionId = validSessionId(body?.session_id);
+    if (!sessionId) throw new BadRequestException('Invalid session_id');
+    return this.logoQuizService.saveStreak(req.user.id, sessionId);
   }
 
   /**
@@ -100,8 +131,8 @@ export class LogoQuizController {
     // Quiz-completion Points drip: idempotent per session id, capped/day in
     // grant_quiz_drip, doubled if double_points is armed. ≥5 answered gates
     // 1-question farm sessions; old clients (no session_id) simply get none.
-    const sessionId = (body.session_id ?? '').trim();
-    if (sessionAnswered >= 5 && /^[A-Za-z0-9_-]{8,64}$/.test(sessionId)) {
+    const sessionId = validSessionId(body.session_id);
+    if (sessionAnswered >= 5 && sessionId) {
       void this.logoQuizService
         .grantSessionDrip(req.user.id, sessionId)
         .catch(() => {});
@@ -111,6 +142,7 @@ export class LogoQuizController {
       sessionCorrect,
       sessionAnswered,
       sessionEloDelta,
+      sessionId,
     );
   }
 

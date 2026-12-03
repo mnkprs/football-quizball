@@ -14,6 +14,8 @@ export interface AchievementContext {
   duelGamesPlayed?: number;
   duelWins?: number;
   logoQuizCorrect?: number;
+  /** Best logo-quiz streak across normal + hardcore. */
+  logoBestStreak?: number;
   brGamesPlayed?: number;
   brWins?: number;
   dailyStreak?: number;
@@ -116,6 +118,10 @@ export class AchievementsService {
         : 0;
 
     const bestStreak = Math.max(streak, profile.max_correct_streak ?? 0);
+    const logoBestStreak = Math.max(
+      profile.logo_quiz_best_streak ?? 0,
+      profile.logo_quiz_hardcore_best_streak ?? 0,
+    );
 
     const matchWins = (matchData.data ?? []).filter(
       (m: { winner_id: string | null }) => m.winner_id === userId,
@@ -158,6 +164,9 @@ export class AchievementsService {
       first_logo: profile.logo_quiz_correct ?? 0,
       logo_50: profile.logo_quiz_correct ?? 0,
       logo_250: profile.logo_quiz_correct ?? 0,
+      logo_streak_5: logoBestStreak,
+      logo_streak_10: logoBestStreak,
+      logo_streak_25: logoBestStreak,
       first_battle_royale: brGames,
       br_wins_10: profile.br_wins ?? 0,
       br_wins_50: profile.br_wins ?? 0,
@@ -298,6 +307,9 @@ export class AchievementsService {
     check('first_logo', (ctx.logoQuizCorrect ?? 0) >= 1);
     check('logo_50', (ctx.logoQuizCorrect ?? 0) >= 50);
     check('logo_250', (ctx.logoQuizCorrect ?? 0) >= 250);
+    check('logo_streak_5', (ctx.logoBestStreak ?? 0) >= 5);
+    check('logo_streak_10', (ctx.logoBestStreak ?? 0) >= 10);
+    check('logo_streak_25', (ctx.logoBestStreak ?? 0) >= 25);
 
     // Battle Royale
     check('first_battle_royale', (ctx.brGamesPlayed ?? 0) >= 1);

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ForbiddenException,
   Logger,
@@ -7,7 +8,6 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
-import { EloService } from '../solo/elo.service';
 import { AchievementsService } from '../achievements/achievements.service';
 import { CacheService } from '../cache/cache.service';
 import { RedisService } from '../redis/redis.service';
@@ -19,6 +19,13 @@ import type {
   LogoQuestionPublic,
   LogoQuizAnswerResult,
 } from './logo-quiz.types';
+
+/** Flat Points price to keep a broken streak (normal mode, once per run). */
+export const STREAK_SAVE_COST = 30;
+/** Below this many players with a recorded streak, no percentile is shown. */
+export const STREAK_PERCENTILE_MIN_PLAYERS = 100;
+/** A break must lose at least this streak to be offered a save. */
+const STREAK_SAVE_MIN = 5;
 
 /**
  * Logo Quiz questions are seeded into question_pool with category='LOGO_QUIZ'.
@@ -98,9 +105,31 @@ export class LogoQuizService {
    */
   private static readonly SERVED_KEY_TTL_SEC = 1800;
 
+  /**
+   * Crest levels by the fixed seed-time question_pool.question_elo (labels in
+   * scripts/seed-logo-composite-difficulty.ts), with the pick weight in %.
+   */
+  private static readonly LEVEL_BANDS: ReadonlyArray<{
+    level: Difficulty;
+    weight: number;
+    min: number;
+    max: number;
+  }> = [
+    { level: 'EASY', weight: 50, min: 400, max: 799 },
+    { level: 'MEDIUM', weight: 30, min: 800, max: 1299 },
+    { level: 'HARD', weight: 20, min: 1300, max: 2000 },
+  ];
+  /** Seen-crest set, streak and session-max keys; refreshed on every write. */
+  private static readonly SESSION_TTL_SEC = 4 * 3600;
+  /** How long a broken streak stays buyable. */
+  private static readonly PARKED_TTL_SEC = 600;
+  /** Outlives any run, so a session can never be offered a second save. */
+  private static readonly SAVED_TTL_SEC = 24 * 3600;
+  private static readonly STREAK_DIST_CACHE_KEY = 'logo:streak_distribution';
+  private static readonly STREAK_DIST_CACHE_TTL = 3600;
+
   constructor(
     private readonly supabaseService: SupabaseService,
-    private readonly eloService: EloService,
     private readonly achievementsService: AchievementsService,
     private readonly cacheService: CacheService,
     private readonly redisService: RedisService,
@@ -142,14 +171,15 @@ export class LogoQuizService {
   }
 
   /**
-   * Get a random logo question matched to the player's ELO.
-   * Uses composite question_elo (erasure + league + team popularity) for matching.
-   * Falls back to categorical difficulty draw if no ELO-based questions are available.
+   * Draw a crest by a weighted level roll (50% easy / 30% medium / 20% hard,
+   * random inside the level). With a session_id, crests already served in
+   * that session are excluded until the reachable pool is exhausted.
    */
   async getQuestion(
     userId: string,
     difficulty?: Difficulty,
     hardcore = false,
+    sessionId?: string,
   ): Promise<LogoQuestionPublic> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new NotFoundException('Profile not found');
@@ -176,49 +206,86 @@ export class LogoQuizService {
       }
     }
 
-    const logoElo = hardcore
-      ? profile.logo_quiz_hardcore_elo
-      : profile.logo_quiz_elo;
+    const seenKey = sessionId ? this.seenKey(userId, sessionId) : null;
+    const seen = seenKey
+      ? await this.redisService.client.smembers(seenKey)
+      : [];
+    let drawn = await this.drawCrest(maxElo, seen, difficulty);
+    if (!drawn && seen.length) {
+      // Every reachable crest was served this session: start the rotation over.
+      await this.redisService.del(seenKey!);
+      drawn = await this.drawCrest(maxElo, [], difficulty);
+    }
+    if (!drawn) throw new NotFoundException('No logo questions available');
+
+    const pub = this.toPublicQuestion(
+      this.mapQuestion(drawn.row, drawn.difficulty, hardcore),
+      drawn.questionElo,
+    );
+    await this.markServed(userId, pub.id, hardcore);
+    if (seenKey) {
+      await this.redisService.client.sadd(seenKey, pub.id);
+      await this.redisService.client.expire(
+        seenKey,
+        LogoQuizService.SESSION_TTL_SEC,
+      );
+    }
+    return pub;
+  }
+
+  /** One draw attempt: rolled level, then each easier level, then the
+   *  categorical draw_questions fallback. Null when everything is empty. */
+  private async drawCrest(
+    maxElo: number | null,
+    excludeIds: string[],
+    difficulty?: Difficulty,
+  ): Promise<{ row: any; difficulty: Difficulty; questionElo?: number } | null> {
     const client = this.supabaseService.client;
+    const exclude = excludeIds.length ? excludeIds : null;
+    const bands = LogoQuizService.LEVEL_BANDS;
+    let roll = Math.random() * 100;
+    let rolled = bands.findIndex((b) => (roll -= b.weight) < 0);
+    if (rolled < 0) rolled = bands.length - 1; // float edge at roll ~= 100
 
-    // Try ELO-range-based draw with widening ranges
-    for (const range of [200, 400, 800]) {
+    for (let i = rolled; i >= 0; i--) {
+      const band = bands[i];
+      // Free players: a band entirely above the cap can never return a row.
+      if (maxElo !== null && band.min > maxElo) continue;
+      // An even-width band makes target+range reach max+1; p_max_elo trims
+      // it so neighbouring bands never share a crest.
+      const target = Math.ceil((band.min + band.max) / 2);
       const { data, error } = await client.rpc('draw_logo_questions_by_elo', {
-        p_target_elo: logoElo,
-        p_range: range,
+        p_target_elo: target,
+        p_range: target - band.min,
         p_count: 1,
-        p_max_elo: maxElo,
+        p_exclude_ids: exclude,
+        p_max_elo: maxElo === null ? band.max : Math.min(band.max, maxElo),
       });
-
       if (!error && data?.length) {
-        const row = data[0];
-        const pub = this.toPublicQuestion(
-          this.mapQuestion(row, row.difficulty as Difficulty, hardcore),
-          row.question_elo,
-        );
-        await this.markServed(userId, pub.id, hardcore);
-        return pub;
+        return {
+          row: data[0],
+          difficulty: data[0].difficulty as Difficulty,
+          questionElo: data[0].question_elo,
+        };
       }
     }
 
-    // Fallback: categorical difficulty draw
-    const diff = difficulty ?? this.eloService.getDifficultyForElo(logoElo);
-    for (const fallback of [diff, 'EASY', 'HARD'] as Difficulty[]) {
+    // Last resort: categorical difficulty draw
+    for (const fallback of [
+      difficulty ?? bands[rolled].level,
+      'EASY',
+      'HARD',
+    ] as Difficulty[]) {
       const { data: fb } = await client.rpc('draw_questions', {
         p_category: 'LOGO_QUIZ',
         p_difficulty: fallback,
         p_count: 1,
+        p_exclude_ids: exclude,
         p_max_elo: maxElo,
       });
-      if (fb?.length) {
-        const pub = this.toPublicQuestion(
-          this.mapQuestion(fb[0], fallback, hardcore),
-        );
-        await this.markServed(userId, pub.id, hardcore);
-        return pub;
-      }
+      if (fb?.length) return { row: fb[0], difficulty: fallback };
     }
-    throw new NotFoundException('No logo questions available');
+    return null;
   }
 
   /** Record server time when a logo question was handed to a user. A hardcore
@@ -263,8 +330,28 @@ export class LogoQuizService {
     return `logo:served:${userId}:${questionId}`;
   }
 
+  /** Session-scoped Redis keys (session ids are client-generated, so every
+   *  key is also scoped to the user). */
+  private seenKey(userId: string, sessionId: string): string {
+    return `logo:seen:${userId}:${sessionId}`;
+  }
+  private streakKey(userId: string, sessionId: string, hardcore: boolean): string {
+    return `logo:streak:${userId}:${hardcore ? 'hardcore' : 'normal'}:${sessionId}`;
+  }
+  private streakMaxKey(userId: string, sessionId: string): string {
+    return `logo:streak_max:${userId}:${sessionId}`;
+  }
+  private parkedKey(userId: string, sessionId: string): string {
+    return `logo:streak_parked:${userId}:${sessionId}`;
+  }
+  private savedKey(userId: string, sessionId: string): string {
+    return `logo:streak_saved:${userId}:${sessionId}`;
+  }
+
   /**
-   * Validate answer and update ELO.
+   * Validate an answer and record it. Solo logo quiz is unrated: the ELO
+   * columns are frozen (elo_change is always 0). With a session_id the server
+   * keeps the run's streak.
    */
   async submitAnswer(
     userId: string,
@@ -272,6 +359,7 @@ export class LogoQuizService {
     answer: string,
     timedOut = false,
     hardcore = false,
+    sessionId?: string,
   ): Promise<LogoQuizAnswerResult> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new ForbiddenException('Profile not found');
@@ -279,6 +367,10 @@ export class LogoQuizService {
     const logoElo = hardcore
       ? profile.logo_quiz_hardcore_elo
       : profile.logo_quiz_elo;
+    const profileBest =
+      (hardcore
+        ? profile.logo_quiz_hardcore_best_streak
+        : profile.logo_quiz_best_streak) ?? 0;
 
     // Phase 2C unified LOGO_QUIZ ids (qp.id == what jsonb.id used to be for
     // LOGO rows). Phase 2D stripped the jsonb `id` key entirely. The client
@@ -416,6 +508,14 @@ export class LogoQuizService {
             threshold,
           }),
         );
+        // A rejected answer neither advances nor breaks the streak.
+        const streak = sessionId
+          ? Number(
+              await this.redisService.get<number>(
+                this.streakKey(userId, sessionId, hardcore),
+              ),
+            ) || 0
+          : 0;
         return {
           correct: false,
           timed_out: false,
@@ -424,6 +524,9 @@ export class LogoQuizService {
           elo_before: logoElo,
           elo_after: logoElo,
           elo_change: 0,
+          streak,
+          best_streak: profileBest,
+          streak_bonus_xp: 0,
           rejected_too_fast: true,
         };
       }
@@ -447,37 +550,15 @@ export class LogoQuizService {
       .del(this.servedKey(userId, questionId))
       .catch(() => {});
 
-    // Calculate ELO change — use composite question_elo when available.
-    // C3: pass effectiveTimedOut (not the raw client-claimed timedOut) so the
-    // server-enforced timeout penalty actually applies when the client tried
-    // to lie about its wall-clock.
-    const gamesPlayed = hardcore
-      ? profile.logo_quiz_hardcore_games_played
-      : profile.logo_quiz_games_played;
-    const eloChange = data.question_elo
-      ? this.eloService.calculateWithQuestionElo(
-          logoElo,
-          data.question_elo,
-          correct,
-          effectiveTimedOut,
-          gamesPlayed,
-        )
-      : this.eloService.calculate(
-          logoElo,
-          difficulty,
-          correct,
-          effectiveTimedOut,
-          gamesPlayed,
-        );
-    const newElo = this.eloService.applyChange(logoElo, eloChange);
-
     // Fire-and-forget per-question outcome counter bump. Logo Quiz doesn't
     // time individual answers at this layer, so response_ms=null.
     void this.supabaseService
       .recordAnswerOutcome(data.id, correct, effectiveTimedOut, null)
       .catch(() => {});
 
-    // Atomic DB update — use the correct RPC for normal vs hardcore
+    // Unrated: commit with elo_after = elo_before so the RPC still writes the
+    // games-played counter and the per-answer elo_history audit row
+    // (correct, difficulty, power_used) without moving the frozen ELO column.
     const rpcName = hardcore
       ? 'commit_logo_quiz_hardcore_answer'
       : 'commit_logo_quiz_answer';
@@ -490,8 +571,8 @@ export class LogoQuizService {
     const { error: rpcError } = await client.rpc(rpcName, {
       p_user_id: userId,
       p_elo_before: logoElo,
-      p_elo_after: newElo,
-      p_elo_change: newElo - logoElo,
+      p_elo_after: logoElo,
+      p_elo_change: 0,
       p_difficulty: difficulty,
       p_correct: correct,
       p_timed_out: effectiveTimedOut,
@@ -503,21 +584,16 @@ export class LogoQuizService {
     if (rpcError) {
       console.error(`${rpcName} RPC failed:`, rpcError);
       // Fallback: direct update if RPC fails
-      const eloCol = hardcore ? 'logo_quiz_hardcore_elo' : 'logo_quiz_elo';
       const gamesCol = hardcore
         ? 'logo_quiz_hardcore_games_played'
         : 'logo_quiz_games_played';
+      const gamesPlayed = hardcore
+        ? profile.logo_quiz_hardcore_games_played
+        : profile.logo_quiz_games_played;
       await client
         .from('profiles')
-        .update({ [eloCol]: newElo, [gamesCol]: gamesPlayed + 1 })
+        .update({ [gamesCol]: gamesPlayed + 1 })
         .eq('id', userId);
-    }
-
-    // Invalidate cached rank so next read is fresh — mirrors `SupabaseService.updateElo`
-    // pattern. Only the non-hardcore mode has a rank cache key today (`getLogoQuizRank`);
-    // when hardcore gets a getLogoQuizHardcoreRank, add `rank:logo_hardcore:` here too.
-    if (!hardcore) {
-      await this.redisService.del(`rank:logo:${userId}`);
     }
 
     // Increment profile-level questions_answered / correct_answers
@@ -528,8 +604,21 @@ export class LogoQuizService {
       .awardForAnswer(userId, correct, 'logo_quiz')
       .catch(() => {});
 
-    // Track logo quiz correct count for achievements
+    const { streak, streakSave } = sessionId
+      ? await this.advanceStreak(userId, sessionId, hardcore, correct)
+      : { streak: 0, streakSave: undefined };
+
+    let bestStreak = profileBest;
+    let streakBonusXp = 0;
     if (correct) {
+      if (streak > 0) {
+        const bonus = await this.xpService
+          .awardStreakBonus(userId, streak, 'logo_quiz')
+          .catch(() => null);
+        streakBonusXp = bonus?.xp_gained ?? 0;
+      }
+      bestStreak = await this.recordCorrect(userId, hardcore, streak, profileBest);
+      // Legacy combined counter — still drives the logo_50 / logo_250 achievements.
       void this.supabaseService
         .incrementLogoQuizCorrect(userId)
         .catch(() => {});
@@ -548,9 +637,177 @@ export class LogoQuizService {
         country: meta.country ?? '',
       },
       elo_before: logoElo,
-      elo_after: newElo,
-      elo_change: newElo - logoElo,
+      elo_after: logoElo,
+      elo_change: 0,
+      streak,
+      best_streak: bestStreak,
+      streak_bonus_xp: streakBonusXp,
+      ...(streakSave ? { streak_save: streakSave } : {}),
     };
+  }
+
+  /**
+   * Move the session streak for a graded answer. Correct: +1 (and raise the
+   * session max). Wrong/timeout: reset to 0; in normal mode a lost streak of
+   * STREAK_SAVE_MIN+ is parked for PARKED_TTL_SEC so it can be bought back,
+   * unless this session already used its save. Any answer voids an earlier
+   * parked streak. Redis failure degrades to "no streak" — the answer itself
+   * is already committed and must not 5xx.
+   */
+  private async advanceStreak(
+    userId: string,
+    sessionId: string,
+    hardcore: boolean,
+    correct: boolean,
+  ): Promise<{
+    streak: number;
+    streakSave?: LogoQuizAnswerResult['streak_save'];
+  }> {
+    const redis = this.redisService;
+    const key = this.streakKey(userId, sessionId, hardcore);
+    const parkedKey = this.parkedKey(userId, sessionId);
+    const ttl = LogoQuizService.SESSION_TTL_SEC;
+    try {
+      await redis.del(parkedKey);
+      if (correct) {
+        // shortcut: get+set, not INCR — a session answers one crest at a time,
+        // so only a client racing its own answers could lose an increment.
+        const streak = (Number(await redis.get<number>(key)) || 0) + 1;
+        await redis.set(key, streak, ttl);
+        const maxKey = this.streakMaxKey(userId, sessionId);
+        if (streak > (Number(await redis.get<number>(maxKey)) || 0)) {
+          await redis.set(maxKey, streak, ttl);
+        }
+        return { streak };
+      }
+      const lost = Number(await redis.getDel<number>(key)) || 0;
+      if (
+        hardcore ||
+        lost < STREAK_SAVE_MIN ||
+        (await redis.has(this.savedKey(userId, sessionId)))
+      ) {
+        return { streak: 0 };
+      }
+      await redis.set(parkedKey, lost, LogoQuizService.PARKED_TTL_SEC);
+      return {
+        streak: 0,
+        streakSave: {
+          lost_streak: lost,
+          cost: STREAK_SAVE_COST,
+          beats_percent: await this.streakBeatsPercent(lost),
+        },
+      };
+    } catch (err: unknown) {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'logo_streak_unavailable',
+          userId,
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+      return { streak: 0 };
+    }
+  }
+
+  /**
+   * Per-mode correct counter +1 and best-streak raise in one atomic UPDATE
+   * (GREATEST, so a concurrent request can never lower the best). Returns the
+   * saved best for the mode.
+   */
+  private async recordCorrect(
+    userId: string,
+    hardcore: boolean,
+    streak: number,
+    profileBest: number,
+  ): Promise<number> {
+    const { data, error } = await this.supabaseService.client.rpc(
+      'record_logo_quiz_correct',
+      { p_user_id: userId, p_hardcore: hardcore, p_streak: streak },
+    );
+    if (error || typeof data !== 'number') {
+      this.logger.warn(
+        `record_logo_quiz_correct failed for ${userId}: ${error?.message ?? 'no data'}`,
+      );
+      return Math.max(profileBest, streak);
+    }
+    return data;
+  }
+
+  /**
+   * Integer % of players (normal-mode best streak > 0) whose best is strictly
+   * below `lostStreak`. Null below STREAK_PERCENTILE_MIN_PLAYERS or when the
+   * distribution can't be read — this sits next to a purchase, so it is real
+   * data or nothing. The distribution is one grouped query, cached 1h.
+   */
+  async streakBeatsPercent(lostStreak: number): Promise<number | null> {
+    type Bucket = { best_streak: number; players: number };
+    let dist = await this.cacheService.get<Bucket[]>(
+      LogoQuizService.STREAK_DIST_CACHE_KEY,
+    );
+    if (dist === undefined) {
+      const { data, error } = await this.supabaseService.client.rpc(
+        'get_logo_streak_distribution',
+      );
+      if (error || !Array.isArray(data)) return null;
+      dist = data as Bucket[];
+      await this.cacheService.set(
+        LogoQuizService.STREAK_DIST_CACHE_KEY,
+        dist,
+        LogoQuizService.STREAK_DIST_CACHE_TTL,
+      );
+    }
+    let total = 0;
+    let below = 0;
+    for (const b of dist) {
+      const n = Number(b.players) || 0;
+      total += n;
+      if (Number(b.best_streak) < lostStreak) below += n;
+    }
+    if (total < STREAK_PERCENTILE_MIN_PLAYERS) return null;
+    return Math.floor((below * 100) / total);
+  }
+
+  /**
+   * Buy back the streak parked by the last break (normal mode only — only
+   * normal mode parks). Spend first through the ledger, then restore. The
+   * idempotency key is per session, so a retry after a spend that landed but
+   * never restored re-runs the restore without charging again.
+   */
+  async saveStreak(
+    userId: string,
+    sessionId: string,
+  ): Promise<{ streak: number; points_balance: number }> {
+    const parkedKey = this.parkedKey(userId, sessionId);
+    const parked = Number(await this.redisService.get<number>(parkedKey)) || 0;
+    if (parked <= 0) {
+      throw new ConflictException({ error: 'no_streak_to_save' });
+    }
+
+    const spend = await this.supabaseService.spendPoints(
+      userId,
+      STREAK_SAVE_COST,
+      'streak_save',
+      `streak_save:${userId}:${sessionId}`,
+    );
+    if (!spend.success) {
+      if (spend.error === 'insufficient_points') {
+        throw new ConflictException({ error: 'insufficient_points' });
+      }
+      throw new ServiceUnavailableException('Could not save streak');
+    }
+
+    await this.redisService.set(
+      this.streakKey(userId, sessionId, false),
+      parked,
+      LogoQuizService.SESSION_TTL_SEC,
+    );
+    await this.redisService.set(
+      this.savedKey(userId, sessionId),
+      true,
+      LogoQuizService.SAVED_TTL_SEC,
+    );
+    await this.redisService.del(parkedKey);
+    return { streak: parked, points_balance: spend.remaining_points ?? 0 };
   }
 
   async checkAchievements(
@@ -558,6 +815,7 @@ export class LogoQuizService {
     sessionCorrect = 0,
     sessionAnswered = 0,
     sessionEloDelta = 0,
+    sessionId?: string,
   ): Promise<{
     newly_unlocked: Array<{
       id: string;
@@ -568,17 +826,22 @@ export class LogoQuizService {
     }>;
   }> {
     // Fire-and-forget: append a logo_solo summary so the Daily Records
-    // matview can pick this run up. The matview only reads correct_count
-    // and questions_answered for logo_solo, so max_streak is stored as 0
-    // (logo quiz frontend doesn't track per-session streaks today).
+    // matview can pick this run up. max_streak is the server-counted session
+    // max when the client sent a session_id; 0 for old clients.
     if (sessionAnswered > 0) {
+      const maxStreak = sessionId
+        ? await this.redisService
+            .get<number>(this.streakMaxKey(userId, sessionId))
+            .then((v) => Number(v) || 0)
+            .catch(() => 0)
+        : 0;
       void this.supabaseService
         .insertSoloSessionSummary({
           user_id: userId,
           mode: 'logo_solo',
           questions_answered: sessionAnswered,
           correct_count: sessionCorrect,
-          max_streak: 0,
+          max_streak: maxStreak,
           elo_delta: sessionEloDelta,
         })
         .catch(() => {});
@@ -594,8 +857,12 @@ export class LogoQuizService {
         'logo_quiz',
       );
 
+      // No currentElo: logo play is unrated and must not unlock ELO achievements.
       const awardedIds = await this.achievementsService.checkAndAward(userId, {
-        currentElo: profile.logo_quiz_elo,
+        logoBestStreak: Math.max(
+          profile.logo_quiz_best_streak ?? 0,
+          profile.logo_quiz_hardcore_best_streak ?? 0,
+        ),
         // Only evaluate logo-quiz-correct achievements when the session contributed correct answers
         logoQuizCorrect: sessionCorrect > 0 ? profile.logo_quiz_correct : 0,
         dailyStreak,

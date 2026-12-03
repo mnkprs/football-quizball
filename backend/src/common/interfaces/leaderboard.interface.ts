@@ -11,28 +11,6 @@ export interface SoloLeaderboardEntryWithRank extends SoloLeaderboardEntry {
   rank: number;
 }
 
-export interface LogoQuizLeaderboardEntry {
-  id: string;
-  username: string;
-  logo_quiz_elo: number;
-  logo_quiz_games_played: number;
-}
-
-export interface LogoQuizLeaderboardEntryWithRank extends LogoQuizLeaderboardEntry {
-  rank: number;
-}
-
-export interface LogoQuizHardcoreLeaderboardEntry {
-  id: string;
-  username: string;
-  logo_quiz_hardcore_elo: number;
-  logo_quiz_hardcore_games_played: number;
-}
-
-export interface LogoQuizHardcoreLeaderboardEntryWithRank extends LogoQuizHardcoreLeaderboardEntry {
-  rank: number;
-}
-
 /** Current-ISO-week solo-normal Score ladder row (solo_weekly_scores). */
 export interface SoloWeeklyLeaderboardEntry {
   id: string;

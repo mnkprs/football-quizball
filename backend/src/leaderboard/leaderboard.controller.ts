@@ -10,8 +10,6 @@ const BOARD_NAMES = [
   'solo',
   'soloWeekly',
   'blitz',
-  'logoQuiz',
-  'logoQuizHardcore',
   'duel',
   'logoDuel',
 ] as const;
@@ -31,22 +29,19 @@ export class LeaderboardController {
       this.supabaseService.getLeaderboard(LIMIT),
       this.supabaseService.getSoloWeeklyLeaderboard(LIMIT),
       this.supabaseService.getBlitzLeaderboard(LIMIT),
-      this.supabaseService.getLogoQuizLeaderboard(LIMIT),
-      this.supabaseService.getLogoQuizHardcoreLeaderboard(LIMIT),
       this.supabaseService.getDuelLeaderboard(LIMIT),
       this.supabaseService.getLogoDuelLeaderboard(LIMIT),
     ]);
 
     const failedBoards: string[] = [];
-    const [solo, soloWeekly, blitz, logoQuiz, logoQuizHardcore, duel, logoDuel] =
-      settled.map((s, i) => {
-        if (s.status === 'fulfilled') return s.value;
-        failedBoards.push(BOARD_NAMES[i]);
-        this.logger.error(
-          `board "${BOARD_NAMES[i]}" failed: ${(s.reason as Error)?.message ?? s.reason}`,
-        );
-        return [];
-      });
+    const [solo, soloWeekly, blitz, duel, logoDuel] = settled.map((s, i) => {
+      if (s.status === 'fulfilled') return s.value;
+      failedBoards.push(BOARD_NAMES[i]);
+      this.logger.error(
+        `board "${BOARD_NAMES[i]}" failed: ${(s.reason as Error)?.message ?? s.reason}`,
+      );
+      return [];
+    });
 
     // Healthy responses stay CDN/browser-cacheable for 60s (mirrors the Redis
     // TTL). A degraded payload must NOT be cached: an empty board would
@@ -60,8 +55,6 @@ export class LeaderboardController {
       solo,
       soloWeekly,
       blitz,
-      logoQuiz,
-      logoQuizHardcore,
       duel,
       logoDuel,
       // The client renders "resets in …" from this — the reset moment is a
@@ -78,7 +71,7 @@ export class LeaderboardController {
     // Fetch the profile ONCE and pass it into every per-mode entry method.
     // Each method previously re-fetched profiles (some twice — getSoloRank
     // also called getProfile internally), which meant a single /me call
-    // issued ~12 redundant profile reads. Now: 1 profile read + 7 rank
+    // issued ~12 redundant profile reads. Now: 1 profile read + 5 rank
     // reads in parallel.
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) {
@@ -86,41 +79,28 @@ export class LeaderboardController {
         soloMe: null,
         soloWeeklyMe: null,
         blitzMe: null,
-        logoQuizMe: null,
-        logoQuizHardcoreMe: null,
         duelMe: null,
         logoDuelMe: null,
       };
     }
-    const [
-      soloMe,
-      soloWeeklyMe,
-      blitzMe,
-      logoQuizMe,
-      logoQuizHardcoreMe,
-      duelMe,
-      logoDuelMe,
-    ] = await Promise.all([
-      this.supabaseService.getLeaderboardEntryForUser(userId, profile),
-      this.supabaseService.getSoloWeeklyLeaderboardEntryForUser(
-        userId,
-        profile,
-      ),
-      this.supabaseService.getBlitzLeaderboardEntryForUser(userId, profile),
-      this.supabaseService.getLogoQuizLeaderboardEntryForUser(userId, profile),
-      this.supabaseService.getLogoQuizHardcoreLeaderboardEntryForUser(
-        userId,
-        profile,
-      ),
-      this.supabaseService.getDuelLeaderboardEntryForUser(userId, profile),
-      this.supabaseService.getLogoDuelLeaderboardEntryForUser(userId, profile),
-    ]);
+    const [soloMe, soloWeeklyMe, blitzMe, duelMe, logoDuelMe] =
+      await Promise.all([
+        this.supabaseService.getLeaderboardEntryForUser(userId, profile),
+        this.supabaseService.getSoloWeeklyLeaderboardEntryForUser(
+          userId,
+          profile,
+        ),
+        this.supabaseService.getBlitzLeaderboardEntryForUser(userId, profile),
+        this.supabaseService.getDuelLeaderboardEntryForUser(userId, profile),
+        this.supabaseService.getLogoDuelLeaderboardEntryForUser(
+          userId,
+          profile,
+        ),
+      ]);
     return {
       soloMe,
       soloWeeklyMe,
       blitzMe,
-      logoQuizMe,
-      logoQuizHardcoreMe,
       duelMe,
       logoDuelMe,
     };

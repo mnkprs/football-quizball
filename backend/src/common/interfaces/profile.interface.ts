@@ -13,6 +13,10 @@ export interface Profile {
   bio: string | null;
   max_correct_streak: number;
   logo_quiz_correct: number;
+  logo_quiz_best_streak: number;
+  logo_quiz_hardcore_best_streak: number;
+  logo_quiz_normal_correct: number;
+  logo_quiz_hardcore_correct: number;
   duel_wins: number;
   logo_duel_wins: number;
   br_wins: number;

@@ -22,7 +22,9 @@ export type PointsReason =
   /** One-time tiered grant when Pro is first activated (20260825 migration). */
   | 'pro_welcome'
   /** Pro's +50% on an earned faucet credit — its own row beside the base grant. */
-  | 'pro_bonus';
+  | 'pro_bonus'
+  /** Buying back a broken logo-quiz streak (20261204 migration). */
+  | 'streak_save';
 
 /** JSONB verdict of grant_points / spend_points. */
 export interface PointsMutationResult {
