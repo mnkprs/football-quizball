@@ -18,20 +18,6 @@ export interface SoloWeeklyLeaderboardEntry {
   best_session: number;
 }
 
-export interface LogoQuizLeaderboardEntry {
-  id: string;
-  username: string;
-  logo_quiz_elo: number;
-  logo_quiz_games_played: number;
-}
-
-export interface LogoQuizHardcoreLeaderboardEntry {
-  id: string;
-  username: string;
-  logo_quiz_hardcore_elo: number;
-  logo_quiz_hardcore_games_played: number;
-}
-
 export interface DuelLeaderboardEntry {
   user_id: string;
   username: string;
@@ -44,8 +30,6 @@ export interface LeaderboardResponse {
   solo: LeaderboardEntry[];
   soloWeekly?: SoloWeeklyLeaderboardEntry[];
   blitz: BlitzLeaderboardEntry[];
-  logoQuiz: LogoQuizLeaderboardEntry[];
-  logoQuizHardcore: LogoQuizHardcoreLeaderboardEntry[];
   duel: DuelLeaderboardEntry[];
   logoDuel: DuelLeaderboardEntry[];
   /** UTC instant the solo-weekly ladder rolls over (absent on old backends). */
@@ -59,8 +43,6 @@ export interface MyLeaderboardEntriesResponse {
   soloMe: (LeaderboardEntry & { rank: number }) | null;
   soloWeeklyMe?: (SoloWeeklyLeaderboardEntry & { rank: number }) | null;
   blitzMe: (BlitzLeaderboardEntry & { rank: number }) | null;
-  logoQuizMe: (LogoQuizLeaderboardEntry & { rank: number }) | null;
-  logoQuizHardcoreMe: (LogoQuizHardcoreLeaderboardEntry & { rank: number }) | null;
   duelMe: (DuelLeaderboardEntry & { rank: number }) | null;
   logoDuelMe: (DuelLeaderboardEntry & { rank: number }) | null;
 }

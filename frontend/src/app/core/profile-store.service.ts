@@ -25,8 +25,12 @@ export class ProfileStore {
   private loaded = false;
 
   readonly elo = computed(() => this.profile()?.elo ?? 1000);
-  readonly logoQuizElo = computed(() => this.profile()?.logo_quiz_elo ?? 1000);
-  readonly logoQuizHardcoreElo = computed(() => this.profile()?.logo_quiz_hardcore_elo ?? 1000);
+  readonly logoQuizBestStreak = computed(() => this.profile()?.logo_quiz_best_streak ?? 0);
+  readonly logoQuizHardcoreBestStreak = computed(() => this.profile()?.logo_quiz_hardcore_best_streak ?? 0);
+  readonly logoQuizNormalCorrect = computed(() => this.profile()?.logo_quiz_normal_correct ?? 0);
+  readonly logoQuizHardcoreCorrect = computed(() => this.profile()?.logo_quiz_hardcore_correct ?? 0);
+  readonly logoQuizAnswered = computed(() => this.profile()?.logo_quiz_games_played ?? 0);
+  readonly logoQuizHardcoreAnswered = computed(() => this.profile()?.logo_quiz_hardcore_games_played ?? 0);
   readonly rank = computed(() => this.profile()?.rank ?? null);
   readonly tier = computed(() => getEloTier(this.elo()));
   readonly tierProgressPct = computed(() => tierProgress(this.elo()));

@@ -145,11 +145,12 @@
           [value]="profile()?.elo ?? 1000"
           [tier]="soloTier()"
           icon="military_tech" />
+        <!-- Logo Quiz is unrated: best streak + accuracy (normal mode). -->
         <so-rating-card
-          label="Logo Quiz"
+          label="Logo Quiz Streak"
           type="elo"
-          [value]="profile()?.logo_quiz_elo ?? 1000"
-          [tier]="logoQuizTier()"
+          [value]="profile()?.logo_quiz_best_streak ?? 0"
+          [tier]="logoQuizAccuracy()"
           icon="extension" />
         <so-rating-card
           label="Duel"
