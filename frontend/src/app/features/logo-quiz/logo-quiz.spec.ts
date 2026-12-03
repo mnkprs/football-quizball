@@ -1219,6 +1219,21 @@ describe('LogoQuizComponent — streak', () => {
     expect(component.runBeatBest()).toBe(true);
   });
 
+  it('a saved best of 0 (no backfill) still gets NEW RECORD, from 3 in a row', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(0);
+    for (const streak of [1, 2]) {
+      stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak })));
+      await component.submitAnswer('Ajax');
+      expect(component.newRecordFlash()).toBe(false);
+      await component.nextQuestion();
+    }
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 3 })));
+    await component.submitAnswer('Ajax');
+    expect(component.newRecordFlash()).toBe(true);
+    expect(component.runBeatBest()).toBe(true);
+  });
+
   it('anon play counts the streak locally and never announces a record', async () => {
     const { component, fixture } = setup();
     fixture.detectChanges();
@@ -1317,6 +1332,45 @@ describe('LogoQuizComponent — streak saver', () => {
     expect(stubs.logoApiStub.saveStreak).not.toHaveBeenCalled();
     expect(component.streakSaveNeedsPoints()).toBe(false); // Keep is offered again
     expect(component.streakSave()).not.toBeNull();
+  });
+
+  it('Get Points after a late ad credit offers Keep instead of another ad', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(10);
+    stubs.profileStoreStub.awaitPointsIncrease.mockResolvedValueOnce(false); // credit misses the poll window
+
+    await component.keepStreak();
+    expect(stubs.adStub.showRewardedAd).toHaveBeenCalledTimes(1);
+    expect(component.streakSaveNeedsPoints()).toBe(true);
+
+    stubs.profileStoreStub.refresh.mockImplementation(async () => stubs.profileStoreStub.stepOvrPoints.set(30));
+    await component.keepStreak();
+    expect(stubs.adStub.showRewardedAd).toHaveBeenCalledTimes(1);
+    expect(component.streakSaveNeedsPoints()).toBe(false);
+  });
+
+  it('personal-best line counts a higher best set earlier in the same run', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(5);
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 9 })));
+    await component.submitAnswer('Ajax');
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of(answerResponse({ correct: false, streak: 0, streak_save: { lost_streak: 9, cost: 30, beats_percent: null } })),
+    );
+    await component.submitAnswer('Wrong');
+    expect(component.streakSaveLine()).toBe('Your best run yet.');
+    component.declineStreakSave();
+
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 7 })));
+    await component.submitAnswer('Ajax');
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of(answerResponse({ correct: false, streak: 0, streak_save: { lost_streak: 7, cost: 30, beats_percent: null } })),
+    );
+    await component.submitAnswer('Wrong');
+    expect(component.streakSaveLine()).toBe('2 short of your best (9 in a row).');
   });
 
   it('a balance below the cost renders "Get Points" and a pack purchase when the store has one', async () => {

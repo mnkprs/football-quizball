@@ -172,8 +172,13 @@ export class LogoQuizComponent implements OnDestroy {
   lastXpGain = signal<number | null>(null);
   private xpGainTimeout?: ReturnType<typeof setTimeout>;
 
-  /** The run beat the player's saved best (a first-ever run has nothing to beat). */
-  runBeatBest = computed(() => this.savedBestStreak() > 0 && this.runBestStreak() > this.savedBestStreak());
+  /** The run beat the player's saved best. Signed-in only; the 3-in-a-row floor keeps a
+   *  0 best (new players, and everyone before the backend's best_streak column) from
+   *  announcing a record on the first correct crest. */
+  runBeatBest = computed(() =>
+    !this.isAnon()
+    && this.runBestStreak() > this.savedBestStreak()
+    && this.runBestStreak() >= RECORD_NUDGE_MIN_BEST);
 
   /** Chrome's BEST cell: the number this run is chasing. */
   bestToBeat = computed(() => Math.max(this.savedBestStreak(), this.runBestStreak()));
@@ -312,7 +317,8 @@ export class LogoQuizComponent implements OnDestroy {
     if (typeof offer.beats_percent === 'number') {
       return `That run beats ${offer.beats_percent}% of players.`;
     }
-    const best = this.savedBestStreak();
+    // Includes this run: a declined save earlier in the run may already have set a higher best.
+    const best = this.bestToBeat();
     if (offer.lost_streak >= best) return 'Your best run yet.';
     const gap = best - offer.lost_streak;
     return `${gap} short of your best (${best} in a row).`;
@@ -1036,7 +1042,7 @@ export class LogoQuizComponent implements OnDestroy {
     const offer = this.streakSave();
     if (!offer || this.savingStreak() || this.earningPoints()) return;
     if (this.streakSaveNeedsPoints()) {
-      await this.earnPointsForSave();
+      await this.earnPointsForSave(offer.cost);
       return;
     }
     this.savingStreak.set(true);
@@ -1067,9 +1073,14 @@ export class LogoQuizComponent implements OnDestroy {
    * rewarded-ad flow the upgrade modal uses — +Points land via the async SSV
    * callback, so poll the profile — then the sheet offers Keep again.
    */
-  private async earnPointsForSave(): Promise<void> {
+  private async earnPointsForSave(cost: number): Promise<void> {
     this.earningPoints.set(true);
     try {
+      // An earlier ad's credit may have landed after its poll window: offer Keep, not another ad.
+      if (!this.pointsShort()) {
+        await this.profileStore.refresh();
+        if (this.pointsBalance() >= cost) return;
+      }
       const baseline = this.pointsBalance();
       const watched = await this.adService.showRewardedAd('points_topup', {
         ssvUserId: this.auth.user()?.id,
@@ -1079,11 +1090,10 @@ export class LogoQuizComponent implements OnDestroy {
         return;
       }
       this.analytics.track('rewarded_grant_requested', { reward: 'points_topup', surface: 'logo_streak_save' });
-      if (await this.profileStore.awaitPointsIncrease(baseline)) {
-        this.pointsShort.set(false);
-      } else {
-        this.toast.show('Points are on the way — try again in a moment.', 'info');
-      }
+      const credited = await this.profileStore.awaitPointsIncrease(baseline);
+      // The server is the judge: a 409 insufficient_points flips this back.
+      this.pointsShort.set(false);
+      if (!credited) this.toast.show('Points are on the way — try again in a moment.', 'info');
     } catch {
       this.toast.show("Couldn't apply the reward. Please try again.", 'error');
     } finally {
