@@ -104,7 +104,9 @@ function buildService(opts: {
   const redis = {
     get: jest.fn(opts.redisGet),
     set: jest.fn(async () => undefined),
-    del: jest.fn(opts.redisDel ?? (async () => undefined)),
+    del: jest.fn(async () => undefined),
+    // Served-key claim: DEL returns 1 to the one submission that wins it.
+    client: { del: jest.fn(opts.redisDel ?? (async () => 1)) },
   };
   const xp = {
     awardForAnswer: jest.fn(async () => undefined),
@@ -180,7 +182,7 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
 
   it('deletes the served-at key after a successful submission (replay protection)', async () => {
     const servedAt = Date.now() - 2_000;
-    const delSpy = jest.fn(async () => undefined);
+    const delSpy = jest.fn(async () => 1);
     const { service } = buildService({
       redisGet: async () => servedAt,
       redisDel: delSpy,
@@ -190,6 +192,17 @@ describe('LogoQuizService.submitAnswer — binding check (v0.8.12.2)', () => {
     expect(delSpy).toHaveBeenCalledWith(expect.stringContaining('user-1'));
     const firstCallArg = (delSpy.mock.calls[0] as unknown[])[0] as string;
     expect(firstCallArg).toContain('q-abc');
+  });
+
+  it('rejects a concurrent copy that loses the served-key claim', async () => {
+    const servedAt = Date.now() - 2_000;
+    const { service } = buildService({
+      redisGet: async () => servedAt,
+      redisDel: async () => 0, // another request already claimed it
+    });
+    await expect(
+      service.submitAnswer('user-1', 'q-abc', 'Arsenal', false, false),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

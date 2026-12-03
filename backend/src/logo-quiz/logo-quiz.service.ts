@@ -123,8 +123,6 @@ export class LogoQuizService {
   private static readonly SESSION_TTL_SEC = 4 * 3600;
   /** How long a broken streak stays buyable. */
   private static readonly PARKED_TTL_SEC = 600;
-  /** Outlives any run, so a session can never be offered a second save. */
-  private static readonly SAVED_TTL_SEC = 24 * 3600;
   private static readonly STREAK_DIST_CACHE_KEY = 'logo:streak_distribution';
   private static readonly STREAK_DIST_CACHE_TTL = 3600;
 
@@ -211,12 +209,20 @@ export class LogoQuizService {
       ? await this.redisService.client.smembers(seenKey)
       : [];
     let drawn = await this.drawCrest(maxElo, seen, difficulty);
+    if (drawn === 'error') {
+      // A failed draw is not an exhausted pool: keep the session's seen set.
+      throw new ServiceUnavailableException(
+        'Logo quiz temporarily unavailable. Please retry.',
+      );
+    }
     if (!drawn && seen.length) {
       // Every reachable crest was served this session: start the rotation over.
       await this.redisService.del(seenKey!);
       drawn = await this.drawCrest(maxElo, [], difficulty);
     }
-    if (!drawn) throw new NotFoundException('No logo questions available');
+    if (!drawn || drawn === 'error') {
+      throw new NotFoundException('No logo questions available');
+    }
 
     const pub = this.toPublicQuestion(
       this.mapQuestion(drawn.row, drawn.difficulty, hardcore),
@@ -234,15 +240,19 @@ export class LogoQuizService {
   }
 
   /** One draw attempt: rolled level, then each easier level, then the
-   *  categorical draw_questions fallback. Null when everything is empty. */
+   *  categorical draw_questions fallback. Null when everything is empty;
+   *  'error' when nothing was drawn and any RPC failed. */
   private async drawCrest(
     maxElo: number | null,
     excludeIds: string[],
     difficulty?: Difficulty,
-  ): Promise<{ row: any; difficulty: Difficulty; questionElo?: number } | null> {
+  ): Promise<
+    { row: any; difficulty: Difficulty; questionElo?: number } | null | 'error'
+  > {
     const client = this.supabaseService.client;
     const exclude = excludeIds.length ? excludeIds : null;
     const bands = LogoQuizService.LEVEL_BANDS;
+    let failed = false;
     let roll = Math.random() * 100;
     let rolled = bands.findIndex((b) => (roll -= b.weight) < 0);
     if (rolled < 0) rolled = bands.length - 1; // float edge at roll ~= 100
@@ -261,7 +271,8 @@ export class LogoQuizService {
         p_exclude_ids: exclude,
         p_max_elo: maxElo === null ? band.max : Math.min(band.max, maxElo),
       });
-      if (!error && data?.length) {
+      if (error) failed = true;
+      else if (data?.length) {
         return {
           row: data[0],
           difficulty: data[0].difficulty as Difficulty,
@@ -276,16 +287,17 @@ export class LogoQuizService {
       'EASY',
       'HARD',
     ] as Difficulty[]) {
-      const { data: fb } = await client.rpc('draw_questions', {
+      const { data: fb, error } = await client.rpc('draw_questions', {
         p_category: 'LOGO_QUIZ',
         p_difficulty: fallback,
         p_count: 1,
         p_exclude_ids: exclude,
         p_max_elo: maxElo,
       });
-      if (fb?.length) return { row: fb[0], difficulty: fallback };
+      if (error) failed = true;
+      else if (fb?.length) return { row: fb[0], difficulty: fallback };
     }
-    return null;
+    return failed ? 'error' : null;
   }
 
   /** Record server time when a logo question was handed to a user. A hardcore
@@ -343,9 +355,6 @@ export class LogoQuizService {
   }
   private parkedKey(userId: string, sessionId: string): string {
     return `logo:streak_parked:${userId}:${sessionId}`;
-  }
-  private savedKey(userId: string, sessionId: string): string {
-    return `logo:streak_saved:${userId}:${sessionId}`;
   }
 
   /**
@@ -542,13 +551,24 @@ export class LogoQuizService {
     const correct = answer !== 'TIMEOUT' && this.fuzzyMatch(answer, correctAnswer);
     const effectiveTimedOut = timedOutVerdict && !correct;
 
-    // Invalidate the served-at key now so a replay of the same question_id
-    // fails the binding check above. Fire-and-forget; replay protection
-    // degrades to "1 extra submission within 120s" on Redis error, which
-    // is acceptable.
-    void this.redisService
-      .del(this.servedKey(userId, questionId))
-      .catch(() => {});
+    // Claim the serve: DEL returns 1 to exactly one caller, so concurrent
+    // copies of one submission can't each be graded (and each advance the
+    // streak). A replay of the same question_id then fails the binding check.
+    let claimed = 0;
+    try {
+      claimed = await this.redisService.client.del(
+        this.servedKey(userId, questionId),
+      );
+    } catch {
+      throw new ServiceUnavailableException(
+        'Logo quiz temporarily unavailable. Please retry.',
+      );
+    }
+    if (claimed !== 1) {
+      throw new BadRequestException(
+        'Question not served to this user or session expired',
+      );
+    }
 
     // Fire-and-forget per-question outcome counter bump. Logo Quiz doesn't
     // time individual answers at this layer, so response_ms=null.
@@ -670,10 +690,10 @@ export class LogoQuizService {
     try {
       await redis.del(parkedKey);
       if (correct) {
-        // shortcut: get+set, not INCR — a session answers one crest at a time,
-        // so only a client racing its own answers could lose an increment.
-        const streak = (Number(await redis.get<number>(key)) || 0) + 1;
-        await redis.set(key, streak, ttl);
+        // INCR, not get+set: a concurrent wrong answer's reset must not be
+        // overwritten by a stale read.
+        const streak = await redis.client.incr(key);
+        await redis.client.expire(key, ttl);
         const maxKey = this.streakMaxKey(userId, sessionId);
         if (streak > (Number(await redis.get<number>(maxKey)) || 0)) {
           await redis.set(maxKey, streak, ttl);
@@ -684,7 +704,7 @@ export class LogoQuizService {
       if (
         hardcore ||
         lost < STREAK_SAVE_MIN ||
-        (await redis.has(this.savedKey(userId, sessionId)))
+        (await this.sessionSaveUsed(userId, sessionId))
       ) {
         return { streak: 0 };
       }
@@ -707,6 +727,27 @@ export class LogoQuizService {
       );
       return { streak: 0 };
     }
+  }
+
+  /**
+   * The ledger row of this session's save is the durable once-per-run guard:
+   * spend_points replays an existing key for free, so a session that already
+   * paid must never be parked (and offered) again. Unreadable → treat as used.
+   */
+  private async sessionSaveUsed(
+    userId: string,
+    sessionId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabaseService.client
+      .from('points_ledger')
+      .select('id')
+      .eq('idempotency_key', this.saveIdempotencyKey(userId, sessionId))
+      .maybeSingle();
+    return !!error || !!data;
+  }
+
+  private saveIdempotencyKey(userId: string, sessionId: string): string {
+    return `streak_save:${userId}:${sessionId}`;
   }
 
   /**
@@ -787,7 +828,7 @@ export class LogoQuizService {
       userId,
       STREAK_SAVE_COST,
       'streak_save',
-      `streak_save:${userId}:${sessionId}`,
+      this.saveIdempotencyKey(userId, sessionId),
     );
     if (!spend.success) {
       if (spend.error === 'insufficient_points') {
@@ -800,11 +841,6 @@ export class LogoQuizService {
       this.streakKey(userId, sessionId, false),
       parked,
       LogoQuizService.SESSION_TTL_SEC,
-    );
-    await this.redisService.set(
-      this.savedKey(userId, sessionId),
-      true,
-      LogoQuizService.SAVED_TTL_SEC,
     );
     await this.redisService.del(parkedKey);
     return { streak: parked, points_balance: spend.remaining_points ?? 0 };

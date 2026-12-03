@@ -3,7 +3,7 @@
  * session, the server-counted streak, the streak saver and its percentile.
  * Solo logo quiz is unrated — ELO must never move.
  */
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
 import {
   LogoQuizService,
   STREAK_SAVE_COST,
@@ -40,6 +40,12 @@ function fakeRedis() {
         sets.get(k)!.add(m);
       }),
       expire: jest.fn(async () => 1),
+      del: jest.fn(async (k: string) => (kv.delete(k) ? 1 : 0)),
+      incr: jest.fn(async (k: string) => {
+        const v = (Number(kv.get(k)) || 0) + 1;
+        kv.set(k, v);
+        return v;
+      }),
     },
   };
 }
@@ -105,27 +111,45 @@ function build(
     }
   });
 
+  /** points_ledger idempotency keys written by spendPoints. */
+  const ledger = new Set<string>();
   const supabase = {
     getProfile: jest.fn(async () => profile),
     getProStatus: jest.fn(async () => ({ is_pro: opts.isPro ?? true })),
     incrementQuestionStats: jest.fn(async () => undefined),
     incrementLogoQuizCorrect: jest.fn(async () => undefined),
     recordAnswerOutcome: jest.fn(async () => undefined),
-    spendPoints: jest.fn(async () =>
-      opts.spend ?? { success: true, spent: STREAK_SAVE_COST, remaining_points: 70 },
+    spendPoints: jest.fn(
+      async (_u: string, _a: number, _r: string, key: string) => {
+        const res = opts.spend ?? {
+          success: true,
+          spent: STREAK_SAVE_COST,
+          remaining_points: 70,
+        };
+        if (res.success) ledger.add(key);
+        return res;
+      },
     ),
     client: {
       rpc,
-      from: jest.fn(() => ({
+      from: jest.fn((table: string) => ({
         select: () => ({
-          eq: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: crestRow('q-1'),
-                error: null,
-              }),
-            }),
-          }),
+          eq: (_col: string, value: string) =>
+            table === 'points_ledger'
+              ? {
+                  maybeSingle: async () => ({
+                    data: ledger.has(value) ? { id: 1 } : null,
+                    error: null,
+                  }),
+                }
+              : {
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: crestRow('q-1'),
+                      error: null,
+                    }),
+                  }),
+                },
         }),
       })),
     },
@@ -169,7 +193,7 @@ function build(
     );
   };
 
-  return { service, redis, rpc, supabase, xp, answer, best };
+  return { service, redis, rpc, supabase, xp, powers, ledger, answer, best };
 }
 
 const drawCalls = (rpc: jest.Mock, name = 'draw_logo_questions_by_elo') =>
@@ -287,6 +311,20 @@ describe('LogoQuizService.getQuestion — no repeats inside a session', () => {
     expect(drawCalls(rpc).at(-1)!.p_exclude_ids).toBeNull();
     expect([...redis.sets.get(seenKey)!]).toEqual(['again']);
   });
+
+  it('a failed draw keeps the seen set and answers 503', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.1);
+    const { service, rpc, redis } = build();
+    rpc.mockImplementation(async () => ({ data: null, error: { message: 'down' } }));
+    const seenKey = `logo:seen:${USER}:${SESSION}`;
+    redis.sets.set(seenKey, new Set(['a']));
+
+    await expect(
+      service.getQuestion(USER, undefined, false, SESSION),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(redis.del).not.toHaveBeenCalledWith(seenKey);
+    expect([...redis.sets.get(seenKey)!]).toEqual(['a']);
+  });
 });
 
 describe('LogoQuizService.submitAnswer — unrated', () => {
@@ -367,10 +405,29 @@ describe('LogoQuizService.submitAnswer — server streak', () => {
   });
 
   it('a power-assisted correct answer extends the streak', async () => {
-    const { answer } = build();
-    // takeAnswerPowers would report e.g. ['letter_reveal']; the streak ignores it.
+    const { answer, powers, rpc } = build();
     await answer(true);
+    powers.takeAnswerPowers.mockResolvedValueOnce(['letter_reveal'] as never);
+
     expect((await answer(true)).streak).toBe(2);
+    const commit = rpc.mock.calls.filter(([n]) => n === 'commit_logo_quiz_answer').at(-1)![1];
+    expect(commit.p_power_used).toEqual(['letter_reveal']);
+  });
+
+  it('only one of several concurrent submissions of one serve is graded', async () => {
+    const { service, redis } = build();
+    redis.kv.set(`logo:served:${USER}:q-1`, Date.now() - 5_000);
+
+    const results = await Promise.allSettled(
+      [1, 2, 3].map(() =>
+        service.submitAnswer(USER, 'q-1', 'Arsenal', false, false, SESSION),
+      ),
+    );
+
+    const ok = results.filter((r) => r.status === 'fulfilled');
+    expect(ok).toHaveLength(1);
+    expect((ok[0] as PromiseFulfilledResult<{ streak: number }>).value.streak).toBe(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(2);
   });
 
   it('a rejected-too-fast answer neither advances nor breaks the streak', async () => {
@@ -454,6 +511,17 @@ describe('LogoQuizService.submitAnswer — streak saver offer', () => {
     expect(again).not.toHaveProperty('streak_save');
   });
 
+  it('is never offered again once the session paid, even after Redis keys expire', async () => {
+    const ctx = build();
+    // A save for this session id landed long ago (any Redis state is gone).
+    ctx.ledger.add(`streak_save:${USER}:${SESSION}`);
+
+    const res = await breakAt(ctx, 6);
+
+    expect(res).not.toHaveProperty('streak_save');
+    expect(ctx.redis.kv.has(`logo:streak_parked:${USER}:${SESSION}`)).toBe(false);
+  });
+
   it('any later answer voids the parked streak', async () => {
     const ctx = build();
     await breakAt(ctx, 5);
@@ -484,7 +552,6 @@ describe('LogoQuizService.saveStreak', () => {
     expect(res).toEqual({ streak: 7, points_balance: 70 });
     expect(ctx.redis.kv.get(`logo:streak:${USER}:normal:${SESSION}`)).toBe(7);
     expect(ctx.redis.kv.has(`logo:streak_parked:${USER}:${SESSION}`)).toBe(false);
-    expect(ctx.redis.kv.has(`logo:streak_saved:${USER}:${SESSION}`)).toBe(true);
     // The next correct answer continues from the restored value.
     expect((await ctx.answer(true)).streak).toBe(8);
   });
