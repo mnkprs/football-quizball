@@ -46,9 +46,10 @@
     }
 
     <!-- QUESTION + RESULT — both phases share the shell-based chrome.
-         <app-game-question> dispatches to body-classic (text input via
-         the shared <so-text-answer-input>). The reveal phase is owned
-         by <app-question-reveal> inside body-classic. -->
+         <app-game-question> dispatches to body-mc when the question has
+         options, else to body-classic (text input via the shared
+         <so-text-answer-input>). The reveal phase is owned by
+         <app-question-reveal> inside the body. -->
     @if ((phase() === 'question' || phase() === 'result') && currentQuestion()) {
       <so-question-chrome
         modeLabel="DAILY ROUND"
@@ -86,6 +87,7 @@
           [reveal]="phase() === 'result'"
           [revealResult]="revealResultData()"
           (answerSubmitted)="onAnswerSubmitted($event)"
+          (optionSelected)="onAnswerSubmitted($event)"
           (nextClicked)="onNextClicked()" />
       </so-question-chrome>
 
