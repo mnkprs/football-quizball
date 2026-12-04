@@ -949,11 +949,16 @@ export class LogoQuizComponent implements OnDestroy {
    * server's count wins when present, otherwise count locally. Effects are
    * visual only (milestone burst, NEW RECORD once per run).
    */
-  private applyStreak(correct: boolean, serverStreak: number | undefined): void {
+  private applyStreak(correct: boolean, serverStreak: number | undefined, serverBest?: number): void {
     if (typeof serverStreak === 'number') this.currentStreak.set(serverStreak);
     else this.currentStreak.update(v => (correct ? v + 1 : 0));
     const streak = this.currentStreak();
     this.runBestStreak.update(v => Math.max(v, streak));
+    // The run-start snapshot is 0 when the profile had not loaded yet. A server best above
+    // this run's best is the real saved best, so a short streak can't announce a record.
+    if (typeof serverBest === 'number' && serverBest > this.runBestStreak()) {
+      this.savedBestStreak.update(v => Math.max(v, serverBest));
+    }
     if (correct && isStreakMilestone(streak)) this.particles.burst();
     if (!this.recordAnnounced && this.runBeatBest()) {
       this.recordAnnounced = true;
@@ -968,7 +973,7 @@ export class LogoQuizComponent implements OnDestroy {
   private applyAnswerResult(result: LogoAnswerResponse, userAnswer: string | undefined): void {
     this.questionsAnswered.update(v => v + 1);
     if (result.correct) this.correctAnswers.update(v => v + 1);
-    this.applyStreak(result.correct, result.streak);
+    this.applyStreak(result.correct, result.streak, result.best_streak);
     if ((result.streak_bonus_xp ?? 0) > 0) {
       this.lastXpGain.set(result.streak_bonus_xp!);
       if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);

@@ -1234,6 +1234,29 @@ describe('LogoQuizComponent — streak', () => {
     expect(component.runBeatBest()).toBe(true);
   });
 
+  it('a run started before the profile loaded takes the saved best from the server', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(0); // snapshot taken before the profile arrived
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 3, best_streak: 20 })));
+    await component.submitAnswer('Ajax');
+    expect(component.savedBestStreak()).toBe(20);
+    expect(component.newRecordFlash()).toBe(false);
+    expect(component.runBeatBest()).toBe(false);
+
+    // Passing it: the server best now equals the run's best, so the baseline stays at 20.
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 21, best_streak: 21 })));
+    await component.submitAnswer('Ajax');
+    expect(component.savedBestStreak()).toBe(20);
+    expect(component.newRecordFlash()).toBe(true);
+
+    // After a break the server best equals the run's best: the record must survive.
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ correct: false, streak: 0, best_streak: 21 })));
+    await component.submitAnswer('Ajax');
+    expect(component.runBeatBest()).toBe(true);
+  });
+
   it('anon play counts the streak locally and never announces a record', async () => {
     const { component, fixture } = setup();
     fixture.detectChanges();
