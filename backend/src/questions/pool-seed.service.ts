@@ -14,6 +14,13 @@ import {
 } from './classifiers/canonical-entities';
 import { SteeringService, type BatchSteeringPlan } from './steering';
 import {
+  NEAR_DUPLICATE_JUDGE_SYSTEM_PROMPT,
+  buildNearDuplicateJudgePrompt,
+  hasYearConflict,
+  type NearDuplicateMatch,
+  type NearDuplicateVerdict,
+} from './dedup/near-duplicate';
+import {
   BoardCategory,
   GeneratedQuestion,
   QuestionCategory,
@@ -47,6 +54,12 @@ import type {
 
 const DRAW_REQUIREMENTS = buildDrawRequirements();
 const REFILL_ADVISORY_LOCK_KEY = 987654321;
+/** Vector matches fetched per candidate; several, so an overruled nearest
+ *  neighbour can't hide a real duplicate behind it. */
+const NEAR_DUPLICATE_CANDIDATE_LIMIT = 10;
+/** LLM verdicts per candidate, nearest first. Bounds the cost of a question
+ *  that sits in a crowded neighbourhood. */
+const NEAR_DUPLICATE_MAX_JUDGED = 3;
 
 @Injectable()
 export class PoolSeedService {
@@ -1124,7 +1137,7 @@ export class PoolSeedService {
         );
         continue;
       }
-      const isDup = await this.isNearDuplicate(emb, category);
+      const isDup = await this.isNearDuplicate(candidates[i], emb, category);
       if (isDup) {
         this.logger.debug(
           `[semanticDedup] Near-duplicate skipped: "${candidates[i].question_text?.slice(0, 60)}"`,
@@ -1178,7 +1191,7 @@ export class PoolSeedService {
         dropped.add(idx);
         continue;
       }
-      if (await this.isNearDuplicate(emb, category)) {
+      if (await this.isNearDuplicate(questions[idx], emb, category)) {
         this.logger.debug(
           `[persistQuestionsToPool] Dropping "${text.slice(0, 60)}" — near-duplicate of existing pool row`,
         );
@@ -1193,14 +1206,107 @@ export class PoolSeedService {
     return questions.filter((_, idx) => !dropped.has(idx));
   }
 
+  /**
+   * Is this question already in the pool?
+   *
+   * The vector search only proposes candidates — similar wording is not the
+   * same fact ("Who won the 2010 World Cup?" vs "…2014…" are ~0.97 similar).
+   * Each proposed row is then confirmed or overruled:
+   *   1. different years/seasons named in the two texts → different question;
+   *   2. otherwise an LLM yes/no verdict, nearest rows first.
+   * The answer is never compared directly: the same team can be the answer
+   * for two different years, and one answer can be spelled two ways.
+   */
   private async isNearDuplicate(
+    question: Pick<GeneratedQuestion, 'question_text' | 'correct_answer'>,
     embedding: number[],
+    category: QuestionCategory,
+  ): Promise<boolean> {
+    const vector = `[${embedding.join(',')}]`;
+    const { data, error } = await this.supabaseService.client.rpc(
+      'find_near_duplicate_candidates',
+      {
+        query_embedding: vector,
+        p_category: category,
+        p_limit: NEAR_DUPLICATE_CANDIDATE_LIMIT,
+      },
+    );
+    if (error) {
+      // Migration 20260826000000 not applied yet, or the RPC failed. Fall
+      // back to the vector-only check rather than skipping dedup entirely.
+      this.logger.warn(
+        `[isNearDuplicate] candidates RPC error — ${error.message}; falling back to vector-only check`,
+      );
+      return this.isNearDuplicateVectorOnly(vector, category);
+    }
+
+    const matches = (Array.isArray(data) ? data : []) as NearDuplicateMatch[];
+    if (matches.length === 0) return false;
+
+    const sameTimeMatches = matches.filter(
+      (m) => !hasYearConflict(question.question_text, m.question_text),
+    );
+    const snippet = question.question_text?.slice(0, 60);
+    if (sameTimeMatches.length === 0) {
+      this.logger.log(
+        `[isNearDuplicate] Kept "${snippet}" — ${matches.length} similar row(s) in ${category} all name a different year`,
+      );
+      return false;
+    }
+
+    for (const match of sameTimeMatches.slice(0, NEAR_DUPLICATE_MAX_JUDGED)) {
+      if (await this.judgeSameQuestion(question, match)) {
+        this.logger.debug(
+          `[isNearDuplicate] "${snippet}" duplicates pool row ${match.id}`,
+        );
+        return true;
+      }
+    }
+    this.logger.log(
+      `[isNearDuplicate] Kept "${snippet}" — similar to ${matches.length} row(s) in ${category} but judged a different question`,
+    );
+    return false;
+  }
+
+  /**
+   * LLM verdict on one vector match. Anything other than an explicit
+   * `same_question: false` counts as a duplicate — including an LLM error —
+   * so a judge outage degrades to the previous vector-only behaviour instead
+   * of letting duplicates into the pool.
+   */
+  private async judgeSameQuestion(
+    question: Pick<GeneratedQuestion, 'question_text' | 'correct_answer'>,
+    match: NearDuplicateMatch,
+  ): Promise<boolean> {
+    if (!match.question_text) return true;
+    try {
+      const verdict =
+        await this.llmService.generateStructuredJson<NearDuplicateVerdict>(
+          NEAR_DUPLICATE_JUDGE_SYSTEM_PROMPT,
+          buildNearDuplicateJudgePrompt(question, {
+            question_text: match.question_text,
+            correct_answer: match.correct_answer,
+          }),
+          2,
+        );
+      return verdict?.same_question !== false;
+    } catch (err) {
+      this.logger.warn(
+        `[isNearDuplicate] judge failed — ${(err as Error).message}; treating as duplicate`,
+      );
+      return true;
+    }
+  }
+
+  /** Pre-20260826000000 check: any row within the distance threshold. */
+  private async isNearDuplicateVectorOnly(
+    vector: string,
     category: QuestionCategory,
   ): Promise<boolean> {
     const { data, error } = await this.supabaseService.client.rpc(
       'find_near_duplicate_in_pool',
       {
-        query_embedding: `[${embedding.join(',')}]`,
+        query_embedding: vector,
         p_category: category,
       },
     );

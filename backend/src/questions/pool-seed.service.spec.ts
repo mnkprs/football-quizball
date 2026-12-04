@@ -40,8 +40,13 @@ async function buildService(overrides: {
   embedTexts?: jest.Mock;
   rpcNearDuplicate?: jest.Mock;
   selectChain?: jest.Mock;
+  judge?: jest.Mock;
 }): Promise<PrivateAccessor> {
   const embedTexts = overrides.embedTexts ?? jest.fn();
+  // Default judge verdict: same question (the conservative outcome).
+  const generateStructuredJson =
+    overrides.judge ??
+    jest.fn().mockResolvedValue({ same_question: true, reason: 'same' });
   const rpc = overrides.rpcNearDuplicate ?? jest.fn().mockResolvedValue({ data: [], error: null });
 
   const selectChain = overrides.selectChain ?? jest.fn(() => ({
@@ -62,7 +67,7 @@ async function buildService(overrides: {
     providers: [
       PoolSeedService,
       { provide: SupabaseService, useValue: supabaseMock },
-      { provide: LlmService, useValue: { embedTexts } },
+      { provide: LlmService, useValue: { embedTexts, generateStructuredJson } },
       { provide: QuestionsService, useValue: {} },
       { provide: QuestionValidator, useValue: {} },
       { provide: QuestionIntegrityService, useValue: {} },
@@ -103,7 +108,7 @@ describe('PoolSeedService — semanticDedup', () => {
   it('drops near-duplicates (RPC returns a match)', async () => {
     const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
     const rpcNearDuplicate = jest.fn().mockResolvedValue({
-      data: [{ id: 'existing', similarity: 0.95 }],
+      data: [{ id: 'existing', similarity: 0.95, question_text: 'Q a, reworded?', correct_answer: 'Aa' }],
       error: null,
     });
     const service = await buildService({ embedTexts, rpcNearDuplicate });
@@ -128,6 +133,184 @@ describe('PoolSeedService — semanticDedup', () => {
     expect(
       (result[0] as GeneratedQuestion & { _embedding?: number[] })._embedding,
     ).toEqual(emb);
+  });
+});
+
+// ─── Near-duplicate confirmation (vector match → year check → LLM verdict) ────
+
+function makeTextQuestion(text: string, answer = 'A'): GeneratedQuestion {
+  return { ...makeQuestion('x'), question_text: text, correct_answer: answer };
+}
+
+function match(
+  id: string,
+  question_text: string,
+  correct_answer = 'A',
+  similarity = 0.97,
+) {
+  return { id, similarity, question_text, correct_answer };
+}
+
+describe('PoolSeedService — isNearDuplicate', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  const emb = makeEmbedding(1);
+
+  it('keeps the same question asked about a different year, without an LLM call', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: [match('old', 'Who won the 2010 World Cup?', 'Spain')],
+      error: null,
+    });
+    const judge = jest.fn();
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion('Who won the 2014 World Cup?', 'Germany'),
+      emb,
+      'HISTORY',
+    );
+    expect(result).toBe(false);
+    expect(judge).not.toHaveBeenCalled();
+  });
+
+  it('keeps a year variant even when the answer is the same team', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: [match('old', 'Who won the 1958 World Cup?', 'Brazil')],
+      error: null,
+    });
+    const judge = jest.fn();
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion('Who won the 1962 World Cup?', 'Brazil'),
+      emb,
+      'HISTORY',
+    );
+    expect(result).toBe(false);
+    expect(judge).not.toHaveBeenCalled();
+  });
+
+  it('still catches a real duplicate hiding behind a year variant', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: [
+        match('variant', 'Who won the 2010 World Cup?', 'Spain', 0.98),
+        match(
+          'dup',
+          'Which nation won the World Cup in 2014?',
+          'Germany',
+          0.95,
+        ),
+      ],
+      error: null,
+    });
+    const judge = jest
+      .fn()
+      .mockResolvedValue({ same_question: true, reason: 'same' });
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion('Who won the 2014 World Cup?', 'Germany'),
+      emb,
+      'HISTORY',
+    );
+    expect(result).toBe(true);
+    // Only the surviving row reaches the judge.
+    expect(judge).toHaveBeenCalledTimes(1);
+    expect(judge.mock.calls[0][1]).toContain(
+      'Which nation won the World Cup in 2014?',
+    );
+  });
+
+  it('keeps the question when the judge says the matches are different questions', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: [
+        match(
+          'old',
+          "Who is Real Madrid's all-time top scorer?",
+          'Cristiano Ronaldo',
+        ),
+      ],
+      error: null,
+    });
+    const judge = jest
+      .fn()
+      .mockResolvedValue({ same_question: false, reason: 'different club' });
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion(
+        "Who is Barcelona's all-time top scorer?",
+        'Lionel Messi',
+      ),
+      emb,
+      'HISTORY',
+    );
+    expect(result).toBe(false);
+  });
+
+  it('treats a judge failure as a duplicate (no worse than the vector-only check)', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: [match('old', 'Which stadium is home to Flamengo?', 'Maracanã')],
+      error: null,
+    });
+    const judge = jest.fn().mockRejectedValue(new Error('LLM down'));
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion(
+        'Which stadium serves as the home ground of Flamengo?',
+        'Maracanã Stadium',
+      ),
+      emb,
+      'GEOGRAPHY',
+    );
+    expect(result).toBe(true);
+  });
+
+  it('judges at most the three nearest surviving matches', async () => {
+    const rpcNearDuplicate = jest.fn().mockResolvedValue({
+      data: ['a', 'b', 'c', 'd', 'e'].map((id) =>
+        match(
+          id,
+          'Identify the player from their career path:',
+          `Player ${id}`,
+          1,
+        ),
+      ),
+      error: null,
+    });
+    const judge = jest
+      .fn()
+      .mockResolvedValue({ same_question: false, reason: 'different player' });
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion(
+        'Identify the player from their career path:',
+        'Someone New',
+      ),
+      emb,
+      'PLAYER_ID',
+    );
+    expect(result).toBe(false);
+    expect(judge).toHaveBeenCalledTimes(3);
+  });
+
+  it('falls back to the vector-only RPC when the candidates RPC is unavailable', async () => {
+    const rpcNearDuplicate = jest.fn((name: string) =>
+      Promise.resolve(
+        name === 'find_near_duplicate_candidates'
+          ? { data: null, error: { message: 'function does not exist' } }
+          : { data: [{ id: 'existing', similarity: 0.95 }], error: null },
+      ),
+    );
+    const judge = jest.fn();
+    const service = await buildService({ rpcNearDuplicate, judge });
+    const result = await service['isNearDuplicate'](
+      makeTextQuestion('Who won the 2014 World Cup?'),
+      emb,
+      'HISTORY',
+    );
+    expect(result).toBe(true);
+    expect(rpcNearDuplicate.mock.calls.map((c) => c[0])).toEqual([
+      'find_near_duplicate_candidates',
+      'find_near_duplicate_in_pool',
+    ]);
+    expect(judge).not.toHaveBeenCalled();
   });
 });
 
@@ -168,7 +351,7 @@ describe('PoolSeedService — ensureEmbeddingsAndDedup', () => {
   it('drops rows detected as near-duplicates after inline embed', async () => {
     const embedTexts = jest.fn().mockResolvedValue([makeEmbedding(1)]);
     const rpcNearDuplicate = jest.fn().mockResolvedValue({
-      data: [{ id: 'existing', similarity: 0.99 }],
+      data: [{ id: 'existing', similarity: 0.99, question_text: 'Q new, reworded?', correct_answer: 'Anew' }],
       error: null,
     });
     const service = await buildService({ embedTexts, rpcNearDuplicate });
