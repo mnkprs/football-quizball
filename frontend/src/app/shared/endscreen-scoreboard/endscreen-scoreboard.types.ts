@@ -60,6 +60,9 @@ export interface EndscreenConfig {
   correct?: number;
   total?: number;
   timeLabel?: string;
+  /** Logo-solo streak run: the run's best streak (adds a stat) and whether it beat the saved best. */
+  bestStreak?: number;
+  newRecord?: boolean;
 
   /** Duel-style versus block. */
   me?: EndscreenPlayer;

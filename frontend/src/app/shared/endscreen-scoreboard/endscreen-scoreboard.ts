@@ -230,7 +230,7 @@ export class EndscreenScoreboardComponent implements OnDestroy {
   // ── Confetti / camera-flash trigger flags ─────────────────────────────────
   readonly showConfetti = computed(() => {
     const c = this.config();
-    if (c.outcome === 'tier-up') return true;
+    if (c.outcome === 'tier-up' || c.newRecord) return true;
     if (c.outcome === 'win' && this.isSoloMode() && this.eloDelta() >= 40) return true;
     if (c.outcome === 'win' && this.isVersusMode() && (this.meScore() - this.opScore()) >= 5) return true;
     return false;
@@ -238,7 +238,7 @@ export class EndscreenScoreboardComponent implements OnDestroy {
 
   readonly confettiAccent = computed(() => {
     const c = this.config();
-    return c.outcome === 'tier-up' ? '#e6a800' : this.accentColor();
+    return c.outcome === 'tier-up' || c.newRecord ? '#e6a800' : this.accentColor();
   });
 
   readonly showCameraFlashes = computed(() => this.config().outcome === 'win');

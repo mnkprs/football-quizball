@@ -46,6 +46,9 @@
         ⬇ DEMOTED · {{ config().tierFrom?.label | uppercase }} → {{ config().tierTo?.label | uppercase }}
       </div>
     }
+    @if (config().newRecord) {
+      <div class="es__ribbon es__ribbon--up">★ NEW RECORD · {{ config().bestStreak }} IN A ROW</div>
+    }
     @if (showWalkoverRibbon()) {
       <div class="es__ribbon es__ribbon--warn">
         @if (config().walkoverSide === 'self-left') {
@@ -102,6 +105,12 @@
           <span class="es__stat-label">TIME</span>
           <span class="es__stat-value">{{ config().timeLabel || '—' }}</span>
         </div>
+        @if (config().bestStreak != null) {
+          <div class="es__stat">
+            <span class="es__stat-label">BEST STREAK</span>
+            <span class="es__stat-value">{{ config().bestStreak }}</span>
+          </div>
+        }
       </div>
     }
 

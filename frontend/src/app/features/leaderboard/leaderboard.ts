@@ -10,8 +10,6 @@ import {
   LeaderboardApiService,
   LeaderboardEntry,
   SoloWeeklyLeaderboardEntry,
-  LogoQuizLeaderboardEntry,
-  LogoQuizHardcoreLeaderboardEntry,
   DuelLeaderboardEntry,
 } from '../../core/leaderboard-api.service';
 import { LbSectionComponent } from './lb-section/lb-section';
@@ -19,21 +17,21 @@ import { toRows, meToRow, type LeaderboardRow } from './leaderboard-row';
 import { getEloTier, getTierMeta, nextTierThreshold, tierProgress, type EloTierId } from '../../core/elo-tier';
 
 /**
- * Board tab — two-level nav over six boards (2026-08 redesign, per the
- * "Board Tab" claude-design contract):
+ * Board tab — two-level nav over four boards (2026-08 redesign, per the
+ * "Board Tab" claude-design contract; the solo logo boards were removed when
+ * the logo quiz became an unrated streak mode):
  *
- *   Solo      → Normal (weekly Score, resets UTC Monday) | Hardcore (all-time ELO)
- *   Logo Quiz → Solo | Hardcore (all-time ELO)           | Duel (win %)
- *   Duel      → trivia duels (win %, no sub-modes)
+ *   Solo → Normal (weekly Score, resets UTC Monday) | Hardcore (all-time ELO)
+ *   Duel → Trivia (win %) | Logo (win %)
  *
  * plus the detached Pyramid tab (tier ladder — replaces the old legend modal).
  * The sticky me-bar is the single home for personal rank; the old "Your
  * Rankings" strip and the me-row-below-separator are gone.
  */
-type BoardCategory = 'solo' | 'logo' | 'duel' | 'pyramid';
+type BoardCategory = 'solo' | 'duel' | 'pyramid';
 type SoloSub = 'normal' | 'hardcore';
-type LogoSub = 'solo' | 'hardcore' | 'duel';
-type BoardKey = 'soloNormal' | 'soloHC' | 'logoSolo' | 'logoHC' | 'logoDuel' | 'duelTrivia';
+type DuelSub = 'trivia' | 'logo';
+type BoardKey = 'soloNormal' | 'soloHC' | 'logoDuel' | 'duelTrivia';
 
 interface CatTab {
   readonly id: Exclude<BoardCategory, 'pyramid'>;
@@ -70,7 +68,6 @@ interface PyramidTierView {
 
 const CAT_TABS: readonly CatTab[] = [
   { id: 'solo', label: 'Solo', color: '#10b981' },
-  { id: 'logo', label: 'Logo Quiz', color: '#a855f7' },
   { id: 'duel', label: 'Duel', color: '#007AFF' },
 ];
 
@@ -93,8 +90,6 @@ const TIER_RANGES: Record<EloTierId, string> = {
 const BOARD_PAYLOAD_KEY: Record<BoardKey, string> = {
   soloNormal: 'soloWeekly',
   soloHC: 'solo',
-  logoSolo: 'logoQuiz',
-  logoHC: 'logoQuizHardcore',
   logoDuel: 'logoDuel',
   duelTrivia: 'duel',
 };
@@ -124,15 +119,11 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   // displayed here).
   private soloEntries       = signal<LeaderboardEntry[]>([]);
   private soloWeeklyEntries = signal<SoloWeeklyLeaderboardEntry[]>([]);
-  private logoQuizEntries   = signal<LogoQuizLeaderboardEntry[]>([]);
-  private logoHCEntries     = signal<LogoQuizHardcoreLeaderboardEntry[]>([]);
   private logoDuelEntries   = signal<DuelLeaderboardEntry[]>([]);
   private duelEntries       = signal<DuelLeaderboardEntry[]>([]);
 
   private soloMeEntry       = signal<(LeaderboardEntry & { rank: number }) | null>(null);
   private soloWeeklyMeEntry = signal<(SoloWeeklyLeaderboardEntry & { rank: number }) | null>(null);
-  private logoQuizMeEntry   = signal<(LogoQuizLeaderboardEntry & { rank: number }) | null>(null);
-  private logoHCMeEntry     = signal<(LogoQuizHardcoreLeaderboardEntry & { rank: number }) | null>(null);
   private logoDuelMeEntry   = signal<(DuelLeaderboardEntry & { rank: number }) | null>(null);
   private duelMeEntry       = signal<(DuelLeaderboardEntry & { rank: number }) | null>(null);
 
@@ -146,15 +137,11 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   // Normalized rows, derived once per entries update.
   private soloHCRows     = computed(() => toRows.solo(this.soloEntries(), this.currentUserId()));
   private soloWeeklyRows = computed(() => toRows.soloWeekly(this.soloWeeklyEntries(), this.currentUserId()));
-  private logoSoloRows   = computed(() => toRows.logoQuiz(this.logoQuizEntries(), this.currentUserId()));
-  private logoHCRows     = computed(() => toRows.logoQuizHardcore(this.logoHCEntries(), this.currentUserId()));
   private logoDuelRows   = computed(() => toRows.duel(this.logoDuelEntries(), this.currentUserId()));
   private duelRows       = computed(() => toRows.duel(this.duelEntries(), this.currentUserId()));
 
   private soloHCMeRow     = computed(() => meToRow.solo(this.soloMeEntry(), this.currentUserId()));
   private soloWeeklyMeRow = computed(() => meToRow.soloWeekly(this.soloWeeklyMeEntry(), this.currentUserId()));
-  private logoSoloMeRow   = computed(() => meToRow.logoQuiz(this.logoQuizMeEntry(), this.currentUserId()));
-  private logoHCMeRow     = computed(() => meToRow.logoQuizHardcore(this.logoHCMeEntry(), this.currentUserId()));
   private logoDuelMeRow   = computed(() => meToRow.duel(this.logoDuelMeEntry(), this.currentUserId()));
   private duelMeRow       = computed(() => meToRow.duel(this.duelMeEntry(), this.currentUserId()));
 
@@ -162,7 +149,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
   error    = signal<string | null>(null);
   category = signal<BoardCategory>('solo');
   soloSub  = signal<SoloSub>('normal');
-  logoSub  = signal<LogoSub>('solo');
+  duelSub  = signal<DuelSub>('trivia');
 
   readonly catTabs = CAT_TABS;
 
@@ -170,11 +157,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     switch (this.category()) {
       case 'pyramid': return null;
       case 'solo': return this.soloSub() === 'hardcore' ? 'soloHC' : 'soloNormal';
-      case 'logo':
-        return this.logoSub() === 'hardcore' ? 'logoHC'
-          : this.logoSub() === 'duel' ? 'logoDuel'
-          : 'logoSolo';
-      case 'duel': return 'duelTrivia';
+      case 'duel': return this.duelSub() === 'logo' ? 'logoDuel' : 'duelTrivia';
     }
   });
 
@@ -188,11 +171,10 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
           { id: 'normal', label: t.lbSubNormal, active: this.soloSub() === 'normal' },
           { id: 'hardcore', label: t.lbSubHardcore, active: this.soloSub() === 'hardcore' },
         ];
-      case 'logo':
+      case 'duel':
         return [
-          { id: 'solo', label: t.lbSubSolo, active: this.logoSub() === 'solo' },
-          { id: 'hardcore', label: t.lbSubHardcore, active: this.logoSub() === 'hardcore' },
-          { id: 'duel', label: t.lbSubDuel, active: this.logoSub() === 'duel' },
+          { id: 'trivia', label: t.lbSubTrivia, active: this.duelSub() === 'trivia' },
+          { id: 'logo', label: t.lbSubLogo, active: this.duelSub() === 'logo' },
         ];
       default:
         return [];
@@ -203,8 +185,6 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     switch (this.boardKey()) {
       case 'soloNormal': return this.soloWeeklyRows();
       case 'soloHC':     return this.soloHCRows();
-      case 'logoSolo':   return this.logoSoloRows();
-      case 'logoHC':     return this.logoHCRows();
       case 'logoDuel':   return this.logoDuelRows();
       case 'duelTrivia': return this.duelRows();
       default:           return [];
@@ -215,8 +195,6 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     switch (this.boardKey()) {
       case 'soloNormal': return this.soloWeeklyMeRow();
       case 'soloHC':     return this.soloHCMeRow();
-      case 'logoSolo':   return this.logoSoloMeRow();
-      case 'logoHC':     return this.logoHCMeRow();
       case 'logoDuel':   return this.logoDuelMeRow();
       case 'duelTrivia': return this.duelMeRow();
       default:           return null;
@@ -300,8 +278,6 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
     switch (this.boardKey()) {
       case 'soloNormal': return { icon: 'trophy', title: t.lbEmptyWeeklyTitle, ctaLabel: t.lbEmptyWeeklyCta, ctaLink: '/solo' };
       case 'soloHC':     return { icon: 'skull', title: t.lbEmptyHardcoreTitle, ctaLabel: t.lbEmptyHardcoreCta, ctaLink: '/solo' };
-      case 'logoSolo':   return { icon: 'extension', title: t.lbEmptyLogoTitle, ctaLabel: t.lbEmptyLogoCta, ctaLink: '/logo-quiz' };
-      case 'logoHC':     return { icon: 'skull', title: t.lbEmptyHardcoreTitle, ctaLabel: t.lbEmptyHardcoreCta, ctaLink: '/logo-quiz' };
       case 'logoDuel':   return { icon: 'swords', title: t.lbEmptyLogoDuelTitle, ctaLabel: t.lbEmptyDuelCta, ctaLink: '/logo-quiz' };
       default:           return { icon: 'swords', title: t.lbEmptyDuelTitle, ctaLabel: t.lbEmptyDuelCta, ctaLink: '/duel' };
     }
@@ -309,14 +285,8 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
 
   // ---- Pyramid tab ----------------------------------------------------------
 
-  // Which ELO drives the YOU marker when a user is ranked on several ELO
-  // boards is an open product call — highest is the current interpretation.
-  private myBestElo = computed<number | null>(() => {
-    const values = [this.soloHCMeRow(), this.logoSoloMeRow(), this.logoHCMeRow()]
-      .map(r => r?.score)
-      .filter((v): v is number => typeof v === 'number');
-    return values.length ? Math.max(...values) : null;
-  });
+  // The YOU marker follows the solo (hardcore trivia) ELO — the only ELO board left.
+  private myBestElo = computed<number | null>(() => this.soloHCMeRow()?.score ?? null);
 
   private myTierId = computed<EloTierId | null>(() => {
     const elo = this.myBestElo();
@@ -375,7 +345,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
 
   setSub(id: string): void {
     if (this.category() === 'solo') this.soloSub.set(id as SoloSub);
-    else if (this.category() === 'logo') this.logoSub.set(id as LogoSub);
+    else if (this.category() === 'duel') this.duelSub.set(id as DuelSub);
   }
 
   openAuth(): void {
@@ -403,8 +373,7 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
       await this.auth.sessionReady;
       const isLoggedIn = this.auth.isLoggedIn();
       const emptyMe = {
-        soloMe: null, soloWeeklyMe: null, blitzMe: null, logoQuizMe: null,
-        logoQuizHardcoreMe: null, duelMe: null, logoDuelMe: null,
+        soloMe: null, soloWeeklyMe: null, blitzMe: null, duelMe: null, logoDuelMe: null,
       };
       const [leaderboardRes, meRes] = await Promise.all([
         firstValueFrom(this.leaderboardApi.getLeaderboard()),
@@ -414,16 +383,12 @@ export class LeaderboardComponent implements OnInit, OnDestroy {
       ]);
       this.soloEntries.set(leaderboardRes.solo ?? []);
       this.soloWeeklyEntries.set(leaderboardRes.soloWeekly ?? []);
-      this.logoQuizEntries.set(leaderboardRes.logoQuiz ?? []);
-      this.logoHCEntries.set(leaderboardRes.logoQuizHardcore ?? []);
       this.logoDuelEntries.set(leaderboardRes.logoDuel ?? []);
       this.duelEntries.set(leaderboardRes.duel ?? []);
       this.soloWeeklyResetsAt.set(leaderboardRes.soloWeeklyResetsAt ?? null);
       this.failedBoards.set(leaderboardRes.failedBoards ?? []);
       this.soloMeEntry.set(meRes.soloMe ?? null);
       this.soloWeeklyMeEntry.set(meRes.soloWeeklyMe ?? null);
-      this.logoQuizMeEntry.set(meRes.logoQuizMe ?? null);
-      this.logoHCMeEntry.set(meRes.logoQuizHardcoreMe ?? null);
       this.logoDuelMeEntry.set(meRes.logoDuelMe ?? null);
       this.duelMeEntry.set(meRes.duelMe ?? null);
     } catch {

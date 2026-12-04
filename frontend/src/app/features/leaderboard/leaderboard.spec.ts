@@ -33,8 +33,6 @@ const EMPTY_LEADERBOARD: LeaderboardResponse = {
   solo: [],
   soloWeekly: [],
   blitz: [],
-  logoQuiz: [],
-  logoQuizHardcore: [],
   duel: [],
   logoDuel: [],
 };
@@ -43,8 +41,6 @@ const EMPTY_ME: MyLeaderboardEntriesResponse = {
   soloMe: null,
   soloWeeklyMe: null,
   blitzMe: null,
-  logoQuizMe: null,
-  logoQuizHardcoreMe: null,
   duelMe: null,
   logoDuelMe: null,
 };
@@ -154,26 +150,34 @@ describe('LeaderboardComponent — two-level navigation', () => {
     expect(component.boardKey()).toBe('soloHC');
   });
 
-  it('Logo Quiz category defaults to its Solo sub-board', () => {
+  it('has exactly two categories: Solo and Duel (no Logo Quiz)', () => {
     const { component } = setup();
-    component.setCategory('logo');
-    expect(component.boardKey()).toBe('logoSolo');
+    expect(component.catTabs.map(t => t.id)).toEqual(['solo', 'duel']);
   });
 
-  it('Logo Quiz sub-pills map to hardcore + duel boards', () => {
-    const { component } = setup();
-    component.setCategory('logo');
-    component.setSub('hardcore');
-    expect(component.boardKey()).toBe('logoHC');
-    component.setSub('duel');
-    expect(component.boardKey()).toBe('logoDuel');
-  });
-
-  it('Duel category has no sub-pills and maps to the trivia duel board', () => {
+  it('Duel category defaults to the trivia board and its pills switch to the logo duel board', () => {
     const { component } = setup();
     component.setCategory('duel');
     expect(component.boardKey()).toBe('duelTrivia');
-    expect(component.subTabs()).toHaveLength(0);
+    expect(component.subTabs().map(s => s.label)).toEqual(['Trivia', 'Logo']);
+    component.setSub('logo');
+    expect(component.boardKey()).toBe('logoDuel');
+    expect(component.subTabs().find(s => s.active)?.id).toBe('logo');
+    component.setSub('trivia');
+    expect(component.boardKey()).toBe('duelTrivia');
+  });
+
+  it('the logo duel pill serves logoDuel rows as a win% board', async () => {
+    const { component } = setup({
+      leaderboardRes: { ...EMPTY_LEADERBOARD, logoDuel: [makeDuelEntry('u1', 1)] }, // 1W 1L → 50%
+    });
+    await component.load();
+    component.setCategory('duel');
+    component.setSub('logo');
+    const rows = component.activeRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].scoreDisplay).toBe('50%');
+    expect(component.meBarKind()).toBe('ratio');
   });
 
   it('Pyramid is not a board — boardKey is null', () => {
@@ -186,11 +190,11 @@ describe('LeaderboardComponent — two-level navigation', () => {
   it('sub-selection is remembered per category', () => {
     const { component } = setup();
     component.setSub('hardcore');           // solo → hardcore
-    component.setCategory('logo');
-    component.setSub('duel');               // logo → duel
+    component.setCategory('duel');
+    component.setSub('logo');               // duel → logo
     component.setCategory('solo');
     expect(component.boardKey()).toBe('soloHC');
-    component.setCategory('logo');
+    component.setCategory('duel');
     expect(component.boardKey()).toBe('logoDuel');
   });
 });
@@ -408,18 +412,14 @@ describe('LeaderboardComponent — Pyramid tab', () => {
     expect(component.pyramidFooter()).toBe('Everyone starts as a Substitute (1000 ELO)');
   });
 
-  it('YOU marker follows the highest ELO across ELO boards', async () => {
+  it('YOU marker follows the solo ELO', async () => {
     const { component } = setup({
       isLoggedIn: true,
-      meRes: {
-        ...EMPTY_ME,
-        soloMe: { ...makeSoloEntry('u1', 1240), rank: 2 },
-        logoQuizMe: { id: 'u1', username: 'user-u1', logo_quiz_elo: 1700, logo_quiz_games_played: 20, rank: 1 },
-      },
+      meRes: { ...EMPTY_ME, soloMe: { ...makeSoloEntry('u1', 1700), rank: 2 } },
     });
     await component.load();
     const you = component.pyramidTiers().find(t => t.isYou);
-    expect(you?.id).toBe('starting_xi'); // 1700, not 1240
+    expect(you?.id).toBe('starting_xi');
     expect(component.pyramidFooter()).toContain('1,700 ELO');
   });
 });
