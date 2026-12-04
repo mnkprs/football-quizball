@@ -44,9 +44,23 @@ export interface LogoQuizAnswerResult {
     league: string;
     country: string;
   };
+  /** Solo logo quiz is unrated: elo_after === elo_before and elo_change is 0.
+   *  Kept so old clients still parse the response. */
   elo_before: number;
   elo_after: number;
   elo_change: number;
+  /** Server streak after this answer (0 without a session_id). */
+  streak: number;
+  /** Saved best streak for this mode after this answer. */
+  best_streak: number;
+  /** Streak-bonus XP paid for this answer, 0 when none. */
+  streak_bonus_xp: number;
+  /** Present only on a qualifying break: normal mode, lost streak >= 5, no save used yet this session. */
+  streak_save?: {
+    lost_streak: number;
+    cost: number;
+    beats_percent: number | null;
+  };
   /** @deprecated Always undefined since 0.10.0.83 — free-tier ELO is no longer clamped. */
   elo_capped?: boolean;
   /** Set true when submission was rejected as too-fast (anti-robot). */

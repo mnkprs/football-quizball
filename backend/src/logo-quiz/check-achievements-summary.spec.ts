@@ -23,12 +23,17 @@ describe('LogoQuizService.checkAchievements — solo_session_summaries write', (
       checkAndAward: jest.fn().mockResolvedValue([]),
       getByIds: jest.fn().mockResolvedValue([]),
     };
+    const redisStub = {
+      get: jest.fn(async (key: string) =>
+        key === 'logo:streak_max:user-1:sess-12345' ? 7 : undefined,
+      ),
+    };
 
     const service = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
-      supabaseStub, null, achievementsStub, null, null, null,
+      supabaseStub, achievementsStub, null, redisStub, null, null,
     ) as unknown as LogoQuizService;
 
-    return { service, insertSummary, supabaseStub };
+    return { service, insertSummary, supabaseStub, achievementsStub };
   };
 
   it('writes a logo_solo summary when the session had answers', async () => {
@@ -64,12 +69,37 @@ describe('LogoQuizService.checkAchievements — solo_session_summaries write', (
     expect(result).toEqual({ newly_unlocked: [] });
   });
 
-  it('hardcodes max_streak: 0 for logo_solo rows (matview does not read it today)', async () => {
+  it('stores max_streak: 0 for old clients that send no session_id', async () => {
     const { service, insertSummary } = makeService();
     await service.checkAchievements('user-1', 10, 10, 0);
 
     expect(insertSummary).toHaveBeenCalledWith(
       expect.objectContaining({ max_streak: 0 }),
     );
+  });
+
+  it('stores the server-counted session max streak when a session_id is sent', async () => {
+    const { service, insertSummary } = makeService();
+    await service.checkAchievements('user-1', 10, 10, 0, 'sess-12345');
+
+    expect(insertSummary).toHaveBeenCalledWith(
+      expect.objectContaining({ max_streak: 7 }),
+    );
+  });
+
+  it('passes the higher per-mode best streak and no currentElo to the achievement check', async () => {
+    const { service, achievementsStub } = makeService({
+      profile: {
+        logo_quiz_elo: 2500,
+        logo_quiz_correct: 3,
+        logo_quiz_best_streak: 6,
+        logo_quiz_hardcore_best_streak: 11,
+      },
+    });
+    await service.checkAchievements('user-1', 2, 4, 0);
+
+    const ctx = achievementsStub.checkAndAward.mock.calls[0][1];
+    expect(ctx.logoBestStreak).toBe(11);
+    expect(ctx).not.toHaveProperty('currentElo');
   });
 });

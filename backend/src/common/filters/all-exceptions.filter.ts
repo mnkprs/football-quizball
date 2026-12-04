@@ -31,10 +31,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    const body =
+      exception instanceof HttpException ? exception.getResponse() : undefined;
     const message =
       exception instanceof HttpException
-        ? ((exception.getResponse() as Record<string, unknown>)?.message ??
-          exception.message)
+        ? ((body as Record<string, unknown>)?.message ?? exception.message)
         : 'Internal server error';
 
     if (status >= 500) {
@@ -64,7 +65,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     }
 
+    // Object bodies carry client-facing codes ({ error: 'insufficient_points', available, ... }).
     response.status(status).json({
+      ...(typeof body === 'object' ? body : {}),
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),
