@@ -837,13 +837,26 @@ export class LogoQuizService {
       throw new ServiceUnavailableException('Could not save streak');
     }
 
-    await this.redisService.set(
-      this.streakKey(userId, sessionId, false),
-      parked,
-      LogoQuizService.SESSION_TTL_SEC,
-    );
-    await this.redisService.del(parkedKey);
-    return { streak: parked, points_balance: spend.remaining_points ?? 0 };
+    // Claim the parked value atomically. The ledger key replays for free, so
+    // of several concurrent saves only the claimant may restore — a late one
+    // must not put the streak back after it broke again.
+    const streakKey = this.streakKey(userId, sessionId, false);
+    const claimed =
+      Number(await this.redisService.getDel<number>(parkedKey)) || 0;
+    if (claimed > 0) {
+      await this.redisService.set(
+        streakKey,
+        claimed,
+        LogoQuizService.SESSION_TTL_SEC,
+      );
+    }
+    return {
+      streak:
+        claimed ||
+        Number(await this.redisService.get<number>(streakKey)) ||
+        0,
+      points_balance: spend.remaining_points ?? 0,
+    };
   }
 
   async checkAchievements(

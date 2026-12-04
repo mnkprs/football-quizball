@@ -568,6 +568,33 @@ describe('LogoQuizService.saveStreak', () => {
     expect(ctx.redis.kv.get(`logo:streak:${USER}:normal:${SESSION}`)).toBe(6);
   });
 
+  it('of two concurrent saves only one restores: the late one cannot re-restore after a break', async () => {
+    const ctx = build();
+    parked(ctx, 7);
+    const ok = { success: true, spent: 30, remaining_points: 70 };
+    let release!: () => void;
+    ctx.supabase.spendPoints
+      .mockImplementationOnce(async () => ok)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ ...ok, idempotent: true });
+          }),
+      );
+
+    const first = ctx.service.saveStreak(USER, SESSION);
+    const late = ctx.service.saveStreak(USER, SESSION); // also read the parked streak
+    expect(await first).toEqual({ streak: 7, points_balance: 70 });
+
+    // The restored streak then breaks. The session already paid, so nothing is parked.
+    ctx.redis.kv.delete(`logo:streak:${USER}:normal:${SESSION}`);
+    release();
+
+    // The ledger key replays for free, so the late save must not restore again.
+    expect((await late).streak).toBe(0);
+    expect(ctx.redis.kv.has(`logo:streak:${USER}:normal:${SESSION}`)).toBe(false);
+  });
+
   it('409 insufficient_points keeps the parked streak and restores nothing', async () => {
     const ctx = build({
       spend: { success: false, error: 'insufficient_points', available: 10, required: 30 },
