@@ -28,15 +28,21 @@ RETURNS TABLE(
   question_text text,
   correct_answer text
 )
-LANGUAGE sql STABLE
--- The HNSW scan collects ef_search nearest rows across ALL categories and
--- the category filter runs afterwards. Raise it from the default 40 so the
--- filter still leaves p_limit rows for a category.
-SET hnsw.ef_search = 100
+LANGUAGE plpgsql STABLE
 AS $$
+BEGIN
+  -- The HNSW scan collects ef_search nearest rows across ALL categories and
+  -- the category filter runs afterwards. Raise it from the default 40 so the
+  -- filter still leaves p_limit rows for a category. Transaction-local.
+  -- (Set here, not with a function-level `SET hnsw.ef_search`: a
+  -- non-superuser cannot attach that clause — "permission denied to set
+  -- parameter" — because the pgvector library is not loaded at CREATE time.)
+  PERFORM set_config('hnsw.ef_search', '100', true);
+
+  RETURN QUERY
   SELECT
     qp.id,
-    1 - (qp.embedding <=> query_embedding) AS similarity,
+    (1 - (qp.embedding <=> query_embedding))::float AS similarity,
     qp.question->>'question_text' AS question_text,
     qp.question->>'correct_answer' AS correct_answer
   FROM question_pool qp
@@ -45,6 +51,7 @@ AS $$
     AND (qp.embedding <=> query_embedding) < p_threshold
   ORDER BY qp.embedding <=> query_embedding
   LIMIT LEAST(GREATEST(p_limit, 1), 50);
+END;
 $$;
 
 -- Returns answers, so it is backend-only.
