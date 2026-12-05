@@ -2,8 +2,10 @@ ext {
     // 24 = Android 7.0. Play's automatic protection rejects bundles below 24
     // (the 3.0.5 upload failed on 23).
     minSdkVersion = 24
-    compileSdkVersion = 35
-    targetSdkVersion = 35
+    // 36 = Android 16. Play rejects updates that target a lower level
+    // ("Target SDK of artifact is too low", 3.0.5 upload, 2026-12).
+    compileSdkVersion = 36
+    targetSdkVersion = 36
     androidxActivityVersion = '1.9.2'
     androidxAppCompatVersion = '1.7.0'
     androidxCoordinatorLayoutVersion = '1.2.0'
