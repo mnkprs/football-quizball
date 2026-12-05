@@ -90,6 +90,25 @@ jobs:
       - run: npm ci
       - run: npm run build -- --configuration production
 
+  mobile-check:
+    name: Mobile typecheck, lint, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm test
+
   frontend-test:
     # Blocking as of 2026-05-24 (TDD rollout Step 7) — see note on backend-test.
     # Per-file thresholds in vitest.config.ts are the regression gate.

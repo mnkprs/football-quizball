@@ -2,6 +2,8 @@
 
 Football trivia + logo-quiz app. **Angular 20** (`frontend/`, Capacitor native iOS/Android, Vitest) + **NestJS** (`backend/`, Jest) + **Supabase** (Postgres, `supabase/migrations/`). Backend deploys on Railway; frontend on Vercel + the native shells.
 
+**`mobile/` is the React Native (Expo, iOS 26+) replacement for `frontend/`, in progress.** Scope and reasons: `docs/adr/0001-ios-only-react-native-mvp.md`. It ships three modes, keeps Points, has no Pro, and must not change the backend. Vocabulary: `CONTEXT.md`. Design: `mobile/DESIGN.md` (not the root `DESIGN.md`, which covers the Angular app). Commands and Expo rules: `mobile/AGENTS.md`. Everything below describes the backend and the Angular app.
+
 ---
 
 ## Monetization model (current reality — Monetization v2)
