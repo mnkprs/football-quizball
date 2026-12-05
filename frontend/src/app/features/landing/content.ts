@@ -119,7 +119,7 @@ export const FAQS: readonly FaqEntry[] = [
   { q: 'Can I play with my friends?',
     a: 'Two ways: jump into an online Duel, or hand the phone around in local Pass & Play. More social features are on the way.' },
   { q: 'What devices is it on?',
-    a: 'iPhone (iOS 15+) and Android (6.0+). Tablet layouts are in progress. No desktop version — yet.' },
+    a: 'iPhone (iOS 15+) and Android (7.0+). Tablet layouts are in progress. No desktop version — yet.' },
 ];
 
 export const TRUST_STRIP: readonly TrustStat[] = [

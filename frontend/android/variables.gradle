@@ -1,5 +1,7 @@
 ext {
-    minSdkVersion = 23
+    // 24 = Android 7.0. Play's automatic protection rejects bundles below 24
+    // (the 3.0.5 upload failed on 23).
+    minSdkVersion = 24
     compileSdkVersion = 35
     targetSdkVersion = 35
     androidxActivityVersion = '1.9.2'
