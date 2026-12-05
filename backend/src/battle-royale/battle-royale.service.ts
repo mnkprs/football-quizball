@@ -254,12 +254,13 @@ export class BattleRoyaleService {
     const me = players.find((p) => p.user_id === requestingUserId);
     const myIndex = me?.current_question_index ?? 0;
 
-    // Resolve global ELO rank for each player based on room mode.
+    // Resolve global ELO rank for each player based on room mode. Solo logo
+    // quiz is unrated (no logo board), so team-logo rooms carry no rank badge.
     // Per-user ranks are Redis-cached (60s TTL), so this is cheap for 8–20 players.
     // Failures (Redis outage, Supabase 500) degrade gracefully to "unranked" but
     // are logged so we can tell silent regressions apart from genuinely-unranked players.
     const rankFn = isTeamLogoMode
-      ? (id: string) => this.supabaseService.getLogoQuizRank(id)
+      ? async (): Promise<number | null> => null
       : (id: string) => this.supabaseService.getSoloRank(id);
     const profileRanks = await Promise.all(
       players.map((p) =>

@@ -101,7 +101,6 @@ async function buildService(): Promise<ServiceFixture> {
           client: supabaseChain,
           getProfile: jest.fn().mockResolvedValue({ username: 'TestUser' }),
           getSoloRank: jest.fn().mockResolvedValue(null),
-          getLogoQuizRank: jest.fn().mockResolvedValue(null),
         },
       },
       { provide: BlitzService, useValue: mockBlitz },

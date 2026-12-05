@@ -97,6 +97,13 @@ export interface LeaderboardEntry {
   elo: number;
   logo_quiz_elo?: number;
   logo_quiz_hardcore_elo?: number;
+  /** Logo quiz answers given per mode. */
+  logo_quiz_games_played?: number;
+  logo_quiz_hardcore_games_played?: number;
+  logo_quiz_best_streak?: number;
+  logo_quiz_hardcore_best_streak?: number;
+  logo_quiz_normal_correct?: number;
+  logo_quiz_hardcore_correct?: number;
   games_played: number;
   questions_answered: number;
   correct_answers: number;

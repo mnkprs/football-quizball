@@ -163,7 +163,6 @@ describe('LogoQuizService.getTeamLogos', () => {
       ...args: unknown[]
     ) => unknown)(
       { client: supabaseClient }, // supabaseService
-      null, // eloService
       null, // achievementsService
       { get: cacheGet, set: cacheSet, del: cacheDel }, // cacheService
       null, // redisService
@@ -377,7 +376,6 @@ describe('LogoQuizService.invalidateTeamNamesCache', () => {
     const svc = new (LogoQuizService as unknown as new (
       ...args: unknown[]
     ) => unknown)(
-      null,
       null,
       null,
       { get: jest.fn(), set: jest.fn(), del: cacheDel },

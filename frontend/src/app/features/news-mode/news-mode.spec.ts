@@ -30,6 +30,8 @@ import { Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { GameQuestionComponent } from '../../shared/game-question/game-question';
 
 import { NewsModeComponent } from './news-mode';
 import { NewsApiService, NewsQuestion, NewsMetadata, NewsAnswerResponse } from '../../core/news-api.service';
@@ -463,6 +465,49 @@ describe('NewsModeComponent', () => {
       await component.onAnswerSubmitted('Mbappe');
 
       expect(profileMock.loadProfile).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Multiple choice vs free text ─────────────────────────────────────────
+
+  describe('multiple-choice questions', () => {
+    const MC_QUESTION: NewsQuestion = {
+      id: 'q1',
+      question_text: 'Who scored?',
+      fifty_fifty_hint: null,
+      wrong_choices: null,
+      source_url: null,
+      options: ['Kane', 'Mbappe', 'Haaland', 'Salah'],
+    };
+
+    async function render(questions: NewsQuestion[]) {
+      const mock = makeNewsApiMock({}, questions);
+      const { fixture, component } = buildComponent(mock);
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(component.phase()).toBe('question'));
+      fixture.detectChanges();
+      const gameQuestion = fixture.debugElement.query(By.directive(GameQuestionComponent))
+        .componentInstance as GameQuestionComponent;
+      return { mock, component, gameQuestion };
+    }
+
+    it('passes options to the shared question and submits a tapped option', async () => {
+      const { mock, component, gameQuestion } = await render([MC_QUESTION]);
+
+      expect(component.questionData()?.options).toEqual(MC_QUESTION.options);
+      gameQuestion.optionSelected.emit('Mbappe');
+
+      await vi.waitFor(() => expect(mock.checkAnswer).toHaveBeenCalledWith('q1', 'Mbappe'));
+      await vi.waitFor(() => expect(component.phase()).toBe('result'));
+    });
+
+    it('keeps the typed path for a question without options', async () => {
+      const { mock, component, gameQuestion } = await render([MOCK_QUESTIONS[0]]);
+
+      expect(component.questionData()?.options).toBeUndefined();
+      gameQuestion.answerSubmitted.emit(' Mbappe ');
+
+      await vi.waitFor(() => expect(mock.checkAnswer).toHaveBeenCalledWith('q1', 'Mbappe'));
     });
   });
 

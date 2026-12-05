@@ -355,6 +355,30 @@ describe('AchievementsService', () => {
       const awarded = await service.checkAndAward('user-1', { logoQuizCorrect: 249 });
       expect(awarded).not.toContain('logo_250');
     });
+
+    it('awards logo_streak_5 and logo_streak_10 but not logo_streak_25 for a best streak of 10', async () => {
+      const awarded = await service.checkAndAward('user-1', { logoBestStreak: 10 });
+      expect(awarded).toEqual(
+        expect.arrayContaining(['logo_streak_5', 'logo_streak_10']),
+      );
+      expect(awarded).not.toContain('logo_streak_25');
+    });
+
+    it('awards logo_streak_25 at exactly 25 and nothing at 4', async () => {
+      expect(
+        await service.checkAndAward('user-1', { logoBestStreak: 25 }),
+      ).toContain('logo_streak_25');
+      const low = await service.checkAndAward('user-1', { logoBestStreak: 4 });
+      expect(low).not.toContain('logo_streak_5');
+    });
+
+    it('logo play without currentElo unlocks no ELO achievement', async () => {
+      const awarded = await service.checkAndAward('user-1', {
+        logoQuizCorrect: 300,
+        logoBestStreak: 30,
+      });
+      expect(awarded.filter((id) => id.startsWith('elo_'))).toEqual([]);
+    });
   });
 
   // ── Battle Royale ───────────────────────────────────────────────────────────

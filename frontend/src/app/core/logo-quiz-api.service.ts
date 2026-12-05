@@ -32,6 +32,27 @@ export interface LogoAnswerResponse {
   /** @deprecated Always undefined since 0.10.0.83 — free-tier ELO is no longer clamped. */
   elo_capped?: boolean;
   rejected_too_fast?: boolean;
+  // Streak fields — optional at runtime: absent on backends older than this client.
+  /** Current streak after this answer (server-counted). */
+  streak?: number;
+  /** The player's saved best for this mode after this answer. */
+  best_streak?: number;
+  /** XP streak bonus paid on this answer (0 when none). */
+  streak_bonus_xp?: number;
+  /** Present only on a qualifying break (normal mode, lost streak >= 5, no save used yet this session). */
+  streak_save?: LogoStreakSaveOffer;
+}
+
+export interface LogoStreakSaveOffer {
+  lost_streak: number;
+  cost: number;
+  /** Real percentile from the server, or null below the data threshold — never invent one. */
+  beats_percent: number | null;
+}
+
+export interface LogoStreakSaveResponse {
+  streak: number;
+  points_balance: number;
 }
 
 export interface TeamLogoEntry {
@@ -77,10 +98,11 @@ export class LogoQuizApiService {
       : new HttpHeaders();
   }
 
-  getQuestion(difficulty?: string, hardcore = false): Observable<LogoQuestionResponse> {
+  getQuestion(difficulty?: string, hardcore = false, sessionId?: string): Observable<LogoQuestionResponse> {
     const parts: string[] = [];
     if (difficulty) parts.push(`difficulty=${difficulty}`);
     if (hardcore) parts.push('hardcore=true');
+    if (sessionId) parts.push(`session_id=${encodeURIComponent(sessionId)}`);
     const qs = parts.length ? `?${parts.join('&')}` : '';
     return this.http.get<LogoQuestionResponse>(
       `${this.base}/question${qs}`,
@@ -93,10 +115,20 @@ export class LogoQuizApiService {
     answer: string,
     timedOut = false,
     hardcore = false,
+    sessionId?: string,
   ): Observable<LogoAnswerResponse> {
     return this.http.post<LogoAnswerResponse>(
       `${this.base}/answer`,
-      { question_id: questionId, answer, timed_out: timedOut, hardcore },
+      { question_id: questionId, answer, timed_out: timedOut, hardcore, session_id: sessionId },
+      { headers: this.headers() },
+    );
+  }
+
+  /** Spend Points to keep the streak that just broke (409 insufficient_points / no_streak_to_save). */
+  saveStreak(sessionId: string): Observable<LogoStreakSaveResponse> {
+    return this.http.post<LogoStreakSaveResponse>(
+      `${this.base}/streak/save`,
+      { session_id: sessionId },
       { headers: this.headers() },
     );
   }

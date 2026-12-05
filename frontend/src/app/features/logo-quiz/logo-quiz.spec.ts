@@ -21,7 +21,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { of, throwError } from 'rxjs';
 import { signal, computed } from '@angular/core';
 
-import { LogoQuizComponent } from './logo-quiz';
+import { LogoQuizComponent, isStreakMilestone } from './logo-quiz';
 import {
   LogoQuizApiService,
   type LogoAnonPoolEntry,
@@ -37,7 +37,7 @@ import { AdService } from '../../core/ad.service';
 import { ProService } from '../../core/pro.service';
 import { DuelQuotaService } from '../../core/duel-quota.service';
 import { AnalyticsService } from '../../core/analytics.service';
-import { TierPromotionService } from '../../core/tier-promotion.service';
+import { ParticleBurstService } from '../../core/particle-burst.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { GameApiService } from '../../core/game-api.service';
 import { LanguageService } from '../../core/language.service';
@@ -86,6 +86,7 @@ function makeStubs() {
     getQuestion: vi.fn(),
     submitAnswer: vi.fn(),
     checkAchievements: vi.fn().mockReturnValue(of({ newly_unlocked: [] })),
+    saveStreak: vi.fn(),
   };
 
   const leaderboardStub = {
@@ -93,8 +94,6 @@ function makeStubs() {
       of({
         soloMe: null,
         blitzMe: null,
-        logoQuizMe: null,
-        logoQuizHardcoreMe: null,
         duelMe: null,
         logoDuelMe: null,
       }),
@@ -111,8 +110,15 @@ function makeStubs() {
 
   const profileStoreStub = {
     loadProfile: () => Promise.resolve(),
-    logoQuizElo: () => 1000,
-    logoQuizHardcoreElo: () => 1000,
+    refresh: vi.fn().mockResolvedValue(undefined),
+    awaitPointsIncrease: vi.fn().mockResolvedValue(true),
+    logoQuizBestStreak: signal(0),
+    logoQuizHardcoreBestStreak: signal(0),
+    logoQuizNormalCorrect: signal(0),
+    logoQuizHardcoreCorrect: signal(0),
+    logoQuizAnswered: signal(0),
+    logoQuizHardcoreAnswered: signal(0),
+    stepOvrPoints: signal(0),
   };
 
   const shellUiStub = {
@@ -131,6 +137,7 @@ function makeStubs() {
   };
 
   const adStub = {
+    showRewardedAd: vi.fn().mockResolvedValue(true),
   };
 
   const proStub = {
@@ -148,8 +155,13 @@ function makeStubs() {
     track: vi.fn(),
   };
 
-  const tierPromotionStub = {
-    show: vi.fn(),
+  const particlesStub = {
+    burst: vi.fn(),
+  };
+
+  const iapStub = {
+    products: signal<Array<{ id: string; type: string; price: string | null }>>([]),
+    purchasePointsPack: vi.fn().mockResolvedValue(undefined),
   };
 
   const achievementStub = {
@@ -194,7 +206,8 @@ function makeStubs() {
     proStub,
     duelQuotaStub,
     analyticsStub,
-    tierPromotionStub,
+    particlesStub,
+    iapStub,
     achievementStub,
     gameApiStub,
     langStub,
@@ -244,9 +257,8 @@ function setup(opts: { authed?: boolean } = {}) {
           recharge: () => Promise.resolve(null),
           adShowing: signal(false),
         } },
-      { provide: IapService, useValue: { products: signal([]), purchasePointsPack: () => Promise.resolve() } },
-
-      { provide: TierPromotionService,   useValue: stubs.tierPromotionStub },
+      { provide: IapService,             useValue: stubs.iapStub },
+      { provide: ParticleBurstService,   useValue: stubs.particlesStub },
       { provide: AchievementUnlockService, useValue: stubs.achievementStub },
       { provide: GameApiService,         useValue: stubs.gameApiStub },
       { provide: LanguageService,        useValue: stubs.langStub },
@@ -866,6 +878,7 @@ describe('LogoQuizComponent — timeout auto-submit (authed)', () => {
       'Feyenoord',
       true,
       false,
+      expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
     );
     expect(component.revealing()).toBe(true);
     expect(component.revealResultData()!.correct).toBe(true);
@@ -897,6 +910,7 @@ describe('LogoQuizComponent — timeout auto-submit (authed)', () => {
       'TIMEOUT',
       true,
       false,
+      expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
     );
     expect(component.revealResultData()!.correct).toBe(false);
     expect(component.revealResultData()!.timed_out).toBe(true);
@@ -928,6 +942,26 @@ describe('LogoQuizComponent — end-of-session earn pipeline', () => {
     await component.endSession();
 
     expect(stubs.logoApiStub.checkAchievements).toHaveBeenCalledTimes(1);
+    // Unrated: the ELO-delta argument is always 0; the run id is the session id.
+    const sessionId = stubs.logoApiStub.getQuestion.mock.calls[0][2];
+    expect(sessionId).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(stubs.logoApiStub.checkAchievements).toHaveBeenCalledWith(0, 0, 0, sessionId);
+  });
+
+  it('session_ended sends the run max streak instead of an ELO delta', async () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    stubs.logoApiStub.getQuestion.mockReturnValue(
+      of({ id: 'q1', difficulty: 'EASY', image_url: '/q1.png' }),
+    );
+    fixture.detectChanges();
+    await component.startPlaying();
+    component.runBestStreak.set(6);
+
+    await component.endSession();
+
+    const call = stubs.analyticsStub.track.mock.calls.find(([name]) => name === 'session_ended');
+    expect(call?.[1]).toEqual(expect.objectContaining({ max_streak: 6 }));
+    expect(call?.[1]).not.toHaveProperty('elo_delta');
   });
 });
 
@@ -1041,5 +1075,438 @@ describe('LogoQuizComponent — free-pool reminder (every 20 logos)', () => {
     expect(component.showPoolReminder()).toBe(false);
     expect(stubs.proStub.triggerContext()).toBe('logo');
     expect(stubs.proStub.showUpgradeModal()).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Streak redesign (unrated logo quiz)
+// ---------------------------------------------------------------------------
+
+function answerResponse(overrides: Partial<LogoAnswerResponse> = {}): LogoAnswerResponse {
+  return {
+    correct: true,
+    timed_out: false,
+    correct_answer: 'Ajax',
+    original_image_url: '/logos/orig.png',
+    elo_before: 1000,
+    elo_after: 1000,
+    elo_change: 0,
+    ...overrides,
+  };
+}
+
+const STREAK_Q: LogoQuestionResponse = { id: 'q-streak', difficulty: 'EASY', image_url: '/logos/q.png' };
+const SESSION_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
+/** Authed component with a question on screen and a prefetch stub. */
+function authedOnQuestion() {
+  const ctx = setup({ authed: true });
+  ctx.component.currentQuestion.set(STREAK_Q);
+  ctx.component.phase.set('question');
+  ctx.stubs.logoApiStub.getQuestion.mockReturnValue(of(STREAK_Q));
+  return ctx;
+}
+
+describe('LogoQuizComponent — streak', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('sends the run session id on question and answer calls', async () => {
+    const { component, stubs } = setup({ authed: true });
+    stubs.logoApiStub.getQuestion.mockReturnValue(of(STREAK_Q));
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse()));
+
+    await component.startPlaying();
+    await component.submitAnswer('Ajax');
+
+    const sid = stubs.logoApiStub.getQuestion.mock.calls[0][2];
+    expect(sid).toMatch(SESSION_ID);
+    expect(stubs.logoApiStub.submitAnswer).toHaveBeenCalledWith('q-streak', 'Ajax', false, false, sid);
+  });
+
+  it('the server streak overrides the local counter', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 7, best_streak: 9 })));
+
+    await component.submitAnswer('Ajax');
+
+    expect(component.currentStreak()).toBe(7);
+    expect(component.runBestStreak()).toBe(7);
+  });
+
+  it('counts locally when the response carries no streak (older backend)', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse()));
+    await component.submitAnswer('Ajax');
+    expect(component.currentStreak()).toBe(1);
+
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ correct: false })));
+    await component.submitAnswer('Wrong');
+    expect(component.currentStreak()).toBe(0);
+    expect(component.runBestStreak()).toBe(1);
+  });
+
+  it('the reveal carries no ELO line', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ elo_change: 0, streak: 1 })));
+    await component.submitAnswer('Ajax');
+    expect(component.revealResultData()!.elo_change).toBeUndefined();
+    expect(component.revealResultData()!.score_change).toBeUndefined();
+  });
+
+  it('milestones are 3, 5, 10 and every 5 after', () => {
+    expect([1, 2, 3, 4, 5, 6, 9, 10, 11, 15, 20].filter(isStreakMilestone)).toEqual([3, 5, 10, 15, 20]);
+  });
+
+  it('fires a particle burst on a milestone correct answer only', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 4 })));
+    await component.submitAnswer('Ajax');
+    expect(stubs.particlesStub.burst).not.toHaveBeenCalled();
+
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 5 })));
+    await component.submitAnswer('Ajax');
+    expect(stubs.particlesStub.burst).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the "+N XP Streak!" float when a streak bonus was paid', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 5, streak_bonus_xp: 15 })));
+    await component.submitAnswer('Ajax');
+    expect(component.lastXpGain()).toBe(15);
+    vi.advanceTimersByTime(1500);
+    expect(component.lastXpGain()).toBeNull();
+  });
+
+  it('no XP float when streak_bonus_xp is 0', async () => {
+    const { component, stubs } = authedOnQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 2, streak_bonus_xp: 0 })));
+    await component.submitAnswer('Ajax');
+    expect(component.lastXpGain()).toBeNull();
+  });
+
+  it('nudge: "N more for a new record" only within 3 of beating a saved best of 3+', () => {
+    const { component } = setup({ authed: true });
+    component.savedBestStreak.set(5);
+    const nudgeAt = (streak: number) => {
+      component.currentStreak.set(streak);
+      component.runBestStreak.set(streak);
+      return component.recordNudge();
+    };
+    expect(nudgeAt(2)).toBeNull(); // 4 away
+    expect(nudgeAt(3)).toBe(3);
+    expect(nudgeAt(5)).toBe(1);
+    expect(nudgeAt(6)).toBeNull(); // passed the best
+
+    component.savedBestStreak.set(2);
+    expect(nudgeAt(1)).toBeNull(); // best below 3 — no nudge
+  });
+
+  it('NEW RECORD shows once, on the answer that first passes the saved best', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(2);
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 3 })));
+    await component.submitAnswer('Ajax');
+    expect(component.newRecordFlash()).toBe(true);
+
+    await component.nextQuestion();
+    expect(component.newRecordFlash()).toBe(false);
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 4 })));
+    await component.submitAnswer('Ajax');
+    expect(component.newRecordFlash()).toBe(false);
+    expect(component.runBeatBest()).toBe(true);
+  });
+
+  it('a saved best of 0 (no backfill) still gets NEW RECORD, from 3 in a row', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(0);
+    for (const streak of [1, 2]) {
+      stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak })));
+      await component.submitAnswer('Ajax');
+      expect(component.newRecordFlash()).toBe(false);
+      await component.nextQuestion();
+    }
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 3 })));
+    await component.submitAnswer('Ajax');
+    expect(component.newRecordFlash()).toBe(true);
+    expect(component.runBeatBest()).toBe(true);
+  });
+
+  it('a run started before the profile loaded takes the saved best from the server', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(0); // snapshot taken before the profile arrived
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 3, best_streak: 20 })));
+    await component.submitAnswer('Ajax');
+    expect(component.savedBestStreak()).toBe(20);
+    expect(component.newRecordFlash()).toBe(false);
+    expect(component.runBeatBest()).toBe(false);
+
+    // Passing it: the server best now equals the run's best, so the baseline stays at 20.
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 21, best_streak: 21 })));
+    await component.submitAnswer('Ajax');
+    expect(component.savedBestStreak()).toBe(20);
+    expect(component.newRecordFlash()).toBe(true);
+
+    // After a break the server best equals the run's best: the record must survive.
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ correct: false, streak: 0, best_streak: 21 })));
+    await component.submitAnswer('Ajax');
+    expect(component.runBeatBest()).toBe(true);
+  });
+
+  it('anon play counts the streak locally and never announces a record', async () => {
+    const { component, fixture } = setup();
+    fixture.detectChanges();
+    await component.startPlaying();
+    const id = component.currentQuestion()!.id;
+    await component.submitAnswer(ANON_POOL.find(e => e.id === id)!.correct_answer);
+    expect(component.currentStreak()).toBe(1);
+    expect(component.newRecordFlash()).toBe(false);
+    expect(component.revealResultData()!.elo_change).toBeUndefined();
+  });
+});
+
+describe('LogoQuizComponent — streak saver', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const OFFER = { lost_streak: 8, cost: 30, beats_percent: null };
+
+  async function breakWithOffer(offer: { lost_streak: number; cost: number; beats_percent: number | null } = OFFER) {
+    const ctx = authedOnQuestion();
+    ctx.stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of(answerResponse({ correct: false, streak: 0, streak_save: offer })),
+    );
+    await ctx.component.submitAnswer('Wrong');
+    return ctx;
+  }
+
+  it('appears only when the answer carries streak_save', async () => {
+    const plain = authedOnQuestion();
+    plain.stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ correct: false, streak: 0 })));
+    await plain.component.submitAnswer('Wrong');
+    expect(plain.component.streakSave()).toBeNull();
+    TestBed.resetTestingModule();
+
+    const { component } = await breakWithOffer();
+    expect(component.streakSave()).toEqual(OFFER);
+  });
+
+  it('blocks the next question and any answer while open', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.logoApiStub.getQuestion.mockClear();
+    stubs.logoApiStub.submitAnswer.mockClear();
+
+    await component.nextQuestion();
+    expect(component.revealing()).toBe(true); // still on the reveal
+    expect(component.currentQuestion()!.id).toBe('q-streak');
+
+    component.revealing.set(false);
+    await component.submitAnswer('Ajax');
+    await component.onTimeout();
+    expect(stubs.logoApiStub.submitAnswer).not.toHaveBeenCalled();
+  });
+
+  it('Keep streak spends Points, restores the streak and refreshes the balance', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(100);
+    stubs.logoApiStub.saveStreak.mockReturnValue(of({ streak: 8, points_balance: 70 }));
+
+    await component.keepStreak();
+
+    const sid = stubs.logoApiStub.submitAnswer.mock.calls[0][4];
+    expect(stubs.logoApiStub.saveStreak).toHaveBeenCalledWith(sid);
+    expect(component.currentStreak()).toBe(8);
+    expect(component.streakSave()).toBeNull();
+    expect(stubs.profileStoreStub.refresh).toHaveBeenCalled();
+  });
+
+  it('no_streak_to_save closes the sheet quietly', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(100);
+    stubs.logoApiStub.saveStreak.mockReturnValue(
+      throwError(() => ({ status: 409, error: { error: 'no_streak_to_save' } })),
+    );
+
+    await component.keepStreak();
+
+    expect(component.streakSave()).toBeNull();
+    expect(stubs.toastStub.show).not.toHaveBeenCalled();
+  });
+
+  it('insufficient_points flips the action to Get Points, which earns in place via a rewarded ad', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(100); // stale-high client balance
+    stubs.logoApiStub.saveStreak.mockReturnValue(
+      throwError(() => ({ status: 409, error: { error: 'insufficient_points' } })),
+    );
+
+    await component.keepStreak();
+    expect(component.streakSave()).not.toBeNull();
+    expect(component.streakSaveNeedsPoints()).toBe(true);
+
+    stubs.logoApiStub.saveStreak.mockClear();
+    await component.keepStreak(); // now "Get Points"
+    expect(stubs.adStub.showRewardedAd).toHaveBeenCalledWith('points_topup', expect.anything());
+    expect(stubs.profileStoreStub.awaitPointsIncrease).toHaveBeenCalled();
+    expect(stubs.logoApiStub.saveStreak).not.toHaveBeenCalled();
+    expect(component.streakSaveNeedsPoints()).toBe(false); // Keep is offered again
+    expect(component.streakSave()).not.toBeNull();
+  });
+
+  it('Get Points after a late ad credit offers Keep instead of another ad', async () => {
+    const { component, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(10);
+    stubs.profileStoreStub.awaitPointsIncrease.mockResolvedValueOnce(false); // credit misses the poll window
+
+    await component.keepStreak();
+    expect(stubs.adStub.showRewardedAd).toHaveBeenCalledTimes(1);
+    expect(component.streakSaveNeedsPoints()).toBe(true);
+
+    stubs.profileStoreStub.refresh.mockImplementation(async () => stubs.profileStoreStub.stepOvrPoints.set(30));
+    await component.keepStreak();
+    expect(stubs.adStub.showRewardedAd).toHaveBeenCalledTimes(1);
+    expect(component.streakSaveNeedsPoints()).toBe(false);
+  });
+
+  it('personal-best line counts a higher best set earlier in the same run', async () => {
+    const { component, stubs } = authedOnQuestion();
+    component.savedBestStreak.set(5);
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 9 })));
+    await component.submitAnswer('Ajax');
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of(answerResponse({ correct: false, streak: 0, streak_save: { lost_streak: 9, cost: 30, beats_percent: null } })),
+    );
+    await component.submitAnswer('Wrong');
+    expect(component.streakSaveLine()).toBe('Your best run yet.');
+    component.declineStreakSave();
+
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(of(answerResponse({ streak: 7 })));
+    await component.submitAnswer('Ajax');
+    await component.nextQuestion();
+    stubs.logoApiStub.submitAnswer.mockReturnValue(
+      of(answerResponse({ correct: false, streak: 0, streak_save: { lost_streak: 7, cost: 30, beats_percent: null } })),
+    );
+    await component.submitAnswer('Wrong');
+    expect(component.streakSaveLine()).toBe('2 short of your best (9 in a row).');
+  });
+
+  it('a balance below the cost renders "Get Points" and a pack purchase when the store has one', async () => {
+    const { component, fixture, stubs } = await breakWithOffer();
+    stubs.profileStoreStub.stepOvrPoints.set(10);
+    stubs.iapStub.products.set([{ id: 'stepovr_points_100', type: 'consumable', price: '$0.99' }]);
+    fixture.detectChanges();
+
+    const sheet: HTMLElement = fixture.nativeElement.querySelector('[aria-labelledby="lq-streak-save-title"]');
+    expect(sheet.textContent).toContain('Get Points');
+    expect(sheet.textContent).toContain('$0.99');
+    expect(sheet.textContent).not.toContain('Keep streak');
+
+    await component.buyPackForSave('stepovr_points_100');
+    expect(stubs.iapStub.purchasePointsPack).toHaveBeenCalledWith('stepovr_points_100');
+  });
+
+  it('never renders a percentage when beats_percent is null — personal-best line instead', async () => {
+    const { component, fixture, stubs } = await breakWithOffer();
+    component.savedBestStreak.set(10);
+    stubs.profileStoreStub.stepOvrPoints.set(100);
+    fixture.detectChanges();
+
+    const sheet: HTMLElement = fixture.nativeElement.querySelector('[aria-labelledby="lq-streak-save-title"]');
+    expect(sheet.textContent).toContain('Keep your 8 in a row?');
+    expect(sheet.textContent).toContain('2 short of your best');
+    expect(sheet.textContent).toContain('Keep streak · 30 Points');
+    expect(sheet.textContent).not.toContain('%');
+  });
+
+  it('shows the server percentile when present', async () => {
+    const { component } = await breakWithOffer({ lost_streak: 8, cost: 30, beats_percent: 42 });
+    expect(component.streakSaveLine()).toBe('That run beats 42% of players.');
+  });
+
+  it('No thanks dismisses and unblocks the next question', async () => {
+    const { component } = await breakWithOffer();
+    component.declineStreakSave();
+    expect(component.streakSave()).toBeNull();
+    await component.nextQuestion();
+    expect(component.revealing()).toBe(false);
+  });
+});
+
+describe('LogoQuizComponent — unrated lobby + end screen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('lobby shows best streak + accuracy per mode, following the hardcore toggle', () => {
+    const { component, fixture, stubs } = setup({ authed: true });
+    stubs.profileStoreStub.logoQuizBestStreak.set(7);
+    stubs.profileStoreStub.logoQuizNormalCorrect.set(15);
+    stubs.profileStoreStub.logoQuizAnswered.set(20);
+    stubs.profileStoreStub.logoQuizHardcoreBestStreak.set(2);
+    fixture.detectChanges();
+
+    let text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('BEST STREAK');
+    expect(text).toContain('75%');
+    expect(text).toContain('15 / 20');
+    expect(text).not.toContain('ELO');
+
+    component.toggleHardcore();
+    fixture.detectChanges();
+    text = fixture.nativeElement.textContent;
+    expect(component.lobbyBestStreak()).toBe(2);
+    expect(text).toContain('NO ANSWERS YET');
+  });
+
+  it('signed-out lobby has no stat cards and the sign-up hint', () => {
+    const { fixture } = setup();
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).not.toContain('BEST STREAK');
+    expect(text).toContain('Sign up to save your best streak');
+  });
+
+  it('end screen is flat with no ELO, adds the best streak and the NEW RECORD ribbon', async () => {
+    const { component, fixture } = setup({ authed: true });
+    component.savedBestStreak.set(4);
+    component.runBestStreak.set(6);
+    component.questionsAnswered.set(8);
+    component.correctAnswers.set(7);
+    component.phase.set('finished');
+
+    const cfg = component.endConfig();
+    expect(cfg.outcome).toBe('flat');
+    expect(cfg.eloFrom).toBeUndefined();
+    expect(cfg.eloTo).toBeUndefined();
+    expect(cfg.tierTo).toBeUndefined();
+    expect(cfg.bestStreak).toBe(6);
+    expect(cfg.newRecord).toBe(true);
+
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('NEW RECORD');
+    expect(text).toContain('BEST STREAK');
+    expect(text).not.toContain('ELO');
+    expect(fixture.nativeElement.querySelector('app-endscreen-confetti')).not.toBeNull();
+  });
+
+  it('no ribbon when the run did not beat the saved best; share text leads with the streak', async () => {
+    const { component } = setup({ authed: true });
+    component.savedBestStreak.set(9);
+    component.runBestStreak.set(6);
+    component.questionsAnswered.set(8);
+    component.correctAnswers.set(7);
+    expect(component.endConfig().newRecord).toBe(false);
+
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    await component.shareResult();
+    expect(share).toHaveBeenCalledWith({ text: '6 in a row · 7/8 · Stepover Logo Quiz' });
+    delete (navigator as { share?: unknown }).share;
   });
 });

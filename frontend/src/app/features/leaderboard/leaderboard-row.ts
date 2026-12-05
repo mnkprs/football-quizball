@@ -11,12 +11,10 @@ import { getEloTier } from '../../core/elo-tier';
 import type {
   LeaderboardEntry,
   SoloWeeklyLeaderboardEntry,
-  LogoQuizLeaderboardEntry,
-  LogoQuizHardcoreLeaderboardEntry,
   DuelLeaderboardEntry,
 } from '../../core/leaderboard-api.service';
 
-export type LeaderboardSource = 'solo' | 'soloWeekly' | 'logoQuiz' | 'logoQuizHardcore' | 'duel';
+export type LeaderboardSource = 'solo' | 'soloWeekly' | 'duel';
 
 export interface LeaderboardRow {
   /** Profile id — used for routerLink to /profile/:id */
@@ -73,28 +71,6 @@ export function soloWeeklyRow(e: SoloWeeklyLeaderboardEntry, rank: number, curre
   };
 }
 
-export function logoQuizRow(e: LogoQuizLeaderboardEntry, rank: number, currentUserId: string | null): LeaderboardRow {
-  return {
-    ...baseRow(e.id, rank, e.username, currentUserId),
-    score: e.logo_quiz_elo,
-    scoreDisplay: fmt(e.logo_quiz_elo),
-    scoreLabel: 'ELO',
-    meta: `${e.logo_quiz_games_played} games played`,
-    tier: getEloTier(e.logo_quiz_elo).tier,
-  };
-}
-
-export function logoQuizHardcoreRow(e: LogoQuizHardcoreLeaderboardEntry, rank: number, currentUserId: string | null): LeaderboardRow {
-  return {
-    ...baseRow(e.id, rank, e.username, currentUserId),
-    score: e.logo_quiz_hardcore_elo,
-    scoreDisplay: fmt(e.logo_quiz_hardcore_elo),
-    scoreLabel: 'ELO',
-    meta: `${e.logo_quiz_hardcore_games_played} games played`,
-    tier: getEloTier(e.logo_quiz_hardcore_elo).tier,
-  };
-}
-
 /**
  * W/L duel boards (trivia duel + logo duel). Win % is both the displayed
  * score AND the server's ranking (win%-ladder, migration 20260810000000):
@@ -121,10 +97,6 @@ export const toRows = {
     entries.map((e, i) => soloRow(e, i + 1, uid)),
   soloWeekly: (entries: readonly SoloWeeklyLeaderboardEntry[], uid: string | null): LeaderboardRow[] =>
     entries.map((e, i) => soloWeeklyRow(e, i + 1, uid)),
-  logoQuiz: (entries: readonly LogoQuizLeaderboardEntry[], uid: string | null): LeaderboardRow[] =>
-    entries.map((e, i) => logoQuizRow(e, i + 1, uid)),
-  logoQuizHardcore: (entries: readonly LogoQuizHardcoreLeaderboardEntry[], uid: string | null): LeaderboardRow[] =>
-    entries.map((e, i) => logoQuizHardcoreRow(e, i + 1, uid)),
   duel: (entries: readonly DuelLeaderboardEntry[], uid: string | null): LeaderboardRow[] =>
     entries.map((e, i) => duelRow(e, i + 1, uid)),
 };
@@ -134,10 +106,6 @@ export const meToRow = {
     e ? soloRow(e, e.rank, uid) : null,
   soloWeekly: (e: WithRank<SoloWeeklyLeaderboardEntry> | null, uid: string | null): LeaderboardRow | null =>
     e ? soloWeeklyRow(e, e.rank, uid) : null,
-  logoQuiz: (e: WithRank<LogoQuizLeaderboardEntry> | null, uid: string | null): LeaderboardRow | null =>
-    e ? logoQuizRow(e, e.rank, uid) : null,
-  logoQuizHardcore: (e: WithRank<LogoQuizHardcoreLeaderboardEntry> | null, uid: string | null): LeaderboardRow | null =>
-    e ? logoQuizHardcoreRow(e, e.rank, uid) : null,
   // rank 0 = the backend's "unranked" sentinel (fewer than the win%-ladder's
   // minimum 3 games) — hide those users so they don't see "#0" in the me-bar.
   // The profile Ratings card uses a different code path that surfaces the

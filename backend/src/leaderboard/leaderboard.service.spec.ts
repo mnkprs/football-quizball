@@ -7,7 +7,7 @@
  * the coverage plan path while keeping the subject clear.
  *
  * Design constraints surfaced by this audit:
- *   - Solo/logoQuiz/logoQuizHardcore leaderboards sort Postgres-side via
+ *   - The solo leaderboard sorts Postgres-side via
  *     ORDER BY {elo} DESC, id ASC — the id tie-break is deterministic and is
  *     mirrored by every personal-rank count (rank-parity invariant, 2026-08).
  *   - "Pagination" is limit-only (no offset, no cursor). LIMIT=10 is baked
@@ -353,68 +353,6 @@ describe('SupabaseService — getLeaderboardEntryForUser', () => {
 });
 
 // ============================================================================
-// PART 5 — LogoQuiz exclusion: users with 0 games_played
-//
-// `getLogoQuizLeaderboardEntryForUser` reads profile data either from a
-// passed-in knownProfile or from the DB (via .from().select().eq().maybeSingle()).
-// When called with no knownProfile, the method reads from the DB chain.
-// ============================================================================
-
-describe('SupabaseService — getLogoQuizLeaderboardEntryForUser', () => {
-  it('returns null for users with logo_quiz_games_played === 0 (DB path)', async () => {
-    const { service } = await buildService();
-
-    // Method reads profile from DB via maybeSingle()
-    const chain = makeChain({
-      data: { id: 'u1', username: 'newbie', logo_quiz_elo: 1000, logo_quiz_games_played: 0 },
-    });
-    (service.client as unknown as Record<string, unknown>).from = jest.fn().mockReturnValue(chain);
-
-    const result = await service.getLogoQuizLeaderboardEntryForUser('u1');
-    expect(result).toBeNull();
-  });
-
-  it('returns entry with rank for users who have at least 1 game played (DB path)', async () => {
-    const { service } = await buildService();
-
-    const chain = makeChain({
-      data: { id: 'u2', username: 'logo_master', logo_quiz_elo: 1800, logo_quiz_games_played: 5 },
-    });
-    (service.client as unknown as Record<string, unknown>).from = jest.fn().mockReturnValue(chain);
-    jest.spyOn(service, 'getLogoQuizRank').mockResolvedValue(2);
-
-    const result = await service.getLogoQuizLeaderboardEntryForUser('u2');
-    expect(result).not.toBeNull();
-    expect(result!.rank).toBe(2);
-  });
-
-  it('returns null when DB returns a null profile row', async () => {
-    const { service } = await buildService();
-
-    const chain = makeChain({ data: null });
-    (service.client as unknown as Record<string, unknown>).from = jest.fn().mockReturnValue(chain);
-
-    const result = await service.getLogoQuizLeaderboardEntryForUser('u-ghost');
-    expect(result).toBeNull();
-  });
-
-  it('uses knownProfile to bypass the DB fetch', async () => {
-    const { service } = await buildService();
-    const knownProfile = {
-      id: 'u4', username: 'known',
-      logo_quiz_elo: 1600,
-      logo_quiz_games_played: 3,
-    } as any;
-    jest.spyOn(service, 'getLogoQuizRank').mockResolvedValue(5);
-    const fromSpy = jest.spyOn(service.client as any, 'from');
-
-    const result = await service.getLogoQuizLeaderboardEntryForUser('u4', knownProfile);
-    expect(fromSpy).not.toHaveBeenCalled();
-    expect(result!.rank).toBe(5);
-  });
-});
-
-// ============================================================================
 // PART 6 — Duel win%-ladder rank passthrough (migration 20260810000000):
 // eligibility lives in the RPC — NULL means "< min games" and maps to the
 // 0 = unranked sentinel; any non-null rank passes through, even at 0 wins.
@@ -487,11 +425,6 @@ describe('SupabaseService — getDuelLeaderboardEntryForUser win%-ladder rank', 
 describe('SupabaseService — public leaderboards require consent (guideline 5.1.2)', () => {
   it.each([
     ['getLeaderboard', (s: SupabaseService) => s.getLeaderboard(10)],
-    ['getLogoQuizLeaderboard', (s: SupabaseService) => s.getLogoQuizLeaderboard(10)],
-    [
-      'getLogoQuizHardcoreLeaderboard',
-      (s: SupabaseService) => s.getLogoQuizHardcoreLeaderboard(10),
-    ],
   ])('%s filters on leaderboard_consent_at IS NOT NULL', async (_name, call) => {
     const { service } = await buildService();
     const chain = makeChain({ data: [], count: 0 });

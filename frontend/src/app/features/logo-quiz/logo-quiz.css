@@ -221,21 +221,7 @@
   min-height: 60dvh;
 }
 
-/* ── Mastery upsell + end session ────────────── */
-.lq-mastery-upsell {
-  margin: 0.75rem 1rem 0;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: rgba(168,85,247,0.12);
-  border: 1px solid rgba(168,85,247,0.25);
-}
-.lq-mastery-upsell__copy {
-  font-size: 0.875rem;
-  color: rgba(216,180,254,0.95);
-  font-weight: 500;
-  margin: 0 0 0.625rem;
-}
-.lq-mastery-upsell__actions { display: flex; gap: 0.5rem; }
+/* ── End session ─────────────────────────────── */
 .lq-end-session { display: block; margin: 0.75rem auto 0; }
 
 /* ═══════════════════════════════════════════════ */
@@ -526,4 +512,46 @@
   flex-direction: column;
   gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+/* Streak: record nudge / NEW RECORD line + XP streak float (solo's float). */
+.lq-record {
+  margin: 0.25rem 0 0;
+  text-align: center;
+  font-family: var(--font-numeric);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fg-muted);
+}
+.lq-record--new { color: var(--color-warning); }
+.lq-xp-float {
+  position: absolute;
+  top: 4rem;
+  right: 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #fbbf24;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+  animation: lq-xp-float-up 1.5s ease forwards;
+  pointer-events: none;
+  z-index: 20;
+}
+.lq-xp-float__streak { margin-left: 0.3rem; font-size: 0.75rem; font-weight: 600; }
+@keyframes lq-xp-float-up {
+  0% { opacity: 0; transform: translateY(0.5rem); }
+  15% { opacity: 1; transform: translateY(0); }
+  80% { opacity: 1; transform: translateY(-1.5rem); }
+  100% { opacity: 0; transform: translateY(-2.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lq-xp-float { animation: none; }
+}
+
+/* Streak saver sheet — reuses the pool-reminder sheet styles. */
+.lq-streak-save__balance {
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--color-fg-muted);
 }

@@ -23,7 +23,7 @@
           <!-- Title cluster — shared across tabs -->
           <div class="lq-hero-head">
             <so-chip [variant]="subMode === 'solo' ? 'accent' : subMode === 'duel' ? 'error' : 'gold'" size="xs">
-              {{ subMode === 'solo' ? 'SOLO CLIMB' : subMode === 'duel' ? '1V1 RANKED' : '20 PLAYERS' }}
+              {{ subMode === 'solo' ? 'SOLO STREAK' : subMode === 'duel' ? '1V1 RANKED' : '20 PLAYERS' }}
             </so-chip>
             <h1 class="lq-title type-hero-title">LOGO<br/>QUIZ.</h1>
             <!-- Subtitle is tab-aware: each mode's "what is this" copy lives here so the
@@ -37,7 +37,7 @@
                   20 players split into two teams. 10 logos each. Team with the highest average score wins.
                 }
                 @default {
-                  Identify football clubs from their modified crests. Difficulty scales to your ELO.
+                  Identify football clubs from their modified crests. One wrong answer ends your streak.
                 }
               }
             </p>
@@ -55,45 +55,39 @@
           <!-- ─── SOLO ─────────────────────────────── -->
           @if (subMode === 'solo') {
             <div class="lq-tab-panel" role="tabpanel" id="lq-panel-solo" aria-labelledby="lq-tab-solo">
-              <div class="lq-stats-row lobby-stats-row">
-                <div class="lq-elo-card lobby-stat-card lobby-stat-card--elo"
-                     [style.border-color]="(isAnon() || profileLoading()) ? null : eloTier().color"
-                     [style.box-shadow]="(isAnon() || profileLoading()) ? null : '0 0 16px ' + eloTier().glow + '40'">
-                  <span class="lobby-stat-card__label">ELO RATING</span>
-                  @if (isAnon()) {
-                    <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
-                    <span class="lobby-stat-card__tier">—</span>
-                  } @else if (profileLoading()) {
-                    <span class="lq-skeleton lq-skeleton--value" aria-label="Loading ELO"></span>
-                    <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
-                  } @else {
-                    <span class="lobby-stat-card__value">{{ currentElo() | number }}</span>
-                    <span class="lobby-stat-card__tier" [style.color]="eloTier().color">
-                      {{ eloTier().label | uppercase }}
-                    </span>
-                  }
+              <!-- Best streak + accuracy follow the hardcore toggle. Signed-out
+                   players get no cards, just the sign-up hint below. -->
+              @if (!isAnon()) {
+                <div class="lq-stats-row lobby-stats-row">
+                  <div class="lq-elo-card lobby-stat-card lobby-stat-card--elo">
+                    <span class="lobby-stat-card__label">BEST STREAK</span>
+                    @if (profileLoading()) {
+                      <span class="lq-skeleton lq-skeleton--value" aria-label="Loading best streak"></span>
+                      <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
+                    } @else {
+                      <span class="lobby-stat-card__value">{{ lobbyBestStreak() }}</span>
+                      <span class="lobby-stat-card__tier">{{ hardcoreMode() ? 'HARDCORE' : 'IN A ROW' }}</span>
+                    }
+                  </div>
+                  <div class="lq-rank-card lobby-stat-card">
+                    <span class="lobby-stat-card__label">ACCURACY</span>
+                    @if (profileLoading()) {
+                      <span class="lq-skeleton lq-skeleton--value" aria-label="Loading accuracy"></span>
+                      <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
+                    } @else if (lobbyAccuracy(); as acc) {
+                      <span class="lobby-stat-card__value">{{ acc.pct }}%</span>
+                      <span class="lobby-stat-card__tier">{{ acc.correct }} / {{ acc.answered }}</span>
+                    } @else {
+                      <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
+                      <span class="lobby-stat-card__tier">NO ANSWERS YET</span>
+                    }
+                  </div>
                 </div>
-                <div class="lq-rank-card lobby-stat-card">
-                  <span class="lobby-stat-card__label">RANK</span>
-                  @if (isAnon()) {
-                    <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
-                    <span class="lobby-stat-card__tier">—</span>
-                  } @else if (leaderboardLoading()) {
-                    <span class="lq-skeleton lq-skeleton--value" aria-label="Loading rank"></span>
-                    <span class="lq-skeleton lq-skeleton--tier" aria-hidden="true"></span>
-                  } @else if (myRank() !== null) {
-                    <span class="lobby-stat-card__value">#{{ myRank() }}</span>
-                    <span class="lobby-stat-card__tier">LADDER</span>
-                  } @else {
-                    <span class="lobby-stat-card__value lobby-stat-card__value--unranked">—</span>
-                    <span class="lobby-stat-card__tier">UNRANKED</span>
-                  }
-                </div>
-              </div>
+              }
 
               @if (isAnon()) {
                 <a routerLink="/login" class="lq-free-hint">
-                  Playing {{ freePoolSize }} free logos · <span class="lq-free-hint__link">Sign up to track ELO + climb the ladder</span>
+                  Playing {{ freePoolSize }} free logos · <span class="lq-free-hint__link">Sign up to save your best streak</span>
                 </a>
               } @else if (!proService.isPro()) {
                 <button type="button" class="lq-free-hint" (click)="openProUpgrade()">
@@ -104,7 +98,7 @@
               <so-toggle
                 variant="hardcore"
                 label="💀 HARDCORE"
-                description="Logos are inverted and desaturated. Separate leaderboard."
+                description="Logos are inverted and desaturated. No powers. Its own best streak."
                 [checked]="hardcoreMode()"
                 (checkedChange)="toggleHardcore()" />
 
@@ -124,7 +118,7 @@
             <div class="lq-tab-panel" role="tabpanel" id="lq-panel-duel" aria-labelledby="lq-tab-duel">
               <div class="lq-versus-card">
                 <div class="lq-versus-card__row">
-                  <div class="lq-versus-avatar" [style.background]="eloTier().glow + '33'">
+                  <div class="lq-versus-avatar">
                     <span class="lq-versus-avatar__initials">{{ (auth.user()?.email?.slice(0,2)?.toUpperCase()) || 'YOU' }}</span>
                   </div>
                   <span class="lq-versus-card__vs">VS</span>
@@ -244,9 +238,13 @@
           [value]="correctAnswers()"
           tone="accent" />
         <so-stat-cell right
-          label="STREAK"
-          [value]="currentStreak()"
-          [tone]="currentStreak() >= 3 ? 'warn' : 'fg'" />
+          label="BEST"
+          [value]="bestToBeat()"
+          tone="fg" />
+
+        @if (currentStreak() >= 2) {
+          <so-streak-badge footerRight [count]="currentStreak()" />
+        }
 
         <!-- Powers (Monetization v2 Phase 5) — flag-gated inside the bar;
              hardcore renders the powers-free badge -->
@@ -262,6 +260,17 @@
 
         @if (powerHint(); as hint) {
           <p class="lq-power-hint" aria-label="Letter hint">{{ hint }}</p>
+        }
+
+        <!-- XP streak bonus float (solo's pattern) -->
+        @if (lastXpGain(); as xp) {
+          <div class="lq-xp-float">+{{ xp }} XP <span class="lq-xp-float__streak">Streak!</span></div>
+        }
+
+        @if (newRecordFlash()) {
+          <p class="lq-record lq-record--new" role="status">NEW RECORD</p>
+        } @else if (recordNudge(); as more) {
+          <p class="lq-record">{{ more }} more for a new record</p>
         }
 
         <app-game-question
@@ -285,17 +294,6 @@
         />
 
         @if (revealing()) {
-          @if (showMasteryUpsell()) {
-            <div class="lq-mastery-upsell">
-              <p class="lq-mastery-upsell__copy">
-                You've outgrown the free pool. Unlock 1,000+ more logos with Pro.
-              </p>
-              <div class="lq-mastery-upsell__actions">
-                <so-button variant="primary" size="sm" (click)="openProUpgrade()">Upgrade</so-button>
-                <so-button variant="ghost" size="sm" (click)="dismissMasteryUpsell()">Dismiss</so-button>
-              </div>
-            </div>
-          }
           <so-button class="lq-end-session" variant="ghost" size="sm" (click)="endSession()">
             End Session
           </so-button>
@@ -393,6 +391,39 @@
       </so-button>
       <so-button variant="ghost" size="sm" [fullWidth]="true" (click)="dismissPoolReminder()">
         Keep playing
+      </so-button>
+    </div>
+  </div>
+}
+
+<!-- Streak saver — normal mode, shown when the answer response carries
+     streak_save. While open, the next question cannot start (nextQuestion and
+     submit are guarded): the next answer would close the server's save window. -->
+@if (streakSave(); as offer) {
+  <div class="lq-sheet-backdrop" (click)="declineStreakSave()" aria-hidden="true"></div>
+  <div class="lq-sheet lq-pool-reminder" role="dialog" aria-modal="true" aria-labelledby="lq-streak-save-title">
+    <div class="lq-sheet__handle"></div>
+    <span class="lq-pool-reminder__eyebrow">Streak broken</span>
+    <h2 id="lq-streak-save-title" class="lq-sheet__title">Keep your {{ offer.lost_streak }} in a row?</h2>
+    <p class="lq-sheet__subtitle">{{ streakSaveLine() }}</p>
+    <div class="lq-pool-reminder__actions">
+      @if (streakSaveNeedsPoints()) {
+        <so-button variant="primary" size="lg" [fullWidth]="true" [disabled]="earningPoints()" (click)="keepStreak()">
+          {{ earningPoints() ? 'Getting Points…' : 'Get Points' }}
+        </so-button>
+        @if (streakSavePack(); as pack) {
+          <so-button variant="ghost" size="sm" [fullWidth]="true" [disabled]="earningPoints()" (click)="buyPackForSave(pack.id)">
+            Buy Points · {{ pack.price }}
+          </so-button>
+        }
+        <span class="lq-streak-save__balance">You have {{ pointsBalance() }} of {{ offer.cost }} Points</span>
+      } @else {
+        <so-button variant="primary" size="lg" [fullWidth]="true" [disabled]="savingStreak()" (click)="keepStreak()">
+          {{ savingStreak() ? 'Saving…' : 'Keep streak · ' + offer.cost + ' Points' }}
+        </so-button>
+      }
+      <so-button variant="ghost" size="sm" [fullWidth]="true" [disabled]="savingStreak() || earningPoints()" (click)="declineStreakSave()">
+        No thanks
       </so-button>
     </div>
   </div>

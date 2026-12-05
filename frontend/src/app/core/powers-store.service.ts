@@ -79,11 +79,11 @@ export class PowersStoreService {
     if (!powers) return false;
     // Monetization v3 re-key: mode 'solo' is now solo NORMAL — the non-ELO
     // ±Score mode where powers are the core loop → powers.normal. logo_quiz
-    // is still an ELO surface → powers.ranked until its own split is decided.
+    // is unrated too since the streak redesign → also powers.normal.
     // Duels ship dark on their own flag (and the server enforces it too — a
     // client-only gate is decoration).
     if (mode === 'duel' || mode === 'duel_logo') return powers.duel === true;
-    return mode === 'logo_quiz' ? powers.ranked : powers.normal;
+    return powers.normal;
   }
 
   chargesFor(power: PowerKey): number {
@@ -124,7 +124,7 @@ export class PowersStoreService {
       this.analytics.track('power_used', {
         power,
         mode,
-        ranked: mode === 'solo' || mode === 'logo_quiz',
+        ranked: mode === 'solo',
       });
       return res;
     } catch {

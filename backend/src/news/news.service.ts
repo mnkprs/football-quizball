@@ -311,6 +311,7 @@ export class NewsService {
       fifty_fifty_hint: string | null;
       wrong_choices: string[] | null;
       source_url: string | null;
+      options?: string[];
     }>
   > {
     const round = await this.getActiveRound();
@@ -343,14 +344,28 @@ export class NewsService {
     }
 
     return (data ?? []).map(
-      (r: { id: string; question: Record<string, unknown> }) => ({
-        id: r.id,
-        question_text: r.question['question_text'] as string,
-        fifty_fifty_hint:
-          (r.question['fifty_fifty_hint'] as string | null) ?? null,
-        wrong_choices: (r.question['wrong_choices'] as string[] | null) ?? null,
-        source_url: (r.question['source_url'] as string | null) ?? null,
-      }),
+      (r: { id: string; question: Record<string, unknown> }) => {
+        const wrongChoices =
+          (r.question['wrong_choices'] as string[] | null) ?? null;
+        const isMultipleChoice = wrongChoices?.length === 3;
+        return {
+          id: r.id,
+          question_text: r.question['question_text'] as string,
+          // Next to the options, the hint or the wrong choices would reveal
+          // the answer, so a multiple-choice question sends neither.
+          fifty_fifty_hint: isMultipleChoice
+            ? null
+            : ((r.question['fifty_fifty_hint'] as string | null) ?? null),
+          wrong_choices: isMultipleChoice ? null : wrongChoices,
+          source_url: (r.question['source_url'] as string | null) ?? null,
+          ...(isMultipleChoice && {
+            options: this.shuffle([
+              r.question['correct_answer'] as string,
+              ...wrongChoices,
+            ]),
+          }),
+        };
+      },
     );
   }
 
@@ -397,7 +412,23 @@ export class NewsService {
       question_text: q['question_text'],
     } as GeneratedQuestion;
 
-    const correct = this.answerValidator.validate(mockQuestion, answer);
+    const wrongChoices =
+      (data as { question: { wrong_choices?: string[] | null } }).question
+        .wrong_choices ?? [];
+    const norm = (s: string) => s.trim().toLowerCase();
+    const submitted = norm(answer);
+
+    // Multiple choice: a tapped option is decided by exact match, so a
+    // near-identical distractor can never pass the fuzzy matcher. Anything
+    // else is a typed answer from an older app version.
+    let correct: boolean;
+    if (wrongChoices.length > 0 && submitted === norm(q['correct_answer'])) {
+      correct = true;
+    } else if (wrongChoices.some((w) => norm(w) === submitted)) {
+      correct = false;
+    } else {
+      correct = this.answerValidator.validate(mockQuestion, answer);
+    }
 
     // Record answer with ON CONFLICT DO NOTHING (prevents duplicate via unique constraint)
     const { data: inserted, error: insertError } =
@@ -491,6 +522,15 @@ export class NewsService {
   }
 
   // ── Private helpers ──────────────────────────────────────────────
+
+  private shuffle<T>(items: T[]): T[] {
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
 
   private async getActiveRound(): Promise<{
     id: string;

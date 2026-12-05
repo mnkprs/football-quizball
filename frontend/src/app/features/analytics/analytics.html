@@ -46,14 +46,17 @@
           <span class="label">Accuracy</span>
           <span class="value">{{ (s.totals.accuracy * 100) | number:'1.0-1' }}%</span>
         </div>
-        <div class="stat">
-          <span class="label">Current ELO</span>
-          <span class="value">{{ s.totals.current_elo }}</span>
-        </div>
-        <div class="stat">
-          <span class="label">Peak ELO</span>
-          <span class="value">{{ s.totals.peak_elo }}</span>
-        </div>
+        <!-- The logo quiz is unrated: ELO tiles + trajectory are solo-only. -->
+        @if (mode() === 'solo') {
+          <div class="stat">
+            <span class="label">Current ELO</span>
+            <span class="value">{{ s.totals.current_elo }}</span>
+          </div>
+          <div class="stat">
+            <span class="label">Peak ELO</span>
+            <span class="value">{{ s.totals.peak_elo }}</span>
+          </div>
+        }
         <div class="stat">
           <span class="label">Days active</span>
           <span class="value">{{ s.totals.days_active }}</span>
@@ -61,7 +64,9 @@
       </section>
 
       <section class="grid">
-        <app-elo-trajectory [data]="s.elo_trajectory" />
+        @if (mode() === 'solo') {
+          <app-elo-trajectory [data]="s.elo_trajectory" />
+        }
         <app-difficulty-breakdown [data]="s.by_difficulty" />
         <app-category-heatmap
           [data]="s.by_category"

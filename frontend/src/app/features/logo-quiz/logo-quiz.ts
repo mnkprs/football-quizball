@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DecimalPipe, UpperCasePipe, PercentPipe, Location } from '@angular/common';
+import { PercentPipe, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { BattleRoyaleStore } from '../../_legacy/battle-royale/battle-royale.store';
@@ -27,18 +27,24 @@ import {
   SoChipComponent,
   SoToggleComponent,
 } from '../../shared/ui';
-import { LogoQuizApiService, type LogoQuestionResponse, type LogoAnonPoolEntry } from '../../core/logo-quiz-api.service';
+import {
+  LogoQuizApiService,
+  type LogoQuestionResponse,
+  type LogoAnonPoolEntry,
+  type LogoAnswerResponse,
+  type LogoStreakSaveOffer,
+} from '../../core/logo-quiz-api.service';
 import { LeaderboardApiService } from '../../core/leaderboard-api.service';
 import { AchievementUnlockService } from '../../core/achievement-unlock.service';
 import { AuthService } from '../../core/auth.service';
 import { GameApiService } from '../../core/game-api.service';
 import { LanguageService } from '../../core/language.service';
 import { ProfileStore } from '../../core/profile-store.service';
-import { getEloTier, nextTierThreshold, type EloTier, type EloTierId } from '../../core/elo-tier';
 import { EndscreenScoreboardComponent } from '../../shared/endscreen-scoreboard/endscreen-scoreboard';
-import { deriveOutcome } from '../../shared/endscreen-scoreboard/endscreen-outcome';
 import type { EndscreenConfig } from '../../shared/endscreen-scoreboard/endscreen-scoreboard.types';
-import { TierPromotionService } from '../../core/tier-promotion.service';
+import { StreakBadgeComponent } from '../../shared/question-chrome/streak-badge/streak-badge.component';
+import { ParticleBurstService } from '../../core/particle-burst.service';
+import { IapService } from '../../core/iap.service';
 import { createGameTimer } from '../../core/game-timer';
 import { createReportCooldown } from '../../core/report-cooldown';
 import { AdService } from '../../core/ad.service';
@@ -64,6 +70,15 @@ const QUESTION_TIME_SECONDS = 30;
 export const FREE_LOGO_POOL_SIZE = 300;
 /** Every N answered logos in a session, non-Pro players get the pool reminder. */
 export const POOL_REMINDER_EVERY = 20;
+/** Saved best must be at least this before the "N more for a new record" nudge shows. */
+const RECORD_NUDGE_MIN_BEST = 3;
+/** The nudge shows when the current streak is within this many answers of beating the best. */
+const RECORD_NUDGE_WITHIN = 3;
+
+/** Particle burst at a streak of 3, 5, 10 and every 5 after. */
+export function isStreakMilestone(streak: number): boolean {
+  return streak === 3 || (streak >= 5 && streak % 5 === 0);
+}
 
 @Component({
   selector: 'app-logo-quiz',
@@ -72,9 +87,7 @@ export const POOL_REMINDER_EVERY = 20;
   imports: [
     RouterLink,
     FormsModule,
-    DecimalPipe,
     PercentPipe,
-    UpperCasePipe,
     GameQuestionComponent,
     QuestionChromeComponent,
     StatCellComponent,
@@ -84,6 +97,7 @@ export const POOL_REMINDER_EVERY = 20;
     SoToggleComponent,
     EndscreenScoreboardComponent,
     PowerBarComponent,
+    StreakBadgeComponent,
   ],
   templateUrl: './logo-quiz.html',
   styleUrl: './logo-quiz.css',
@@ -103,7 +117,8 @@ export class LogoQuizComponent implements OnDestroy {
   private powersStore = inject(PowersStoreService);
   private shellUi = inject(ShellUiService);
   private refreshSvc = inject(RefreshService);
-  private tierPromotion = inject(TierPromotionService);
+  private particles = inject(ParticleBurstService);
+  private iap = inject(IapService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private location = inject(Location);
@@ -141,13 +156,40 @@ export class LogoQuizComponent implements OnDestroy {
   error = signal<string | null>(null);
 
   // Session stats
-  currentElo = signal(1000);
-  startElo = signal(1000);
   questionsAnswered = signal(0);
   correctAnswers = signal(0);
-  /** Consecutive-correct streak — resets on a wrong/timed-out answer. Drives the
-   *  chrome's right-side stat cell during the question phase. */
+  /** Consecutive-correct streak — the server's `streak` when the answer response
+   *  carries it, otherwise counted locally (anon play / older backend). */
   currentStreak = signal(0);
+  /** Longest streak reached in this run. */
+  runBestStreak = signal(0);
+  /** The player's saved best for this mode, snapshotted at run start (0 for anon). */
+  savedBestStreak = signal(0);
+  /** True only during the reveal of the answer that first passed the saved best. */
+  newRecordFlash = signal(false);
+  private recordAnnounced = false;
+  /** Solo's "+N XP Streak!" float. */
+  lastXpGain = signal<number | null>(null);
+  private xpGainTimeout?: ReturnType<typeof setTimeout>;
+
+  /** The run beat the player's saved best. Signed-in only; the 3-in-a-row floor keeps a
+   *  0 best (new players, and everyone before the backend's best_streak column) from
+   *  announcing a record on the first correct crest. */
+  runBeatBest = computed(() =>
+    !this.isAnon()
+    && this.runBestStreak() > this.savedBestStreak()
+    && this.runBestStreak() >= RECORD_NUDGE_MIN_BEST);
+
+  /** Chrome's BEST cell: the number this run is chasing. */
+  bestToBeat = computed(() => Math.max(this.savedBestStreak(), this.runBestStreak()));
+
+  /** "N more for a new record" — only until the run has passed the saved best. */
+  recordNudge = computed<number | null>(() => {
+    const best = this.savedBestStreak();
+    if (best < RECORD_NUDGE_MIN_BEST || this.runBeatBest()) return null;
+    const remaining = best + 1 - this.currentStreak();
+    return remaining >= 1 && remaining <= RECORD_NUDGE_WITHIN ? remaining : null;
+  });
 
   // Current question
   currentQuestion = signal<LogoQuestionResponse | null>(null);
@@ -206,11 +248,6 @@ export class LogoQuizComponent implements OnDestroy {
   // Team names for searchable select
   teamNames = signal<string[]>([]);
 
-  // Rank
-  myRank = signal<number | null>(null);
-  private normalRank = signal<number | null>(null);
-  private hardcoreRank = signal<number | null>(null);
-
   // Load-completion flags. These flip to true on success OR error so the UI
   // never shows a perpetual skeleton when a request fails. Gated by auth
   // because anonymous visitors never fire either request.
@@ -233,11 +270,6 @@ export class LogoQuizComponent implements OnDestroy {
   reportDisabled = this.reportCooldown.disabled;
   problemReported = this.reportCooldown.reported;
 
-  // Mastery upsell. Cached at startup — read on every answer otherwise.
-  showMasteryUpsell = signal(false);
-  private readonly MASTERY_DISMISSED_KEY = 'logo_mastery_upsell_dismissed';
-  private masteryDismissed = signal(false);
-
   // Free-pool reminder (2026-08): every POOL_REMINDER_EVERY answered logos in a
   // session, non-Pro players (authed + anon) get a bottom sheet saying they're
   // drawing from the FREE_LOGO_POOL_SIZE easiest logos and Pro unlocks all of
@@ -248,6 +280,49 @@ export class LogoQuizComponent implements OnDestroy {
 
   // Hardcore mode
   hardcoreMode = signal(false);
+
+  // Lobby stats for the selected mode (normal vs hardcore track separately).
+  lobbyBestStreak = computed(() => this.hardcoreMode()
+    ? this.profileStore.logoQuizHardcoreBestStreak()
+    : this.profileStore.logoQuizBestStreak());
+  lobbyAccuracy = computed<{ pct: number; correct: number; answered: number } | null>(() => {
+    const hc = this.hardcoreMode();
+    const answered = hc ? this.profileStore.logoQuizHardcoreAnswered() : this.profileStore.logoQuizAnswered();
+    if (answered <= 0) return null;
+    const correct = hc ? this.profileStore.logoQuizHardcoreCorrect() : this.profileStore.logoQuizNormalCorrect();
+    return { pct: Math.round((correct / answered) * 100), correct, answered };
+  });
+
+  // ── Streak saver (normal mode) ──────────────────────────────────────────
+  /** Offer from the answer response; non-null while the sheet is open. While
+   *  open, no next question starts and no answer is submitted — the next
+   *  answer closes the save window on the server. */
+  streakSave = signal<LogoStreakSaveOffer | null>(null);
+  savingStreak = signal(false);
+  earningPoints = signal(false);
+  /** Server said insufficient_points — trust it over a possibly stale balance. */
+  private pointsShort = signal(false);
+  readonly pointsBalance = this.profileStore.stepOvrPoints;
+  streakSaveNeedsPoints = computed(() => {
+    const offer = this.streakSave();
+    return !!offer && (this.pointsShort() || this.pointsBalance() < offer.cost);
+  });
+  /** Cheapest Points pack with store metadata (native only; empty on web). */
+  streakSavePack = computed(() =>
+    this.iap.products().find((p) => p.type === 'consumable' && !!p.price) ?? null);
+  streakSaveLine = computed<string>(() => {
+    const offer = this.streakSave();
+    if (!offer) return '';
+    // Percentile only ever comes from the server (null below its data threshold).
+    if (typeof offer.beats_percent === 'number') {
+      return `That run beats ${offer.beats_percent}% of players.`;
+    }
+    // Includes this run: a declined save earlier in the run may already have set a higher best.
+    const best = this.bestToBeat();
+    if (offer.lost_streak >= best) return 'Your best run yet.';
+    const gap = best - offer.lost_streak;
+    return `${gap} short of your best (${best} in a row).`;
+  });
 
   // ─── Anonymous (signed-out) solo play ─────────────────────────────────
   // Anon users get the 300-logo free pool, recycled. No ELO, no leaderboard,
@@ -347,12 +422,10 @@ export class LogoQuizComponent implements OnDestroy {
     this.analytics.track('select_content', { content_type: 'game_mode', item_id: itemId });
   }
   readonly submodeTabs: SoTab[] = [
-    { id: 'solo',   label: 'SOLO',   sublabel: 'Climb ladder', color: 'var(--color-accent)', controls: 'lq-panel-solo' },
+    { id: 'solo',   label: 'SOLO',   sublabel: 'Beat your streak', color: 'var(--color-accent)', controls: 'lq-panel-solo' },
     { id: 'duel',   label: 'DUEL',   sublabel: '1v1 ranked',   color: '#ef4444',             controls: 'lq-panel-duel' },
     { id: 'royale', label: 'ROYALE', sublabel: 'Up to 20',     color: 'var(--color-pro)',    controls: 'lq-panel-royale' },
   ];
-
-  private previousTier = signal<string>('');
 
   // Timer
   private timer = createGameTimer();
@@ -367,14 +440,10 @@ export class LogoQuizComponent implements OnDestroy {
   private typedAnswer = signal('');
 
   // Computed
-  eloTier = computed<EloTier>(() => getEloTier(this.currentElo()));
-
   accuracy = computed(() => {
     const q = this.questionsAnswered();
     return q === 0 ? 0 : Math.round((this.correctAnswers() / q) * 100);
   });
-
-  eloDelta = computed(() => this.currentElo() - this.startElo());
 
   /** Chrome mode label — `LOGO QUIZ · correct/answered`. Static `LOGO QUIZ`
    *  on the first question so the slash separator doesn't read as 0/0. */
@@ -399,41 +468,26 @@ export class LogoQuizComponent implements OnDestroy {
   /** Captured once on the phase → finished transition so the displayed time
    *  doesn't tick after the run is over. */
   private finalElapsedSec = signal(0);
-  /** Set by checkTierPromotion when tier flips up; cleared on resetToIdle. */
-  justPromotedTo = signal<EloTierId | null>(null);
-  justDemotedTo = signal<EloTierId | null>(null);
 
   endConfig = computed<EndscreenConfig>(() => {
-    // "ranked" = a real, ELO-bearing session. Anon (signed-out) renders the
-    // flat, no-ELO endscreen: forcing 'flat' avoids camera flashes /
-    // win-confetti driven by a delta that isn't real, and the copy override
-    // below sets context-appropriate messaging.
-    const ranked = this.auth.isLoggedIn();
+    // The logo quiz is unrated: everyone gets the flat, no-ELO endscreen.
+    const newRecord = this.runBeatBest();
     return {
       mode: 'logo-solo',
-      outcome: ranked
-        ? deriveOutcome({
-            eloDelta: this.eloDelta(),
-            promotedTo: this.justPromotedTo(),
-            demotedTo: this.justDemotedTo(),
-          })
-        : 'flat',
-      eloFrom: ranked ? this.startElo() : undefined,
-      eloTo: ranked ? this.currentElo() : undefined,
-      tierFrom: ranked ? getEloTier(this.startElo()) : undefined,
-      tierTo: ranked ? this.eloTier() : undefined,
-      nextTierAt: ranked ? nextTierThreshold(this.currentElo()) : undefined,
+      outcome: 'flat',
       correct: this.correctAnswers(),
       total: this.questionsAnswered(),
       timeLabel: this.formatTime(this.finalElapsedSec()),
+      bestStreak: this.runBestStreak(),
+      newRecord,
       feature: { kind: 'none' },
       contextLabel: 'Logo Quiz · Solo',
-      ...(ranked
-        ? {}
-        : {
-            headline: 'Match complete.',
-            subline: 'Sign up to track ELO and climb the ladder.',
-          }),
+      headline: newRecord ? 'New record.' : 'Match complete.',
+      subline: this.isAnon()
+        ? 'Sign up to save your best streak.'
+        : newRecord
+          ? `Your new best: ${this.runBestStreak()} in a row.`
+          : '',
     };
   });
 
@@ -451,12 +505,6 @@ export class LogoQuizComponent implements OnDestroy {
   });
 
   constructor() {
-    // Cache localStorage read once at startup. Wrapped in try/catch because
-    // Capacitor private mode / iframes can throw on access.
-    try {
-      this.masteryDismissed.set(localStorage.getItem(this.MASTERY_DISMISSED_KEY) === 'true');
-    } catch { /* ignore */ }
-
     // Lobby = bottom nav visible + top nav bar visible. Other phases = hide both.
     effect(() => {
       const inLobby = this.phase() === 'idle';
@@ -513,20 +561,12 @@ export class LogoQuizComponent implements OnDestroy {
 
   private async loadIdleProfile(): Promise<void> {
     try { await this.profileStore.loadProfile(); } catch { /* anon or network */ }
-    const elo = this.hardcoreMode()
-      ? this.profileStore.logoQuizHardcoreElo()
-      : this.profileStore.logoQuizElo();
-    this.currentElo.set(elo);
-    this.startElo.set(elo);
     this.profileLoaded.set(true);
   }
 
   private async loadIdleLeaderboard(): Promise<void> {
     try {
       const res = await firstValueFrom(this.leaderboardApi.getMyLeaderboardEntries());
-      this.normalRank.set(res.logoQuizMe?.rank ?? null);
-      this.hardcoreRank.set(res.logoQuizHardcoreMe?.rank ?? null);
-      this.myRank.set(this.hardcoreMode() ? this.hardcoreRank() : this.normalRank());
       this.duelStats.set(res.duelMe
         ? { rank: res.duelMe.rank, wins: res.duelMe.wins, games_played: res.duelMe.games_played }
         : null);
@@ -539,14 +579,6 @@ export class LogoQuizComponent implements OnDestroy {
 
   toggleHardcore(): void {
     this.hardcoreMode.update(v => !v);
-    const isHardcore = this.hardcoreMode();
-    // Switch displayed ELO and rank to the correct track
-    const elo = isHardcore
-      ? this.profileStore.logoQuizHardcoreElo()
-      : this.profileStore.logoQuizElo();
-    this.currentElo.set(elo);
-    this.startElo.set(elo);
-    this.myRank.set(isHardcore ? this.hardcoreRank() : this.normalRank());
   }
 
   async reportQuestion(): Promise<void> {
@@ -577,6 +609,7 @@ export class LogoQuizComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.timer.destroy();
     this.reportCooldown.destroy();
+    if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
     this.shellUi.hideBottomNav.set(false);
     this.shellUi.showTopNavBar.set(false);
     this.refreshSvc.unregister();
@@ -587,17 +620,19 @@ export class LogoQuizComponent implements OnDestroy {
     this.questionsAnswered.set(0);
     this.correctAnswers.set(0);
     this.currentStreak.set(0);
+    this.runBestStreak.set(0);
+    this.savedBestStreak.set(this.isAnon() ? 0 : this.lobbyBestStreak());
+    this.newRecordFlash.set(false);
+    this.recordAnnounced = false;
+    this.streakSave.set(null);
+    this.pointsShort.set(false);
     this.sessionRunId = this.newSessionRunId();
     this.powerRevealed.set(null);
     this.powerDoubleArmed.set(false);
     this.showPoolReminder.set(false);
     void this.powersStore.ensureLoaded();
-    this.previousTier.set(this.eloTier().tier);
-    // Endscreen — start the session clock and clear any prior tier-change flags
-    // from the previous run.
+    // Endscreen — start the session clock.
     this.sessionStartedAt.set(Date.now());
-    this.justPromotedTo.set(null);
-    this.justDemotedTo.set(null);
     this.analytics.track('game_mode_started', {
       mode: 'logo_quiz',
       hardcore: this.hardcoreMode(),
@@ -719,7 +754,7 @@ export class LogoQuizComponent implements OnDestroy {
     try {
       const q = await this.fetchQuestion();
       this.powerRevealed.set(null);
-    this.currentQuestion.set(q);
+      this.currentQuestion.set(q);
       this.typedAnswer.set('');
       this.phase.set('question');
       this.timer.start(QUESTION_TIME_SECONDS, () => void this.onTimeout());
@@ -742,7 +777,7 @@ export class LogoQuizComponent implements OnDestroy {
   private fetchQuestion(): Promise<LogoQuestionResponse> {
     const hc = this.hardcoreMode();
     const diff = hc ? 'HARD' : undefined;
-    return firstValueFrom(this.api.getQuestion(diff, hc));
+    return firstValueFrom(this.api.getQuestion(diff, hc, this.sessionRunId));
   }
 
   /**
@@ -763,6 +798,7 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   private applyNextQuestion(q: LogoQuestionResponse): void {
+    this.newRecordFlash.set(false);
     this.revealing.set(false);
     this.revealResultData.set(null);
     this.typedAnswer.set('');
@@ -778,7 +814,7 @@ export class LogoQuizComponent implements OnDestroy {
     // fire two POSTs — the first won and deleted the served-at key, the second
     // 400'd as "unbound" against the now-missing key (see the Railway logs that
     // surfaced this bug, and recoverFromSubmitFailure below).
-    if (!q || this.revealing() || this.loading()) return;
+    if (!q || this.revealing() || this.loading() || this.streakSave()) return;
     this.timer.stop();
 
     if (this.isAnon()) {
@@ -789,7 +825,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.loading.set(true);
     try {
       const result = await firstValueFrom(
-        this.api.submitAnswer(q.id, answer, false, this.hardcoreMode()),
+        this.api.submitAnswer(q.id, answer, false, this.hardcoreMode(), this.sessionRunId),
       );
       this.applyAnswerResult(result, answer);
     } catch (err: unknown) {
@@ -802,7 +838,7 @@ export class LogoQuizComponent implements OnDestroy {
   async onTimeout(): Promise<void> {
     const q = this.currentQuestion();
     // Bail if a submit is already in flight — the user beat the timer.
-    if (!q || this.revealing() || this.loading()) return;
+    if (!q || this.revealing() || this.loading() || this.streakSave()) return;
     this.timer.stop();
 
     // Auto-submit the text the user already typed instead of discarding it
@@ -819,7 +855,7 @@ export class LogoQuizComponent implements OnDestroy {
     this.loading.set(true);
     try {
       const result = await firstValueFrom(
-        this.api.submitAnswer(q.id, payload, true, this.hardcoreMode()),
+        this.api.submitAnswer(q.id, payload, true, this.hardcoreMode(), this.sessionRunId),
       );
       this.applyAnswerResult(result, hasTyped ? typed : undefined);
     } catch (err: unknown) {
@@ -883,8 +919,7 @@ export class LogoQuizComponent implements OnDestroy {
   /**
    * Anon-mode equivalent of applyAnswerResult — validates locally against the
    * cached pool entry, bumps session counters, and surfaces the standard
-   * reveal payload (no ELO fields). No backend calls, no animations tied to
-   * tier promotion (anon has no ELO).
+   * reveal payload. No backend calls; the streak is counted locally.
    */
   private applyAnonAnswer(userAnswer: string | undefined, timedOut: boolean): void {
     const entry = this.anonCurrent;
@@ -894,12 +929,8 @@ export class LogoQuizComponent implements OnDestroy {
     // Submit) still counts. Mirrors the authed-mode + solo fix.
     const correct = userAnswer !== undefined && this.anonFuzzyMatch(userAnswer, entry.correct_answer);
     this.questionsAnswered.update(v => v + 1);
-    if (correct) {
-      this.correctAnswers.update(v => v + 1);
-      this.currentStreak.update(v => v + 1);
-    } else {
-      this.currentStreak.set(0);
-    }
+    if (correct) this.correctAnswers.update(v => v + 1);
+    this.applyStreak(correct, undefined);
     this.revealResultData.set({
       correct,
       correct_answer: entry.correct_answer,
@@ -907,8 +938,6 @@ export class LogoQuizComponent implements OnDestroy {
       // A correct buzzer-beater is a plain correct answer — same downgrade
       // the backend applies (effectiveTimedOut = verdict && !correct).
       timed_out: (timedOut && !correct) || undefined,
-      elo_change: 0,
-      elo_after: 0,
       original_image_url: entry.original_image_url,
     });
     this.revealing.set(true);
@@ -916,23 +945,42 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   /**
-   * Shared post-answer pipeline for both submitAnswer and onTimeout.
-   * Updates counters, ELO, reveal data, fires animations, and surfaces the
-   * mastery upsell if the backend signals the ELO is capped.
+   * Streak bookkeeping shared by the authed and anon answer paths: the
+   * server's count wins when present, otherwise count locally. Effects are
+   * visual only (milestone burst, NEW RECORD once per run).
    */
-  private applyAnswerResult(
-    result: Awaited<ReturnType<LogoQuizApiService['submitAnswer']> extends import('rxjs').Observable<infer R> ? R : never>,
-    userAnswer: string | undefined,
-  ): void {
-    this.questionsAnswered.update(v => v + 1);
-    if (result.correct) {
-      this.correctAnswers.update(v => v + 1);
-      this.currentStreak.update(v => v + 1);
-    } else {
-      this.currentStreak.set(0);
+  private applyStreak(correct: boolean, serverStreak: number | undefined, serverBest?: number): void {
+    if (typeof serverStreak === 'number') this.currentStreak.set(serverStreak);
+    else this.currentStreak.update(v => (correct ? v + 1 : 0));
+    const streak = this.currentStreak();
+    this.runBestStreak.update(v => Math.max(v, streak));
+    // The run-start snapshot is 0 when the profile had not loaded yet. A server best above
+    // this run's best is the real saved best, so a short streak can't announce a record.
+    if (typeof serverBest === 'number' && serverBest > this.runBestStreak()) {
+      this.savedBestStreak.update(v => Math.max(v, serverBest));
     }
-    this.currentElo.set(result.elo_after);
+    if (correct && isStreakMilestone(streak)) this.particles.burst();
+    if (!this.recordAnnounced && this.runBeatBest()) {
+      this.recordAnnounced = true;
+      this.newRecordFlash.set(true);
+    }
+  }
 
+  /**
+   * Shared post-answer pipeline for both submitAnswer and onTimeout.
+   * Updates counters, streak, reveal data, and surfaces the streak saver.
+   */
+  private applyAnswerResult(result: LogoAnswerResponse, userAnswer: string | undefined): void {
+    this.questionsAnswered.update(v => v + 1);
+    if (result.correct) this.correctAnswers.update(v => v + 1);
+    this.applyStreak(result.correct, result.streak, result.best_streak);
+    if ((result.streak_bonus_xp ?? 0) > 0) {
+      this.lastXpGain.set(result.streak_bonus_xp!);
+      if (this.xpGainTimeout) clearTimeout(this.xpGainTimeout);
+      this.xpGainTimeout = setTimeout(() => this.lastXpGain.set(null), 1500);
+    }
+
+    // No elo_change / elo_after: the logo quiz is unrated, so the reveal shows no ELO line.
     this.revealResultData.set({
       correct: result.correct,
       correct_answer: result.correct_answer,
@@ -940,25 +988,23 @@ export class LogoQuizComponent implements OnDestroy {
       // Server verdict, not the local flag: a timed-out auto-submit whose
       // typed text was correct comes back timed_out=false (graded on merit).
       timed_out: result.timed_out || undefined,
-      elo_change: result.elo_change,
-      elo_after: result.elo_after,
       // Revealed by the server only on the POST /answer response — it is
       // intentionally absent from the pre-answer GET /question payload.
       original_image_url: result.original_image_url,
     });
     this.revealing.set(true);
-    this.checkTierPromotion();
-    // Free-tier upsell: fires the first time a non-pro user crosses out of
-    // Sunday League (≥750 ELO / Academy tier+). One-shot per user via
-    // localStorage. Pro users + already-dismissed users skip.
-    if (!this.proService.isPro() && !this.masteryDismissed()) {
-      const prevTier = getEloTier(result.elo_before).tier;
-      const newTier = getEloTier(result.elo_after).tier;
-      if (prevTier === 'sunday_league' && newTier !== 'sunday_league') {
-        this.showMasteryUpsell.set(true);
-      }
+    if (result.streak_save) {
+      this.pointsShort.set(false);
+      this.streakSave.set(result.streak_save);
+      this.analytics.track('logo_streak_save_offered', {
+        lost_streak: result.streak_save.lost_streak,
+        cost: result.streak_save.cost,
+        has_percentile: typeof result.streak_save.beats_percent === 'number',
+      });
+    } else {
+      // One sheet at a time — the saver wins the rare answer where both fire.
+      this.maybeShowPoolReminder();
     }
-    this.maybeShowPoolReminder();
     // Warm the next question while the user reads the reveal — authed path
     // only; anon serves from a local pool and is already instant.
     void this.prefetchNextQuestion();
@@ -996,10 +1042,89 @@ export class LogoQuizComponent implements OnDestroy {
     this.openProUpgrade();
   }
 
-  dismissMasteryUpsell(): void {
-    try { localStorage.setItem(this.MASTERY_DISMISSED_KEY, 'true'); } catch { /* ignore */ }
-    this.masteryDismissed.set(true);
-    this.showMasteryUpsell.set(false);
+  /** "Keep streak": spend Points server-side, or earn them in place when short. */
+  async keepStreak(): Promise<void> {
+    const offer = this.streakSave();
+    if (!offer || this.savingStreak() || this.earningPoints()) return;
+    if (this.streakSaveNeedsPoints()) {
+      await this.earnPointsForSave(offer.cost);
+      return;
+    }
+    this.savingStreak.set(true);
+    try {
+      const res = await firstValueFrom(this.api.saveStreak(this.sessionRunId));
+      this.currentStreak.set(res.streak);
+      this.runBestStreak.update(v => Math.max(v, res.streak));
+      this.streakSave.set(null);
+      this.analytics.track('points_spent', { sink: 'streak_save', amount: offer.cost });
+      void this.profileStore.refresh();
+    } catch (err: unknown) {
+      const code = (err as { error?: { error?: string } })?.error?.error;
+      if (code === 'no_streak_to_save') {
+        this.streakSave.set(null);
+      } else if (code === 'insufficient_points') {
+        this.pointsShort.set(true);
+        void this.profileStore.refresh();
+      } else {
+        this.toast.show("Couldn't keep your streak. Please try again.", 'error');
+      }
+    } finally {
+      this.savingStreak.set(false);
+    }
+  }
+
+  /**
+   * "Get Points" without leaving the screen (leaving ends the run): the
+   * rewarded-ad flow the upgrade modal uses — +Points land via the async SSV
+   * callback, so poll the profile — then the sheet offers Keep again.
+   */
+  private async earnPointsForSave(cost: number): Promise<void> {
+    this.earningPoints.set(true);
+    try {
+      // An earlier ad's credit may have landed after its poll window: offer Keep, not another ad.
+      if (!this.pointsShort()) {
+        await this.profileStore.refresh();
+        if (this.pointsBalance() >= cost) return;
+      }
+      const baseline = this.pointsBalance();
+      const watched = await this.adService.showRewardedAd('points_topup', {
+        ssvUserId: this.auth.user()?.id,
+      });
+      if (!watched) {
+        this.toast.show('No ad available right now. Please try again.', 'error');
+        return;
+      }
+      this.analytics.track('rewarded_grant_requested', { reward: 'points_topup', surface: 'logo_streak_save' });
+      const credited = await this.profileStore.awaitPointsIncrease(baseline);
+      // The server is the judge: a 409 insufficient_points flips this back.
+      this.pointsShort.set(false);
+      if (!credited) this.toast.show('Points are on the way — try again in a moment.', 'info');
+    } catch {
+      this.toast.show("Couldn't apply the reward. Please try again.", 'error');
+    } finally {
+      this.earningPoints.set(false);
+    }
+  }
+
+  /** Points pack purchase in place (native store; credited server-side, which refreshes the balance). */
+  async buyPackForSave(productId: string): Promise<void> {
+    if (this.earningPoints()) return;
+    this.earningPoints.set(true);
+    try {
+      await this.iap.purchasePointsPack(productId);
+      this.pointsShort.set(false);
+    } catch {
+      this.toast.show("Purchase didn't complete. Please try again.", 'error');
+    } finally {
+      this.earningPoints.set(false);
+    }
+  }
+
+  declineStreakSave(): void {
+    if (this.savingStreak() || this.earningPoints()) return;
+    const offer = this.streakSave();
+    this.streakSave.set(null);
+    if (offer) this.analytics.track('logo_streak_save_declined', { lost_streak: offer.lost_streak });
   }
 
   openProUpgrade(): void {
@@ -1009,6 +1134,8 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   async nextQuestion(): Promise<void> {
+    // The streak saver is open: the next answer would close its save window.
+    if (this.streakSave()) return;
     // Anon: serve from local pool, instant.
     if (this.isAnon()) {
       this.serveNextAnonQuestion();
@@ -1046,17 +1173,19 @@ export class LogoQuizComponent implements OnDestroy {
       hardcore: this.hardcoreMode(),
       total_questions: this.questionsAnswered(),
       accuracy: this.accuracy(),
-      elo_delta: this.eloDelta(),
+      max_streak: this.runBestStreak(),
       anon: this.isAnon(),
     });
     if (this.isAnon()) {
       this.anonSessionsCompleted.update(v => v + 1);
     }
     if (this.auth.user()) {
+      // Lobby best streak + accuracy pick up this run on return.
+      void this.profileStore.refresh();
       this.api.checkAchievements(
         this.correctAnswers(),
         this.questionsAnswered(),
-        this.eloDelta(),
+        0, // unrated: no ELO delta
         this.sessionRunId,
       )
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1070,37 +1199,15 @@ export class LogoQuizComponent implements OnDestroy {
     }
   }
 
-  /** Fires the shared TierPromotionOverlay (see app.html) when an answer
-   *  crosses an ELO tier boundary, and records the direction so the endscreen
-   *  ribbon can replay it. Called on every answer regardless of correctness —
-   *  a wrong answer that costs ELO can still trigger a demotion ribbon. */
-  private checkTierPromotion(): void {
-    const newTier = this.eloTier();
-    const prev = this.previousTier();
-    if (prev && newTier.tier !== prev) {
-      const eloGained = this.currentElo() - this.startElo();
-      this.tierPromotion.show(newTier, Math.max(1, eloGained));
-      if (this.currentElo() >= this.startElo()) {
-        this.justPromotedTo.set(newTier.tier);
-      } else {
-        this.justDemotedTo.set(newTier.tier);
-      }
-    }
-    this.previousTier.set(newTier.tier);
-  }
-
   resetToIdle(): void {
     this.phase.set('idle');
     this.powerRevealed.set(null);
     this.currentQuestion.set(null);
     this.prefetchedQuestion = null;
     this.error.set(null);
-    // Sync startElo with currentElo for accurate delta on next session
-    this.startElo.set(this.currentElo());
+    this.streakSave.set(null);
     this.sessionStartedAt.set(null);
     this.finalElapsedSec.set(0);
-    this.justPromotedTo.set(null);
-    this.justDemotedTo.set(null);
   }
 
   formatTime(s: number): string {
@@ -1108,7 +1215,7 @@ export class LogoQuizComponent implements OnDestroy {
   }
 
   async shareResult(): Promise<void> {
-    const text = `${this.currentElo()} ELO · ${this.correctAnswers()}/${this.questionsAnswered()} · Stepover Logo Quiz`;
+    const text = `${this.runBestStreak()} in a row · ${this.correctAnswers()}/${this.questionsAnswered()} · Stepover Logo Quiz`;
     try {
       if (navigator.share) {
         await navigator.share({ text });

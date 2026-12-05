@@ -36,18 +36,12 @@ function buildMockSupabase() {
     getSoloWeeklyLeaderboard: jest.fn().mockResolvedValue([]),
     soloWeeklyResetsAtUtc: jest.fn().mockReturnValue('2026-08-17T00:00:00.000Z'),
     getBlitzLeaderboard: jest.fn().mockResolvedValue([]),
-    getLogoQuizLeaderboard: jest.fn().mockResolvedValue([]),
-    getLogoQuizHardcoreLeaderboard: jest.fn().mockResolvedValue([]),
     getDuelLeaderboard: jest.fn().mockResolvedValue([]),
     getLogoDuelLeaderboard: jest.fn().mockResolvedValue([]),
     getProfile: jest.fn().mockResolvedValue(null),
     getLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getSoloWeeklyLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getBlitzLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
-    getLogoQuizLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
-    getLogoQuizHardcoreLeaderboardEntryForUser: jest
-      .fn()
-      .mockResolvedValue(null),
     getDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
     getLogoDuelLeaderboardEntryForUser: jest.fn().mockResolvedValue(null),
   };
@@ -106,29 +100,26 @@ describe('LeaderboardController — AuthGuard enforcement', () => {
 // ---------------------------------------------------------------------------
 
 describe('LeaderboardController — getLeaderboard', () => {
-  it('returns an object with all 7 leaderboard keys + weekly reset stamp', async () => {
+  it('returns the 5 leaderboard keys + weekly reset stamp, and no solo logo boards', async () => {
     const { controller } = await buildController();
     const result = await controller.getLeaderboard(makeRes());
     expect(result).toHaveProperty('solo');
     expect(result).toHaveProperty('soloWeekly');
     expect(result).toHaveProperty('soloWeeklyResetsAt');
     expect(result).toHaveProperty('blitz');
-    expect(result).toHaveProperty('logoQuiz');
-    expect(result).toHaveProperty('logoQuizHardcore');
     expect(result).toHaveProperty('duel');
     expect(result).toHaveProperty('logoDuel');
+    // Solo logo quiz is unrated (2026-12): its two boards are gone.
+    expect(result).not.toHaveProperty('logoQuiz');
+    expect(result).not.toHaveProperty('logoQuizHardcore');
   });
 
-  it('calls all 7 leaderboard supabase methods in parallel', async () => {
+  it('calls all 5 leaderboard supabase methods in parallel', async () => {
     const { controller, mockSupabase } = await buildController();
     await controller.getLeaderboard(makeRes());
     expect(mockSupabase.getLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getSoloWeeklyLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getBlitzLeaderboard).toHaveBeenCalledTimes(1);
-    expect(mockSupabase.getLogoQuizLeaderboard).toHaveBeenCalledTimes(1);
-    expect(mockSupabase.getLogoQuizHardcoreLeaderboard).toHaveBeenCalledTimes(
-      1,
-    );
     expect(mockSupabase.getDuelLeaderboard).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getLogoDuelLeaderboard).toHaveBeenCalledTimes(1);
   });
@@ -195,14 +186,12 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
       soloMe: null,
       soloWeeklyMe: null,
       blitzMe: null,
-      logoQuizMe: null,
-      logoQuizHardcoreMe: null,
       duelMe: null,
       logoDuelMe: null,
     });
   });
 
-  it('fetches profile once and fans out 6 parallel rank reads when profile exists', async () => {
+  it('fetches profile once and fans out 5 parallel rank reads when profile exists', async () => {
     const profile = { id: 'u1', username: 'messi10', elo: 1500 };
     const { controller, mockSupabase } = await buildController({
       getProfile: jest.fn().mockResolvedValue(profile),
@@ -211,7 +200,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
     // Profile fetched exactly once (not per mode)
     expect(mockSupabase.getProfile).toHaveBeenCalledTimes(1);
     expect(mockSupabase.getProfile).toHaveBeenCalledWith('u1');
-    // All 6 rank methods called
+    // Rank methods called with the shared profile
     expect(mockSupabase.getLeaderboardEntryForUser).toHaveBeenCalledWith(
       'u1',
       profile,
@@ -226,7 +215,7 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
     );
   });
 
-  it('returns result envelope with all 6 me keys when profile exists', async () => {
+  it('returns result envelope with the 5 me keys (no solo logo entries) when profile exists', async () => {
     const profile = { id: 'u1' };
     const soloEntry = { rank: 3, elo: 1500 };
     const { controller } = await buildController({
@@ -239,8 +228,8 @@ describe('LeaderboardController — getMyLeaderboardEntries', () => {
     expect(result).toHaveProperty('soloMe');
     expect(result).toHaveProperty('soloWeeklyMe');
     expect(result).toHaveProperty('blitzMe');
-    expect(result).toHaveProperty('logoQuizMe');
-    expect(result).toHaveProperty('logoQuizHardcoreMe');
+    expect(result).not.toHaveProperty('logoQuizMe');
+    expect(result).not.toHaveProperty('logoQuizHardcoreMe');
     expect(result).toHaveProperty('duelMe');
     expect(result).toHaveProperty('logoDuelMe');
     expect(result.soloMe).toBe(soloEntry);
