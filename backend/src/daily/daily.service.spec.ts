@@ -64,11 +64,12 @@ function makeSupabaseMock(
     progressData = null,
   } = overrides;
 
-  // Base query builder — supports chaining `.from(...).select(...).eq(...).maybeSingle()`
-  const maybeSingleDailyQuestions = jest.fn().mockResolvedValue({
-    data: dailyQuestionsData,
-    error: dailyQuestionsError,
-  });
+  // Base query builder — supports chaining `.from(...).select(...).eq(...).maybeSingle()`.
+  // Stateful like the table: a successful first write becomes what later reads see.
+  let storedRow: object | null = dailyQuestionsData;
+  const maybeSingleDailyQuestions = jest.fn().mockImplementation(() =>
+    Promise.resolve({ data: storedRow, error: dailyQuestionsError }),
+  );
 
   const eqChain = {
     eq: jest.fn().mockReturnThis(),
@@ -94,7 +95,17 @@ function makeSupabaseMock(
     order: jest.fn().mockResolvedValue({ data: [], error: null }),
   };
 
-  const dailyQuestionsUpsert = jest.fn().mockResolvedValue(upsertResult);
+  // `.upsert(...).select()` returns the row only when this call inserted it.
+  const dailyQuestionsUpsert = jest.fn().mockImplementation((row: object) => {
+    const inserted =
+      !(upsertResult as { error?: unknown }).error && !storedRow;
+    if (inserted) storedRow = row;
+    return {
+      select: jest
+        .fn()
+        .mockResolvedValue({ data: inserted ? [row] : [], ...upsertResult }),
+    };
+  });
 
   const fromMap: Record<string, object> = {
     daily_questions: {
@@ -544,7 +555,9 @@ describe('DailyService -- same-day idempotency (no duplicate DB row)', () => {
       order: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
     };
-    const dailyQuestionsUpsert = jest.fn().mockResolvedValue({ error: null });
+    const dailyQuestionsUpsert = jest.fn().mockReturnValue({
+      select: jest.fn().mockResolvedValue({ data: [], error: null }),
+    });
     const fromMap: Record<string, object> = {
       daily_questions: {
         select: jest.fn().mockReturnValue(eqChain),
@@ -723,6 +736,50 @@ describe('DailyService -- pregenerateToday does not save on LLM failure', () => 
     expect(dailyQuestionsUpsert).not.toHaveBeenCalled();
     expect(generator.generateForDate).toHaveBeenCalledTimes(1);
   });
+
+  it('logs an error when a run saves nothing, and the next tick generates and saves', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const generator = makeTodayGenerator();
+    generator.generateForDate.mockResolvedValueOnce({
+      headline: '',
+      questions: [],
+    });
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+    const errorSpy = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+
+    await service.pregenerateTodayCron();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('2026-05-24: generation saved NO questions'),
+    );
+
+    await service.pregenerateTodayCron();
+    const upsert = (supabase.client.from as jest.Mock)('daily_questions')
+      .upsert as jest.Mock;
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(generator.generateForDate).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not generate when the existence check fails (would overwrite a live set)', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsError: { message: 'connection refused' },
+    });
+    const generator = makeTodayGenerator();
+    const module = await buildModule(supabase, generator);
+    const service = module.get<DailyService>(DailyService);
+    const errorSpy = jest
+      .spyOn((service as any).logger, 'error')
+      .mockImplementation(() => {});
+
+    await service.pregenerateToday();
+
+    expect(generator.generateForDate).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('connection refused'),
+    );
+  });
 });
 
 // ─── W0.6/W0.7 — every generation path shares ONE distributed lock ───────────
@@ -816,5 +873,112 @@ describe('DailyService -- generation lock (boot + lazy fallback)', () => {
       'lock:cron:daily-pregenerate',
       'lazy-token',
     );
+  });
+});
+
+// ─── Publication is first-write-wins; only a stored set is served ────────────
+describe('DailyService -- first-write-wins publication', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({
+      doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+    });
+    jest.setSystemTime(new Date(FROZEN_DATE));
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  function upsertOf(supabase: ReturnType<typeof makeSupabaseMock>) {
+    return (supabase.client.from as jest.Mock)('daily_questions')
+      .upsert as jest.Mock;
+  }
+
+  it('request path does not generate when the read fails', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: null,
+      dailyQuestionsError: { message: 'connection refused' },
+    });
+    const generator = makeTodayGenerator();
+    const service = (await buildModule(supabase, generator)).get(DailyService);
+    jest.spyOn((service as any).logger, 'warn').mockImplementation(() => {});
+
+    expect(await service.getTodaysQuestions()).toEqual([]);
+    expect(generator.generateForDate).not.toHaveBeenCalled();
+    expect(upsertOf(supabase)).not.toHaveBeenCalled();
+  });
+
+  it('inserts with ignoreDuplicates and serves the set another worker published first', async () => {
+    const winner = {
+      questions: [{ ...makeStoredQuestions()[0], question_text: 'Winner Q' }],
+    };
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const service = (
+      await buildModule(supabase, makeTodayGenerator())
+    ).get(DailyService);
+    // Another worker publishes while this one is generating.
+    upsertOf(supabase).mockImplementationOnce(() => {
+      (supabase.client.from as jest.Mock)('daily_questions')
+        .select()
+        .maybeSingle.mockResolvedValue({ data: winner, error: null });
+      return { select: jest.fn().mockResolvedValue({ data: [], error: null }) };
+    });
+
+    const result = await service.getTodaysQuestions();
+
+    expect(upsertOf(supabase)).toHaveBeenCalledWith(expect.anything(), {
+      onConflict: 'question_date',
+      ignoreDuplicates: true,
+    });
+    expect(result.map((q) => q.question_text)).toEqual(['Winner Q']);
+  });
+
+  it('serves the set this request stored even when the read-back would fail', async () => {
+    const supabase = makeSupabaseMock({ dailyQuestionsData: null });
+    const service = (
+      await buildModule(supabase, makeTodayGenerator())
+    ).get(DailyService);
+    const maybeSingle = (supabase.client.from as jest.Mock)('daily_questions')
+      .select().maybeSingle as jest.Mock;
+    maybeSingle
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValue({ data: null, error: { message: 'read failed' } });
+    jest.spyOn((service as any).logger, 'warn').mockImplementation(() => {});
+
+    const result = await service.getTodaysQuestions();
+
+    expect(result.map((q) => q.question_text)).toEqual(
+      makeStoredQuestions().map((q) => q.question_text),
+    );
+  });
+
+  it('a failed write serves nothing and is not logged as saved', async () => {
+    const supabase = makeSupabaseMock({
+      dailyQuestionsData: null,
+      upsertResult: { error: { message: 'write rejected' } },
+    });
+    const service = (
+      await buildModule(supabase, makeTodayGenerator())
+    ).get(DailyService);
+    jest.spyOn((service as any).logger, 'error').mockImplementation(() => {});
+    const debugSpy = jest
+      .spyOn((service as any).logger, 'debug')
+      .mockImplementation(() => {});
+
+    expect(await service.getTodaysQuestions()).toEqual([]);
+    await service.pregenerateToday();
+    expect(debugSpy).not.toHaveBeenCalledWith(
+      expect.stringContaining('set stored'),
+    );
+  });
+
+  it('the cron runs on UTC, not the process timezone', () => {
+    expect(
+      Reflect.getMetadata(
+        'SCHEDULE_CRON_OPTIONS',
+        DailyService.prototype.pregenerateTodayCron,
+      ),
+    ).toMatchObject({ cronTime: '0 1-23/2 * * *', timeZone: 'UTC' });
   });
 });

@@ -16,6 +16,7 @@ import { EloService } from './elo.service';
 import { SoloQuestionGenerator } from './solo-question.generator';
 import { AntiCheatModule } from '../common/anti-cheat/anti-cheat.module';
 import { SessionStoreService } from '../session/session-store.service';
+import { RedisService } from '../redis/redis.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { AnswerValidator } from '../questions/validators/answer.validator';
@@ -122,6 +123,7 @@ describe('SoloService + real AntiCheatModule - too-fast rejection path', () => {
         EloService,
         { provide: SoloQuestionGenerator, useValue: { generate: jest.fn().mockResolvedValue(makeQuestion()) } },
         { provide: SessionStoreService, useValue: sessionStore },
+        { provide: RedisService, useValue: { acquireLockToken: jest.fn().mockResolvedValue('lock-token'), releaseLockToken: jest.fn().mockResolvedValue(true), get: jest.fn(), set: jest.fn() } },
         { provide: QuestionPoolService, useValue: { returnUnansweredToPool: jest.fn().mockResolvedValue(0) } },
         { provide: AnswerValidator, useValue: { validate: jest.fn().mockReturnValue(true), validateAsync: jest.fn().mockResolvedValue(true) } },
         { provide: AchievementsService, useValue: { checkAndAward: jest.fn().mockResolvedValue([]), getByIds: jest.fn().mockResolvedValue([]) } },

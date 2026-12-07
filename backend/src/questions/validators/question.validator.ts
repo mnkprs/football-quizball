@@ -57,14 +57,17 @@ export class QuestionValidator {
       return { valid: false, reason: `correct_answer too long to be playable (${answer.length} chars): "${answer.slice(0, 60)}..."` };
     }
 
-    // Reject answers containing correct_answer in wrong_choices
+    // Reject choices that repeat the correct answer or each other (two tiles, same text)
     if (Array.isArray(question.wrong_choices) && question.wrong_choices.length > 0) {
-      const normCorrect = answer.toLowerCase();
-      const duplicateInChoices = question.wrong_choices.some(
-        (choice) => typeof choice === 'string' && choice.trim().toLowerCase() === normCorrect,
-      );
-      if (duplicateInChoices) {
+      const normChoices = question.wrong_choices
+        .filter((choice): choice is string => typeof choice === 'string')
+        // NFC: a precomposed and a decomposed "é" render identically but compare unequal
+        .map((choice) => choice.trim().toLowerCase().normalize('NFC'));
+      if (normChoices.includes(answer.toLowerCase().normalize('NFC'))) {
         return { valid: false, reason: 'correct_answer appears in wrong_choices' };
+      }
+      if (new Set(normChoices).size !== normChoices.length) {
+        return { valid: false, reason: 'wrong_choices contain a repeated choice' };
       }
     }
 

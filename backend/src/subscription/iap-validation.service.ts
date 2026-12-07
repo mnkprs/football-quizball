@@ -331,6 +331,14 @@ export class IapValidationService {
       return this.invalidResult(expectedProductId);
     }
 
+    // Apple still returns refunded/revoked transactions, signed and otherwise valid.
+    if (decoded.revocationDate) {
+      this.logger.warn(
+        `Apple receipt revoked: tx=${transactionId} reason=${decoded.revocationReason}`,
+      );
+      return this.invalidResult(expectedProductId, 'state');
+    }
+
     const purchaseType = this.getApplePurchaseType(productId!);
 
     return {

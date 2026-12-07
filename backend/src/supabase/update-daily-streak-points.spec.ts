@@ -32,9 +32,7 @@ function buildRedisStub() {
 }
 
 function dateStr(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 }
 
 describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled', () => {
@@ -111,5 +109,25 @@ describe('SupabaseService.updateDailyStreak — XP auto-grant, points decoupled'
 
     expect(res).toEqual({ current_daily_streak: 2, awarded_today: false });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('computes yesterday in UTC, not the server timezone (DST-end day)', async () => {
+    // 2026-10-26T00:30Z is 02:30 in Athens, the day after its 25-hour DST-end day:
+    // a local "minus one day" lands on 2026-10-24 UTC and broke the streak.
+    const originalTz = process.env.TZ;
+    process.env.TZ = 'Europe/Athens';
+    jest.useFakeTimers({ now: new Date('2026-10-26T00:30:00Z') });
+    try {
+      maybeSingle.mockResolvedValue({
+        data: { last_active_date: '2026-10-25', current_daily_streak: 4 },
+      });
+
+      const res = await service.updateDailyStreak('user-1');
+
+      expect(res).toEqual({ current_daily_streak: 5, awarded_today: true });
+    } finally {
+      jest.useRealTimers();
+      process.env.TZ = originalTz;
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { SupabaseService } from '../supabase/supabase.service';
 import { TodayGenerator } from './today.generator';
 import { RedisService } from '../redis/redis.service';
@@ -32,7 +32,7 @@ export class DailyService implements OnModuleInit {
   private readonly logger = new Logger(DailyService.name);
 
   /**
-   * ONE lock guards every generation path — boot pre-generate, the 1AM cron,
+   * ONE lock guards every generation path — boot pre-generate, the cron,
    * and the lazy request-time fallback. Each of them fires in every cluster
    * worker (and every replica once we scale out), and generation is real LLM
    * spend, so without a shared lock a deploy on an empty day runs the
@@ -74,9 +74,10 @@ export class DailyService implements OnModuleInit {
    */
   async getTodaysQuestions(): Promise<DailyQuestionRef[]> {
     const today = this.getTodayDateStr();
+    // A failed read (null) is never "missing": only a read that saw no row may generate.
     const existing = await this.fetchForDate(today);
-    if (existing.length > 0) {
-      return existing;
+    if (existing === null || existing.length > 0) {
+      return existing ?? [];
     }
 
     const token = await this.redisService.acquireLockToken(
@@ -87,14 +88,14 @@ export class DailyService implements OnModuleInit {
       // Another worker is generating right now — don't stack a second LLM
       // run. One immediate re-read catches an almost-finished save; otherwise
       // the client's next request finds the stored set.
-      return this.fetchForDate(today);
+      return (await this.fetchForDate(today)) ?? [];
     }
     try {
       // Re-check inside the lock: the previous holder may have saved between
       // our first read and the acquire.
       const raced = await this.fetchForDate(today);
-      if (raced.length > 0) {
-        return raced;
+      if (raced === null || raced.length > 0) {
+        return raced ?? [];
       }
 
       this.logger.debug(
@@ -108,8 +109,13 @@ export class DailyService implements OnModuleInit {
         return [];
       }
 
-      await this.saveForDate(today, generated, headline);
-      return this.buildQuestionRefs(generated);
+      const stored = await this.saveForDate(today, generated, headline);
+      if (stored && stored.length > 0) {
+        return this.buildQuestionRefs(stored);
+      }
+      // Another writer published first, or the write failed (its reply may
+      // have been lost after the row was stored): serve whatever is stored.
+      return (await this.fetchForDate(today)) ?? [];
     } finally {
       await this.redisService.releaseLockToken(
         DailyService.PREGEN_LOCK_KEY,
@@ -118,7 +124,9 @@ export class DailyService implements OnModuleInit {
     }
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_1AM)
+  // 01:00 UTC, then every 2h until 23:00: a missing set heals itself within 2h;
+  // a day that already has its set costs one DB read per tick, so at most 12 generation attempts a day.
+  @Cron('0 1-23/2 * * *', { timeZone: 'UTC' })
   async pregenerateTodayCron() {
     return this.pregenerateTodayLocked('[CRON]');
   }
@@ -149,8 +157,19 @@ export class DailyService implements OnModuleInit {
 
   async pregenerateToday(): Promise<void> {
     const today = this.getTodayDateStr();
-    const existing = await this.fetchForDate(today);
-    if (existing.length > 0) {
+    const { data, error } = await this.supabaseService.client
+      .from('daily_questions')
+      .select('questions')
+      .eq('question_date', today)
+      .maybeSingle();
+    // A failed read is not "missing": don't spend LLM calls on a day that may already have its set.
+    if (error) {
+      this.logger.error(
+        `[pregenerateToday] ${today}: could not check for an existing set, skipping this attempt: ${error.message}`,
+      );
+      return;
+    }
+    if (Array.isArray(data?.questions) && data.questions.length > 0) {
       this.logger.debug(
         `[pregenerateToday] ${today} already has questions, skipping`,
       );
@@ -162,12 +181,18 @@ export class DailyService implements OnModuleInit {
     const { headline, questions: generated } =
       await this.todayGenerator.generateForDate(day, month);
 
-    if (generated.length > 0) {
-      await this.saveForDate(today, generated, headline);
-      this.logger.debug(
-        `[pregenerateToday] saved ${generated.length} questions for ${today}`,
+    if (generated.length === 0) {
+      this.logger.error(
+        `[pregenerateToday] ${today}: generation saved NO questions (reason in the TodayGenerator log just before); the Daily stays empty until the next 2-hourly attempt or a player opens it`,
       );
+      return;
     }
+    if (!(await this.saveForDate(today, generated, headline))) {
+      return;
+    }
+    this.logger.debug(
+      `[pregenerateToday] ${today}: set stored (${generated.length} generated; a set published first is kept)`,
+    );
   }
 
   /**
@@ -395,7 +420,10 @@ export class DailyService implements OnModuleInit {
     });
   }
 
-  private async fetchForDate(dateStr: string): Promise<DailyQuestionRef[]> {
+  /** null = the read failed (not the same as "no set yet"). */
+  private async fetchForDate(
+    dateStr: string,
+  ): Promise<DailyQuestionRef[] | null> {
     const { data, error } = await this.supabaseService.client
       .from('daily_questions')
       .select('questions')
@@ -407,7 +435,7 @@ export class DailyService implements OnModuleInit {
         `[fetchForDate] DB error for date=${dateStr}: ${error.message}`,
         error.code ?? error,
       );
-      return [];
+      return null;
     }
 
     if (!data?.questions) {
@@ -432,8 +460,10 @@ export class DailyService implements OnModuleInit {
       explanation: string;
     }>,
     headline?: string,
-  ): Promise<void> {
-    const { error } = await this.supabaseService.client
+  ): Promise<typeof questions | null> {
+    // First write wins (ON CONFLICT DO NOTHING): answers are graded by index, so a published set is never replaced.
+    // Returns the stored set when this insert created the row, [] when another writer was first, null on error.
+    const { data, error } = await this.supabaseService.client
       .from('daily_questions')
       .upsert(
         {
@@ -441,11 +471,14 @@ export class DailyService implements OnModuleInit {
           questions,
           headline: headline?.trim() || null,
         },
-        { onConflict: 'question_date' },
-      );
+        { onConflict: 'question_date', ignoreDuplicates: true },
+      )
+      .select('questions');
 
     if (error) {
       this.logger.error(`[saveForDate] Insert error: ${error.message}`);
+      return null;
     }
+    return (data?.[0]?.questions as typeof questions | undefined) ?? [];
   }
 }
