@@ -11,7 +11,8 @@ export type PowerKey =
   | 'letter_reveal'
   | 'time_plus'
   | 'skip'
-  | 'second_chance';
+  | 'second_chance'
+  | 'league_clue';
 
 /** Modes a power may be usable in. Hardcore modes are NEVER listed — hardcore
  *  is the powers-free tier, and the allowlist below is the chokepoint that
@@ -68,6 +69,13 @@ export const POWER_CATALOG: Record<PowerKey, PowerDef> = {
     // Deferred: retry-after-wrong interacts with the skip rules; design together.
     available: false,
     modes: [],
+  },
+  league_clue: {
+    bundles: { 1: 25, 5: 105, 15: 260 },
+    // Where the crest's club plays (league / country). Only the new React
+    // Native app offers it; the live app's power bar lists its own chips.
+    available: true,
+    modes: ['logo_quiz'],
   },
 } as const;
 
