@@ -60,8 +60,6 @@ const crestRow = (id: string, elo = 600, difficulty = 'EASY') => ({
 
 function build(
   opts: {
-    isPro?: boolean;
-    cutoff?: number;
     profile?: Record<string, unknown>;
     /** draw_logo_questions_by_elo responder; default: one row per call. */
     drawByElo?: (args: Record<string, unknown>) => unknown[];
@@ -97,6 +95,8 @@ function build(
         };
       case 'draw_questions':
         return { data: opts.drawQuestions?.(args) ?? [], error: null };
+      case 'get_free_logo_cutoff':
+        return { data: 692, error: null }; // the old free cap; must not apply
       case 'record_logo_quiz_correct': {
         const mode = args.p_hardcore ? 'hardcore' : 'normal';
         best[mode] = Math.max(best[mode], args.p_streak as number);
@@ -115,12 +115,16 @@ function build(
   const ledger = new Set<string>();
   const supabase = {
     getProfile: jest.fn(async () => profile),
-    getProStatus: jest.fn(async () => ({ is_pro: opts.isPro ?? true })),
+    getProStatus: jest.fn(async () => ({ is_pro: false })),
     incrementQuestionStats: jest.fn(async () => undefined),
     incrementLogoQuizCorrect: jest.fn(async () => undefined),
     recordAnswerOutcome: jest.fn(async () => undefined),
     spendPoints: jest.fn(
       async (_u: string, _a: number, _r: string, key: string) => {
+        // Like spend_points: an existing key replays without debiting.
+        if (ledger.has(key) && !opts.spend) {
+          return { success: true, idempotent: true, spent: STREAK_SAVE_COST, remaining_points: 70 };
+        }
         const res = opts.spend ?? {
           success: true,
           spent: STREAK_SAVE_COST,
@@ -155,9 +159,6 @@ function build(
     },
   };
   const cacheStore = new Map<string, unknown>();
-  if (opts.cutoff !== undefined) {
-    cacheStore.set('logo:free_pool_cutoff:300', opts.cutoff);
-  }
   const cache = {
     get: jest.fn(async (k: string) => cacheStore.get(k)),
     set: jest.fn(async (k: string, v: unknown) => {
@@ -208,7 +209,7 @@ describe('LogoQuizService.getQuestion — weighted level roll', () => {
     [0.9, { p_target_elo: 1650, p_range: 350, p_max_elo: 2000 }, 'HARD 1300-2000'],
   ])('roll %p draws the %j band (%s), ignoring player ELO', async (roll, band) => {
     jest.spyOn(Math, 'random').mockReturnValue(roll);
-    const { service, rpc } = build({ isPro: true });
+    const { service, rpc } = build();
 
     await service.getQuestion(USER);
 
@@ -218,7 +219,7 @@ describe('LogoQuizService.getQuestion — weighted level roll', () => {
   it('rolls at the 50/30/20 boundaries', async () => {
     const levelFor = async (roll: number) => {
       jest.spyOn(Math, 'random').mockReturnValue(roll);
-      const { service, rpc } = build({ isPro: true });
+      const { service, rpc } = build();
       await service.getQuestion(USER);
       return drawCalls(rpc)[0].p_target_elo;
     };
@@ -229,21 +230,24 @@ describe('LogoQuizService.getQuestion — weighted level roll', () => {
     expect(await levelFor(0.99999)).toBe(1650);
   });
 
-  it('skips bands above the free cap without a round trip', async () => {
+  it('serves a non-Pro player a HARD crest from the full band (no free-pool cap)', async () => {
     jest.spyOn(Math, 'random').mockReturnValue(0.95); // HARD
-    const { service, rpc } = build({ isPro: false, cutoff: 692 });
+    const { service, rpc, supabase } = build({
+      drawByElo: () => [crestRow('hard-1', 1700, 'HARD')],
+    });
 
-    await service.getQuestion(USER);
+    const q = await service.getQuestion(USER);
 
     expect(drawCalls(rpc)).toEqual([
-      expect.objectContaining({ p_target_elo: 600, p_max_elo: 692 }),
+      expect.objectContaining({ p_target_elo: 1650, p_max_elo: 2000 }),
     ]);
+    expect(q.difficulty).toBe('HARD');
+    expect(supabase.getProStatus).not.toHaveBeenCalled();
   });
 
   it('falls back to the next easier band when a band is empty', async () => {
     jest.spyOn(Math, 'random').mockReturnValue(0.95); // HARD
     const { service, rpc } = build({
-      isPro: true,
       drawByElo: (a) =>
         a.p_target_elo === 1650 ? [] : [crestRow('mid', 900, 'MEDIUM')],
     });
@@ -255,10 +259,25 @@ describe('LogoQuizService.getQuestion — weighted level roll', () => {
     expect(q.difficulty).toBe('MEDIUM');
   });
 
+  it('tries the harder bands before the run is treated as exhausted', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0.1); // EASY
+    const { service, rpc, redis } = build({
+      drawByElo: (a) =>
+        a.p_target_elo === 1050 ? [crestRow('mid', 900, 'MEDIUM')] : [],
+    });
+    const seenKey = `logo:seen:${USER}:${SESSION}`;
+    redis.sets.set(seenKey, new Set(['every-easy-crest']));
+
+    const q = await service.getQuestion(USER, undefined, false, SESSION);
+
+    expect(q.id).toBe('mid');
+    expect(drawCalls(rpc).map((a) => a.p_target_elo)).toEqual([600, 1050]);
+    expect(redis.del).not.toHaveBeenCalledWith(seenKey);
+  });
+
   it('uses draw_questions as the last resort', async () => {
     jest.spyOn(Math, 'random').mockReturnValue(0.6); // MEDIUM
     const { service, rpc } = build({
-      isPro: true,
       drawByElo: () => [],
       drawQuestions: (a) =>
         a.p_difficulty === 'MEDIUM' ? [crestRow('fb', 900, 'MEDIUM')] : [],
@@ -266,7 +285,7 @@ describe('LogoQuizService.getQuestion — weighted level roll', () => {
 
     const q = await service.getQuestion(USER);
 
-    expect(drawCalls(rpc).map((a) => a.p_target_elo)).toEqual([1050, 600]);
+    expect(drawCalls(rpc).map((a) => a.p_target_elo)).toEqual([1050, 600, 1650]);
     expect(q.id).toBe('fb');
   });
 });
@@ -430,6 +449,19 @@ describe('LogoQuizService.submitAnswer — server streak', () => {
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(2);
   });
 
+  it('a retry after a lost reply gets the first verdict, with no second grading', async () => {
+    const { service, redis, rpc } = build();
+    redis.kv.set(`logo:served:${USER}:q-1`, Date.now() - 5_000);
+    const first = await service.submitAnswer(USER, 'q-1', 'Arsenal', false, false, SESSION);
+
+    const retry = await service.submitAnswer(USER, 'q-1', 'Chelsea', false, false, SESSION);
+
+    expect(retry).toEqual(first);
+    expect(retry.correct).toBe(true);
+    expect(rpc.mock.calls.filter(([n]) => n === 'commit_logo_quiz_answer')).toHaveLength(1);
+    expect(redis.kv.get(`logo:streak:${USER}:normal:${SESSION}`)).toBe(1);
+  });
+
   it('a rejected-too-fast answer neither advances nor breaks the streak', async () => {
     const { answer, service, redis } = build();
     await answer(true);
@@ -487,8 +519,12 @@ describe('LogoQuizService.submitAnswer — streak saver offer', () => {
       lost_streak: 5,
       cost: STREAK_SAVE_COST,
       beats_percent: null,
+      expires_at: expect.any(String),
     });
     expect(ctx.redis.kv.get(`logo:streak_parked:${USER}:${SESSION}`)).toBe(5);
+    const expiresIn = Date.parse(res.streak_save!.expires_at) - Date.now();
+    expect(expiresIn).toBeGreaterThan(590_000);
+    expect(expiresIn).toBeLessThanOrEqual(600_000);
   });
 
   it('does not offer below 5', async () => {
@@ -595,6 +631,35 @@ describe('LogoQuizService.saveStreak', () => {
     expect(ctx.redis.kv.has(`logo:streak:${USER}:normal:${SESSION}`)).toBe(false);
   });
 
+  it('a debit always restores, even if the parked streak expired during the spend', async () => {
+    const ctx = build();
+    parked(ctx, 7);
+    const spend = ctx.supabase.spendPoints.getMockImplementation()!;
+    ctx.supabase.spendPoints.mockImplementationOnce(async (...args) => {
+      ctx.redis.kv.delete(`logo:streak_parked:${USER}:${SESSION}`); // TTL ran out
+      return spend(...args);
+    });
+
+    const res = await ctx.service.saveStreak(USER, SESSION);
+
+    expect(res).toEqual({ streak: 7, points_balance: 70 });
+    expect(ctx.redis.kv.get(`logo:streak:${USER}:normal:${SESSION}`)).toBe(7);
+  });
+
+  it('a retry after a lost reply gets the same success, charged once', async () => {
+    const ctx = build();
+    parked(ctx, 7);
+    const first = await ctx.service.saveStreak(USER, SESSION);
+
+    const retry = await ctx.service.saveStreak(USER, SESSION);
+
+    expect(retry).toEqual(first);
+    const debits = await Promise.all(
+      ctx.supabase.spendPoints.mock.results.map((r) => r.value),
+    );
+    expect(debits.filter((d) => !d.idempotent)).toHaveLength(1);
+  });
+
   it('409 insufficient_points keeps the parked streak and restores nothing', async () => {
     const ctx = build({
       spend: { success: false, error: 'insufficient_points', available: 10, required: 30 },
@@ -663,6 +728,11 @@ describe('LogoQuizService.streakBeatsPercent', () => {
     });
     for (let i = 0; i < 6; i++) await ctx.answer(true);
     const res = await ctx.answer(false);
-    expect(res.streak_save).toEqual({ lost_streak: 6, cost: 30, beats_percent: 90 });
+    expect(res.streak_save).toEqual({
+      lost_streak: 6,
+      cost: 30,
+      beats_percent: 90,
+      expires_at: expect.any(String),
+    });
   });
 });

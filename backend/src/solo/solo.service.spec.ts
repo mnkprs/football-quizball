@@ -33,6 +33,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { XpService } from '../xp/xp.service';
 import { AnomalyFlagService } from '../common/anti-cheat/anomaly-flag.service';
 import { PowersService } from '../powers/powers.service';
+import { RedisService } from '../redis/redis.service';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,7 @@ async function buildModule(
     powers?: object;
     questionPool?: object;
     config?: object;
+    redis?: object;
   } = {},
 ): Promise<TestingModule> {
   return Test.createTestingModule({
@@ -185,6 +187,15 @@ async function buildModule(
       SoloService,
       { provide: SessionStoreService, useValue: sessionStore },
       { provide: SupabaseService, useValue: supabase },
+      {
+        provide: RedisService,
+        useValue: overrides.redis ?? {
+          acquireLockToken: jest.fn().mockResolvedValue('lock-token'),
+          releaseLockToken: jest.fn().mockResolvedValue(true),
+          get: jest.fn().mockResolvedValue(undefined),
+          set: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       // ConfigService is @Optional() in SoloService. Only provided when a test
       // needs to drive the ENABLE_QUESTION_ELO_LOOP flag deterministically;
       // otherwise SoloService falls back to process.env (unset → flag off).
@@ -1410,5 +1421,250 @@ describe('SoloService — normal draw resilience', () => {
     // Hardcore has no powers at all — never advertise an arm there.
     const hardcore = await service.startSession('user-1', 'hardcore');
     expect(hardcore.double_armed).toBeUndefined();
+  });
+});
+
+// ─── one request per session at a time ────────────────────────────────────────
+
+describe('SoloService — concurrent requests on one session', () => {
+  const q = {
+    id: 'pool-q-uuid-1',
+    question_text: 'Who won the 2022 World Cup?',
+    correct_answer: 'Argentina',
+    explanation: 'Argentina beat France.',
+    category: 'HISTORY' as const,
+    difficulty: 'MEDIUM' as const,
+    points: 10,
+    wrong_choices: ['France', 'Brazil', 'Germany'],
+    options: ['Argentina', 'France', 'Brazil', 'Germany'],
+  };
+
+  /** Session store + Redis that behave like Redis: JSON copies and SET NX locks. */
+  function makeRedisBackedWorld() {
+    let stored: any = JSON.parse(
+      JSON.stringify(
+        makeSession({
+          mode: 'normal',
+          sessionScore: 0,
+          answersAudit: [],
+          servedQuestions: {
+            [q.id]: {
+              question: q,
+              servedAt: new Date(Date.now() - 5000).toISOString(),
+            },
+          },
+        }),
+      ),
+    );
+    const store = {
+      get: jest.fn(async () => (stored ? JSON.parse(JSON.stringify(stored)) : undefined)),
+      set: jest.fn(async (_k: string, v: unknown) => {
+        stored = JSON.parse(JSON.stringify(v));
+      }),
+      del: jest.fn(async () => {
+        stored = undefined;
+      }),
+    };
+    const kv = new Map<string, unknown>();
+    const redis = {
+      acquireLockToken: jest.fn(async (key: string) => {
+        if (kv.has(key)) return null;
+        kv.set(key, 'tok');
+        return 'tok';
+      }),
+      releaseLockToken: jest.fn(async (key: string) => kv.delete(key)),
+      get: jest.fn(async (key: string) => kv.get(key)),
+      set: jest.fn(async (key: string, v: unknown) => {
+        kv.set(key, JSON.parse(JSON.stringify(v)));
+      }),
+    };
+    return { store, redis, stored: () => stored };
+  }
+
+  it('the same answer sent twice at once is graded once: 2x spent once, doubled Score kept, both get the same result', async () => {
+    const world = makeRedisBackedWorld();
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValue(false),
+      isDoubleArmed: jest.fn().mockResolvedValue(true),
+    };
+    const xp = makeXpService();
+    const module = await buildModule(world.store, makeSupabaseService(), {
+      powers,
+      xp,
+      redis: world.redis,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const [a, b] = await Promise.all([
+      service.submitAnswer('sess-1', 'user-1', 'Argentina', q.id),
+      service.submitAnswer('sess-1', 'user-1', 'Argentina', q.id),
+    ]);
+
+    expect(a).toEqual(b);
+    expect(a.score_change).toBe(10);
+    expect(a.double_fired).toBe(true);
+    expect(powers.fireDoubleIfArmed).toHaveBeenCalledTimes(1);
+    expect(xp.awardForAnswer).toHaveBeenCalledTimes(1);
+    expect(world.stored().sessionScore).toBe(10);
+    expect(world.stored().questionsAnswered).toBe(1);
+
+    // A later repeat also gets the first grade back, not a blank no-op.
+    const c = await service.submitAnswer('sess-1', 'user-1', 'France', q.id);
+    expect(c).toEqual(a);
+  });
+
+  it('end waits for an in-flight answer, so the weekly commit includes its Score', async () => {
+    const world = makeRedisBackedWorld();
+    let releaseDouble!: (v: boolean) => void;
+    const powers = {
+      takeAnswerPowers: jest.fn().mockResolvedValue(null),
+      grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+      markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+      fireDoubleIfArmed: jest.fn(
+        () => new Promise<boolean>((r) => (releaseDouble = r)),
+      ),
+      isDoubleArmed: jest.fn().mockResolvedValue(false),
+    };
+    const supabase = makeSupabaseService();
+    const module = await buildModule(world.store, supabase, {
+      powers,
+      redis: world.redis,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const answering = service.submitAnswer('sess-1', 'user-1', 'Argentina', q.id);
+    await new Promise((r) => setTimeout(r, 10)); // answer is mid-grade
+    const ending = service.endSession('sess-1', 'user-1');
+    await new Promise((r) => setTimeout(r, 10));
+    releaseDouble(false);
+    await answering;
+    const end = await ending;
+
+    expect(end.session_score).toBe(5);
+    expect(supabase.commitSoloNormalSession).toHaveBeenCalledWith(
+      expect.objectContaining({ score: 5, questions_answered: 1 }),
+    );
+  });
+
+  const idlePowers = () => ({
+    takeAnswerPowers: jest.fn().mockResolvedValue(null),
+    grantSessionDrip: jest.fn().mockResolvedValue({ granted: false }),
+    markServedHardcoreSolo: jest.fn().mockResolvedValue(undefined),
+    fireDoubleIfArmed: jest.fn().mockResolvedValue(false),
+    isDoubleArmed: jest.fn().mockResolvedValue(false),
+  });
+
+  it('next question never takes the session lock', async () => {
+    const world = makeRedisBackedWorld();
+    const questionPool = {
+      returnUnansweredToPool: jest.fn().mockResolvedValue(0),
+      drawOneForSoloMc: jest.fn().mockResolvedValue({ ...q, id: 'pool-q-uuid-2' }),
+      drawOneForSolo: jest.fn(),
+    };
+    const module = await buildModule(world.store, makeSupabaseService(), {
+      powers: idlePowers(),
+      questionPool,
+      redis: world.redis,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.getNextQuestion('sess-1', 'user-1');
+
+    expect(res.question_id).toBe('pool-q-uuid-2');
+    expect(world.redis.acquireLockToken).not.toHaveBeenCalled();
+  });
+
+  it('a lock held past the wait never refuses the answer, and the wait does not make it late', async () => {
+    jest.useFakeTimers();
+    try {
+      const world = makeRedisBackedWorld();
+      // Arrives 14s into a 15s MEDIUM question (18s with grace).
+      world.stored().servedQuestions[q.id].servedAt = new Date(
+        Date.now() - 14_000,
+      ).toISOString();
+      world.redis.acquireLockToken.mockResolvedValue(null); // held by someone else
+      const module = await buildModule(world.store, makeSupabaseService(), {
+        powers: idlePowers(),
+        redis: world.redis,
+      });
+      const service = module.get<SoloService>(SoloService);
+
+      const answering = service.submitAnswer('sess-1', 'user-1', 'Argentina', q.id);
+      await jest.advanceTimersByTimeAsync(6_000);
+      const res = await answering;
+
+      expect(res.timed_out).toBe(false);
+      expect(res.correct).toBe(true);
+      expect(world.redis.releaseLockToken).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a stored result never answers a question that is served right now', async () => {
+    const world = makeRedisBackedWorld();
+    await world.redis.set(`solo:sess-1:answer:${q.id}`, {
+      correct: false,
+      timed_out: true,
+    });
+    const module = await buildModule(world.store, makeSupabaseService(), {
+      powers: idlePowers(),
+      redis: world.redis,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    const res = await service.submitAnswer('sess-1', 'user-1', 'Argentina', q.id);
+
+    expect(res.correct).toBe(true);
+    expect(res.timed_out).toBe(false);
+    expect(world.stored().questionsAnswered).toBe(1);
+  });
+
+  it('a failed weekly commit keeps the session, so a retried end commits once', async () => {
+    const world = makeRedisBackedWorld();
+    const supabase = makeSupabaseService();
+    // End tries the commit three times before it gives up.
+    supabase.commitSoloNormalSession
+      .mockRejectedValueOnce(new Error('rpc down'))
+      .mockRejectedValueOnce(new Error('rpc down'))
+      .mockRejectedValueOnce(new Error('rpc down'))
+      .mockResolvedValue({ week_score: 42 });
+    const module = await buildModule(world.store, supabase, {
+      powers: idlePowers(),
+      redis: world.redis,
+    });
+    const service = module.get<SoloService>(SoloService);
+
+    await expect(service.endSession('sess-1', 'user-1')).rejects.toThrow('rpc down');
+    expect(supabase.commitSoloNormalSession).toHaveBeenCalledTimes(3);
+    expect(world.stored()).toBeDefined();
+    expect(supabase.incrementGamesPlayed).not.toHaveBeenCalled();
+
+    const end = await service.endSession('sess-1', 'user-1');
+    expect(end.week_score).toBe(42);
+    expect(world.stored()).toBeUndefined();
+    expect(supabase.incrementGamesPlayed).toHaveBeenCalledTimes(1);
+  });
+
+  it('one failed weekly commit is retried inside the same end', async () => {
+    const world = makeRedisBackedWorld();
+    const supabase = makeSupabaseService();
+    supabase.commitSoloNormalSession
+      .mockRejectedValueOnce(new Error('blip'))
+      .mockResolvedValue({ week_score: 42 });
+    const module = await buildModule(world.store, supabase, {
+      powers: idlePowers(),
+      redis: world.redis,
+    });
+
+    const end = await module.get<SoloService>(SoloService).endSession('sess-1', 'user-1');
+    expect(end.week_score).toBe(42);
+    expect(world.stored()).toBeUndefined();
   });
 });

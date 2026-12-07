@@ -60,6 +60,8 @@ export interface LogoQuizAnswerResult {
     lost_streak: number;
     cost: number;
     beats_percent: number | null;
+    /** ISO UTC time the parked streak stops being buyable. */
+    expires_at: string;
   };
   /** @deprecated Always undefined since 0.10.0.83 — free-tier ELO is no longer clamped. */
   elo_capped?: boolean;

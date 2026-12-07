@@ -40,10 +40,9 @@ const STREAK_SAVE_MIN = 5;
 export class LogoQuizService {
   private readonly logger = new Logger(LogoQuizService.name);
   /**
-   * Free-tier logo pool: the N easiest LOGO_QUIZ rows by question_elo
-   * (raised 100 → 300 on 2026-08-25; the full pool is ~3,150). The client
-   * mirrors this number in FREE_LOGO_POOL_SIZE (logo-quiz.ts) for copy and
-   * the every-20-logos Pro reminder — keep them in sync.
+   * The N easiest LOGO_QUIZ rows by question_elo (the full pool is ~3,150).
+   * Bounds Logo Duel draws and the signed-out anon pool only: solo logo quiz
+   * serves every crest to every player (ADR 0001).
    */
   private static readonly FREE_LOGO_POOL_SIZE = 300;
   private static readonly CUTOFF_CACHE_KEY = 'logo:free_pool_cutoff';
@@ -123,6 +122,8 @@ export class LogoQuizService {
   private static readonly SESSION_TTL_SEC = 4 * 3600;
   /** How long a broken streak stays buyable. */
   private static readonly PARKED_TTL_SEC = 600;
+  /** How long a graded reply is kept for a retried submission. */
+  private static readonly ANSWER_REPLAY_TTL_SEC = 600;
   private static readonly STREAK_DIST_CACHE_KEY = 'logo:streak_distribution';
   private static readonly STREAK_DIST_CACHE_TTL = 3600;
 
@@ -135,13 +136,10 @@ export class LogoQuizService {
     private readonly powersService: PowersService,
   ) {}
 
-  async getFreePoolCutoff(
-    poolSize: number = LogoQuizService.FREE_LOGO_POOL_SIZE,
-  ): Promise<number | null> {
-    // Cache per pool size. The cutoff is deterministic for a given size, so the
-    // base pool stays a single shared entry while grandfathered bonus users
-    // (FREE_LOGO_POOL_SIZE + logo_bonus_count) resolve and cache their own
-    // widened cutoff.
+  /** question_elo of the FREE_LOGO_POOL_SIZE-th easiest crest. Used by Logo
+   *  Duel and the signed-out anon pool; the solo draw no longer caps by it. */
+  async getFreePoolCutoff(): Promise<number | null> {
+    const poolSize = LogoQuizService.FREE_LOGO_POOL_SIZE;
     const cacheKey = `${LogoQuizService.CUTOFF_CACHE_KEY}:${poolSize}`;
     const cached = await this.cacheService.get<number>(cacheKey);
     if (cached !== undefined) return cached;
@@ -181,34 +179,13 @@ export class LogoQuizService {
   ): Promise<LogoQuestionPublic> {
     const profile = await this.supabaseService.getProfile(userId);
     if (!profile) throw new NotFoundException('Profile not found');
-
-    // Determine if user is pro — if not, restrict to free pool
-    const proStatus = await this.supabaseService.getProStatus(userId);
-    const isPro = proStatus?.is_pro ?? false;
-    // Free pool widened by any logo bonus this user earned before the +10
-    // logos unlock was removed (2026-08) — grandfathered, never revoked.
-    const bonus = Math.max(0, profile.logo_bonus_count ?? 0);
-    let maxElo: number | null = null;
-    if (!isPro) {
-      maxElo = await this.getFreePoolCutoff(
-        LogoQuizService.FREE_LOGO_POOL_SIZE + bonus,
-      );
-      // Guard against monetization leakage: when the widened pool size exceeds
-      // the total logo count, get_free_logo_cutoff returns null (OFFSET past
-      // the last row). A null cutoff means "no cap" = the full Pro pool, so a
-      // large enough bonus would hand a free user every logo for free. Fall
-      // back to the base free cutoff so the bonus can only ever *widen* the
-      // free pool, never remove the cap entirely.
-      if (maxElo === null && bonus > 0) {
-        maxElo = await this.getFreePoolCutoff();
-      }
-    }
+    // Every crest is open to every player (ADR 0001): no free-pool cap here.
 
     const seenKey = sessionId ? this.seenKey(userId, sessionId) : null;
     const seen = seenKey
       ? await this.redisService.client.smembers(seenKey)
       : [];
-    let drawn = await this.drawCrest(maxElo, seen, difficulty);
+    let drawn = await this.drawCrest(seen, difficulty);
     if (drawn === 'error') {
       // A failed draw is not an exhausted pool: keep the session's seen set.
       throw new ServiceUnavailableException(
@@ -218,7 +195,7 @@ export class LogoQuizService {
     if (!drawn && seen.length) {
       // Every reachable crest was served this session: start the rotation over.
       await this.redisService.del(seenKey!);
-      drawn = await this.drawCrest(maxElo, [], difficulty);
+      drawn = await this.drawCrest([], difficulty);
     }
     if (!drawn || drawn === 'error') {
       throw new NotFoundException('No logo questions available');
@@ -239,11 +216,10 @@ export class LogoQuizService {
     return pub;
   }
 
-  /** One draw attempt: rolled level, then each easier level, then the
-   *  categorical draw_questions fallback. Null when everything is empty;
+  /** One draw attempt: rolled level, then each easier level, then each harder
+   *  level, then the categorical draw_questions fallback. Null when everything is empty;
    *  'error' when nothing was drawn and any RPC failed. */
   private async drawCrest(
-    maxElo: number | null,
     excludeIds: string[],
     difficulty?: Difficulty,
   ): Promise<
@@ -257,10 +233,13 @@ export class LogoQuizService {
     let rolled = bands.findIndex((b) => (roll -= b.weight) < 0);
     if (rolled < 0) rolled = bands.length - 1; // float edge at roll ~= 100
 
-    for (let i = rolled; i >= 0; i--) {
-      const band = bands[i];
-      // Free players: a band entirely above the cap can never return a row.
-      if (maxElo !== null && band.min > maxElo) continue;
+    // Rolled band, then each easier one, then the harder ones: an empty band
+    // must never send the caller to reset the run while unseen crests remain.
+    const order = [
+      ...bands.slice(0, rolled + 1).reverse(),
+      ...bands.slice(rolled + 1),
+    ];
+    for (const band of order) {
       // An even-width band makes target+range reach max+1; p_max_elo trims
       // it so neighbouring bands never share a crest.
       const target = Math.ceil((band.min + band.max) / 2);
@@ -269,7 +248,7 @@ export class LogoQuizService {
         p_range: target - band.min,
         p_count: 1,
         p_exclude_ids: exclude,
-        p_max_elo: maxElo === null ? band.max : Math.min(band.max, maxElo),
+        p_max_elo: band.max,
       });
       if (error) failed = true;
       else if (data?.length) {
@@ -292,7 +271,7 @@ export class LogoQuizService {
         p_difficulty: fallback,
         p_count: 1,
         p_exclude_ids: exclude,
-        p_max_elo: maxElo,
+        p_max_elo: null,
       });
       if (error) failed = true;
       else if (fb?.length) return { row: fb[0], difficulty: fallback };
@@ -353,8 +332,15 @@ export class LogoQuizService {
   private streakMaxKey(userId: string, sessionId: string): string {
     return `logo:streak_max:${userId}:${sessionId}`;
   }
+  private closedKey(userId: string, sessionId: string): string {
+    return `logo:closed:${userId}:${sessionId}`;
+  }
   private parkedKey(userId: string, sessionId: string): string {
     return `logo:streak_parked:${userId}:${sessionId}`;
+  }
+  /** The graded reply for a crest, replayed to a retry whose reply was lost. */
+  private answeredKey(userId: string, questionId: string): string {
+    return `logo:answered:${userId}:${questionId}`;
   }
 
   /**
@@ -447,6 +433,11 @@ export class LogoQuizService {
     }
 
     if (servedAt === null) {
+      // A retry after a lost reply gets the first verdict, never a regrade.
+      const replay = await this.redisService
+        .get<LogoQuizAnswerResult>(this.answeredKey(userId, questionId))
+        .catch(() => undefined);
+      if (replay) return replay;
       this.logger.warn(
         JSON.stringify({
           event: 'logo_answer_unbound_question',
@@ -644,7 +635,7 @@ export class LogoQuizService {
         .catch(() => {});
     }
 
-    return {
+    const result: LogoQuizAnswerResult = {
       correct,
       timed_out: effectiveTimedOut,
       correct_answer: correctAnswer,
@@ -664,6 +655,15 @@ export class LogoQuizService {
       streak_bonus_xp: streakBonusXp,
       ...(streakSave ? { streak_save: streakSave } : {}),
     };
+    // Best effort: the answer is committed, so a Redis failure must not 5xx it.
+    await this.redisService
+      .set(
+        this.answeredKey(userId, questionId),
+        result,
+        LogoQuizService.ANSWER_REPLAY_TTL_SEC,
+      )
+      .catch(() => undefined);
+    return result;
   }
 
   /**
@@ -708,6 +708,10 @@ export class LogoQuizService {
       ) {
         return { streak: 0 };
       }
+      // Stamped before the SET so the app's deadline never outlives the key.
+      const expiresAt = new Date(
+        Date.now() + LogoQuizService.PARKED_TTL_SEC * 1000,
+      ).toISOString();
       await redis.set(parkedKey, lost, LogoQuizService.PARKED_TTL_SEC);
       return {
         streak: 0,
@@ -715,6 +719,7 @@ export class LogoQuizService {
           lost_streak: lost,
           cost: STREAK_SAVE_COST,
           beats_percent: await this.streakBeatsPercent(lost),
+          expires_at: expiresAt,
         },
       };
     } catch (err: unknown) {
@@ -738,12 +743,16 @@ export class LogoQuizService {
     userId: string,
     sessionId: string,
   ): Promise<boolean> {
-    const { data, error } = await this.supabaseService.client
+    const { data, error } = await this.saveLedgerRow(userId, sessionId);
+    return !!error || !!data;
+  }
+
+  private saveLedgerRow(userId: string, sessionId: string) {
+    return this.supabaseService.client
       .from('points_ledger')
       .select('id')
       .eq('idempotency_key', this.saveIdempotencyKey(userId, sessionId))
       .maybeSingle();
-    return !!error || !!data;
   }
 
   private saveIdempotencyKey(userId: string, sessionId: string): string {
@@ -810,9 +819,17 @@ export class LogoQuizService {
 
   /**
    * Buy back the streak parked by the last break (normal mode only — only
-   * normal mode parks). Spend first through the ledger, then restore. The
-   * idempotency key is per session, so a retry after a spend that landed but
-   * never restored re-runs the restore without charging again.
+   * normal mode parks). The ledger key is per session, so a run is charged at
+   * most once and any retry replays the spend for free. Step by step:
+   *  - nothing parked: a session with a ledger row was already saved (the
+   *    reply was lost), so the free replay below answers it again; else 409.
+   *  - spend refused or failed: this call debited nothing; the parked streak
+   *    stays for a retry (which replays an ambiguous-but-landed spend free).
+   *  - spend debited: restore the value read above even if the parked key
+   *    expired since, then drop it. Restore-before-drop means a crash in
+   *    between leaves the parked key, and the retry restores it.
+   *  - spend replayed: restore only a parked value this call claims, so a
+   *    late duplicate can't put a streak back after it broke again.
    */
   async saveStreak(
     userId: string,
@@ -821,7 +838,9 @@ export class LogoQuizService {
     const parkedKey = this.parkedKey(userId, sessionId);
     const parked = Number(await this.redisService.get<number>(parkedKey)) || 0;
     if (parked <= 0) {
-      throw new ConflictException({ error: 'no_streak_to_save' });
+      const { data, error } = await this.saveLedgerRow(userId, sessionId);
+      if (error) throw new ServiceUnavailableException('Could not save streak');
+      if (!data) throw new ConflictException({ error: 'no_streak_to_save' });
     }
 
     const spend = await this.supabaseService.spendPoints(
@@ -837,22 +856,20 @@ export class LogoQuizService {
       throw new ServiceUnavailableException('Could not save streak');
     }
 
-    // Claim the parked value atomically. The ledger key replays for free, so
-    // of several concurrent saves only the claimant may restore — a late one
-    // must not put the streak back after it broke again.
     const streakKey = this.streakKey(userId, sessionId, false);
-    const claimed =
-      Number(await this.redisService.getDel<number>(parkedKey)) || 0;
-    if (claimed > 0) {
-      await this.redisService.set(
-        streakKey,
-        claimed,
-        LogoQuizService.SESSION_TTL_SEC,
-      );
+    const ttl = LogoQuizService.SESSION_TTL_SEC;
+    let restored = 0;
+    if (!spend.idempotent && parked > 0) {
+      restored = parked;
+      await this.redisService.set(streakKey, restored, ttl);
+      await this.redisService.del(parkedKey);
+    } else {
+      restored = Number(await this.redisService.getDel<number>(parkedKey)) || 0;
+      if (restored > 0) await this.redisService.set(streakKey, restored, ttl);
     }
     return {
       streak:
-        claimed ||
+        restored ||
         Number(await this.redisService.get<number>(streakKey)) ||
         0,
       points_balance: spend.remaining_points ?? 0,
@@ -877,7 +894,13 @@ export class LogoQuizService {
     // Fire-and-forget: append a logo_solo summary so the Daily Records
     // matview can pick this run up. max_streak is the server-counted session
     // max when the client sent a session_id; 0 for old clients.
-    if (sessionAnswered > 0) {
+    // A retried close (same session_id) must not add a second row; Redis down fails open.
+    const firstClose =
+      !sessionId ||
+      (await this.redisService
+        .setNX(this.closedKey(userId, sessionId), 1, 86_400)
+        .catch(() => true));
+    if (sessionAnswered > 0 && firstClose) {
       const maxStreak = sessionId
         ? await this.redisService
             .get<number>(this.streakMaxKey(userId, sessionId))

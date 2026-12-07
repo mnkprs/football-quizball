@@ -88,3 +88,30 @@ describe('QuestionValidator — fifty_fifty_hint invariants', () => {
     expect(result.valid).toBe(true);
   });
 });
+
+describe('QuestionValidator — Unicode-equivalent choices', () => {
+  const composed = 'Atlético Madrid';
+  const decomposed = 'Atlético Madrid';
+
+  it('rejects a distractor that is the correct answer in another Unicode form', () => {
+    const result = new QuestionValidator().validate(
+      makeQuestion({
+        correct_answer: composed,
+        wrong_choices: [decomposed, 'Sevilla', 'Valencia'],
+        fifty_fifty_hint: 'Sevilla',
+      }),
+    );
+    expect(result.reason).toBe('correct_answer appears in wrong_choices');
+  });
+
+  it('rejects two distractors that differ only in Unicode form', () => {
+    const result = new QuestionValidator().validate(
+      makeQuestion({
+        correct_answer: 'Sevilla',
+        wrong_choices: [composed, decomposed, 'Valencia'],
+        fifty_fifty_hint: 'Valencia',
+      }),
+    );
+    expect(result.reason).toBe('wrong_choices contain a repeated choice');
+  });
+});

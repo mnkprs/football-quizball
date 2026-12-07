@@ -23,6 +23,8 @@ import {
 interface PendingClaim {
   pending: true;
   claimedAt: number;
+  /** Unique per tap; the published effect carries it as `by`. */
+  id: string;
 }
 
 /** What an effect field holds mid-flight: the pending sentinel or the effect. */
@@ -30,6 +32,29 @@ type PendingOrEffect<E> = PendingClaim | E;
 
 /** A pending claim older than this belongs to a crashed winner — reclaimable. */
 const PENDING_CLAIM_STALE_MS = 15_000;
+
+/**
+ * Publish-after-pay as one Redis step: write the effect (ARGV[4]) and the
+ * audit flag only while the field still holds OUR pending claim (ARGV[3])
+ * and, when KEYS[2] is given, the crest's serve marker still exists.
+ * 1 = published; also 1 when the field already holds this exact effect —
+ * which carries our claim id, so only our own resent write matches.
+ */
+const PUBLISH_IF_CLAIMED = `
+local cur = redis.call('HGET', KEYS[1], ARGV[1])
+if cur == ARGV[4] then return 1 end
+if cur ~= ARGV[3] then return 0 end
+if KEYS[2] and redis.call('EXISTS', KEYS[2]) == 0 then return 0 end
+redis.call('HSET', KEYS[1], ARGV[1], ARGV[4], ARGV[2], 'true')
+redis.call('EXPIRE', KEYS[1], ARGV[5])
+return 1`;
+
+/** Compare-and-delete: drop the field only while it holds this exact claim. */
+const DELETE_IF_CLAIMED = `
+if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then
+  return redis.call('HDEL', KEYS[1], ARGV[1])
+end
+return 0`;
 
 /** 'solo' means solo NORMAL (the ±Score mode). Both hardcore modes exist only
  *  to be rejected — hardcore is the powers-free tier, server-enforced.
@@ -59,6 +84,54 @@ export interface UsePowerResult {
   revealed?: Array<{ index: number; char: string }>;
   /** double_points: active for the rest of the current game/session. */
   doubleActive?: boolean;
+  /** league_clue: where the crest's club plays. */
+  clue?: LeagueClue;
+}
+
+export interface LeagueClue {
+  league: string | null;
+  country: string | null;
+  national: boolean;
+}
+
+/**
+ * A logo crest's `question.meta` → the Clue, or null when there is nothing to
+ * say. Bucket leagues ("Portugal clubs") and the pseudo-country "Europe" say
+ * nothing; country "International" marks a national team.
+ */
+export function buildLeagueClue(
+  meta: { league?: unknown; country?: unknown } | null | undefined,
+  answer: unknown,
+): LeagueClue | null {
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const country = text(meta?.country);
+  if (country === 'International') {
+    return { league: null, country: null, national: true };
+  }
+  const league = text(meta?.league);
+  const words = (v: string) =>
+    v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const answerWords = words(text(answer));
+  const a = answerWords.join('');
+  // A part gives the answer away when one contains the other, or when they
+  // share a word of 4+ letters (a league-logo crest whose stored answer has a
+  // typo: "Primera Divisin Uruguay" / league "Primera División").
+  const leaks = (v: string) => {
+    const w = words(v);
+    const n = w.join('');
+    if (a === '' || n === '') return false;
+    return (
+      a.includes(n) ||
+      n.includes(a) ||
+      w.some((x) => x.length >= 4 && answerWords.includes(x))
+    );
+  };
+  const clue: LeagueClue = {
+    league: league && !/clubs$/i.test(league) && !leaks(league) ? league : null,
+    country: country && country !== 'Europe' && !leaks(country) ? country : null,
+    national: false,
+  };
+  return clue.league || clue.country ? clue : null;
 }
 
 /**
@@ -86,7 +159,7 @@ export class PowersService {
    * each other's audit entry). Fields:
    *   • `p:<power>`  — power used on this answer (audit trail; popped by
    *     takeAnswerPowers into elo_history.power_used)
-   *   • `fx:fifty_fifty` / `fx:letter_reveal` — the stored effect payload;
+   *   • `fx:fifty_fifty` / `fx:letter_reveal` / `fx:league_clue` — the stored effect payload;
    *     written with HSETNX so it doubles as the first-writer-wins claim that
    *     makes a double-tap consume exactly one charge.
    * The `:v2:` segment keeps the hash commands off any still-live v1 string
@@ -247,6 +320,8 @@ export class PowersService {
         return this.useFiftyFifty(userId, questionId);
       case 'letter_reveal':
         return this.useLetterReveal(userId, questionId);
+      case 'league_clue':
+        return this.useLeagueClue(userId, questionId);
       default:
         throw new BadRequestException('power_not_available');
     }
@@ -345,7 +420,14 @@ export class PowersService {
     // instead of deleting anything. (Crash between consume and SET NX burns
     // one charge without arming — rare, bounded, favors the house.)
     const charges = await this.consume(userId, 'double_points');
-    const won = await this.redis.setNX(key, true, ttl);
+    let won: boolean;
+    try {
+      won = await this.redis.setNX(key, true, ttl);
+    } catch (err) {
+      // A Redis error reply means the arm was not written: give the charge back.
+      await this.refundCharge(userId, 'double_points', `arm-failed:${randomUUID()}`);
+      throw err;
+    }
     if (!won) {
       // Another tap armed between the fast-path read and here — return the
       // charge (refund failures log loud and never break gameplay).
@@ -422,10 +504,11 @@ export class PowersService {
     // in flight — a zero-charge user racing two taps got an unpaid, unaudited
     // assist. The claim is now a pending sentinel; the effect is published
     // only after payment succeeds, and losers get a clean retry.
+    const claim = this.pendingClaim();
     const won = await this.redis.hSetNX(
       markKey,
       'fx:fifty_fifty',
-      this.pendingClaim(),
+      claim,
       POWER_MARK_TTL_SEC,
     );
     if (!won) {
@@ -452,26 +535,17 @@ export class PowersService {
     try {
       charges = await this.consume(userId, 'fifty_fifty');
     } catch (err) {
-      // Free our own pending claim (nobody else can publish while it exists,
-      // so this can never delete a paid effect). Best-effort — an unfreed
-      // claim is recovered by clearStalePending or expires with the TTL.
-      try {
-        await this.redis.hDel(markKey, 'fx:fifty_fifty');
-      } catch {
-        /* TTL cleans up */
-      }
+      await this.releaseClaim(markKey, 'fx:fifty_fifty', claim);
       throw err;
     }
-    // Publish AFTER payment: overwrite our pending sentinel with the effect.
-    await this.redis.hSet(
-      markKey,
-      'fx:fifty_fifty',
-      { removed, choices },
-      POWER_MARK_TTL_SEC,
-    );
-    // Audit flag for takeAnswerPowers — field-granular, so a concurrent
-    // letter_reveal on the same question can't clobber it.
-    await this.redis.hSetNX(markKey, 'p:fifty_fifty', true, POWER_MARK_TTL_SEC);
+    // Publish AFTER payment: overwrite our pending sentinel with the effect
+    // and the audit flag for takeAnswerPowers.
+    // No serve marker in Solo: an answer that pops the hash first still
+    // voids the claim, which publishPaid refunds.
+    await this.publishPaid(userId, 'fifty_fifty', markKey, claim, {
+      removed,
+      choices,
+    });
     return { power: 'fifty_fifty', charges, removed, choices };
   }
 
@@ -528,10 +602,11 @@ export class PowersService {
     }
 
     // Same claim → PAY → publish dance as fifty_fifty (see there for the why).
+    const claim = this.pendingClaim();
     const won = await this.redis.hSetNX(
       markKey,
       'fx:letter_reveal',
-      this.pendingClaim(),
+      claim,
       POWER_MARK_TTL_SEC,
     );
     if (!won) {
@@ -548,38 +623,167 @@ export class PowersService {
       await this.clearStalePending(markKey, 'fx:letter_reveal', winner);
       throw new ConflictException({ error: 'power_conflict_retry' });
     }
+    await this.assertCrestStillOpen(userId, questionId, markKey, 'fx:letter_reveal', claim);
 
     let charges: number;
     try {
       charges = await this.consume(userId, 'letter_reveal');
     } catch (err) {
-      try {
-        await this.redis.hDel(markKey, 'fx:letter_reveal');
-      } catch {
-        /* TTL cleans up */
-      }
+      await this.releaseClaim(markKey, 'fx:letter_reveal', claim);
       throw err;
     }
-    // Publish AFTER payment: overwrite our pending sentinel with the effect.
-    await this.redis.hSet(
-      markKey,
-      'fx:letter_reveal',
-      { revealed },
-      POWER_MARK_TTL_SEC,
-    );
-    await this.redis.hSetNX(
-      markKey,
-      'p:letter_reveal',
-      true,
-      POWER_MARK_TTL_SEC,
-    );
+    await this.publishPaid(userId, 'letter_reveal', markKey, claim, {
+      revealed,
+    }, `logo:served:${userId}:${questionId}`);
     return { power: 'letter_reveal', charges, revealed };
+  }
+
+  /** Logo Quiz normal: where the open crest's club plays. Letter Reveal's
+   *  shape and order, plus the open-crest check before any claim or charge. */
+  private async useLeagueClue(
+    userId: string,
+    questionId?: string,
+  ): Promise<UsePowerResult> {
+    if (!questionId) throw new BadRequestException('question_id_required');
+
+    const [servedHardcoreLogo, servedHardcoreSolo] = await Promise.all([
+      this.redis.get<boolean>(`logo:served:hardcore:${userId}:${questionId}`),
+      this.redis.get<boolean>(this.soloHardcoreServedKey(userId, questionId)),
+    ]);
+    if (servedHardcoreLogo || servedHardcoreSolo) {
+      throw new ForbiddenException('powers_disabled_in_hardcore');
+    }
+
+    const markKey = this.markKey(userId, questionId);
+    const stored = await this.redis.hGet<{ clue: LeagueClue }>(
+      markKey,
+      'fx:league_clue',
+    );
+    if (stored?.clue) {
+      return { power: 'league_clue', charges: -1, clue: stored.clue };
+    }
+
+    const { data, error } = await this.supabase.client
+      .from('question_pool')
+      .select('question')
+      .eq('id', questionId)
+      .maybeSingle();
+    if (error || !data) throw new NotFoundException('question_not_found');
+    // Only the crest on screen right now (LogoQuizService's serve marker,
+    // deleted on submit) — otherwise any question id would leak its league.
+    const servedAt = await this.redis.get<number>(
+      `logo:served:${userId}:${questionId}`,
+    );
+    if (servedAt == null) {
+      throw new ConflictException({ error: 'crest_not_open' });
+    }
+    const q = data.question as {
+      meta?: { league?: unknown; country?: unknown };
+      correct_answer?: unknown;
+    };
+    const clue = buildLeagueClue(q?.meta, q?.correct_answer);
+    if (!clue) throw new BadRequestException('power_not_applicable');
+
+    // Same claim → PAY → publish dance as fifty_fifty (see there for the why).
+    const claim = this.pendingClaim();
+    const won = await this.redis.hSetNX(
+      markKey,
+      'fx:league_clue',
+      claim,
+      POWER_MARK_TTL_SEC,
+    );
+    if (!won) {
+      const winner = await this.redis.hGet<PendingOrEffect<{
+        clue: LeagueClue;
+      }>>(markKey, 'fx:league_clue');
+      if (winner && 'clue' in winner && winner.clue) {
+        return { power: 'league_clue', charges: -1, clue: winner.clue };
+      }
+      await this.clearStalePending(markKey, 'fx:league_clue', winner);
+      throw new ConflictException({ error: 'power_conflict_retry' });
+    }
+    // The check above keeps a closed crest from saying whether it has a clue;
+    // this one closes the gap to an answer that landed before our claim.
+    await this.assertCrestStillOpen(userId, questionId, markKey, 'fx:league_clue', claim);
+
+    let charges: number;
+    try {
+      charges = await this.consume(userId, 'league_clue');
+    } catch (err) {
+      await this.releaseClaim(markKey, 'fx:league_clue', claim);
+      throw err;
+    }
+    await this.publishPaid(userId, 'league_clue', markKey, claim, { clue }, `logo:served:${userId}:${questionId}`);
+    return { power: 'league_clue', charges, clue };
   }
 
   // ── Pending-claim helpers (claim → pay → publish) ─────────────────────────
 
   private pendingClaim(): PendingClaim {
-    return { pending: true, claimedAt: Date.now() };
+    return { pending: true, claimedAt: Date.now(), id: randomUUID() };
+  }
+
+  /**
+   * Called right after winning the claim, before paying. LogoQuizService
+   * deletes the serve marker BEFORE it pops the power marker, so a crest
+   * still open here means the answer commit has not popped yet: it will
+   * void our claim, which publishPaid then notices; publishPaid also
+   * rechecks the marker atomically. A closed crest pays nothing.
+   */
+  private async assertCrestStillOpen(
+    userId: string,
+    questionId: string,
+    markKey: string,
+    field: string,
+    claim: PendingClaim,
+  ): Promise<void> {
+    const servedAt = await this.redis.get<number>(
+      `logo:served:${userId}:${questionId}`,
+    );
+    if (servedAt != null) return;
+    await this.releaseClaim(markKey, field, claim);
+    throw new ConflictException({ error: 'crest_not_open' });
+  }
+
+  /**
+   * Publish a paid effect + its audit flag, only while our claim stands. The
+   * claim is gone when the answer commit popped the marker (the effect would
+   * land on an answered question, unaudited) or a retry cleared it as stale
+   * (the retry pays and publishes its own). Either way, and when Redis
+   * fails the write, the charge goes back: a player never pays for nothing.
+   * With `servedKey`, a crest closed by an answer publishes nothing either.
+   * A failed publish leaves the claim to clearStalePending.
+   */
+  private async publishPaid(
+    userId: string,
+    power: PowerKey,
+    markKey: string,
+    claim: PendingClaim,
+    effect: object,
+    servedKey?: string,
+  ): Promise<void> {
+    let published: boolean;
+    try {
+      published =
+        (await this.redis.client.eval(
+          PUBLISH_IF_CLAIMED,
+          servedKey ? 2 : 1,
+          markKey,
+          ...(servedKey ? [servedKey] : []),
+          `fx:${power}`,
+          `p:${power}`,
+          JSON.stringify(claim),
+          JSON.stringify({ ...effect, by: claim.id }),
+          POWER_MARK_TTL_SEC,
+        )) === 1;
+    } catch (err) {
+      await this.refundCharge(userId, power, `unpublished:${randomUUID()}`);
+      throw err;
+    }
+    if (!published) {
+      await this.refundCharge(userId, power, `unpublished:${randomUUID()}`);
+      throw new ConflictException({ error: 'power_conflict_retry' });
+    }
   }
 
   /**
@@ -598,11 +802,28 @@ export class PowersService {
       pending?.pending === true &&
       Date.now() - (pending.claimedAt ?? 0) > PENDING_CLAIM_STALE_MS
     ) {
-      try {
-        await this.redis.hDel(markKey, field);
-      } catch {
-        /* TTL cleans up */
-      }
+      await this.releaseClaim(markKey, field, pending);
+    }
+  }
+
+  /** Delete a claim only while the field still holds exactly it, so cleanup
+   *  never erases a paid effect or a successor's claim. Best-effort: an
+   *  unfreed claim goes stale or expires with the TTL. */
+  private async releaseClaim(
+    markKey: string,
+    field: string,
+    claim: PendingClaim,
+  ): Promise<void> {
+    try {
+      await this.redis.client.eval(
+        DELETE_IF_CLAIMED,
+        1,
+        markKey,
+        field,
+        JSON.stringify(claim),
+      );
+    } catch {
+      /* TTL cleans up */
     }
   }
 

@@ -104,6 +104,11 @@ Return ONLY a valid JSON object:
     }
 
     const verified = await this.filterByIntegrity(cleaned, dateStr);
+    if (verified.length === 0) {
+      this.logger.warn(
+        `[TodayGenerator] ${dateStr}: integrity check dropped all ${cleaned.length} questions`,
+      );
+    }
     return { headline, questions: verified.slice(0, 10) };
   }
 

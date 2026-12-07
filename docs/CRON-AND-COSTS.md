@@ -7,7 +7,7 @@ Only **News** and **Daily** run automatically. **Question pool** and **Blitz poo
 | Service | Schedule | What it does | LLM cost |
 |---------|----------|--------------|----------|
 | NewsService.scheduledIngest | Every 6 hours | Fetches headlines, generates NEWS questions (target 10). | Low (~3 calls) |
-| DailyService | Daily 1 AM + onModuleInit | Pre-generates "on this day" questions (8/day). | Low (1 call) |
+| DailyService | 01:00 UTC, then every 2h to 23:00 UTC (`0 1-23/2 * * *`) + onModuleInit | Pre-generates "on this day" questions (8/day). Once today's set exists a tick is one DB read; a missing set is retried every tick, and a run that saves nothing logs an ERROR (`[pregenerateToday] … saved NO questions`). A failed existence read skips the tick, and a save never replaces a set already stored for the date (first write wins). | Low: one run = 1 grounded generation call + 1 grounded verifier call per candidate (integrity on; 8 asked for). Worst case (every run fails): ≈ 110 grounded calls/day is an estimate for 12 runs with 8 candidates each and no generation retries. A run can make up to 3 generation attempts and verifies every candidate before capping the set, so a bad day can cost more; restarts and player-triggered generations add to it |
 
 ## Manual Seeding (Run Locally)
 

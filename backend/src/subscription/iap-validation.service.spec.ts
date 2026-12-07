@@ -129,6 +129,8 @@ function buildAppleDecodedTransaction(
     transactionId: string;
     originalTransactionId: string;
     expiresDate: number | undefined;
+    revocationDate: number;
+    revocationReason: number;
   }> = {},
 ) {
   return {
@@ -470,6 +472,23 @@ describe('IapValidationService — Apple: validateAppleReceipt', () => {
 
     // Assert — production rejects sandbox receipts
     expect(result.valid).toBe(false);
+  });
+
+  it('returns invalid with reason=state when Apple marked the transaction revoked (refund)', async () => {
+    const decoded = buildAppleDecodedTransaction({
+      revocationDate: 1_700_000_000_000,
+      revocationReason: 0,
+    });
+    mockVerifyTransaction.mockResolvedValueOnce(decoded);
+    const service = buildService({ NODE_ENV: 'development' });
+
+    const result = await service.validateAppleReceipt(
+      'revoked.jws',
+      'stepovr_pro_lifetime_v2',
+    );
+
+    expect(result.valid).toBe(false);
+    expect(result.reason).toBe('state');
   });
 });
 

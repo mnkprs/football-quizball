@@ -298,6 +298,24 @@ describe('TodayGenerator', () => {
       expect(result.questions).toHaveLength(1);
     });
 
+    it('warns when the verifier rejects every question', async () => {
+      const { gen } = await buildGenerator({
+        integrityEnabled: true,
+        llmResponse: { headline: 'h', questions: [validQ()] },
+        verifyImpls: [{ valid: false, reason: 'hallucinated event' }],
+      });
+      const warnSpy = jest
+        .spyOn((gen as any).logger, 'warn')
+        .mockImplementation(() => {});
+
+      const result = await gen.generateForDate(3, 5);
+
+      expect(result.questions).toEqual([]);
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('dropped all 1 questions'),
+      );
+    });
+
     it('applies correctedQuestionText / correctedAnswer / correctedExplanation', async () => {
       const { gen } = await buildGenerator({
         integrityEnabled: true,

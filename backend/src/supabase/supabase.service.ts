@@ -1468,12 +1468,12 @@ export class SupabaseService {
       };
     }
 
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().slice(0, 10);
-    const twoDaysAgo = new Date();
-    twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
-    const twoDaysAgoStr = twoDaysAgo.toISOString().slice(0, 10);
+    const yesterdayStr = new Date(Date.now() - 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const twoDaysAgoStr = new Date(Date.now() - 2 * 86400000)
+      .toISOString()
+      .slice(0, 10);
 
     if (lastActive === yesterdayStr) {
       newStreak = profile.current_daily_streak + 1;
