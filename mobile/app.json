@@ -12,6 +12,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.stepovr.app",
+      "buildNumber": "500",
       "deploymentTarget": "26.0",
       "supportsTablet": true,
       "config": {
