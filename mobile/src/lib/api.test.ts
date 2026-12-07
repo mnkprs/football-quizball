@@ -53,10 +53,12 @@ test('a read that has not finished after 20 seconds rejects like a dropped conne
     expect(await cut).not.toBeInstanceOf(ApiError);
     expect(jest.getTimerCount()).toBe(0);
 
-    // The server may still finish a write, so no deadline is set for it.
-    void createApi('https://x.test', async () => 'tok', stalled)('/api/x', { body: {} }).catch(() => {});
-    await jest.advanceTimersByTimeAsync(60_000);
-    expect(signal?.aborted).toBe(false);
+    // The server may still finish a write or a question draw, so no deadline is set for them.
+    for (const options of [{ body: {} }, { deadline: false }]) {
+      void createApi('https://x.test', async () => 'tok', stalled)('/api/x', options).catch(() => {});
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(signal?.aborted).toBe(false);
+    }
   } finally {
     jest.useRealTimers();
   }

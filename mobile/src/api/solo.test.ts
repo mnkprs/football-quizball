@@ -11,7 +11,7 @@ test('plays one normal-mode run', async () => {
   await endSoloRun('s1');
   expect(mockApi.mock.calls).toEqual([
     ['/api/solo/session', { body: { mode: 'normal' } }],
-    ['/api/solo/session/s1/next'],
+    ['/api/solo/session/s1/next', { deadline: false }],
     ['/api/solo/session/s1/answer', { body: { question_id: 'q1', answer: 'Pelé' } }],
     ['/api/solo/session/s1/end', { method: 'POST' }],
   ]);

@@ -65,7 +65,7 @@ export function newLogoQuizRunId(): string {
 }
 
 export function getLogoQuestion(runId: string): Promise<LogoQuestion> {
-  return api(`/api/logo-quiz/question?session_id=${encodeURIComponent(runId)}`);
+  return api(`/api/logo-quiz/question?session_id=${encodeURIComponent(runId)}`, { deadline: false });
 }
 
 /** Every club name, sorted; the typed-answer suggestions. Public. */

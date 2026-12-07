@@ -20,7 +20,7 @@ test('run id matches the server format', () => {
 test('fetches a crest for the run and the club names', async () => {
   await getLogoQuestion('run_1234');
   await getClubNames();
-  expect(mockApi.mock.calls).toEqual([['/api/logo-quiz/question?session_id=run_1234'], ['/api/logo-quiz/teams']]);
+  expect(mockApi.mock.calls).toEqual([['/api/logo-quiz/question?session_id=run_1234', { deadline: false }], ['/api/logo-quiz/teams']]);
 });
 
 test('posts an answer, a Streak Saver and the run end', async () => {

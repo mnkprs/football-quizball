@@ -86,7 +86,7 @@ export function startSoloRun(): Promise<SoloRun> {
 }
 
 export function getSoloQuestion(sessionId: string): Promise<SoloQuestion> {
-  return api(`/api/solo/session/${encodeURIComponent(sessionId)}/next`);
+  return api(`/api/solo/session/${encodeURIComponent(sessionId)}/next`, { deadline: false });
 }
 
 /** `answer` is one of the options verbatim, or 'TIMEOUT'. */
