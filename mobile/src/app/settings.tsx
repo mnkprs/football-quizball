@@ -18,6 +18,8 @@ import { useSession } from '@/lib/session';
 import { deleteAccount, signOut } from '@/lib/sign-in';
 import { colors, edge, fonts, ledges, radius, spacing, type } from '@/theme';
 
+export { ErrorBoundary } from '@/components/route-error';
+
 const SITE = 'https://stepover.xyz';
 const PROVIDER_WORDS = { apple: 'Signed in with Apple', google: 'Signed in with Google' } as const;
 

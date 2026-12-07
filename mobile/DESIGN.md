@@ -168,7 +168,7 @@ The key tag on an answer tile, the mode name tag and the Shop's section tags lea
 Every screen draws, behind everything, under the status bar and the home indicator:
 
 1. Root fill `#050914`.
-2. `stadium.webp` (1080 x 1920) stretched, not cropped: width = window width, height = window height x 900/844, top = -(window height x 60/844), `contentFit="fill"` (expo-image). At 390 x 844 that is 390 x 900 at y -60; at 402 x 874 it is 402 x 932 at y -62. Both floodlight towers stay whole; the pitch runs to the bottom.
+2. `stadium.webp` (1080 x 1920) stretched, not cropped: width = window width, height = window height x 900/844, top = -(window height x 60/844), `contentFit="fill"` (expo-image). At 390 x 844 that is 390 x 900 at y -60; at 402 x 874 it is 402 x 932 at y -62. Both floodlight towers stay whole; the pitch runs to the bottom. In a wide window (width over 0.6 of the height: iPad) stretching would smear it, so there the art covers the window instead (`contentFit="cover"`, `contentPosition="top"`): the towers stay, the pitch is cropped.
 3. One full-screen scrim: `linear-gradient(180deg, rgba(5,9,20,0.5) 0%, rgba(5,9,20,0) 13%, rgba(5,9,20,0) 90%, rgba(5,9,20,0.9) 100%)`.
 
 Bands of the photo at 844 (scale with height): sky 0 to 120 (top bar); floodlights 119 to 207, lights at x 8 to 60 and 330 to 382; crowd 300 to 515 (never bare text here); pitch 520 to 790.
@@ -567,6 +567,8 @@ Read-only: 52 high, padding 0 14, radius 10, fill plate, edge 0.18, inner line r
 - Thumb zone is the lower half: answers and main actions live there. The top bar holds only End run (far from the thumb on purpose) and read-only plates.
 - On phones shorter than 844 (iPhone SE), wrap the content column in a `ScrollView`; nothing shrinks below its stated size. On taller phones (874) the spare height goes to the part each screen names as flexing below.
 - **No empty band** (owner's rule): on Solo and Daily no vertical gap over 24 between the top bar and the last control; on any screen no hole of a quarter of the screen; breathing gaps up to about 60 on result and reward screens.
+- **iPad** (`Screen`, `src/components/screen.tsx`): the design is a phone design, and its art is sized for a phone, so the content keeps a phone's shape. The column is at most 440 wide (`maxContentWidth`, the widest iPhone), centred. When the window is taller than any phone (height over twice the column width plus 120), the frame stops at twice the column width, starts at the top inset, and clips what a tab screen draws past its bottom edge for the tab bar (the Board dock, the Shop and Profile fades). Below it only the ground shows. Top-aligned on purpose: `KeyboardAvoidingView` on Logo Quiz and the name screen measures from the top inset. Checked on iPad Pro 13-inch in portrait; landscape and split windows are not checked.
+- A screen that throws while rendering is replaced by one card: title "Something went wrong", "Try again" (`src/components/route-error.tsx`, exported as `ErrorBoundary` by every route). The button leaves the screen first, back to the tabs. A failed request never shows a transport error: under "Could not reach Stepover" or "Could not start" the body is the server's own words, or "Check your connection and try again."
 
 Positions below are y at 844 with the top inset 59; on other phones they shift with the inset and the flexing part.
 
@@ -909,6 +911,8 @@ A token is a button, 64 high, at least 84 wide (flexes), radius 10, padding 0 4,
 - `borderStyle: 'dashed'` with radius, `textDecorationLine: 'line-through'`, `alignItems: 'baseline'`, `overflow: 'hidden'` clipping with radius, `outline*` props.
 
 **Cached flex basis (found on the first device build)**: when a view's style changes, React Native marks its layout node dirty but keeps the node's cached flex basis, and Yoga reuses a cached basis on the `flex` / `flexBasis` path. A view that switches between two layouts in place (tall answer tiles to compact ones) can keep the size its old content needed. Give the view a `key` that changes with the layout so it is remounted, or size it with an explicit `height`, which is always re-read. Inside a ScrollView the same cache makes `flexBasis` useless as a floor: the first pass has no height to resolve it against, measures the view by its content and caches that. Use `minHeight` for a floor.
+
+**Larger Text**: React Native scales every Text with the system text size. One-line labels and numerals inside a fixed-height control or card take `maxFontSizeMultiplier={1.3}`, or `{1}` where the box is exactly one line high (iOS scales the line height with the font, so 1.3 would clip): `RollingNumeral`, Power tokens, the answer key letter, the YOU tag, sheet heads. Body, question and answer text have no cap. Checked up to the largest standard size (1.35x). The five Larger Accessibility Sizes (up to 3.1x) are not laid out: display titles and questions outgrow the screen there.
 
 **What it does not take, and the replacement**:
 - `filter`: on iOS only `brightness` and `opacity`. The design uses none in content.

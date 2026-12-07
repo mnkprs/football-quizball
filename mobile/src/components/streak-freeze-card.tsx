@@ -101,17 +101,17 @@ export function StreakFreezeCard({ held }: { held: number }) {
           <Glyph name="snowflake" size={40} color={colors.white} stroke={1.9} />
         </View>
         <View accessible accessibilityLabel={heldLabel} style={styles.held}>
-          <Text style={[type.label, styles.mist]}>Held</Text>
+          <Text style={[type.label, styles.mist]} maxFontSizeMultiplier={1.3}>Held</Text>
           <View style={styles.count}>
             <RollingNumeral value={held} delay={200} style={type.numeralL} slant={2} />
-            <Text style={styles.of}>of {STREAK_FREEZE_MAX}</Text>
+            <Text style={styles.of} maxFontSizeMultiplier={1.3}>of {STREAK_FREEZE_MAX}</Text>
           </View>
         </View>
         {look.kind === 'full' ? (
           // Said by the held label.
           <View style={[styles.control, styles.full]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={[type.label, styles.mist]}>You hold</Text>
-            <Text style={[styles.of, styles.mostText]}>The most</Text>
+            <Text style={[type.label, styles.mist]} maxFontSizeMultiplier={1.3}>You hold</Text>
+            <Text style={[styles.of, styles.mostText]} maxFontSizeMultiplier={1.3}>The most</Text>
           </View>
         ) : look.kind === 'bought' ? (
           <View
@@ -121,11 +121,11 @@ export function StreakFreezeCard({ held }: { held: number }) {
             style={[styles.control, styles.bought]}>
             <Animated.View style={[styles.line, motion.pop()]}>
               <Glyph name="check" size={12} color={colors.green.main} stroke={4} />
-              <Text style={[type.label, styles.added]}>Added</Text>
+              <Text style={[type.label, styles.added]} maxFontSizeMultiplier={1.3}>Added</Text>
             </Animated.View>
             <View style={styles.line}>
               <PointsCoin size={18} />
-              <Text style={[styles.price, styles.gold]}>{STREAK_FREEZE_COST}</Text>
+              <Text style={[styles.price, styles.gold]} maxFontSizeMultiplier={1.3}>{STREAK_FREEZE_COST}</Text>
             </View>
           </View>
         ) : (
@@ -148,16 +148,16 @@ export function StreakFreezeCard({ held }: { held: number }) {
               <>
                 <View style={styles.line}>
                   <PointsCoin size={18} dim />
-                  <Text style={[styles.price, styles.dim]}>{STREAK_FREEZE_COST}</Text>
+                  <Text style={[styles.price, styles.dim]} maxFontSizeMultiplier={1.3}>{STREAK_FREEZE_COST}</Text>
                 </View>
-                <Text style={[type.unit, styles.mist]}>You need {look.need} more</Text>
+                <Text style={[type.unit, styles.mist]} maxFontSizeMultiplier={1}>You need {look.need} more</Text>
               </>
             ) : (
               <>
-                <Text style={[type.label, styles.ink]}>Get one</Text>
+                <Text style={[type.label, styles.ink]} maxFontSizeMultiplier={1.3}>Get one</Text>
                 <View style={styles.line}>
                   <PointsCoin size={18} />
-                  <Text style={[styles.price, styles.ink]}>{STREAK_FREEZE_COST}</Text>
+                  <Text style={[styles.price, styles.ink]} maxFontSizeMultiplier={1.3}>{STREAK_FREEZE_COST}</Text>
                 </View>
               </>
             )}

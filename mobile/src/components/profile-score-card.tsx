@@ -43,25 +43,26 @@ export function ScoreCard(p: { score: number; place: number | null; sessions: nu
           <Image source={art.score} style={styles.art} contentFit="contain" />
         </Animated.View>
         <View style={styles.middle}>
-          <Text style={[type.cardLabel, styles.label]}>Score this week</Text>
+          <Text style={[type.cardLabel, styles.label]} maxFontSizeMultiplier={1.3}>Score this week</Text>
           <Text
             style={[width >= 390 ? type.numeralXL : styles.numeralSmall, styles.numeral]}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.75}>
+            minimumFontScale={0.75}
+            maxFontSizeMultiplier={1.3}>
             {num(p.score)}
           </Text>
         </View>
         <View style={styles.side}>
           {side.placed ? (
             <>
-              <Text style={[type.numeralHalf, styles.place]}>{side.top}</Text>
-              <Text style={[type.label, styles.mist]}>{side.bottom}</Text>
+              <Text style={[type.numeralHalf, styles.place]} maxFontSizeMultiplier={1.3}>{side.top}</Text>
+              <Text style={[type.label, styles.mist]} maxFontSizeMultiplier={1.3}>{side.bottom}</Text>
             </>
           ) : (
             <View style={styles.runs}>
-              <Text style={[type.smallCaps, styles.mist]}>{side.top}</Text>
-              <Text style={[type.smallCaps, styles.mist]}>{side.bottom}</Text>
+              <Text style={[type.smallCaps, styles.mist]} maxFontSizeMultiplier={1.3}>{side.top}</Text>
+              <Text style={[type.smallCaps, styles.mist]} maxFontSizeMultiplier={1.3}>{side.bottom}</Text>
             </View>
           )}
         </View>

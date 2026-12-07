@@ -131,7 +131,7 @@ function Offer({
     <View style={[styles.content, tight && bottom > 0 && styles.tightContent]}>
       <View style={styles.lostRow} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Image source={art.streakSaver} style={styles.glove} contentFit="contain" />
-        <Animated.Text style={[type.numeralXL, styles.lost, motion.shake(700)]}>{lost}</Animated.Text>
+        <Animated.Text style={[type.numeralXL, styles.lost, motion.shake(700)]} maxFontSizeMultiplier={1.3}>{lost}</Animated.Text>
       </View>
       <Text style={[type.title, styles.title, tight && styles.flush]} accessibilityRole="header">
         Run Streak of {lost} lost

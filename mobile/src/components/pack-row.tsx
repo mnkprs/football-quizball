@@ -122,7 +122,7 @@ export function PackRow({
       ) : null}
       {best ? (
         <View style={styles.bestPill} accessible={false}>
-          <Text style={[type.label, styles.bestText]}>Best value</Text>
+          <Text style={[type.label, styles.bestText]} maxFontSizeMultiplier={1.3}>Best value</Text>
         </View>
       ) : null}
     </View>
@@ -152,7 +152,7 @@ function PriceButton({
       onPress={onPress}
       style={({ pressed: down }) => [styles.price, locked && styles.locked, down && pressed]}>
       {/* Kept (hidden) while busy, so the button keeps its width. */}
-      <Text style={[type.packPrice, styles.ink, busy && styles.hidden]} numberOfLines={1}>
+      <Text style={[type.packPrice, styles.ink, busy && styles.hidden]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {price}
       </Text>
       {busy ? (

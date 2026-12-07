@@ -1,4 +1,4 @@
-import { ApiError, createApi } from './api';
+import { ApiError, createApi, failureText } from './api';
 
 const respond = (status: number, body: unknown) =>
   jest.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as jest.MockedFunction<typeof fetch>;
@@ -13,6 +13,7 @@ test('sends the bearer token and posts a JSON body', async () => {
     method: 'POST',
     headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
     body: '{"a":1}',
+    signal: expect.any(AbortSignal),
   });
 });
 
@@ -20,7 +21,45 @@ test('omits the Authorization header when there is no session', async () => {
   const fetchFn = respond(200, {});
   await createApi('https://x.test', async () => null, fetchFn)('/api/config/version');
 
-  expect(fetchFn.mock.calls[0][1]).toEqual({ method: 'GET', headers: {}, body: undefined });
+  expect(fetchFn.mock.calls[0][1]).toEqual({ method: 'GET', headers: {}, body: undefined, signal: expect.any(AbortSignal) });
+});
+
+test('a read that has not finished after 20 seconds rejects like a dropped connection; a write is never cut short', async () => {
+  jest.useFakeTimers();
+  try {
+    let signal: AbortSignal | undefined;
+    const stalled = jest.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          signal = init?.signal ?? undefined;
+          signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+        }),
+    ) as unknown as typeof fetch;
+    const outcome = createApi('https://x.test', async () => 'tok', stalled)('/api/x').catch((e: unknown) => e);
+
+    await jest.advanceTimersByTimeAsync(19_999);
+    expect(signal?.aborted).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+
+    const error = await outcome;
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(ApiError);
+
+    // The headers came, the body never does: the same deadline ends it.
+    const body = new Promise<string>((_resolve, reject) => setTimeout(() => reject(new Error('Aborted')), 20_000));
+    const headersOnly = jest.fn(async () => ({ ok: true, status: 200, text: () => body })) as unknown as typeof fetch;
+    const cut = createApi('https://x.test', async () => 'tok', headersOnly)('/api/x').catch((e: unknown) => e);
+    await jest.advanceTimersByTimeAsync(20_000);
+    expect(await cut).not.toBeInstanceOf(ApiError);
+    expect(jest.getTimerCount()).toBe(0);
+
+    // The server may still finish a write, so no deadline is set for it.
+    void createApi('https://x.test', async () => 'tok', stalled)('/api/x', { body: {} }).catch(() => {});
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(signal?.aborted).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('throws ApiError carrying the status and the server error code', async () => {
@@ -67,4 +106,9 @@ test('sends the given token instead of the session one', async () => {
   const fetchFn = respond(200, {});
   await createApi('https://x.test', async () => 'current', fetchFn)('/api/x', { token: 'checked' });
   expect(fetchFn.mock.calls[0][1]).toMatchObject({ headers: { Authorization: 'Bearer checked' } });
+});
+
+test("a failure shows the server's words, never a transport error", () => {
+  expect(failureText(new ApiError(409, undefined, 'Daily already played'))).toBe('Daily already played');
+  expect(failureText(new Error('Aborted'))).toBe('Check your connection and try again.');
 });

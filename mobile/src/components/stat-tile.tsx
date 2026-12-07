@@ -38,18 +38,18 @@ export function StatTile({
       accessibilityLabel={accessibilityLabel}
       style={[styles.tile, { borderColor: streak ? colors.orange.main : colors.line.neutral }]}>
       <InnerLine radius={9} />
-      <Text style={[styles.label, { color: streak ? colors.orange.label : colors.mist }]} numberOfLines={1}>
+      <Text style={[styles.label, { color: streak ? colors.orange.label : colors.mist }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
       <View style={styles.numeralRow}>
         {streak ? <Image source={art.streak} style={styles.art} contentFit="contain" /> : null}
-        <Text style={[type.numeralL, styles.numeral, streak && styles.orange]}>{value === null ? '–' : num(value)}</Text>
-        {of === undefined ? null : <Text style={styles.of}>of {num(of)}</Text>}
+        <Text style={[type.numeralL, styles.numeral, streak && styles.orange]} maxFontSizeMultiplier={1.3}>{value === null ? '–' : num(value)}</Text>
+        {of === undefined ? null : <Text style={styles.of} maxFontSizeMultiplier={1.3}>of {num(of)}</Text>}
       </View>
       <View style={styles.noteRow}>
         {freeze ? <Glyph name="snowflake" size={14} color={colors.white} /> : null}
         {note ? (
-          <Text style={styles.note} numberOfLines={1}>
+          <Text style={styles.note} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {note}
           </Text>
         ) : null}

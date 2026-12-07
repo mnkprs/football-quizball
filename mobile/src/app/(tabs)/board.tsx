@@ -19,6 +19,8 @@ import { useMotion } from '@/lib/motion';
 import { useSession } from '@/lib/session';
 import { colors, edge, radius, spacing, type } from '@/theme';
 
+export { ErrorBoundary } from '@/components/route-error';
+
 /** Title (8 + 52) and chips (10 + 24) and 10 more: where the champion starts, under the pinned header. */
 const TOP = 104;
 /** The place block sits this far above the tab bar. */

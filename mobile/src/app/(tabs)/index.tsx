@@ -14,6 +14,7 @@ import { InfoChip } from '@/components/info-chip';
 import { MessageBlock } from '@/components/message-block';
 import { ModeTile } from '@/components/mode-tile';
 import { Screen } from '@/components/screen';
+import { failureText } from '@/lib/api';
 import { liveDailyStreak, streakNotice } from '@/lib/daily-streak';
 import { useMoney } from '@/lib/money';
 import { useMotion } from '@/lib/motion';
@@ -21,6 +22,8 @@ import { askReminderOnce, clearReminder, syncReminder } from '@/lib/reminder';
 import { useSession } from '@/lib/session';
 import { api } from '@/lib/supabase';
 import { colors, textShadows, type } from '@/theme';
+
+export { ErrorBoundary } from '@/components/route-error';
 
 type Profile = {
   username: string;
@@ -66,7 +69,7 @@ export default function Home() {
         setData(res.profile ? { userId, profile: res.profile, dailyCount: meta.count, daily, weekScore } : null);
         setLoadError(res.profile ? null : 'Your profile is not ready yet.');
       })
-      .catch((e: Error) => live && setLoadError(e.message));
+      .catch((e: unknown) => live && setLoadError(failureText(e)));
     return () => {
       live = false;
     };

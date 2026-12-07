@@ -22,7 +22,7 @@ export function ChangeChip({ label, kind, popAt = 0 }: { label: string; kind: ke
   const { fill, ink } = fills[kind];
   return (
     <Animated.View style={[styles.chip, { backgroundColor: fill }, motion.pop(popAt)]}>
-      <Animated.Text style={[type.chip, { color: ink }]} numberOfLines={1}>
+      <Animated.Text style={[type.chip, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {label}
       </Animated.Text>
     </Animated.View>

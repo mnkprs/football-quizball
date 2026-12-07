@@ -19,7 +19,7 @@ export function ScoreStar({ size, style }: { size: number; style: StyleProp<Imag
 export function YouTag() {
   return (
     <View style={styles.you}>
-      <Text style={styles.youText}>You</Text>
+      <Text style={styles.youText} maxFontSizeMultiplier={1}>You</Text>
     </View>
   );
 }
@@ -35,20 +35,20 @@ export function BoardRowCard({ row, own }: { row: BoardRow; own: boolean }) {
   return (
     <View accessible accessibilityLabel={rowLabel(row, own)} style={[styles.row, own && styles.own]}>
       <InnerLine radius={7} />
-      <Text style={[type.keyL, styles.place]}>{row.place}</Text>
+      <Text style={[type.keyL, styles.place]} maxFontSizeMultiplier={1.3}>{row.place}</Text>
       <LetterDisc name={name} size={34} />
       <View style={styles.column}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {name}
         </Text>
         <View style={styles.small}>
           {own ? <YouTag /> : null}
-          <Text style={styles.runs} numberOfLines={1}>
+          <Text style={styles.runs} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {runsWords(row.sessions, row.best_session)}
           </Text>
         </View>
       </View>
-      <Text style={[type.numeralS, styles.score]}>{num(row.score)}</Text>
+      <Text style={[type.numeralS, styles.score]} maxFontSizeMultiplier={1.3}>{num(row.score)}</Text>
     </View>
   );
 }

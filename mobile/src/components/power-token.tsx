@@ -49,7 +49,7 @@ export function PowerToken({
       {power === 'fifty_fifty' || power === 'league_clue' ? (
         <Glyph name={power === 'fifty_fifty' ? 'half' : 'pin'} size={24} color={ink} />
       ) : (
-        <Text style={[type.powerGlyph, { color: ink }]}>{power === 'letter_reveal' ? 'A_' : '2×'}</Text>
+        <Text style={[type.powerGlyph, { color: ink }]} maxFontSizeMultiplier={1}>{power === 'letter_reveal' ? 'A_' : '2×'}</Text>
       )}
       {name.length ? (
         <Text
@@ -57,7 +57,8 @@ export function PowerToken({
           numberOfLines={name.length}
           // Shrinks only when it does not fit: "Letter Reveal" on one line at large text sizes.
           adjustsFontSizeToFit
-          minimumFontScale={0.85}>
+          minimumFontScale={0.85}
+          maxFontSizeMultiplier={1}>
           {name.join('\n')}
         </Text>
       ) : null}
@@ -66,13 +67,14 @@ export function PowerToken({
           style={[type.powerName, styles.name, styles.cost]}
           numberOfLines={cost.split('\n').length}
           adjustsFontSizeToFit
-          minimumFontScale={0.7}>
+          minimumFontScale={0.7}
+          maxFontSizeMultiplier={1}>
           {cost}
         </Text>
       ) : null}
       {look === 'ready' ? (
         <View style={[styles.badge, styles.count]}>
-          <Text style={[type.key, styles.countText]}>×{count}</Text>
+          <Text style={[type.key, styles.countText]} maxFontSizeMultiplier={1}>×{count}</Text>
         </View>
       ) : (
         <Animated.View style={[styles.badge, styles.disc, on ? [styles.onDisc, motion.pop()] : styles.emptyDisc]}>

@@ -144,8 +144,8 @@ export const spacing = { 2: 2, 4: 4, 6: 6, 8: 8, 10: 10, 12: 12, 16: 16, 18: 18,
 /** Every edge is 1.5; inner lines, info chips, dividers and hairlines are 1; medallions 2. */
 export const edge = { width: 1.5, thin: 1, medallion: 2 } as const;
 
-/** Not in DESIGN.md (phone only there): caps content on iPad so nothing stretches. */
-export const maxContentWidth = 600;
+/** The widest iPhone. On iPad the content keeps a phone's width, so art sized for a phone still fills its card. */
+export const maxContentWidth = 440;
 
 /** The six loaded font files; the family picks the file, so never set fontWeight or fontStyle. */
 export const fonts = {

@@ -43,8 +43,8 @@ function ProfileButton({ name, guest }: { name: string; guest: boolean }) {
       style={({ pressed: down }) => [styles.profile, !guest && styles.profileSignedIn, down && pressed]}>
       <LetterDisc name={name} size={34} />
       <View style={styles.names}>
-        {guest ? <Text style={[type.label, styles.mist]}>Guest</Text> : null}
-        <Text style={guest ? styles.guestName : type.control} numberOfLines={1} ellipsizeMode="tail">
+        {guest ? <Text style={[type.label, styles.mist]} maxFontSizeMultiplier={1.3}>Guest</Text> : null}
+        <Text style={guest ? styles.guestName : type.control} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.3}>
           {name}
         </Text>
       </View>

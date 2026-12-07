@@ -27,3 +27,6 @@ export default function RootLayout() {
     </SessionProvider>
   );
 }
+
+// The last resort, for an error outside every screen: here the providers and the navigator are unmounted while it shows.
+export { ErrorBoundary } from '@/components/route-error';

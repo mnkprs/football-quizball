@@ -57,29 +57,29 @@ export function MainButton({
           <Spinner size={24} color={colors.green.ink} stroke={3.4} />
         ) : storePrice !== undefined ? (
           <View style={styles.storeColumn}>
-            <Text style={[type.buttonL, styles.mainInk, styles.pricedLabel]} numberOfLines={1}>
+            <Text style={[type.buttonL, styles.mainInk, styles.pricedLabel]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {label}
             </Text>
             <View style={styles.pill}>
-              <Text style={type.pillPrice} numberOfLines={1}>
+              <Text style={type.pillPrice} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                 {storePrice}
               </Text>
             </View>
           </View>
         ) : priced ? (
           <View style={styles.pricedColumn}>
-            <Text style={[type.buttonL, styles.mainInk, styles.pricedLabel]} numberOfLines={1}>
+            <Text style={[type.buttonL, styles.mainInk, styles.pricedLabel]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {label}
             </Text>
             <View style={styles.priceRow}>
               <PointsCoin size={18} />
-              <Text style={[type.price, styles.mainInk]}>{num(price)} Stepover Points</Text>
+              <Text style={[type.price, styles.mainInk]} maxFontSizeMultiplier={1.3}>{num(price)} Stepover Points</Text>
             </View>
           </View>
         ) : (
           <>
             {icon === 'play' ? <Glyph name="play" size={20} color={colors.green.ink} /> : null}
-            <Text style={[type.buttonL, styles.mainInk]} numberOfLines={1}>
+            <Text style={[type.buttonL, styles.mainInk]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {label}
             </Text>
             {icon === 'arrow' ? <Glyph name="arrow" size={24} color={colors.green.ink} /> : null}
@@ -108,7 +108,7 @@ export function SecondButton({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed: down }) => [styles.second, disabled && styles.disabled, down && pressed]}>
-      <Text style={type.buttonM} numberOfLines={1}>
+      <Text style={type.buttonM} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
     </Pressable>

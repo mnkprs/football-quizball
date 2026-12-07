@@ -36,11 +36,11 @@ export function RollingNumeral({
       accessible={false}
       importantForAccessibility="no-hide-descendants">
       {/* Keys remount both halves on each change so the CSS animation runs again. */}
-      <Animated.Text key={`in-${value}-${shown.prev}`} style={[style, roll?.in]}>
+      <Animated.Text key={`in-${value}-${shown.prev}`} style={[style, roll?.in]} maxFontSizeMultiplier={1}>
         {num(value)}
       </Animated.Text>
       {roll && shown.prev !== null ? (
-        <Animated.Text key={`out-${shown.prev}-${value}`} style={[style, { marginTop: -(style.lineHeight ?? 0) }, roll.out]}>
+        <Animated.Text key={`out-${shown.prev}-${value}`} style={[style, { marginTop: -(style.lineHeight ?? 0) }, roll.out]} maxFontSizeMultiplier={1}>
           {num(shown.prev)}
         </Animated.Text>
       ) : null}

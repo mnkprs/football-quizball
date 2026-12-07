@@ -41,15 +41,15 @@ export function OptionButton({
   if (bought) {
     return (
       <View accessible accessibilityRole="alert" accessibilityLabel={accessibilityLabel} style={[styles.option, styles.bought]}>
-        <Text style={type.buttonM}>{title}</Text>
+        <Text style={type.buttonM} maxFontSizeMultiplier={1.3}>{title}</Text>
         <View style={styles.right}>
           <Animated.View style={[styles.check, motion.pop()]}>
             <Glyph name="check" size={14} color={colors.green.ink} stroke={4} />
           </Animated.View>
-          <Text style={[type.buttonM, styles.added]}>Added</Text>
-          <Text style={styles.dot}>·</Text>
+          <Text style={[type.buttonM, styles.added]} maxFontSizeMultiplier={1.3}>Added</Text>
+          <Text style={styles.dot} maxFontSizeMultiplier={1.3}>·</Text>
           <PointsCoin size={22} />
-          <Text style={[type.numeralS, styles.numeral, styles.gold]}>{num(price)}</Text>
+          <Text style={[type.numeralS, styles.numeral, styles.gold]} maxFontSizeMultiplier={1.3}>{num(price)}</Text>
         </View>
       </View>
     );
@@ -65,8 +65,8 @@ export function OptionButton({
       onPress={onPress}
       style={({ pressed: down }) => [styles.option, styles[look.kind], down && pressed]}>
       <View style={styles.left}>
-        <Text style={[type.buttonM, { color: ink }]}>{title}</Text>
-        {look.kind === 'short' ? <Text style={[type.unit, styles.mist]}>You need {num(look.need)} more</Text> : null}
+        <Text style={[type.buttonM, { color: ink }]} maxFontSizeMultiplier={1.3}>{title}</Text>
+        {look.kind === 'short' ? <Text style={[type.unit, styles.mist]} maxFontSizeMultiplier={1.3}>You need {num(look.need)} more</Text> : null}
       </View>
       {busy ? (
         <View style={styles.spinner}>
@@ -75,7 +75,7 @@ export function OptionButton({
       ) : (
         <View style={styles.right}>
           <PointsCoin size={22} dim={short} />
-          <Text style={[type.numeralS, styles.numeral, { color: green ? colors.green.ink : short ? colors.dim : colors.gold.main }]}>
+          <Text style={[type.numeralS, styles.numeral, { color: green ? colors.green.ink : short ? colors.dim : colors.gold.main }]} maxFontSizeMultiplier={1.3}>
             {num(price)}
           </Text>
         </View>

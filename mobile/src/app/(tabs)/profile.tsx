@@ -23,6 +23,8 @@ import { logoAccuracy, playingSince } from '@/lib/profile';
 import { useSession } from '@/lib/session';
 import { spacing } from '@/theme';
 
+export { ErrorBoundary } from '@/components/route-error';
+
 /** null: still loading. Each read settles on its own. */
 type Read<T> = T | 'failed' | null;
 /** `userId`: whose reads these are, so a switch or sign-out never shows the last player's numbers. */

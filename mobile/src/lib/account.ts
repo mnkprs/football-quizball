@@ -1,5 +1,6 @@
 import { isAuthRetryableFetchError, type SupabaseClient, type User } from '@supabase/supabase-js';
 
+import { failureText } from './api';
 import { amount } from './shop';
 
 /** The two ways to sign in. A Guest has neither. */
@@ -65,7 +66,7 @@ export function leftBehind({ points, score, streak, freezes }: GuestHoldings): s
 }
 
 /**
- * Restores the saved session, or starts a Guest when there is none; `onError` gets the failure's message, or null
+ * Restores the saved session, or starts a Guest when there is none; `onError` gets the words for a failure, or null
  * once one went through. One runs at a time: a call made meanwhile (a SIGNED_OUT, a retry) runs once after it, so
  * two Guests are never made at once.
  */
@@ -95,7 +96,7 @@ export function sessionRestorer(
         await once();
         onError(null);
       } catch (e) {
-        onError(e instanceof Error ? e.message : String(e));
+        onError(failureText(e));
       }
     } while (again);
     running = false;

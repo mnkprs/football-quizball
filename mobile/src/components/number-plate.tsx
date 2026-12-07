@@ -31,7 +31,7 @@ export function NumberPlate({ job, value, rollAt }: { job: PlateJob; value: numb
       <InnerLine radius={5} />
       <Image source={icon} style={styles.icon} contentFit="contain" />
       <View>
-        <Text style={[type.label, { color: tone.label }]}>{label}</Text>
+        <Text style={[type.label, { color: tone.label }]} maxFontSizeMultiplier={1.3}>{label}</Text>
         <RollingNumeral value={value} delay={rollAt} style={{ ...type.numeralM, color: tone.main }} />
       </View>
     </View>

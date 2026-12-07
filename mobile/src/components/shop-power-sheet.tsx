@@ -163,6 +163,7 @@ function Head({ power }: { power: AppPower }) {
         accessibilityLabel={name}
         numberOfLines={1}
         adjustsFontSizeToFit
+        maxFontSizeMultiplier={1}
         style={power === 'letter_reveal' ? styles.nameLong : styles.name}>
         {head}
       </Text>

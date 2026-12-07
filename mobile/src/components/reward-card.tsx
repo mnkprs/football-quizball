@@ -46,12 +46,12 @@ export function RewardCard({
         <Image source={art.streak} style={styles.art} contentFit="contain" />
       </Animated.View>
       <View>
-        <Text style={[type.cardLabel, styles.label]}>{label}</Text>
+        <Text style={[type.cardLabel, styles.label]} maxFontSizeMultiplier={1.3}>{label}</Text>
         <RollingNumeral value={value} from={from} delay={ROLL_AT} style={styles.numeral} slant={8} />
       </View>
       <View style={styles.side}>
         {gain ? <ChangeChip label={`+${num(gain)}`} kind="streak" popAt={CHIP_AT} /> : null}
-        {note ? <Text style={[type.smallCaps, styles.note]}>{note}</Text> : null}
+        {note ? <Text style={[type.smallCaps, styles.note]} maxFontSizeMultiplier={1.3}>{note}</Text> : null}
       </View>
     </PlateCard>
   );

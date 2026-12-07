@@ -38,7 +38,7 @@ import { Spinner } from '@/components/spinner';
 import { StatCard, StatRow } from '@/components/stat-row';
 import { StreakSaverSheet } from '@/components/streak-saver-sheet';
 import { track, trackFirstAnswer } from '@/lib/analytics';
-import { ApiError } from '@/lib/api';
+import { ApiError, failureText } from '@/lib/api';
 import {
   clueWords,
   CREST_SECONDS,
@@ -58,7 +58,9 @@ import { powerAbout, powerFace, spentFace, type AppPower } from '@/lib/power-cop
 import { clearReminder } from '@/lib/reminder';
 import { colors, edge, textShadows, type } from '@/theme';
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export { ErrorBoundary } from '@/components/route-error';
+
+const message = failureText;
 
 export default function LogoQuiz() {
   const [state, dispatch] = useReducer(runReducer, initialRun);

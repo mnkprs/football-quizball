@@ -125,10 +125,10 @@ export function Countdown({
         {drawn}
         <View style={styles.crestSlot}>{look.children}</View>
         <View accessible accessibilityRole="timer" accessibilityLabel={label} style={[styles.pill, { borderColor: tint }]}>
-          <Animated.Text key={left} style={[type.buttonM, { color: tint }, bump]}>
+          <Animated.Text key={left} style={[type.buttonM, { color: tint }, bump]} maxFontSizeMultiplier={1.3}>
             {left}
           </Animated.Text>
-          <Text style={[type.label, styles.pillSec]}>sec</Text>
+          <Text style={[type.label, styles.pillSec]} maxFontSizeMultiplier={1.3}>sec</Text>
         </View>
       </View>
     );
@@ -138,10 +138,10 @@ export function Countdown({
     <View accessible accessibilityRole="timer" accessibilityLabel={label} style={styles.clock}>
       {drawn}
       <View style={styles.clockPlate}>
-        <Animated.Text key={left} style={[type.numeralL, { color: tint }, bump]}>
+        <Animated.Text key={left} style={[type.numeralL, { color: tint }, bump]} maxFontSizeMultiplier={1.3}>
           {left}
         </Animated.Text>
-        <Text style={[type.label, styles.clockSec]}>sec</Text>
+        <Text style={[type.label, styles.clockSec]} maxFontSizeMultiplier={1.3}>sec</Text>
       </View>
     </View>
   );

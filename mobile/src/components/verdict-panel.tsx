@@ -73,7 +73,7 @@ export function VerdictPanel({
         <View style={styles.column}>
           <Animated.View style={[styles.word, right && motion.stamp(t.correct.word)]}>
             <Glyph name={look.glyph.name} size={look.glyph.size} color={look.edge} />
-            <Text style={[styles.wordText, { color: look.edge }]}>{word}</Text>
+            <Text style={[styles.wordText, { color: look.edge }]} maxFontSizeMultiplier={1.3}>{word}</Text>
           </Animated.View>
           {change ? <ChangeChip label={change.label} kind={change.kind} popAt={right ? t.correct.chip : t.wrong.chip} /> : null}
           {extra ? <Text style={[type.sub, { color: look.text }]}>{extra}</Text> : null}

@@ -54,17 +54,17 @@ export function ModeTile({
           <View style={styles.fade} />
         </View>
         <View style={styles.text}>
-          <Text style={[type.title, styles.name]} numberOfLines={1}>
+          <Text style={[type.title, styles.name]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {m.name}
           </Text>
           {stat ? (
             <>
-              <Text style={[type.label, styles.label]} numberOfLines={1}>
+              <Text style={[type.label, styles.label]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                 {stat.label}
               </Text>
               <View style={styles.stat}>
                 <Image source={m.icon} style={m.iconStyle} contentFit="contain" />
-                <Text style={[type.numeralL, styles.numeral, { color: m.tone.main }]}>{stat.value}</Text>
+                <Text style={[type.numeralL, styles.numeral, { color: m.tone.main }]} maxFontSizeMultiplier={1.3}>{stat.value}</Text>
               </View>
             </>
           ) : null}

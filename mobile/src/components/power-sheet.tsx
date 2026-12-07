@@ -171,11 +171,12 @@ function Offer({
         {power === 'fifty_fifty' || power === 'league_clue' ? (
           <Glyph name={power === 'fifty_fifty' ? 'half' : 'pin'} size={48} color={colors.white} />
         ) : null}
-        {power === 'letter_reveal' ? <Text style={[type.displayLLong, styles.slant]}>A_</Text> : null}
+        {power === 'letter_reveal' ? <Text style={[type.displayLLong, styles.slant]} maxFontSizeMultiplier={1}>A_</Text> : null}
         <Text
           style={[power === 'letter_reveal' ? type.displayLLong : type.displayXL, styles.slant, styles.name]}
           numberOfLines={1}
-          adjustsFontSizeToFit>
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1}>
           {name}
         </Text>
       </View>

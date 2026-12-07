@@ -23,22 +23,22 @@ export function CompactChampion({ row, own }: { row: BoardRow; own: boolean }) {
       <View>
         <Medallion size={72} />
         <View style={[styles.badge, styles.badgeSmall]}>
-          <Text style={[styles.badgeText, styles.badgeTextSmall]}>1</Text>
+          <Text style={[styles.badgeText, styles.badgeTextSmall]} maxFontSizeMultiplier={1.3}>1</Text>
         </View>
       </View>
       <View style={styles.compactColumn}>
         <View style={styles.compactName}>
           <LetterDisc name={name} size={34} />
-          <Text style={styles.nameM} numberOfLines={1}>
+          <Text style={styles.nameM} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </Text>
         </View>
         <View style={styles.scoreLine}>
           <ScoreStar size={36} style={styles.star36} />
-          <Text style={[type.numeralL, styles.violet, styles.pad3]}>{num(row.score)}</Text>
+          <Text style={[type.numeralL, styles.violet, styles.pad3]} maxFontSizeMultiplier={1.3}>{num(row.score)}</Text>
           <View style={styles.compactSmall}>
             {own ? <YouTag /> : null}
-            <Text style={styles.runsS} numberOfLines={1}>
+            <Text style={styles.runsS} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {runsWords(row.sessions, row.best_session)}
             </Text>
           </View>
@@ -88,21 +88,21 @@ export function TallChampion({ row, own, height }: { row: BoardRow; own: boolean
   return (
     <TallFrame height={height} edgeColor={colors.violet.main} artTop={championArtTop(height)} scrim="champion" label={rowLabel(row, own)}>
       <View style={[styles.badge, styles.badgeTall]}>
-        <Text style={[styles.badgeText, styles.badgeTextTall]}>1</Text>
+        <Text style={[styles.badgeText, styles.badgeTextTall]} maxFontSizeMultiplier={1.3}>1</Text>
       </View>
       <View style={styles.bottom}>
         <View style={styles.tallName}>
           <LetterDisc name={name} size={44} />
-          <Text style={styles.nameL} numberOfLines={1}>
+          <Text style={styles.nameL} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </Text>
         </View>
         <View style={styles.tallScore}>
           <ScoreStar size={56} style={styles.star56} />
-          <Text style={[type.displayXL, styles.violet, styles.pad4]}>{num(row.score)}</Text>
+          <Text style={[type.displayXL, styles.violet, styles.pad4]} maxFontSizeMultiplier={1.3}>{num(row.score)}</Text>
           <View style={styles.tallSmall}>
             {own ? <YouTag /> : null}
-            <Text style={styles.runsM} numberOfLines={1}>
+            <Text style={styles.runsM} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {runsWords(row.sessions, row.best_session)}
             </Text>
           </View>

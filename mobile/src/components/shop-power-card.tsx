@@ -12,7 +12,7 @@ import { PointsCoin } from './points-coin';
 export function ShopPowerGlyph({ power, size }: { power: AppPower; size: 44 | 48 }) {
   if (power === 'fifty_fifty') return <Glyph name="half" size={size} color={colors.white} />;
   if (power === 'league_clue') return <Glyph name="pin" size={size} color={colors.white} />;
-  return <Text style={styles.glyph}>{power === 'letter_reveal' ? 'A_' : '2×'}</Text>;
+  return <Text style={styles.glyph} maxFontSizeMultiplier={1}>{power === 'letter_reveal' ? 'A_' : '2×'}</Text>;
 }
 
 /**
@@ -41,17 +41,17 @@ export function ShopPowerCard({
       <View style={styles.glyphSlot}>
         <ShopPowerGlyph power={power} size={44} />
       </View>
-      <Text style={[type.control, styles.name]} numberOfLines={1}>
+      <Text style={[type.control, styles.name]} numberOfLines={1} maxFontSizeMultiplier={1}>
         {name}
       </Text>
       <View style={styles.grow} />
       <View style={styles.priceLine}>
-        <Text style={[type.label, styles.mist]}>From</Text>
+        <Text style={[type.label, styles.mist]} maxFontSizeMultiplier={1.3}>From</Text>
         <PointsCoin size={22} />
-        <Text style={styles.price}>{num(price)}</Text>
+        <Text style={styles.price} maxFontSizeMultiplier={1.3}>{num(price)}</Text>
       </View>
       <View style={[styles.badge, held === 0 && styles.badgeNone]}>
-        <Text style={[type.key, styles.badgeText, held === 0 && styles.mist]}>×{held}</Text>
+        <Text style={[type.key, styles.badgeText, held === 0 && styles.mist]} maxFontSizeMultiplier={1}>×{held}</Text>
       </View>
     </Pressable>
   );

@@ -24,6 +24,8 @@ import { useStore } from '@/lib/store';
 import { api } from '@/lib/supabase';
 import { colors, edge, fonts, ledges, radius, spacing, type } from '@/theme';
 
+export { ErrorBoundary } from '@/components/route-error';
+
 /** DESIGN.md 6, Shop: the header stays pinned and the page scrolls under it. */
 export default function Shop() {
   const { session, guest } = useSession();

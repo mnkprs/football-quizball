@@ -265,7 +265,7 @@ describe('restoring the session', () => {
     const onError = jest.fn();
     await sessionRestorer(a as never, onError)();
     expect(a.signInAnonymously).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenLastCalledWith('Network request failed');
+    expect(onError).toHaveBeenLastCalledWith('Check your connection and try again.');
   });
 
   test('a second call while one runs makes no second Guest', async () => {
@@ -289,11 +289,11 @@ describe('restoring the session', () => {
     const restore = sessionRestorer(a as never, onError);
     a.getSession.mockRejectedValueOnce(new Error('storage'));
     await restore();
-    expect(onError).toHaveBeenLastCalledWith('storage');
+    expect(onError).toHaveBeenLastCalledWith('Check your connection and try again.');
     a.getSession.mockResolvedValueOnce(none);
     a.signInAnonymously.mockRejectedValueOnce(new Error('disk full'));
     await restore();
-    expect(onError).toHaveBeenLastCalledWith('disk full');
+    expect(onError).toHaveBeenLastCalledWith('Check your connection and try again.');
     a.getSession.mockResolvedValueOnce(guest);
     await restore();
     expect(onError).toHaveBeenLastCalledWith(null);

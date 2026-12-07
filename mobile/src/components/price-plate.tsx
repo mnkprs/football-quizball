@@ -39,12 +39,12 @@ export function PricePlate({
 function Half({ label, spoken, points }: { label: string; spoken: string; points: number }) {
   return (
     <View accessible accessibilityLabel={`${spoken}: ${num(points)} Stepover Points`} style={styles.half}>
-      <Text style={[type.label, styles.label]}>{label}</Text>
+      <Text style={[type.label, styles.label]} maxFontSizeMultiplier={1.3}>{label}</Text>
       <View style={styles.amount}>
         <PointsCoin size={30} />
-        <Text style={[type.numeralHalf, styles.numeral]}>{num(points)}</Text>
+        <Text style={[type.numeralHalf, styles.numeral]} maxFontSizeMultiplier={1}>{num(points)}</Text>
       </View>
-      <Text style={type.unit}>Stepover Points</Text>
+      <Text style={type.unit} maxFontSizeMultiplier={1.3}>Stepover Points</Text>
     </View>
   );
 }

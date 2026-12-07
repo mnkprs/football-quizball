@@ -15,6 +15,8 @@ import { pressed } from '@/lib/motion';
 import { useSession } from '@/lib/session';
 import { colors, edge, fonts, ledges, radius, spacing, textShadows, type } from '@/theme';
 
+export { ErrorBoundary } from '@/components/route-error';
+
 // Under this the column cannot hold the floodlight title too (375 x 667 with the keyboard): the title moves into the bar.
 const COMPACT_BELOW = 414;
 

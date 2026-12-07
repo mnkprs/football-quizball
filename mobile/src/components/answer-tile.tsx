@@ -226,7 +226,7 @@ function AnswerTile({
               { backgroundColor: l.key?.fill },
               l.key?.line && { borderWidth: edge.width, borderColor: l.key.line },
             ]}>
-            <Text style={[type.key, { color: l.key?.ink }]}>{letter}</Text>
+            <Text style={[type.key, { color: l.key?.ink }]} maxFontSizeMultiplier={1}>{letter}</Text>
           </View>
         )}
         <View style={shape === 'tall-column' ? styles.labelCentred : styles.labelBlock}>

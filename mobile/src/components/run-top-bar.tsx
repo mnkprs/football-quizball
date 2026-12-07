@@ -24,7 +24,7 @@ export function RunTopBar({ mode, end, plate }: { mode: string; end?: EndRun; pl
     <View style={styles.bar}>
       <View style={[styles.side, styles.left]}>{end ? <EndRunButton {...end} /> : null}</View>
       <View style={styles.tag}>
-        <Text accessibilityRole="header" style={type.tag}>
+        <Text accessibilityRole="header" style={type.tag} maxFontSizeMultiplier={1.3}>
           {mode}
         </Text>
       </View>
@@ -43,7 +43,7 @@ function EndRunButton({ onPress, label = 'End run', accessibilityLabel, disabled
       onPress={onPress}
       style={({ pressed: down }) => [styles.end, disabled && styles.disabled, down && pressed]}>
       <Glyph name="cross" size={14} color={colors.white} stroke={3} />
-      <Text style={type.control} numberOfLines={1}>
+      <Text style={type.control} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
     </Pressable>

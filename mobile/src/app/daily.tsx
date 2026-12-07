@@ -24,12 +24,15 @@ import { Screen } from '@/components/screen';
 import { StatCard, StatRow } from '@/components/stat-row';
 import { VerdictPanel } from '@/components/verdict-panel';
 import { track, trackFirstAnswer } from '@/lib/analytics';
+import { failureText } from '@/lib/api';
 import { dailyReducer, initialDaily, readCounted, type DailyAction, type DailyState, type QuestionResult } from '@/lib/daily-run';
 import { useMoney } from '@/lib/money';
 import { useMotion } from '@/lib/motion';
 import { clearReminder } from '@/lib/reminder';
 import { useSession } from '@/lib/session';
 import { colors, edge, fonts, type } from '@/theme';
+
+export { ErrorBoundary } from '@/components/route-error';
 
 /** The next 00:00 UTC in the player's local time, e.g. "tomorrow at 1:00 AM". */
 function nextDaily(now = new Date()) {
@@ -66,7 +69,7 @@ export default function Daily() {
         // A reply handler that throws lands on the retry state too.
         .then(
           (a) => live && a && dispatch(a),
-          (e) => live && dispatch({ type: 'failed', message: e instanceof Error ? e.message : String(e) }),
+          (e) => live && dispatch({ type: 'failed', message: failureText(e) }),
         );
     if (phase.name === 'loading') {
       const today = utcDate();

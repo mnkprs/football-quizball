@@ -26,7 +26,7 @@ import { Screen } from '@/components/screen';
 import { StatCard, StatRow } from '@/components/stat-row';
 import { VerdictPanel } from '@/components/verdict-panel';
 import { track, trackFirstAnswer } from '@/lib/analytics';
-import { ApiError } from '@/lib/api';
+import { ApiError, failureText } from '@/lib/api';
 import { num } from '@/lib/format';
 import { useMoney } from '@/lib/money';
 import { useMotion } from '@/lib/motion';
@@ -34,6 +34,8 @@ import { powerAbout, powerFace, spentFace, type AppPower, type PowerLook } from 
 import { clearReminder } from '@/lib/reminder';
 import { initialRun, runReducer, submitDelay, type Phase, type RunAction } from '@/lib/solo-run';
 import { colors, edge, type } from '@/theme';
+
+export { ErrorBoundary } from '@/components/route-error';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -62,7 +64,7 @@ type OpenSheet = (power: AppPower, use: (cost: number) => void) => void;
 function toFailure(e: unknown): RunAction {
   // The server sends this one as the message of a plain 503.
   if (e instanceof ApiError && e.message === 'no_mcq_questions_available') return { type: 'empty' };
-  return { type: 'failed', message: e instanceof Error ? e.message : String(e) };
+  return { type: 'failed', message: failureText(e) };
 }
 
 export default function Solo() {

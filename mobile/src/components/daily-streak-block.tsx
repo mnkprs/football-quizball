@@ -43,18 +43,18 @@ export function DailyStreakBlock({
         style={[styles.plate, marker && styles.plateWithMarker, notice && styles.plateDocked]}>
         <View style={[styles.innerLine, notice && styles.innerLineDocked]} />
         <Image source={art.streak} style={styles.icon} contentFit="contain" />
-        <Text style={[type.numeralPlate, styles.numeral]}>{days ?? '–'}</Text>
+        <Text style={[type.numeralPlate, styles.numeral]} maxFontSizeMultiplier={1.3}>{days ?? '–'}</Text>
         <View>
-          <Text style={[type.smallCaps, styles.label]}>Daily</Text>
-          <Text style={[type.smallCaps, styles.label]}>Streak</Text>
+          <Text style={[type.smallCaps, styles.label]} maxFontSizeMultiplier={1.3}>Daily</Text>
+          <Text style={[type.smallCaps, styles.label]} maxFontSizeMultiplier={1.3}>Streak</Text>
         </View>
         {marker ? (
           <View style={styles.marker}>
             <View style={styles.hairline} />
             <Glyph name="snowflake" size={22} color={colors.white} />
             <View style={styles.held}>
-              <Text style={[type.numeralS, styles.heldNumeral]}>{held}</Text>
-              <Text style={[type.label, styles.heldLabel]}>Held</Text>
+              <Text style={[type.numeralS, styles.heldNumeral]} maxFontSizeMultiplier={1.3}>{held}</Text>
+              <Text style={[type.label, styles.heldLabel]} maxFontSizeMultiplier={1.3}>Held</Text>
             </View>
           </View>
         ) : null}
