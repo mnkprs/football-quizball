@@ -2,7 +2,7 @@
   <app-lobby-header title="Delete Your Account" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <p class="legal-page__updated">Last updated: 2026-05-31</p>
+    <p class="legal-page__updated">Last updated: 8 December 2026</p>
 
     <h2>1. About This Page</h2>
     <p>
@@ -12,6 +12,11 @@
       install the app.
     </p>
     <p>
+      Sections 2 to 5 describe the Stepover app for iPhone and iPad from version 4.0 onwards. If you use the
+      older web version of the game at stepover.xyz, an iPhone version before 4.0, or the Android app, see
+      <strong>Section 6, "The Website and Older Versions of the App"</strong>.
+    </p>
+    <p>
       Stepover is a football trivia application published by an independent developer. For all
       privacy, data, or deletion requests, contact
       <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
@@ -19,30 +24,36 @@
 
     <h2>2. Delete From Within The App (Recommended)</h2>
     <p>
-      The fastest way to delete your account is from inside the Stepover app:
+      The fastest way to delete your account is from inside the Stepover app. This works for Guest accounts
+      too: you do not need to sign in first.
     </p>
     <ol>
-      <li>Open the Stepover app and make sure you are signed in.</li>
-      <li>Tap the <strong>settings (cog) icon</strong> in the top navigation bar.</li>
-      <li>Scroll to the bottom of the settings sheet.</li>
-      <li>Tap <strong>"Delete Account"</strong>.</li>
-      <li>Confirm in the dialog that appears.</li>
+      <li>Open the Stepover app.</li>
+      <li>Tap <strong>Settings</strong> (the cog button at the top right of the screen).</li>
+      <li>Scroll to the bottom of Settings.</li>
+      <li>Tap <strong>"Delete account"</strong>.</li>
+      <li>Confirm with <strong>"Delete account"</strong> in the dialog that appears.</li>
     </ol>
     <p>
-      Deletion is immediate. You will be signed out and returned to the home screen. There is no
-      grace period or recovery window — once confirmed, the action cannot be undone.
+      Deletion is immediate. There is no grace period or recovery window — once confirmed, the action cannot
+      be undone. The app then starts again as a new Guest. If the app cannot delete your account, it says so;
+      try again, or email us as described below.
+    </p>
+    <p>
+      If you signed in with Apple or Google and no longer have the device, install the app on another iPhone or
+      iPad, sign in with the same Apple or Google account, and delete the account from Settings.
     </p>
 
     <h2>3. Delete By Email (If You Cannot Access The App)</h2>
     <p>
-      If you have uninstalled the app, lost access to your account, or otherwise cannot complete
-      the in-app flow, you can request deletion by email:
+      If you cannot complete the in-app flow, you can request deletion by email:
     </p>
     <ul>
       <li><strong>Send to:</strong> <a href="mailto:admin@stepover.xyz?subject=Account%20Deletion%20Request">admin@stepover.xyz</a></li>
       <li><strong>Subject:</strong> "Account Deletion Request"</li>
       <li>
-        <strong>Include:</strong> the email address associated with your Stepover account, and
+        <strong>Include:</strong> the email address of the Apple or Google account you signed in with (if you
+        use Apple's Hide My Email, the private relay address), your player name if you know it, and
         confirmation that you are the account holder.
       </li>
     </ul>
@@ -50,31 +61,38 @@
       We will verify the request and complete deletion within <strong>30 days</strong>. You will
       receive a confirmation email when it is done.
     </p>
+    <p>
+      <strong>Guest accounts:</strong> a Guest account has no email address or other detail that links it to
+      you, so if you no longer have the device (iPhone or iPad), we usually cannot tell which Guest account was yours. If you
+      joined the Board, tell us the name you used there and roughly when you last played, and we will do what we
+      can. If you still have the device, use the in-app flow above.
+    </p>
 
     <h2>4. What Is Deleted</h2>
     <p>
       When your account is deleted, the following data is <strong>permanently removed</strong>
-      from our systems:
+      from our database:
     </p>
     <ul>
-      <li>Your authentication record (email, password hash, OAuth identity links)</li>
-      <li>Your profile (username, country, avatar image, account creation date)</li>
-      <li>Your ELO rating and complete ELO history</li>
-      <li>Your game statistics (games played, questions answered, correct answers)</li>
-      <li>Your match history across all modes (Solo, Duel, Online, Logo Quiz, Daily, News)</li>
-      <li>Your daily challenge progress and streak data</li>
-      <li>Your push notification device tokens</li>
-      <li>Any uploaded avatar images stored in our object storage</li>
+      <li>Your authentication record (your account identifier and, if you signed in, your Apple or Google sign-in details and email address)</li>
+      <li>Your profile (player name, account creation date, and your Board entry)</li>
+      <li>Your Stepover Points balance, including bought Stepover Points, and your Stepover Points ledger</li>
+      <li>Your purchase records (the records of Stepover Points packs credited to your account)</li>
+      <li>Your Score, your Solo, Daily and Logo Quiz statistics, your answer history and your streaks</li>
+      <li>Your Powers, Streak Freezes and the other items held by your account</li>
     </ul>
     <p>
-      Deletion cascades across our database, so any record referencing your user ID is removed at
-      the same time as the parent record. There is no soft-delete or archive — rows are physically
-      removed.
+      Deletion cascades across our database: records keyed to your account are removed at the same time as
+      your account, except the records listed in Section 5 and Section 6. There is no soft-delete or archive — rows are physically removed.
+    </p>
+    <p>
+      Data that the app keeps on your device (Section 7 of our <a routerLink="/privacy">Privacy Policy</a>) is
+      removed when you delete the app.
     </p>
 
     <h2>5. What Is Retained (And For How Long)</h2>
     <p>
-      A small amount of data may persist after account deletion, for the reasons listed below:
+      Some data may persist after account deletion, for the reasons listed below:
     </p>
     <ul>
       <li>
@@ -82,20 +100,18 @@
         answered globally" do not contain personal identifiers and are retained indefinitely.
       </li>
       <li>
-        <strong>Firebase Analytics events</strong> — usage and crash analytics processed by Google
-        Firebase are retained per Google's data retention policy, typically up to
-        <strong>14 months</strong>. These events are keyed by an anonymous installation identifier
-        once your Stepover user ID is deleted.
+        <strong>Firebase Analytics events</strong> — events the app has already sent to Google Firebase stay
+        linked to your former account identifier. We do not currently delete them when you delete your account;
+        Google deletes them when the retention period set in our Firebase Analytics settings ends.
       </li>
       <li>
-        <strong>Advertising identifiers</strong> — IDFA (iOS) and GAID (Android) impressions
-        processed by Google AdMob are retained per Google's advertising data retention policy. We
-        do not control or store this data ourselves.
+        <strong>Server error reports</strong> — an error report our server sent to Sentry while you played can
+        contain your IP address and account identifier. It is kept until Sentry's retention period for our
+        account ends.
       </li>
       <li>
-        <strong>Purchase records</strong> — Apple App Store and Google Play Store retain
-        transaction records for their own tax, accounting, and fraud-prevention obligations
-        (typically <strong>7 years</strong>). These records are held by Apple and Google, not by
+        <strong>Purchase records</strong> — Apple and Google keep transaction records for their own tax,
+        accounting, and fraud-prevention obligations. These records are held by Apple and Google, not by
         Stepover, and you may request deletion directly from those platforms.
       </li>
       <li>
@@ -104,17 +120,64 @@
         in the same deletion request.
       </li>
     </ul>
-
-    <h2>6. Pro Unlock and Your Purchase</h2>
     <p>
-      Stepover Pro is a <strong>one-time purchase</strong>, not a subscription. There is no recurring billing
-      and nothing to cancel — paying once unlocks Pro permanently.
+      Deleting your Stepover account does not remove Stepover from the apps that use your Apple or Google
+      sign-in. You can remove it in your Apple Account or Google Account settings.
+    </p>
+
+    <h2>6. The Website and Older Versions of the App</h2>
+    <h3>How to delete</h3>
+    <ol>
+      <li>Open the Stepover website or the older app and make sure you are signed in.</li>
+      <li>Tap the <strong>settings (cog) icon</strong> in the top navigation bar.</li>
+      <li>Scroll to the bottom of the settings sheet, to <strong>"Hang up the boots"</strong>.</li>
+      <li>Tap <strong>"Delete Account"</strong>.</li>
+      <li>Confirm in the dialog that appears.</li>
+    </ol>
+    <p>
+      You can also request deletion by email as described in Section 3. If your account uses an email address
+      and password, include that email address.
+    </p>
+
+    <h3>What else is deleted</h3>
+    <p>
+      In addition to the data in Section 4, deletion removes the data that only the older versions create,
+      including your email address and password hash (for email-and-password accounts), profile picture images
+      stored in our object storage, your country and bio, your ratings and their history, your achievements,
+      your match history, your push notification device tokens, and your Pro entitlement records.
+    </p>
+
+    <h3>What else is retained</h3>
+    <ul>
+      <li>
+        <strong>Matches against other players</strong> — a match you played against another player stays in
+        that player's match history, which can still show your player name, your score and your former account
+        identifier from that match.
+      </li>
+      <li>
+        <strong>Reward and admin records</strong> — records of rewarded videos credited in the older apps, and
+        our log of administrative actions taken on your account, keep your former account identifier.
+      </li>
+      <li>
+        <strong>Crash and error reports</strong> — reports sent by the older apps to Firebase Crashlytics and
+        by the Website and older apps to Sentry are kept until those services' retention periods end.
+      </li>
+      <li>
+        <strong>Advertising identifiers</strong> — IDFA (iPhone) and GAID (Android) impressions
+        processed by Google AdMob in the older apps are retained per Google's advertising data retention
+        policy. We do not control or store this data ourselves.
+      </li>
+    </ul>
+
+    <h3>Stepover Pro and your purchases</h3>
+    <p>
+      Stepover Pro is no longer sold. Deleting your Stepover account does <strong>not</strong> entitle you to a
+      refund of a Pro purchase or of Stepover Points you have bought. Any refund is handled by Apple or Google
+      under their respective refund policies, not by Stepover.
     </p>
     <p>
-      Deleting your Stepover account does <strong>not</strong> entitle you to a refund of a Pro Unlock you have
-      already purchased. Any refund is handled by Apple or Google under their respective refund policies, not by
-      Stepover. If you later reinstall the app and sign in again, you can re-activate Pro using the
-      <strong>"Restore Purchases"</strong> option without paying again.
+      Deleting your account does <strong>not</strong> cancel a Pro subscription. Cancel it separately in your
+      App Store or Google Play account settings.
     </p>
 
     <h2>7. Related Pages</h2>

@@ -1,1 +1,18 @@
+No demo account is needed. The app starts every player as a Guest (an anonymous account, no sign-up), and every mode, purchase and setting works without signing in.
 
+Sign in with Apple and Google (optional, keeps progress across devices):
+- Profile tab, in the Guest card.
+- Settings (the gear button at the top right of every tab) > Account.
+- The "Playing as Guest" line in the Shop tab opens Profile.
+
+In-App Purchases: Shop tab > Stepover Points. Five consumable packs (100, 210, 550, 1,200 and 2,800 Stepover Points). A Guest can buy them. Stepover Points are spent on Powers and the Streak Freeze (also in the Shop tab) and on the Streak Saver, which Logo Quiz offers once per run when a Run Streak of 5 or more breaks. All packs are consumables, so there is no Restore button.
+
+Account deletion: Settings > Delete account, at the bottom of the screen. It works for Guests and signed-in players, inside the app, with no need to contact us.
+
+Board: a player's name and Score appear on the Board only after they join it. To see the consent step, play one Solo run (Home > Solo), then open the Board tab and tap Join the Board. The player picks a name there and reads "Your name and your Score will be shown on the Board to everyone." Names are filtered on the server.
+
+Notifications: one optional local Daily Streak reminder. Permission is asked only after the player's first play of a day, and Settings > Reminder turns it off. No remote push notifications.
+
+Ads and tracking: there are no ads of any kind and no tracking, so there is no App Tracking Transparency prompt. Firebase Analytics runs without the advertising identifier.
+
+What changed since 3.x: this is a new, smaller app built in React Native, with three modes (Logo Quiz, Solo, Daily). New: Guest accounts, the Clue Power in Logo Quiz (Shop > Logo Quiz Powers, or the Clue button beside the crest during a run) and the Streak Freeze (Shop > Streak Freeze). Removed: all ads, the 3.x subscriptions and lifetime unlock (those three products are no longer offered or referenced in the app), duels, online and local two-player games, battle royale, blitz, news, event quizzes and hardcore modes. Sign-in is Apple or Google only; email sign-in is not in this version. Earlier review notes about App Tracking Transparency and subscriptions no longer apply.
