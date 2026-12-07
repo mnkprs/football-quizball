@@ -852,6 +852,17 @@ export class PoolSeedService {
     questions: GeneratedQuestion[],
     difficultyOverride?: Difficulty,
   ): Promise<GeneratedQuestion[]> {
+    // Re-validate: filterByIntegrity can swap correct_answer after the first check,
+    // e.g. onto one of the wrong_choices (production rows shown twice on two tiles).
+    questions = questions.filter((q) => {
+      const { valid, reason } = this.questionValidator.validate(q);
+      if (!valid) {
+        this.logger.warn(
+          `[persistQuestionsToPool] Dropping "${q.question_text?.slice(0, 60)}" — ${reason}`,
+        );
+      }
+      return valid;
+    });
     if (questions.length === 0) return [];
 
     // Last-chance embedding guard. Rows arriving here without `_embedding`

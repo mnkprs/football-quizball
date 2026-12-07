@@ -23,10 +23,12 @@ describe('LogoQuizService.checkAchievements — solo_session_summaries write', (
       checkAndAward: jest.fn().mockResolvedValue([]),
       getByIds: jest.fn().mockResolvedValue([]),
     };
+    const closed = new Set<string>();
     const redisStub = {
       get: jest.fn(async (key: string) =>
         key === 'logo:streak_max:user-1:sess-12345' ? 7 : undefined,
       ),
+      setNX: jest.fn(async (key: string) => !closed.has(key) && !!closed.add(key)),
     };
 
     const service = new (LogoQuizService as unknown as new (...args: unknown[]) => unknown)(
@@ -85,6 +87,15 @@ describe('LogoQuizService.checkAchievements — solo_session_summaries write', (
     expect(insertSummary).toHaveBeenCalledWith(
       expect.objectContaining({ max_streak: 7 }),
     );
+  });
+
+  it('a retried close with the same session_id writes no second summary and replies normally', async () => {
+    const { service, insertSummary } = makeService();
+    await service.checkAchievements('user-1', 10, 10, 0, 'sess-12345');
+    const repeat = await service.checkAchievements('user-1', 10, 10, 0, 'sess-12345');
+
+    expect(insertSummary).toHaveBeenCalledTimes(1);
+    expect(repeat).toEqual({ newly_unlocked: [] });
   });
 
   it('passes the higher per-mode best streak and no currentElo to the achievement check', async () => {

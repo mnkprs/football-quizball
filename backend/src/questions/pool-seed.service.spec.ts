@@ -69,7 +69,7 @@ async function buildService(overrides: {
       { provide: SupabaseService, useValue: supabaseMock },
       { provide: LlmService, useValue: { embedTexts, generateStructuredJson } },
       { provide: QuestionsService, useValue: {} },
-      { provide: QuestionValidator, useValue: {} },
+      { provide: QuestionValidator, useValue: new QuestionValidator() },
       { provide: QuestionIntegrityService, useValue: {} },
       { provide: QuestionClassifierService, useValue: { classify: jest.fn() } },
       { provide: SteeringService, useValue: { planBatch: jest.fn() } },
@@ -372,6 +372,23 @@ describe('PoolSeedService — persistQuestionsToPool assertion', () => {
     const service = await buildService({});
     const result = await service["persistQuestionsToPool"]('HISTORY', []);
     expect(result).toEqual([]);
+  });
+
+  it('drops a question whose (integrity-corrected) answer repeats a wrong choice, before any DB call', async () => {
+    const embedTexts = jest.fn();
+    const from = jest.fn();
+    const service = await buildService({ embedTexts, selectChain: from });
+    const q = makeQuestion('a', true);
+    q.correct_answer = 'Columbus Crew';
+    q.wrong_choices = [' columbus crew ', 'Los Angeles Galaxy', 'Dallas Burn'];
+    const repeated = makeQuestion('b', true);
+    repeated.wrong_choices = ['Dallas Burn', 'DALLAS BURN', 'Los Angeles Galaxy'];
+
+    const result = await service["persistQuestionsToPool"]('HISTORY', [q, repeated]);
+
+    expect(result).toEqual([]);
+    expect(embedTexts).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
   });
 
   // The assertion path is ensureEmbeddingsAndDedup → loop-guard. We already

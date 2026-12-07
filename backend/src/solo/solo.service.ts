@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SessionStoreService } from '../session/session-store.service';
+import { RedisService } from '../redis/redis.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionPoolService } from '../questions/question-pool.service';
 import { EloService } from './elo.service';
@@ -70,6 +71,10 @@ const SESSION_TTL = 7200; // 2h
  */
 const MAX_SERVED_QUESTIONS = 8;
 
+/** Per-session lock: covers one answer/end request (LLM grading included). */
+const SESSION_LOCK_TTL = 30;
+const SESSION_LOCK_WAIT_MS = 5_000;
+
 @Injectable()
 export class SoloService {
   private readonly logger = new Logger(SoloService.name);
@@ -86,11 +91,50 @@ export class SoloService {
     private readonly xpService: XpService,
     private readonly anomalyFlagService: AnomalyFlagService,
     private readonly powersService: PowersService,
+    private readonly redisService: RedisService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
   private sessionKey(id: string) {
     return `solo:${id}`;
+  }
+
+  /**
+   * Runs `fn` while holding the session's lock, so answer / end never
+   * read-modify-write the same session blob at once (a retried answer racing
+   * the original could otherwise grade twice and save the lower Score last).
+   * A second request waits for the first; it is never refused — past the wait
+   * it runs unlocked, as it did before the lock existed.
+   */
+  private async withSessionLock<T>(
+    sessionId: string,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const lockKey = `solo:lock:${sessionId}`;
+    const deadline = Date.now() + SESSION_LOCK_WAIT_MS;
+    let token = await this.redisService.acquireLockToken(
+      lockKey,
+      SESSION_LOCK_TTL,
+    );
+    while (!token && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 100));
+      token = await this.redisService.acquireLockToken(
+        lockKey,
+        SESSION_LOCK_TTL,
+      );
+    }
+    try {
+      return await fn();
+    } finally {
+      if (token)
+        await this.redisService
+          .releaseLockToken(lockKey, token)
+          .catch(() => undefined);
+    }
+  }
+
+  private answerResultKey(sessionId: string, questionId: string) {
+    return `solo:${sessionId}:answer:${questionId}`;
   }
 
   private async checkLeaderboardDisplacement(
@@ -533,8 +577,44 @@ export class SoloService {
     answer: string,
     questionId?: string,
   ): Promise<SoloAnswerResult> {
-    const session = await this.getSession(sessionId);
-    if (session.userId !== userId) throw new ForbiddenException();
+    // Timed from arrival, so waiting behind the lock never makes an answer late.
+    const receivedAt = Date.now();
+    return this.withSessionLock(sessionId, async () => {
+      const session = await this.getSession(sessionId);
+      if (session.userId !== userId) throw new ForbiddenException();
+      // A repeat of an already-graded question (e.g. a retry after a dropped
+      // connection) gets the first grade back instead of being graded again.
+      // A question that is served right now is always graded fresh.
+      const resultKey = questionId
+        ? this.answerResultKey(sessionId, questionId)
+        : null;
+      if (resultKey && !session.servedQuestions[questionId!]) {
+        const prior = await this.redisService.get<SoloAnswerResult>(resultKey);
+        if (prior) return prior;
+      }
+      const result = await this.gradeAnswer(
+        session,
+        sessionId,
+        userId,
+        answer,
+        receivedAt,
+        questionId,
+      );
+      if (resultKey && !result.rejected_too_fast && !result.already_answered) {
+        await this.redisService.set(resultKey, result, SESSION_TTL);
+      }
+      return result;
+    });
+  }
+
+  private async gradeAnswer(
+    session: SoloSession,
+    sessionId: string,
+    userId: string,
+    answer: string,
+    receivedAt: number,
+    questionId?: string,
+  ): Promise<SoloAnswerResult> {
 
     // Resolve which served question this submission targets. New clients send
     // the question_id they are answering, so prefetching the next question can
@@ -551,7 +631,7 @@ export class SoloService {
     const { id: servedId, question, servedAt } = served;
 
     const timeLimit = TIME_LIMITS[question.difficulty];
-    const elapsedMs = Date.now() - new Date(servedAt).getTime();
+    const elapsedMs = receivedAt - new Date(servedAt).getTime();
     const elapsed = elapsedMs / 1000;
     // 3s grace absorbs mobile cellular jitter on otherwise on-time submissions.
     const timedOut = answer === 'TIMEOUT' || elapsed > timeLimit + 3;
@@ -955,9 +1035,47 @@ export class SoloService {
     week_score?: number;
     mode?: SoloMode;
   }> {
+    // Locked: an in-flight answer saves its Score before the weekly commit reads it.
+    return this.withSessionLock(sessionId, () =>
+      this.finishSession(sessionId, userId),
+    );
+  }
+
+  private async finishSession(sessionId: string, userId: string) {
     const session = await this.getSession(sessionId);
     if (session.userId !== userId) throw new ForbiddenException();
     const mode = this.modeOf(session);
+
+    // Normal mode: persist the session + accumulate the weekly ladder (the
+    // RPC is idempotent per session id). Awaited — the end screen shows the
+    // weekly total. Runs first and a failure keeps the session, so a retried
+    // End can still commit without repeating the side effects below.
+    let weekScore: number | undefined;
+    if (mode === 'normal') {
+      // Three tries: a client that never repeats End (the released web app)
+      // would otherwise lose the whole run to one blip.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const committed = await this.supabaseService.commitSoloNormalSession({
+            user_id: userId,
+            session_id: sessionId,
+            score: session.sessionScore ?? 0,
+            questions_answered: session.questionsAnswered,
+            correct_answers: session.correctAnswers,
+            max_streak: session.maxStreak,
+            answers: session.answersAudit ?? [],
+          });
+          weekScore = committed.week_score;
+          break;
+        } catch (err) {
+          this.logger.error(
+            `[endSession] commitSoloNormalSession failed (try ${attempt} of 3): ${(err as Error)?.message}`,
+          );
+          if (attempt === 3) throw err;
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+      }
+    }
 
     // Return drawn questions to pool so they can be reused in future sessions
     if (session.drawnQuestionIds.length > 0) {
@@ -1007,29 +1125,6 @@ export class SoloService {
           amount: HARDCORE_DRIP_POINTS,
         })
         .catch(() => {});
-    }
-
-    // Normal mode: persist the session + accumulate the weekly ladder (the
-    // RPC is idempotent per session id). Awaited — the end screen shows the
-    // weekly total.
-    let weekScore: number | undefined;
-    if (mode === 'normal') {
-      try {
-        const committed = await this.supabaseService.commitSoloNormalSession({
-          user_id: userId,
-          session_id: sessionId,
-          score: session.sessionScore ?? 0,
-          questions_answered: session.questionsAnswered,
-          correct_answers: session.correctAnswers,
-          max_streak: session.maxStreak,
-          answers: session.answersAudit ?? [],
-        });
-        weekScore = committed.week_score;
-      } catch (err) {
-        this.logger.error(
-          `[endSession] commitSoloNormalSession failed: ${(err as Error)?.message}`,
-        );
-      }
     }
 
     await this.sessionStore.del(this.sessionKey(sessionId));

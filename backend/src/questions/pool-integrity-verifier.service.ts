@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { QuestionIntegrityService } from './validators/question-integrity.service';
+import { QuestionValidator } from './validators/question.validator';
 import { GeneratedQuestion, QuestionCategory, Difficulty } from './config';
 
 @Injectable()
@@ -10,6 +11,7 @@ export class PoolIntegrityVerifierService {
   constructor(
     private supabaseService: SupabaseService,
     private questionIntegrity: QuestionIntegrityService,
+    private questionValidator: QuestionValidator,
   ) {}
 
   /**
@@ -53,6 +55,8 @@ export class PoolIntegrityVerifierService {
       to: string;
       fields?: string[];
     }> = [];
+    // Rows whose correction failed validation: left as they are, never deleted.
+    const rejectedCorrectionIds = new Set<string>();
     let scanned = 0;
 
     let query = this.supabaseService.client
@@ -130,65 +134,92 @@ export class PoolIntegrityVerifierService {
             'meta',
           vr.sourceUrl && 'source_url',
         ].filter(Boolean) as string[];
-        corrections.push({ id: row.id, from, to, fields });
-        this.logger.debug(
-          `[verifyPoolIntegrity] Fix: ${row.id} — ${fields.join(', ')} (answer: "${from}" → "${to}")`,
-        );
+        const baseMeta = { ...(q.meta ?? {}) };
+        const sanitizedCorrectedMeta =
+          vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0
+            ? this.sanitizeCorrectedMeta(vr.correctedMeta, row.category)
+            : vr.correctedMeta;
+        const mergedMeta =
+          sanitizedCorrectedMeta &&
+          Object.keys(sanitizedCorrectedMeta).length > 0
+            ? { ...baseMeta, ...sanitizedCorrectedMeta }
+            : baseMeta;
+        const finalMeta =
+          vr.correctedTop5 && row.category === 'TOP_5'
+            ? { ...mergedMeta, top5: vr.correctedTop5 }
+            : mergedMeta;
+        const hasMetaChange =
+          (vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0) ||
+          (vr.correctedTop5 && row.category === 'TOP_5');
 
-        if (options.apply) {
-          const baseMeta = { ...(q.meta ?? {}) };
-          const sanitizedCorrectedMeta =
-            vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0
-              ? this.sanitizeCorrectedMeta(vr.correctedMeta, row.category)
-              : vr.correctedMeta;
-          const mergedMeta =
-            sanitizedCorrectedMeta &&
-            Object.keys(sanitizedCorrectedMeta).length > 0
-              ? { ...baseMeta, ...sanitizedCorrectedMeta }
-              : baseMeta;
-          const finalMeta =
-            vr.correctedTop5 && row.category === 'TOP_5'
-              ? { ...mergedMeta, top5: vr.correctedTop5 }
-              : mergedMeta;
-          const hasMetaChange =
-            (vr.correctedMeta && Object.keys(vr.correctedMeta).length > 0) ||
-            (vr.correctedTop5 && row.category === 'TOP_5');
+        // Phase 2D: source_url was promoted to a top-level column and
+        // stripped from jsonb. Writing source_url into the jsonb payload
+        // would be silently erased by enforce_question_jsonb_shape trigger
+        // AND would leave the top-level column stale. Route the write to
+        // the top-level column instead; keep the jsonb payload for the
+        // behavior-specific fields only.
+        const updatedQuestion: GeneratedQuestion = {
+          ...row.question,
+          ...(to && { correct_answer: to }),
+          ...(vr.correctedValidAnswers?.length && {
+            valid_answers: vr.correctedValidAnswers,
+          }),
+          ...(vr.correctedQuestionText && {
+            question_text: vr.correctedQuestionText,
+          }),
+          ...(vr.correctedExplanation && {
+            explanation: vr.correctedExplanation,
+          }),
+          ...(hasMetaChange && { meta: finalMeta }),
+        };
 
-          // Phase 2D: source_url was promoted to a top-level column and
-          // stripped from jsonb. Writing source_url into the jsonb payload
-          // would be silently erased by enforce_question_jsonb_shape trigger
-          // AND would leave the top-level column stale. Route the write to
-          // the top-level column instead; keep the jsonb payload for the
-          // behavior-specific fields only.
-          const updatedQuestion: GeneratedQuestion = {
-            ...row.question,
-            ...(to && { correct_answer: to }),
-            ...(vr.correctedValidAnswers?.length && {
-              valid_answers: vr.correctedValidAnswers,
-            }),
-            ...(vr.correctedQuestionText && {
-              question_text: vr.correctedQuestionText,
-            }),
-            ...(vr.correctedExplanation && {
-              explanation: vr.correctedExplanation,
-            }),
-            ...(hasMetaChange && { meta: finalMeta }),
-          };
-          const updatePayload: {
-            question: GeneratedQuestion;
-            source_url?: string;
-          } = {
-            question: updatedQuestion,
-          };
-          if (vr.sourceUrl) updatePayload.source_url = vr.sourceUrl;
-          const { error: updErr } = await this.supabaseService.client
-            .from('question_pool')
-            .update(updatePayload)
-            .eq('id', row.id);
-          if (updErr) {
-            this.logger.error(
-              `[verifyPoolIntegrity] Update error ${row.id}: ${updErr.message}`,
-            );
+        // Same gate as persistQuestionsToPool: a corrected answer can land on
+        // one of the wrong_choices. id/category/difficulty live in columns, not jsonb.
+        let check: { valid: boolean; reason?: string };
+        try {
+          check = this.questionValidator.validate({
+            ...updatedQuestion,
+            id: row.id,
+            category: q.category,
+            difficulty: q.difficulty,
+          });
+        } catch (err) {
+          // A malformed LLM correction (e.g. a non-string TOP_5 name) throws: fail this row, keep the batch going.
+          check = { valid: false, reason: `invalid correction (${(err as Error).message})` };
+        }
+        if (!check.valid) {
+          failures.push({
+            id: row.id,
+            reason: `correction rejected: ${check.reason}`,
+            question: q.question_text?.slice(0, 80) ?? '',
+          });
+          rejectedCorrectionIds.add(row.id);
+          this.logger.warn(
+            `[verifyPoolIntegrity] Correction rejected: ${row.id} — ${check.reason}`,
+          );
+        } else {
+          corrections.push({ id: row.id, from, to, fields });
+          this.logger.debug(
+            `[verifyPoolIntegrity] Fix: ${row.id} — ${fields.join(', ')} (answer: "${from}" → "${to}")`,
+          );
+
+          if (options.apply) {
+            const updatePayload: {
+              question: GeneratedQuestion;
+              source_url?: string;
+            } = {
+              question: updatedQuestion,
+            };
+            if (vr.sourceUrl) updatePayload.source_url = vr.sourceUrl;
+            const { error: updErr } = await this.supabaseService.client
+              .from('question_pool')
+              .update(updatePayload)
+              .eq('id', row.id);
+            if (updErr) {
+              this.logger.error(
+                `[verifyPoolIntegrity] Update error ${row.id}: ${updErr.message}`,
+              );
+            }
           }
         }
       }
@@ -200,7 +231,9 @@ export class PoolIntegrityVerifierService {
 
     let deleted = 0;
     if (options.apply && failures.length > 0) {
-      const ids = failures.map((f) => f.id);
+      const ids = failures
+        .map((f) => f.id)
+        .filter((id) => !rejectedCorrectionIds.has(id));
       const BATCH_SIZE = 50;
       const deleteErrors: string[] = [];
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {
