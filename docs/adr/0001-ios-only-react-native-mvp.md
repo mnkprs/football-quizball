@@ -13,7 +13,7 @@ The Angular/Capacitor client grew to eleven game modes and three monetization la
 - **Progression shown:** Stepover Points and the weekly Score. XP, levels, ELO and achievements are hidden and return through later app updates, not remote flags.
 - **Accounts:** Guest first, then Apple or Google sign-in. No email sign-in, English only.
 - **Backend:** NestJS and Supabase stay as they are, and the app calls a subset of the endpoints. The one planned backend change is opening the full crest pool to everyone. Unused backend modules are deleted only after the new app is live.
-- **Look:** Apple's own Liquid Glass components for the frame, and the Apple design in `mobile/DESIGN.md` for the content. The name and the app icon stay.
+- **Look:** The content follows Night Match in its older skin, as set out in `mobile/DESIGN.md`: a floodlit stadium at night with condensed italic sports type, made for football fans aged 15 to 30. The tab bar and sheets stay Apple's system components, and the name and the app icon stay.
 - **Other platforms:** Android is unpublished at cutover. The Angular web deployment stays up, frozen, because it hosts the legal pages and the admin.
 
 ## Considered options

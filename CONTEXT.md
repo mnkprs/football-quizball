@@ -44,6 +44,10 @@ _Avoid_: streak hold, continue, revive
 The ranking number a player builds in Solo during one week; it resets weekly and cannot be spent.
 _Avoid_: points, PTS, XP
 
+**Board**:
+The ranking of this week's Score among players who joined it with a chosen name; it resets with the Score each Monday 00:00 UTC.
+_Avoid_: leaderboard, ranking (unqualified), rank on its own
+
 ### Money
 
 **Stepover Points**:

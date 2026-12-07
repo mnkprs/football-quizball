@@ -1,11 +1,21 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
+import { providerOf, sessionRestorer, type Provider } from './account';
+import { identify } from './analytics';
 import { supabase } from './supabase';
 
-type SessionState = { session: Session | null; error: string | null; retry: () => void };
+type SessionState = {
+  session: Session | null;
+  error: string | null;
+  retry: () => void;
+  /** How the player signed in; null for a Guest (and while there is no session). */
+  provider: Provider | null;
+  /** `provider === null`. Use this, not `session.user.is_anonymous`, which can stay true after signing in with Apple. */
+  guest: boolean;
+};
 
-const SessionContext = createContext<SessionState>({ session: null, error: null, retry: () => {} });
+const SessionContext = createContext<SessionState>({ session: null, error: null, retry: () => {}, provider: null, guest: true });
 
 export const useSession = () => use(SessionContext);
 
@@ -13,28 +23,30 @@ export const useSession = () => use(SessionContext);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const [restore] = useState(() => sessionRestorer(supabase.auth, setError));
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
+      if (next) setError(null);
       // Signing out, or a session that can no longer be refreshed, drops the player back to a new Guest.
-      if (event === 'SIGNED_OUT') setAttempt((n) => n + 1);
+      if (event === 'SIGNED_OUT') void restore();
     });
-
-    supabase.auth.getSession().then(async ({ data: { session: saved } }) => {
-      if (saved) return;
-      const { error: signInError } = await supabase.auth.signInAnonymously();
-      setError(signInError?.message ?? null);
-    });
-
+    void restore();
     return () => data.subscription.unsubscribe();
-  }, [attempt]);
+  }, [restore]);
+
+  // Events follow the player across a switch or a new Guest.
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    identify(userId);
+  }, [userId]);
 
   const retry = () => {
     setError(null);
-    setAttempt((n) => n + 1);
+    void restore();
   };
 
-  return <SessionContext value={{ session, error, retry }}>{children}</SessionContext>;
+  const provider = providerOf(session?.user);
+  return <SessionContext value={{ session, error, retry, provider, guest: provider === null }}>{children}</SessionContext>;
 }

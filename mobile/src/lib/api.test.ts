@@ -24,10 +24,15 @@ test('omits the Authorization header when there is no session', async () => {
 });
 
 test('throws ApiError carrying the status and the server error code', async () => {
-  const fetchFn = respond(409, { error: 'insufficient_points', message: 'Not enough points', statusCode: 409 });
+  const fetchFn = respond(409, { error: 'insufficient_points', message: 'Not enough points', available: 3, required: 40 });
   const call = createApi('https://x.test', async () => 'tok', fetchFn)('/api/x', { body: {} });
 
-  await expect(call).rejects.toMatchObject({ status: 409, code: 'insufficient_points', message: 'Not enough points' });
+  await expect(call).rejects.toMatchObject({
+    status: 409,
+    code: 'insufficient_points',
+    message: 'Not enough points',
+    body: { available: 3, required: 40 },
+  });
   await expect(call).rejects.toBeInstanceOf(ApiError);
 });
 
@@ -40,4 +45,26 @@ test('joins validation messages and survives a non-JSON error body', async () =>
     status: 502,
     message: 'Request failed (502)',
   });
+});
+
+test('a 2xx that cannot be read rejects as an unknown outcome, unless the call may be empty', async () => {
+  const cut = jest.fn(async () => new Response('{"charg', { status: 201 })) as unknown as typeof fetch;
+  const call = createApi('https://x.test', async () => 'tok', cut)('/api/powers/recharge', { body: {} });
+  await expect(call).rejects.toThrow('Unreadable reply (201)');
+  await expect(call).rejects.not.toBeInstanceOf(ApiError);
+
+  // A cut-off body is never the "no body" answer, even for a call that may be empty.
+  await expect(
+    createApi('https://x.test', async () => 'tok', cut)('/api/daily/answer', { body: {}, empty: true }),
+  ).rejects.toThrow('Unreadable reply (201)');
+
+  const none = jest.fn(async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+  await expect(createApi('https://x.test', async () => 'tok', none)('/api/x', { method: 'DELETE', empty: true })).resolves.toBeNull();
+  await expect(createApi('https://x.test', async () => 'tok', none)('/api/x')).rejects.toThrow('Unreadable reply (204)');
+});
+
+test('sends the given token instead of the session one', async () => {
+  const fetchFn = respond(200, {});
+  await createApi('https://x.test', async () => 'current', fetchFn)('/api/x', { token: 'checked' });
+  expect(fetchFn.mock.calls[0][1]).toMatchObject({ headers: { Authorization: 'Bearer checked' } });
 });

@@ -6,24 +6,73 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "stepover",
-    "userInterfaceStyle": "light",
-    "platforms": ["ios"],
+    "userInterfaceStyle": "dark",
+    "platforms": [
+      "ios"
+    ],
     "ios": {
       "bundleIdentifier": "com.stepovr.app",
       "deploymentTarget": "26.0",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true,
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#050914",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Barlow-Bold.ttf",
+            "./assets/fonts/Barlow-ExtraBold.ttf",
+            "./assets/fonts/Barlow-Medium.ttf",
+            "./assets/fonts/Barlow-SemiBold.ttf",
+            "./assets/fonts/BarlowCondensed-BoldItalic.ttf",
+            "./assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf"
+          ]
+        }
+      ],
+      "expo-iap",
+      "expo-apple-authentication",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.215249721443-dldujn3efff1onlmft2u30ikih89q294",
+          "iosDependencyManager": "spm"
+        }
+      ],
+      "@react-native-firebase/app",
+      [
+        "@react-native-firebase/analytics",
+        {
+          "ios": {
+            "withoutAdIdSupport": true
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
         }
       ]
     ],

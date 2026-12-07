@@ -1,30 +1,29 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Stack } from 'expo-router';
 
+import { MoneyProvider } from '@/lib/money';
 import { SessionProvider } from '@/lib/session';
-import { colors } from '@/theme';
+import { StoreProvider } from '@/lib/store';
+
+// A deep link straight into a run (stepover://solo) still gets the tabs underneath it.
+export const unstable_settings = { anchor: '(tabs)' };
 
 export default function RootLayout() {
   return (
     <SessionProvider>
-      {/* The system tab bar: Liquid Glass comes from iOS, not from our code. */}
-      <NativeTabs tintColor={colors.primary}>
-        <NativeTabs.Trigger name="index">
-          <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="house.fill" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="board">
-          <NativeTabs.Trigger.Label>Board</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="trophy.fill" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="shop">
-          <NativeTabs.Trigger.Label>Shop</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="bag.fill" />
-        </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="profile">
-          <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="person.fill" />
-        </NativeTabs.Trigger>
-      </NativeTabs>
+      <MoneyProvider>
+        <StoreProvider>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            {/* A run covers the tabs and has no swipe-to-dismiss, so "End run" is the way out. */}
+            <Stack.Screen name="solo" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="logo-quiz" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="daily" options={{ presentation: 'fullScreenModal' }} />
+            {/* Join the Board or change the name (/name?mode=join|rename): "Not now" or "Cancel" is the way out. */}
+            <Stack.Screen name="name" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="settings" />
+          </Stack>
+        </StoreProvider>
+      </MoneyProvider>
     </SessionProvider>
   );
 }
