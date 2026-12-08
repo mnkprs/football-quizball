@@ -13,6 +13,6 @@ Board: a player's name and Score appear on the Board only after they join it. To
 
 Notifications: one optional local Daily Streak reminder. Permission is asked only after the player's first play of a day, and Settings > Reminder turns it off. No remote push notifications.
 
-Ads and tracking: there are no ads of any kind and no tracking, so there is no App Tracking Transparency prompt. Firebase Analytics runs without the advertising identifier.
+Ads and tracking: there are no ads of any kind and no tracking, so there is no App Tracking Transparency prompt. Firebase Analytics and Firebase Crashlytics run without the advertising identifier. The app adds no account identifier, name or email address to Crashlytics crash reports.
 
 What changed since 3.x: this is a new, smaller app built in React Native, with three modes (Logo Quiz, Solo, Daily). New: Guest accounts, the Clue Power in Logo Quiz (Shop > Logo Quiz Powers, or the Clue button beside the crest during a run) and the Streak Freeze (Shop > Streak Freeze). Removed: all ads, the 3.x subscriptions and lifetime unlock (those three products are no longer offered or referenced in the app), duels, online and local two-player games, battle royale, blitz, news, event quizzes and hardcore modes. Sign-in is Apple or Google only; email sign-in is not in this version. Earlier review notes about App Tracking Transparency and subscriptions no longer apply.

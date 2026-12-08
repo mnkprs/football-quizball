@@ -190,6 +190,7 @@
       <li><strong>Today's Daily progress</strong> — how far you got in today's Daily and how many answers were right</li>
       <li><strong>Reminder settings</strong> — whether the reminder is switched off, and whether iOS has already asked for permission</li>
       <li><strong>First answer</strong> — whether you have answered a question yet, so the first-answer event is sent only once</li>
+      <li><strong>Firebase data</strong> — identifiers Firebase creates for this installation of the App, and analytics events and crash reports waiting to be sent</li>
     </ul>
     <p>
       This data is removed when you delete the App.
@@ -204,8 +205,16 @@
     </p>
     <p>
       Our server reports its own errors to Sentry. An error report can include technical details of the request
-      that caused it, which can include your IP address and your account identifier. The App itself does not
-      contain a crash-reporting tool.
+      that caused it, which can include your IP address and your account identifier.
+    </p>
+    <p>
+      When the App crashes or runs into an unexpected error, a crash report is sent to Firebase Crashlytics, a
+      Google service, the next time you open the App, so we can find and fix the problem. A crash report contains
+      technical details, such as when it happened, the error message and the code that was running, your device
+      model, its memory and disk space, your operating system and App version, and identifiers that Firebase
+      creates for this installation of the App. Because the App also uses Firebase Analytics (Section 5), a crash
+      report also includes the Analytics events the App logged before the crash, with their details. The App adds
+      no account identifier, name or email address to a crash report, and adds no notes of its own to it.
     </p>
 
     <h2>9. How We Use Your Information</h2>
@@ -219,6 +228,7 @@
       </li>
       <li>Set the optional Daily Streak reminder on your phone</li>
       <li>Improve the App based on analytics</li>
+      <li>Find and fix crashes and errors in the App</li>
       <li>Detect and prevent fraud, cheating, or abuse</li>
       <li>Answer your messages and requests</li>
       <li>Comply with legal obligations</li>
@@ -245,8 +255,9 @@
         <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple Privacy Policy</a>
       </li>
       <li>
-        <strong>Google LLC</strong> — Sign in with Google, Firebase Analytics (product analytics), and Google
-        Gemini (AI-assisted quiz question generation, used server-side; no personal data is sent to it).
+        <strong>Google LLC</strong> — Sign in with Google, Firebase Analytics (product analytics), Firebase
+        Crashlytics (crash reports from the App, see Section 8), and Google Gemini (AI-assisted quiz question
+        generation, used server-side; no personal data is sent to it).
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
       </li>
       <li>
@@ -293,6 +304,7 @@
       </li>
       <li>Short-lived game state in the cache: kept only for the run it belongs to, and removed automatically soon after</li>
       <li>Analytics data: retained by Google for the retention period set in our Firebase Analytics settings</li>
+      <li>Crash reports: kept by Google for 90 days, after which Google starts removing them</li>
       <li>Payment records: Apple retains transaction records under its own retention policies</li>
     </ul>
 
@@ -306,7 +318,8 @@
     </p>
     <p>
       Some data is not removed by deleting your account: analytics events already sent to Firebase stay with
-      Google, linked to your former account identifier, until Google's retention period ends; Apple keeps its
+      Google, linked to your former account identifier, until Google's retention period ends; crash reports
+      already sent to Firebase Crashlytics stay with Google for 90 days, after which Google starts removing them; Apple keeps its
       own purchase records; and messages you sent us stay with us unless you ask us to delete them. The
       <a routerLink="/delete-account">Account Deletion</a> page lists what is deleted and what is kept, and
       explains how to ask by email.
