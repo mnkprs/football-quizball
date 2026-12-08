@@ -1,8 +1,12 @@
 import { Stack } from 'expo-router';
 
+import { startCrashReports } from '@/lib/crashlytics';
 import { MoneyProvider } from '@/lib/money';
 import { SessionProvider } from '@/lib/session';
 import { StoreProvider } from '@/lib/store';
+
+// Before any screen draws, so a crash or an unhandled rejection from the very start is reported.
+startCrashReports();
 
 // A deep link straight into a run (stepover://solo) still gets the tabs underneath it.
 export const unstable_settings = { anchor: '(tabs)' };

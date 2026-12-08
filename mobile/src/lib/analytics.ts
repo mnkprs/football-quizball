@@ -14,9 +14,11 @@ type Events = {
   run_end: { mode: Mode; answers: number; correct: number };
   /** An offer shown once: the Shop on focus, a sheet when it opens. */
   offer_view: { offer: 'shop' | 'power_sheet' | 'streak_saver'; mode?: Mode | 'shop'; power?: string };
-  /** A Stepover Points pack the server has just credited. Never for a replayed credit. */
+  /**
+   * A Stepover Points pack the server has just credited. Never for a replayed credit. No transaction id: crash reports
+   * copy every event with its parameters, and that id is tied to the account on the server.
+   */
   purchase: {
-    transaction_id: string;
     value: number;
     currency: string;
     items: { item_id: string; item_name: string; price: number; quantity: 1 }[];

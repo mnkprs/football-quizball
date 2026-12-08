@@ -122,7 +122,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const product = storeProducts.current.find((p) => p.id === purchase.productId);
           if (pack && answer.credit.idempotent === false && typeof product?.price === 'number' && product.currency) {
             const item = { item_id: pack.id, item_name: `${pack.points} Stepover Points`, price: product.price, quantity: 1 as const };
-            track('purchase', { transaction_id: purchase.id, value: product.price, currency: product.currency, items: [item] });
+            track('purchase', { value: product.price, currency: product.currency, items: [item] });
           }
         }
         return packConfirmation(answer);

@@ -558,6 +558,17 @@ The reward-card plate in violet: 124 high, padding 0 16 0 6, radius 14, violet e
 
 Read-only: 52 high, padding 0 14, radius 10, fill plate, edge 0.18, inner line radius 7, gap 10. The mark (Apple U+F8FF 20/22 white, marginTop −3; or a 24 white disc with the G at 15), "Signed in with Apple" (Barlow-Bold 17/21 white), then the name (Sub mist, `flex: 1`, right-aligned, tail ellipsis). One group: "Signed in with Apple as marios_10".
 
+### 5.41 Comeback card (Home)
+
+For a player who had the old Stepover app: this app replaced it as an update and starts everyone as a Guest, so their account looks empty until they sign in. Words approved by the owner (2026-12-08); no others.
+
+- **When**: all three hold: the player is a Guest (`useSession().guest`, from `providerOf` in `src/lib/account.ts`, never `is_anonymous`); the app's data container holds `Library/WebKit` (the old app ran in a web view, which leaves that folder; this app has none, so a fresh install has none); and neither control has been pressed on this phone (`comeback.seen` in AsyncStorage). While the flag or the Streak Freezes are unread, or a read failed, no card (unread Streak Freezes could still bring the strip). On a visit with the notice strip (5.30) the card waits for a later visit: the strip is about today's Daily Streak, the card keeps. One pure rule with a test: `showComeback` in `src/lib/comeback.ts`.
+- **Plate**: flat, read-only (the Guest block's neutral edge, 5.37): minHeight 56, padding 0 4 0 12, radius 10, fill plate, edge 1.5 `rgba(255,255,255,0.45)`, inner line radius 7; row, centred, gap 6. No ledge, no glow, no motion.
+- **Words**, `flex: 1`, marginRight 2, the notice strip's type (5.30): "Played Stepover before?" (Barlow-ExtraBold 12/14 white) over "Sign in to get your account back." (Barlow-SemiBold 12/14 `#e6ecf7`). One line each from 402 wide; at 375 the second line wraps (three lines, 42, inside the 56). No cap on Larger Text: the plate grows.
+- **Controls**, 6 apart, at the right: "Not now" in the control family (44 high, padding 0 12, radius 8, fill control, edge 0.32, 2px ledge, Control 15/18 white, about 82 wide), then "Sign in", the same with the second button's fill `#1b2238` and edge 0.45 (about 71 wide), so the way in reads a step brighter than the way out. Labels capped at 1.3 (one line in a fixed 44).
+- **Press**: either control marks the card seen on the phone and it goes at once (the open pitch returns); "Sign in" then opens the Profile tab, as the Shop's Guest line does. A failed write hides it for this launch only.
+- A11y, in this order: one text element "Played Stepover before? Sign in to get your account back.", then "Not now", then "Sign in". No hints: only the approved words. Not announced: resting information.
+
 ## 6. Layout
 
 ### Frame
@@ -582,7 +593,23 @@ Positions below are y at 844 with the top inset 59; on other phones they shift w
 | 487 to 676 | Logo Quiz and Solo tiles (with ledge) | fixed 186 + 3 |
 | 676 to top of tab bar | Open pitch with the centre spot | about 70; hero absorbs anything more |
 
-**Home with the notice strip** (5.30, only in its two states): the plate block is one column, centred, marginTop 8, `alignItems: 'stretch'`: the plate (119 to 187) and the strip under it (187 to 227), both 248 wide; the strip runs 20 below the floodlight row over the crowd, on its own opaque fill. The hero gives up exactly the strip's 40: 245 to 469, 224 high (below the 264 minimum, on these visits only), and `daily.png` moves from top 34 to top 18 at its full 112, so it ends 12 above the main button. The hero's bottom block, the tiles (487 to 676), the open pitch and the tab bar do not move. Exception: when today's Daily cannot be played the hero also draws the second button, and its content needs 282, so it cannot give up the 40 there: it keeps 282, the tiles move down by what is missing and Home scrolls (the no-strip Done state has the same 282 floor on shorter phones).
+**Home with the notice strip** (5.30, only in its two states): the plate block is one column, centred, marginTop 8, `alignItems: 'stretch'`: the plate (119 to 187) and the strip under it (187 to 227), both 248 wide; the strip runs 20 below the floodlight row over the crowd, on its own opaque fill. The hero gives up exactly the strip's 40: 245 to 469, 224 high (below the 264 minimum, on these visits only), and `daily.png` moves from top 34 to top 18 at its full 112, so it ends 9 above the main button (the hero's heights include its 1.5 edge). The hero's bottom block, the tiles (487 to 676), the open pitch and the tab bar do not move. Exception: when today's Daily cannot be played the hero also draws the second button, and its content needs 282, so it cannot give up the 40 there: it keeps 282, the tiles move down by what is missing and Home scrolls (the no-strip Done state has the same 282 floor on shorter phones).
+
+**Home with the comeback card** (5.41; never on a visit with the notice strip). The card takes the open pitch: 15 under the tiles' box (12 under their ledge), 56 high, 10 above the tab bar, 81 in all against the pitch's 70, so the hero gives up 11 (`comebackGiveUp`; its floor 253). At 402 x 874 (top inset 62, tab bar from 776; the 844 rows put it 98 above the screen bottom):
+
+| y | Part | Size |
+|---|---|---|
+| 62 to 114 | App header | fixed 52 |
+| 122 to 190 | Daily Streak plate | fixed 68 |
+| 208 to 491 | Daily hero card | **flexes**, 283 (294 without the card), min 253 |
+| 509 to 698 | Logo Quiz and Solo tiles (with ledge) | fixed 186 + 3 |
+| 710 to 766 | Comeback card | 56 |
+| 766 to 776 | Pitch above the tab bar | 10 |
+
+- 390 x 844: hero 205 to 461 (256, `daily.png` keeps top 34 and ends 25 above the main button), tiles 479 to 668, card 680 to 736. 440 x 956: hero 208 to 573 (365), tiles 591 to 780, card 792 to 848. iPad frame (880 x 440): hero 449, words on one line each.
+- 375 x 667: the hero sits at its 253 floor, so the column is 684 high, as without the card (264 + the 70 pitch); Home scrolls the same distance. The second line wraps inside the 56.
+- When today's Daily cannot be played (second button, content 282): 874 fits (283); 844 scrolls 26 (15 without the card); 375 x 667 scrolls 11 more than without it.
+- Widths at 402 (370 inside the margins): edge 3, padding 12, words 183, gap 8, "Not now" 82, gap 6, "Sign in" 71, padding 4. The second line needs 172 at 12.
 
 Session start: a launch where the token refresh failed for want of a connection shows the "Could not start" message with "Try again" and keeps the saved session; it never makes a new Guest.
 

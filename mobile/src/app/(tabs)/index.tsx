@@ -8,6 +8,7 @@ import { getDailyMetadata, loadDailyProgress, utcDate, type DailyProgress } from
 import { AppHeader } from '@/components/app-header';
 import { art } from '@/components/art';
 import { MainButton, SecondButton } from '@/components/button';
+import { ComebackCard, comebackGiveUp } from '@/components/comeback-card';
 import { DailyStreakBlock, noticeHeight } from '@/components/daily-streak-block';
 import { HeroCard } from '@/components/hero-card';
 import { InfoChip } from '@/components/info-chip';
@@ -15,6 +16,7 @@ import { MessageBlock } from '@/components/message-block';
 import { ModeTile } from '@/components/mode-tile';
 import { Screen } from '@/components/screen';
 import { failureText } from '@/lib/api';
+import { markComebackSeen, readComeback, showComeback, type ComebackPhone } from '@/lib/comeback';
 import { liveDailyStreak, streakNotice } from '@/lib/daily-streak';
 import { useMoney } from '@/lib/money';
 import { useMotion } from '@/lib/motion';
@@ -45,13 +47,18 @@ function dailyCard({ dailyCount: count, daily }: HomeData) {
 }
 
 export default function Home() {
-  const { session, error: sessionError, retry } = useSession();
+  const { session, error: sessionError, retry, guest } = useSession();
   const motion = useMotion();
   const money = useMoney();
   const { refresh } = money;
   const [data, setData] = useState<HomeData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const userId = session?.user.id;
+  // The comeback card's two facts; null until read, and on a failed read (no card then).
+  const [phone, setPhone] = useState<ComebackPhone | null>(null);
+  useEffect(() => {
+    readComeback().then(setPhone, () => {});
+  }, []);
 
   const load = useCallback(() => {
     if (!userId) return;
@@ -129,6 +136,12 @@ export default function Home() {
     ? { label: daily.action, onPress: openDaily }
     : { label: 'Play Logo Quiz', onPress: go('/logo-quiz') };
   const best = profile.logo_quiz_best_streak;
+  // Unread Streak Freezes could still bring the notice strip, so the card waits for them rather than swap out.
+  const comeback = money.freezes !== null && showComeback(guest, phone, notice);
+  const leaveComeback = () => {
+    setPhone({ oldApp: true, seen: true });
+    markComebackSeen().catch(() => {});
+  };
 
   return (
     <Screen>
@@ -139,7 +152,7 @@ export default function Home() {
       </View>
 
       <View style={styles.hero}>
-        <HeroCard variant="daily" giveUp={notice ? noticeHeight : 0}>
+        <HeroCard variant="daily" giveUp={notice ? noticeHeight : comeback ? comebackGiveUp : 0}>
           <View style={styles.heroFill}>
             <Animated.View style={[styles.calendar, notice ? styles.calendarRaised : null, motion.float()]} accessible={false}>
               <Image source={art.daily} style={styles.calendarArt} contentFit="contain" />
@@ -183,8 +196,18 @@ export default function Home() {
         </View>
       </View>
 
-      {/* The open pitch above the tab bar (about 70 at 844); the hero takes anything more. */}
-      <View style={styles.pitch} />
+      {/* The open pitch above the tab bar (about 70 at 844); the hero takes anything more. The comeback card replaces it. */}
+      {comeback ? (
+        <ComebackCard
+          onSignIn={() => {
+            leaveComeback();
+            router.navigate('/profile');
+          }}
+          onNotNow={leaveComeback}
+        />
+      ) : (
+        <View style={styles.pitch} />
+      )}
     </Screen>
   );
 }
@@ -195,7 +218,7 @@ const styles = StyleSheet.create({
   hero: { flexGrow: 1, marginTop: 18 },
   heroFill: { flex: 1, paddingTop: 14, paddingHorizontal: 14, paddingBottom: 18 },
   calendar: { position: 'absolute', right: 14, top: 34 },
-  // With the notice strip the hero is 40 shorter; the art keeps its size and ends 12 above the main button.
+  // With the notice strip the hero is 40 shorter; the art keeps its size and ends 9 above the main button.
   calendarRaised: { top: 18 },
   calendarArt: { width: 112, height: 112 },
   chip: { flexDirection: 'row' },
