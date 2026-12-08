@@ -1,5 +1,7 @@
 # Design System — Stepover
 
+> **Angular app only.** The React Native iOS rewrite follows `mobile/DESIGN.md` (Apple design), not this file.
+
 > Redesigned via `/design-consultation` · 2026-03-24 · Branch: main
 > Source: Stitch project `11680002323878810353` — "Home Screen - Redesign"
 
