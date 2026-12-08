@@ -1,1 +1,1 @@
-soccer,logo,crest,club,league,player,footy,sports,guess,multiplayer,elo,puzzle,fan,game
+soccer,badge,emblem,guess,daily,streak,footy,fan,league,team,player,history,questions,challenge,test

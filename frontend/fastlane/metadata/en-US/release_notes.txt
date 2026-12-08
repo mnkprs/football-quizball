@@ -1,1 +1,14 @@
+Stepover 4.0 is a new app, rebuilt from the ground up for iPhone and iPad.
 
+Three modes:
+- Logo Quiz: name the club from its crest and build your Run Streak. Every crest is now open to every player.
+- Solo: multiple-choice questions against the clock, with a weekly Score you can put on the Board.
+- Daily: one set of questions a day, the same for everyone. Play it to keep your Daily Streak going.
+
+Also new: the Clue Power in Logo Quiz, and the Streak Freeze, which keeps your Daily Streak alive through one missed day. And no ads, anywhere.
+
+Coming from an older version? Two things to know:
+- The app starts you as a Guest. To get your account back, go to Profile and sign in with Apple or Google, the way you signed in before. Do it before you play: what you earn as a Guest stays behind when you switch to your account.
+- Duels, two-player games, Battle Royale, Blitz, News, event quizzes, the hardcore modes, achievements and the old subscriptions and lifetime unlock are gone.
+
+Email sign-in is not available in this version.

@@ -2,13 +2,19 @@
   <app-lobby-header title="Privacy Policy" (back)="goBack()" />
 
   <div class="legal-page__content">
-    <p class="legal-page__updated">Last updated: 2026-08-07</p>
+    <p class="legal-page__updated">Last updated: 8 December 2026</p>
 
     <h2>1. Introduction</h2>
     <p>
       Stepover ("we", "us", or "our") operates the Stepover application (the "Service"). This Privacy
       Policy explains what personal data we collect, how we use it, who we share it with, and what rights you
       have over it.
+    </p>
+    <p>
+      Sections 2 to 15 describe the Stepover app for iPhone and iPad from version 4.0 onwards (the "App").
+      The older web version of the game at stepover.xyz, versions of the iPhone app before 4.0, and the Android
+      app work differently. What is different there is set out in
+      <strong>Section 16, "The Website and Older Versions of the App"</strong>.
     </p>
     <p>
       We are committed to protecting your privacy and processing your data lawfully, transparently, and fairly.
@@ -19,163 +25,212 @@
       <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
     </p>
 
-    <h2>2. Information We Collect</h2>
+    <h2>2. Your Account</h2>
 
-    <h3>Account Data</h3>
+    <h3>Guest accounts</h3>
     <p>
-      When you create an account — via Google, Apple, or email/password — we collect and store:
+      You do not need to sign up to play. The first time you open the App, it creates an anonymous account for
+      you on our servers (a "Guest" account). We do not ask for your name, email address or any other contact
+      detail. For a Guest account we store:
     </p>
     <ul>
-      <li>Email address</li>
-      <li>Display name / username (chosen by you)</li>
-      <li>Profile avatar (if provided by Google at sign-in, or an image you choose to upload)</li>
-      <li>Country / region (if you set one on your profile)</li>
-      <li>Account creation date and last login date</li>
+      <li>A random account identifier</li>
+      <li>An automatically generated player name (for example "player_" followed by eight characters)</li>
+      <li>The date the account was created and when it last signed in</li>
+      <li>The game data, Stepover Points and purchase records described in Sections 3 and 4</li>
     </ul>
     <p>
-      If you sign in with Google, we receive only the email address and name that Google shares with us at
-      sign-in. If you sign in with Apple, we receive your name and either your email address or an Apple
-      private-relay address, depending on what you choose to share. We never receive your Google or Apple
-      password.
+      The key to a Guest account is a sign-in session that the App keeps on your device (iPhone or iPad). Until
+      you sign in with Apple or Google, your progress and any Stepover Points you have earned or bought can only
+      be reached from that one device. If you delete the App, or lose or reset the device, before you sign in,
+      that progress and
+      those Stepover Points are lost. We cannot restore them for you, because nothing in a Guest account tells
+      us who it belongs to.
+    </p>
+    <p>
+      If you sign in with an Apple or Google account that already has a Stepover player, the App switches to
+      that player. The Guest's progress and Stepover Points are not moved across; the Guest account stays
+      behind on our servers (see Section 11).
     </p>
 
-    <h3>Game Data</h3>
+    <h3>Sign in with Apple or Google</h3>
     <p>
-      As you play, we record the following to power your stats and leaderboards:
+      You can sign in with Apple or Google at any time to keep your progress across devices. Signing in attaches
+      the Apple or Google account to your existing player, so your progress, your Stepover Points and your
+      player name stay the same. The App does not offer sign-in with an email address and password.
     </p>
     <ul>
-      <li>ELO rating and ELO history (changes per game)</li>
-      <li>Number of games played, questions answered, and correct answers</li>
-      <li>Game mode participation and results</li>
-      <li>Match outcomes in multiplayer and duel modes</li>
-      <li>Daily challenge completion status and daily streaks</li>
       <li>
-        Your Stepover Points balance and a transaction history (ledger) of every time Points are earned or
-        spent, kept so your balance can be audited and corrected
+        <strong>Apple</strong> sends us an identifier that is unique to our app and the email address you
+        chose to share: your real address or an Apple private relay address. Apple's sign-in sheet may also
+        offer to share your name, but the App does not send your name to our servers.
       </li>
       <li>
-        Which in-game powers (e.g. 50/50, letter reveal) you used on an answer, kept for fairness and
-        anti-cheat auditing
+        <strong>Google</strong> sends us an identifier for your Google account, your email address, and the
+        name and profile picture link on your Google account.
       </li>
     </ul>
     <p>
-      Your username, avatar, country flag, and scores appear on public leaderboards only if you have agreed to
-      appear on them. You can play without joining the leaderboards.
+      Our authentication provider, Supabase, keeps these details with your sign-in record. The App does not
+      show them to other players. We never receive your Apple or Google password.
     </p>
 
-    <h3>Usage and Analytics Data</h3>
+    <h3>Your name and the Board</h3>
     <p>
-      We use Firebase Analytics to understand how users interact with the Service. This may include:
+      The Board shows this week's Solo Scores. It resets every Monday at 00:00 UTC. You appear on it only if
+      you choose to join it: the "Join the Board" screen asks you to choose a name and tells you that your name
+      and your Score will be shown on the Board to everyone. Until you join, the App does not show your name or
+      your Score to other players.
     </p>
-    <ul>
-      <li>Pages and screens visited within the App</li>
-      <li>Game modes accessed and session duration</li>
-      <li>Button clicks and feature interactions</li>
-      <li>Approximate geographic region (country level, derived from IP)</li>
-      <li>Referring URL (when accessing the companion website rather than the native app)</li>
-    </ul>
     <p>
-      Firebase Analytics data is collected automatically to improve app quality. For how to opt out, see the
-      "Analytics and Diagnostics" controls described in Section 4 below.
+      Once you have joined, your chosen name and your Score for the week can be shown to every player when you
+      are among the players the Board lists. The Board data our server sends to the App also includes your
+      account identifier, how many Solo runs you played that week, your best run and any country you set in an
+      older version. The same reply also carries the older versions' boards (ratings, answer counts and duel
+      results) of players who joined them.
+      If you joined the public boards in an older version of the App, you are already on the Board.
     </p>
-
-    <h3>Crash and Diagnostics Data</h3>
     <p>
-      We use Firebase Crashlytics to detect and fix stability issues. When the App crashes or encounters an
-      error, Crashlytics automatically collects:
-    </p>
-    <ul>
-      <li>Crash logs and stack traces</li>
-      <li>Device model, operating system version, and orientation</li>
-      <li>Available memory and disk space at the time of the crash</li>
-      <li>Your user ID (to help us correlate crash reports with accounts, if you are logged in)</li>
-    </ul>
-    <p>
-      This data is used solely to diagnose and resolve technical issues.
+      You can change your name at any time from your Profile. The App has no button to leave the Board. To be
+      removed from it, email us at <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>, or delete your
+      account (Section 12).
     </p>
 
-    <h3>Advertising Data</h3>
+    <h2>3. Game Data</h2>
     <p>
-      The App contains no banner or interstitial ads. The only ad format is a rewarded video via Google
-      AdMob, shown exclusively when you actively choose to watch one in exchange for an in-app reward
-      (e.g. Stepover Points). When an ad is shown, AdMob and its ad network partners may automatically collect:
+      As you play, we record the following to run the game, keep your progress and keep play fair:
     </p>
     <ul>
-      <li>Advertising identifier (IDFA on iOS, GAID on Android)</li>
-      <li>Device information (model, OS version, screen size)</li>
-      <li>Ad interaction data (impressions, clicks)</li>
-      <li>Approximate location (derived from IP address)</li>
-    </ul>
-    <p>
-      When you choose to watch a rewarded ad, we also pass your account ID to Google so that its
-      server-to-server callback can confirm you finished the ad and we can credit the reward to the right
-      account. Rewards are granted only through that verified callback.
-    </p>
-    <p>
-      This data is used by Google to serve and measure ads. You can opt out of personalised ads via your device
-      settings (iOS: Settings → Privacy → Tracking; Android: Settings → Google → Ads). Users in the EEA
-      and UK can also review or change ad-personalisation consent at any time in the App via Settings → Manage
-      ad consent. Because ads are never forced, if you do not choose to watch a rewarded video, no ad is shown
-      and no advertising data is collected in that session. Rewarded videos are available to all users,
-      including Pro subscribers, as an optional way to earn rewards.
-    </p>
-
-    <h3>Push Notification Data</h3>
-    <p>
-      If you grant notification permissions, we use Firebase Cloud Messaging (FCM) to send you push
-      notifications. We collect and store:
-    </p>
-    <ul>
-      <li>Your FCM device token (a unique identifier for delivering notifications to your device)</li>
-    </ul>
-    <p>
-      Your device token is sent to our server and associated with your account so we can deliver notifications.
-      You can revoke notification permissions at any time via your device settings.
-    </p>
-
-    <h3>Payment and Purchase Data</h3>
-    <p>
-      The App offers a one-time Pro Unlock, auto-renewing Pro subscriptions (monthly and yearly), and
-      consumable Stepover Points packs. All purchases are processed through the Apple App Store or Google Play
-      Store. We do not collect or store your payment card details, billing address, or any financial
-      information. All payment processing is handled entirely by Apple or Google.
-    </p>
-    <p>We store only:</p>
-    <ul>
-      <li>Your Pro entitlement (lifetime unlock or active subscription, and its expiry where applicable)</li>
-      <li>Store transaction identifiers (used to validate and restore your purchases with Apple/Google)</li>
+      <li>The questions and crests you answered, whether each answer was right, and its difficulty</li>
+      <li>Your Solo Score for each week, the number of Solo runs you played and your best run</li>
+      <li>Your Daily progress and your Daily Streak</li>
+      <li>Your Logo Quiz numbers: crests answered, crests named and your best Run Streak</li>
       <li>
-        A record of each Points pack you buy, so the Points are credited exactly once. If a purchase is
-        refunded by Apple or Google, the corresponding Points are removed again via a reversing entry in your
-        Points ledger.
+        Your Stepover Points balance and a transaction history (ledger) of every time Stepover Points are earned
+        or spent, kept so your balance can be audited and corrected
+      </li>
+      <li>
+        The Powers you hold, the Powers you used on each answer, your Streak Freezes and your use of the Streak
+        Saver; Power use is also kept for fairness and anti-cheat checks
+      </li>
+    </ul>
+    <p>
+      Our server also keeps some statistics that the App does not show, including statistics from older
+      versions of the game.
+    </p>
+
+    <h2>4. Stepover Points and Purchases</h2>
+    <p>
+      Stepover Points are the App's currency. You earn them by playing and can buy them in packs through
+      Apple's In-App Purchase. You spend them on Powers, the Streak Freeze and the Streak Saver. They have no
+      cash value.
+    </p>
+    <p>
+      All payments are handled by Apple. We do not receive or store your payment card details, billing address
+      or any other financial information. When you buy a pack, the App sends our server the product and the
+      App Store transaction identifier. Our server asks Apple to confirm the transaction and then credits the
+      Stepover Points to the account that is signed in on the phone, once. We store:
+    </p>
+    <ul>
+      <li>A record of each pack you buy (transaction identifier, product, number of Stepover Points, date)</li>
+      <li>
+        The matching entry in your Stepover Points ledger. If Apple refunds a purchase, the Stepover Points it
+        gave are removed again through a reversing entry in your ledger.
       </li>
     </ul>
 
-    <h3>Device and Technical Data</h3>
+    <h2>5. Analytics</h2>
     <p>
-      When you use the App, your browser or device may automatically transmit:
+      We use Firebase Analytics, a Google service, to understand how the App is used and to improve it. The App
+      sends these events:
     </p>
     <ul>
-      <li>Browser type and version</li>
-      <li>Operating system</li>
-      <li>Screen resolution</li>
-      <li>IP address (used for security and fraud prevention; not stored long-term)</li>
-      <li>Time zone</li>
+      <li>Your first answer in the App (the mode, and whether it was right)</li>
+      <li>The end of a run (the mode, the number of answers and the number of correct answers)</li>
+      <li>When an offer is shown: the Shop, a Power sheet or the Streak Saver</li>
+      <li>
+        A Stepover Points pack purchase (the pack, its price and currency, and the App Store transaction
+        identifier)
+      </li>
+      <li>Stepover Points spent (the amount and what they were spent on)</li>
+      <li>Signing in (whether with Apple or Google)</li>
     </ul>
+    <p>
+      The App attaches your Stepover account identifier to these events. It does not send your name, your email
+      address or your player name. Firebase also records some information automatically, such as when the App
+      is first opened, the start of each session, your device model, operating system and App version, your
+      language, an approximate location (country or region) derived from your IP address, and an identifier
+      that Firebase creates for this installation of the App.
+    </p>
+    <p>
+      The App does not use your device's advertising identifier (IDFA), shows no ads of any kind, and does not
+      track you across apps and websites owned by other companies. For that reason it never shows Apple's
+      "Allow to track" prompt. We do not sell your personal data.
+    </p>
+    <p>
+      The App has no setting to turn analytics off. If you object to this use of your data, email us at
+      <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
+    </p>
 
-    <h2>3. How We Use Your Information</h2>
+    <h2>6. The Daily Streak Reminder</h2>
+    <p>
+      The App can show one optional notification: a reminder on a day your Daily Streak is about to reset. iOS
+      asks for your permission once. The reminder is scheduled on your phone; no data is sent to us to set it.
+      The App does not register for push notifications and sends no marketing notifications. If you used an
+      older version, see Section 16. You can turn
+      the reminder off in the App under <strong>Settings → Reminder</strong>, or in the iOS Settings app.
+    </p>
+
+    <h2>7. Data Stored on Your Device</h2>
+    <p>
+      The App keeps a small amount of data on your device:
+    </p>
+    <ul>
+      <li><strong>Sign-in session</strong> — keeps you signed in, as a Guest or with Apple or Google (managed by Supabase)</li>
+      <li><strong>Today's Daily progress</strong> — how far you got in today's Daily and how many answers were right</li>
+      <li><strong>Reminder settings</strong> — whether the reminder is switched off, and whether iOS has already asked for permission</li>
+      <li><strong>First answer</strong> — whether you have answered a question yet, so the first-answer event is sent only once</li>
+      <li><strong>Firebase data</strong> — identifiers Firebase creates for this installation of the App, and analytics events and crash reports waiting to be sent</li>
+    </ul>
+    <p>
+      This data is removed when you delete the App.
+    </p>
+
+    <h2>8. Technical Data</h2>
+    <p>
+      When the App connects to our servers, they receive technical information such as your IP address, and
+      your device type, operating system and App version. We use it to run the Service, keep it secure and
+      prevent fraud and abuse. Our authentication provider, Supabase, records the IP address and device details
+      of each sign-in session as part of your sign-in record.
+    </p>
+    <p>
+      Our server reports its own errors to Sentry. An error report can include technical details of the request
+      that caused it, which can include your IP address and your account identifier.
+    </p>
+    <p>
+      When the App crashes or runs into an unexpected error, a crash report is sent to Firebase Crashlytics, a
+      Google service, the next time you open the App, so we can find and fix the problem. A crash report contains
+      technical details, such as when it happened, the error message and the code that was running, your device
+      model, its memory and disk space, your operating system and App version, and identifiers that Firebase
+      creates for this installation of the App. Because the App also uses Firebase Analytics (Section 5), a crash
+      report also includes the Analytics events the App logged before the crash, with their details. The App adds
+      no account identifier, name or email address to a crash report, and adds no notes of its own to it.
+    </p>
+
+    <h2>9. How We Use Your Information</h2>
     <p>We use your data to:</p>
     <ul>
-      <li>Create and manage your account</li>
-      <li>Deliver the game service, including matchmaking, question generation, and leaderboards</li>
-      <li>Track and display your quiz statistics and ELO progress</li>
+      <li>Create and manage your account, as a Guest or signed in</li>
+      <li>Run the game: serve questions and crests, check answers, keep your Score, streaks and statistics, and show the Board</li>
       <li>
-        Process purchases (the Pro Unlock, Pro subscriptions, and Stepover Points packs) via the Apple App
-        Store and Google Play Store, and maintain your Stepover Points balance through its transaction ledger
+        Process Stepover Points pack purchases with Apple and maintain your Stepover Points balance through its
+        transaction ledger
       </li>
-      <li>Send transactional emails (account confirmation, password reset, purchase receipts)</li>
-      <li>Improve the App based on aggregated usage analytics</li>
+      <li>Set the optional Daily Streak reminder on your phone</li>
+      <li>Improve the App based on analytics</li>
+      <li>Find and fix crashes and errors in the App</li>
       <li>Detect and prevent fraud, cheating, or abuse</li>
+      <li>Answer your messages and requests</li>
       <li>Comply with legal obligations</li>
     </ul>
     <p>
@@ -183,53 +238,42 @@
       decision-making that produces legal effects.
     </p>
 
-    <h2>4. On-Device Storage</h2>
+    <h2>10. Data Storage and Third-Party Services</h2>
     <p>
-      As a native mobile application, Stepover uses on-device storage to save your preferences and session data:
+      Your account and game data are stored in <strong>Supabase</strong>, a cloud database platform built on
+      PostgreSQL. Data is hosted on servers located within the European Union (AWS eu-west-1 region). All data
+      in transit between your device and our servers is encrypted using TLS (HTTPS). Supabase also encrypts the
+      data it stores.
     </p>
-    <ul>
-      <li><strong>Authentication session</strong> — keeps you logged in (managed by Supabase)</li>
-      <li><strong>Theme preference</strong> — remembers your dark/light mode choice</li>
-      <li><strong>Onboarding status</strong> — remembers if you have completed the onboarding flow</li>
-    </ul>
-
-    <h3>Analytics and Diagnostics</h3>
-    <p>
-      We use Firebase Analytics to understand how users interact with the App and Firebase Crashlytics to
-      detect stability issues. These services are keyed to an app-installation identifier rather than to your
-      name or email. You can limit the advertising and tracking identifiers available to them via your device
-      settings (iOS: Settings → Privacy &amp; Security → Tracking; Android: Settings → Privacy → Ads), and
-      you may email <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a> to request that we disable
-      analytics collection associated with your account.
-    </p>
-
-    <h3>Advertising</h3>
-    <p>
-      The App uses Google AdMob for optional rewarded video ads only — an ad plays solely when you choose to
-      watch one in exchange for an in-app reward; there are no forced ads of any kind. You can opt out of
-      personalised advertising via your device settings, and EEA/UK users can manage ad-personalisation consent
-      in the App via Settings → Manage ad consent.
-    </p>
-
-    <h2>5. Data Storage</h2>
-    <p>
-      Your data is stored in <strong>Supabase</strong>, a cloud database platform built on PostgreSQL. Data is
-      hosted on servers located within the European Union (AWS eu-west-1 region). All data in transit between
-      your device and our servers is encrypted using TLS (HTTPS). Data at rest is encrypted by Supabase at the
-      storage level.
-    </p>
-
-    <h2>6. Third-Party Services</h2>
     <p>
       We share data with the following third-party services, each of which has its own privacy policy:
     </p>
     <ul>
       <li>
-        <strong>Google LLC</strong> — Sign In with Google (OAuth identity provider), Google Play Billing
-        (Pro Unlock, Pro subscriptions, and Points pack purchases), Firebase Analytics (product analytics), Firebase Crashlytics (crash
-        reporting), Firebase Cloud Messaging (push notifications), Google AdMob (advertising), and
-        Google Gemini (AI-assisted quiz question generation, used server-side).
+        <strong>Apple Inc.</strong> — Sign in with Apple, App Store distribution, and In-App Purchase
+        processing.
+        <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Google LLC</strong> — Sign in with Google, Firebase Analytics (product analytics), Firebase
+        Crashlytics (crash reports from the App, see Section 8), and Google Gemini (AI-assisted quiz question
+        generation, used server-side; no personal data is sent to it).
         <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Supabase, Inc.</strong> — Database, authentication, and real-time infrastructure.
+        <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase Privacy Policy</a>
+      </li>
+      <li>
+        <strong>Railway</strong> — Hosting for our game server, which every request from the App passes through.
+      </li>
+      <li>
+        <strong>Upstash</strong> — A cache that holds short-lived game state, such as the Run Streak of the
+        Logo Quiz run you are playing.
+      </li>
+      <li>
+        <strong>Functional Software, Inc. (Sentry)</strong> — Error monitoring for our server (see Section 8).
+        <a href="https://sentry.io/privacy/" target="_blank" rel="noopener noreferrer">Sentry Privacy Policy</a>
       </li>
       <li>
         <strong>DeepSeek</strong> — AI-assisted quiz question generation (used server-side; the primary
@@ -237,75 +281,77 @@
         data is sent to these AI models.
         <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" target="_blank" rel="noopener noreferrer">DeepSeek Privacy Policy</a>
       </li>
-      <li>
-        <strong>Apple Inc.</strong> — Sign in with Apple (OAuth identity provider), App Store distribution,
-        and in-app purchase processing.
-        <a href="https://www.apple.com/legal/privacy/" target="_blank" rel="noopener noreferrer">Apple Privacy Policy</a>
-      </li>
-      <li>
-        <strong>Supabase, Inc.</strong> — Database, authentication, and real-time infrastructure.
-        <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase Privacy Policy</a>
-      </li>
-      <li>
-        <strong>Functional Software, Inc. (Sentry)</strong> — Application error monitoring and performance
-        diagnostics. Crash and error reports may include a pseudonymous account identifier so issues can be
-        correlated.
-        <a href="https://sentry.io/privacy/" target="_blank" rel="noopener noreferrer">Sentry Privacy Policy</a>
-      </li>
     </ul>
     <p>
       We only share the minimum data necessary for each service to function. We do not permit third parties to
-      use your data for their own marketing or advertising purposes unless you have separately consented to that
-      (e.g., via Google's own ad personalisation settings).
+      use your data for their own marketing or advertising purposes.
     </p>
 
-    <h2>7. Data Retention</h2>
+    <h2>11. Data Retention</h2>
     <p>
-      We retain your personal data for as long as your account is active. Specifically:
+      We retain your personal data for as long as your account exists. Specifically:
     </p>
     <ul>
       <li>Account and game data: retained until you delete your account</li>
-      <li>ELO history: retained as part of your account record; deleted on account deletion</li>
       <li>
-        Stepover Points ledger and purchase-credit records: retained as part of your account record;
-        deleted on account deletion
+        Stepover Points ledger and purchase records: retained as part of your account record; deleted on account
+        deletion
       </li>
-      <li>Analytics data: retained per Google's Firebase data retention policy (typically up to 14 months)</li>
-      <li>Payment records: Apple and Google retain transaction records per their own retention policies</li>
+      <li>
+        Guest accounts: we do not currently delete Guest accounts automatically. A Guest account that is no
+        longer used, for example one left behind on a device where the App was deleted, stays on our servers
+        until it is deleted.
+      </li>
+      <li>Short-lived game state in the cache: kept only for the run it belongs to, and removed automatically soon after</li>
+      <li>Analytics data: retained by Google for the retention period set in our Firebase Analytics settings</li>
+      <li>Crash reports: kept by Google for 90 days, after which Google starts removing them</li>
+      <li>Payment records: Apple retains transaction records under its own retention policies</li>
     </ul>
+
+    <h2>12. Deleting Your Account</h2>
     <p>
-      When you delete your account, your profile and all associated game data are permanently deleted from our
-      database via a cascade delete. Some anonymised aggregate statistics (e.g., total questions answered
-      globally) may be retained.
+      You can delete your account in the App at any time, including a Guest account: open
+      <strong>Settings</strong> and tap <strong>Delete account</strong>. Deletion is immediate and cannot be
+      undone. Your profile, your player name, your Stepover Points (bought ones too), your Score, your streaks
+      and the rest of your game and purchase records are permanently deleted from our database. The App then
+      starts again as a new Guest.
+    </p>
+    <p>
+      Some data is not removed by deleting your account: analytics events already sent to Firebase stay with
+      Google, linked to your former account identifier, until Google's retention period ends; crash reports
+      already sent to Firebase Crashlytics stay with Google for 90 days, after which Google starts removing them; Apple keeps its
+      own purchase records; and messages you sent us stay with us unless you ask us to delete them. The
+      <a routerLink="/delete-account">Account Deletion</a> page lists what is deleted and what is kept, and
+      explains how to ask by email.
+    </p>
+    <p>
+      Deleting your account does not remove Stepover from the apps that use your Apple or Google sign-in. You
+      can remove it in your Apple Account or Google Account settings.
     </p>
 
-    <h2>8. Your Rights (GDPR)</h2>
+    <h2>13. Your Rights (GDPR)</h2>
     <p>
       If you are located in the European Economic Area (EEA), United Kingdom, or another jurisdiction with
       equivalent data protection laws, you have the following rights:
     </p>
     <ul>
       <li>
-        <strong>Right to Access</strong> — You can view your profile data, game statistics, and ELO history
-        directly in the App under Profile settings.
-      </li>
-      <li>
-        <strong>Right to Data Portability</strong> — You can export your personal data directly in the App
-        (Settings → Export my data), which downloads a JSON copy. You can also request an export by emailing
+        <strong>Right to Access and to Data Portability</strong> — You can see your name, Score, streaks and
+        statistics in the App. The App has no export button: to get a copy of your personal data, email
         <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       </li>
       <li>
-        <strong>Right to Erasure</strong> — You can delete your account at any time from the Profile settings
-        page. This will permanently remove your data from our systems. For step-by-step instructions and an
-        email-based fallback, see our <a routerLink="/delete-account">Account Deletion</a> page.
+        <strong>Right to Erasure</strong> — You can delete your account at any time in the App
+        (<strong>Settings → Delete account</strong>). For step-by-step instructions and an email-based
+        fallback, see our <a routerLink="/delete-account">Account Deletion</a> page.
       </li>
       <li>
-        <strong>Right to Rectification</strong> — You can update your username and profile details within the App.
+        <strong>Right to Rectification</strong> — You can change your player name in the App, from your Profile.
         For other corrections, contact us at <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
       </li>
       <li>
-        <strong>Right to Object</strong> — You can opt out of analytics data collection via your device
-        settings. You can opt out of Google ad personalisation via Google's own settings.
+        <strong>Right to Object</strong> — You can object to our use of your data, including analytics, by
+        emailing us. You can leave the Board by emailing us.
       </li>
       <li>
         <strong>Right to Restrict Processing</strong> — Contact us to request that we restrict processing of
@@ -318,7 +364,21 @@
       protection authority (e.g., the ICO in the UK, or your national DPA in the EU).
     </p>
 
-    <h2>9. Children's Privacy</h2>
+    <h3>If you no longer have your phone</h3>
+    <p>
+      If you signed in with Apple or Google, install the App on another iPhone or iPad and sign in with the same
+      Apple or Google account: you will be back on your account and can use every option above, including
+      deleting it. You can also email us from the email address linked to your account (or tell us the Apple
+      private relay address it uses), and we will act on your request.
+    </p>
+    <p>
+      If you only played as a Guest, your Guest account has no email address or other detail that links it to
+      you, so we usually cannot tell which Guest account was yours. If you joined the Board, tell us the name you
+      used and roughly when you last played, and we will do what we can. Before we act on any request, we may
+      ask for information that shows the account is yours.
+    </p>
+
+    <h2>14. Children's Privacy</h2>
     <p>
       The Service is not directed to children under 13, and you must be at least 13 years old to use it. We do
       not knowingly collect personal data from children under 13. Where a higher age of digital consent applies
@@ -331,35 +391,176 @@
       We encourage parents and guardians to supervise their children's use of the Service.
     </p>
 
-    <h2>10. Data Security</h2>
+    <h2>15. Data Security</h2>
     <p>
       We take reasonable technical and organisational measures to protect your personal data against unauthorised
       access, disclosure, alteration, or destruction. These include:
     </p>
     <ul>
       <li>All data in transit is encrypted using TLS (HTTPS)</li>
-      <li>Database access is restricted to authenticated service roles with row-level security (RLS) policies</li>
+      <li>
+        Our database uses row-level security policies. Some profile fields, such as player names and game
+        statistics, can be read by the App directly.
+      </li>
       <li>Authentication tokens are managed by Supabase and are short-lived</li>
       <li>Production secrets are stored in environment variables, not in source code</li>
-      <li>We do not store passwords in plaintext; authentication is handled via Supabase Auth or Google OAuth</li>
+      <li>We do not store passwords in plaintext; authentication is handled via Supabase Auth, Sign in with Apple and Google sign-in</li>
     </ul>
     <p>
       No system is completely secure. If you discover a security vulnerability in the Service, please report it
       responsibly to <a href="mailto:admin@stepover.xyz">admin@stepover.xyz</a>.
     </p>
 
-    <h2>11. Changes to This Policy</h2>
+    <h2>16. The Website and Older Versions of the App</h2>
+    <p>
+      This section covers the older web version of the game at stepover.xyz (the "Website"), versions of the
+      iPhone app before 4.0, and the Android app (together, the "older versions"). The Android app is being
+      withdrawn from Google Play, but copies that are already installed may keep working. Everything in
+      Sections 1 to 15 also applies to the Website and the older versions, except where this section says
+      otherwise.
+    </p>
+
+    <h3>Accounts</h3>
+    <ul>
+      <li>
+        On the Website and in the older versions you can also create an account with an email address and
+        password. We then store your email address and a password hash (managed by Supabase), and send account
+        emails such as sign-up confirmation and password reset messages. Version 4.0 of the App cannot sign in
+        to an email-and-password account; you can still sign in to it on the Website.
+      </li>
+      <li>
+        A new account there takes its first player name from your Google name or your email address, unless you
+        choose one.
+      </li>
+      <li>
+        Your profile there can also hold a profile picture (from Google at sign-in, or an image you upload), a
+        country and a short bio, if you add them.
+      </li>
+      <li>
+        An older iPhone version shares no sign-in with version 4.0. After updating, sign in with the same Apple
+        or Google account to reach your account again.
+      </li>
+    </ul>
+
+    <h3>Public boards and profiles</h3>
+    <p>
+      In the older versions, agreeing to appear on the public boards is part of choosing your name. Their
+      boards show more than the App's Board: for example ratings, duel win percentages and country flags, and
+      other players can open your profile page, which shows your name, your statistics and, if you set them,
+      your profile picture and country. There is no option there to leave the boards; email us to be removed.
+    </p>
+
+    <h3>More game modes and the data they create</h3>
+    <p>
+      The older versions also offer duels, online and local two-player games, battle royale, blitz, news
+      quizzes, event quizzes, hardcore modes, ratings, achievements and other progress systems. Playing them
+      stores further game data, such as your rating history, achievements and match results. A match against
+      another player is stored with both players' names and scores, and is shown in both players' match
+      history.
+    </p>
+
+    <h3>Advertising (older iPhone and Android apps only)</h3>
+    <p>
+      The older iPhone and Android apps offer optional rewarded video ads through Google AdMob. An ad plays only
+      when you choose to watch one in exchange for a reward, such as Stepover Points or a Power charge. Older
+      versions of the Android app can also show banner ads and full-screen (interstitial) ads. When
+      an ad is shown, AdMob and its ad network partners may collect your device's advertising identifier (IDFA
+      on iPhone, GAID on Android), device information, ad interaction data and an approximate location derived
+      from your IP address. To credit the reward, we pass your account identifier to Google, and the reward is
+      granted only through Google's verified server-to-server callback. Older iPhone versions may show Apple's
+      tracking permission prompt. Users in the EEA and UK can review ad-personalisation consent in the app under
+      <strong>Settings → Manage ad consent</strong>. You can also limit ad personalisation in your device
+      settings. The Website shows no ads.
+    </p>
+
+    <h3>Push notifications (older iPhone and Android apps only)</h3>
+    <p>
+      If you allow notifications in the older iPhone or Android apps, we use Firebase Cloud Messaging to send
+      push notifications and store your device's notification token with your account. You can turn
+      notifications off in your device settings. The Website does not send push notifications.
+    </p>
+
+    <h3>Analytics, crash and error reports</h3>
+    <ul>
+      <li>
+        The older iPhone and Android apps use Firebase Analytics and Firebase Crashlytics. Crashlytics collects
+        crash logs, device model, operating system version, available memory and disk space at the time of a
+        crash, and your account identifier if you are signed in.
+      </li>
+      <li>
+        The Website and the older versions report errors to Sentry. A report can include your IP address and a
+        recording of the screen in the moments before the error; Sentry hides the text and images in these
+        recordings by default.
+      </li>
+      <li>The Website does not use Firebase Analytics.</li>
+    </ul>
+
+    <h3>Stepover Pro (no longer sold)</h3>
+    <p>
+      Stepover Pro was sold in the older iPhone and Android apps as a one-time Lifetime unlock and as monthly and
+      yearly subscriptions. It can no longer be bought. If you bought it, it stays on your account:
+    </p>
+    <ul>
+      <li>
+        On the Website and in the older versions, Pro works as before for as long as your purchase or
+        subscription is active. You can restore it with the "Restore Purchase" option on the Stepover Pro screen of an
+        older app.
+      </li>
+      <li>
+        Version 4.0 of the App has no Pro features, but our server still adds Pro's extra Stepover Points to the
+        Stepover Points you earn by playing.
+      </li>
+      <li>
+        We store your Pro entitlement (lifetime unlock or subscription, and its expiry where applicable) and the
+        store transaction identifiers used to validate and restore it. A one-time welcome grant of Stepover
+        Points given when Pro was activated is removed again if Apple or Google refunds the purchase.
+      </li>
+      <li>
+        Subscriptions are managed by Apple or Google. Deleting your Stepover account does not cancel a
+        subscription; cancel it in your App Store or Google Play account settings.
+      </li>
+    </ul>
+
+    <h3>Stepover Points in the older versions</h3>
+    <p>
+      In the older apps, Stepover Points could also be earned by watching rewarded ads and spent on more items,
+      such as extra duels and quiz unlocks. Older apps may still sell Stepover Points packs through the App Store
+      or Google Play; the purchase records described in Section 4 then also cover Google Play.
+    </p>
+
+    <h3>Your data and your rights there</h3>
+    <ul>
+      <li>
+        <strong>Export</strong> — When signed in, you can download a copy of your personal data under
+        <strong>Settings → Download My Data</strong>.
+      </li>
+      <li>
+        <strong>Deletion</strong> — Open Settings (the cog icon) and choose <strong>Hang up the boots →
+        Delete Account</strong>. The <a routerLink="/delete-account">Account Deletion</a> page explains what is
+        deleted and what is kept.
+      </li>
+      <li>
+        <strong>Question reports</strong> — The "Report a problem" button on a question sends that question to
+        us so we can check it.
+      </li>
+      <li>
+        <strong>Stored on your device</strong> — besides your sign-in session, the Website and older versions
+        remember choices such as your dark or light mode and whether you finished the introduction.
+      </li>
+    </ul>
+
+    <h2>17. Changes to This Policy</h2>
     <p>
       We may update this Privacy Policy from time to time to reflect changes in our practices, technology, or
       legal requirements. When we make material changes, we will update the "Last updated" date at the top of
-      this page. For significant changes, we may notify you via email or an in-app notification.
+      this page. For significant changes, we may notify you in the App.
     </p>
     <p>
       We encourage you to review this page periodically. Your continued use of the Service after changes are
       posted constitutes your acceptance of the updated policy.
     </p>
 
-    <h2>12. Contact</h2>
+    <h2>18. Contact</h2>
     <p>
       If you have any questions, concerns, or requests relating to this Privacy Policy or your personal data,
       please contact us:
